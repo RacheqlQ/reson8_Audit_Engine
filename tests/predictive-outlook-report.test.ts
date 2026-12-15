@@ -5,6 +5,11 @@ import { buildReportSectionTitles, generateAuditReportV2, PAGE4_REGIONAL_MAP_HEI
 import { PDFDocument } from "@cantoo/pdf-lib";
 
 describe("Page 4 A&R recommendations and regional map", () => {
+  it("rejects out-of-range atlas coordinates instead of fabricating a location", () => {
+    expect(() => projectAtlasCoordinate(181, 0)).toThrow(RangeError);
+    expect(() => projectAtlasCoordinate(0, -91)).toThrow(RangeError);
+  });
+
   it("allocates the reclaimed Page 4 space to a larger regional map", () => {
     expect(PAGE4_REGIONAL_MAP_HEIGHT).toBe(330);
   });
@@ -79,6 +84,120 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(blocks[0]?.value).toMatch(/research coverage only/i);
     expect(blocks[0]?.value).not.toMatch(/predicted cultural fit|observed audience locations|demand ranking/i);
     expect(blocks[0]?.value).not.toMatch(/momentum|breakout|audience size|weak demand/i);
+  });
+
+  it("renders source-backed global pop cultural-reference markers when Pop is the reconciled recording descriptor", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      ...(fullAudioFixture as any),
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Pop" },
+      sonicDna: { ...(fullAudioFixture as any).sonicDna, genreContext: ["K-pop"], languages: [] },
+      marketObservations: [],
+    });
+    expect(blocks[0]?.marketVisuals).toEqual(expect.arrayContaining([
+      expect.objectContaining({ territory: "North America", kind: "PREDICTED_CULTURAL_FIT" }),
+      expect.objectContaining({ territory: "United Kingdom", kind: "PREDICTED_CULTURAL_FIT" }),
+    ]));
+    expect(blocks[0]?.value).toContain("proposed research");
+    expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed|ranked market/i);
+  });
+
+  it("maps Afro-soul to source-backed West African, South African and UK diaspora research contexts", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      ...(fullAudioFixture as any),
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Afro Soul" },
+      sonicDna: { ...(fullAudioFixture as any).sonicDna, genreContext: [], languages: [] },
+      marketObservations: [],
+    });
+    const markers = blocks[0]?.marketVisuals ?? [];
+    expect(markers).toEqual(expect.arrayContaining([
+      expect.objectContaining({ territory: "Nigeria", kind: "PREDICTED_CULTURAL_FIT" }),
+      expect.objectContaining({ territory: "South Africa", kind: "PREDICTED_CULTURAL_FIT" }),
+      expect.objectContaining({ territory: "United Kingdom", kind: "PREDICTED_CULTURAL_FIT" }),
+    ]));
+    expect(blocks[0]?.value).toContain("proposed research");
+    expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed|ranked market/i);
+  });
+
+  it("uses supplied language context to add cultural-fit regions even when genre is absent", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      ...(fullAudioFixture as any),
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, artist: "Unspecified Artist", genre: "" },
+      sonicDna: {
+        ...(fullAudioFixture as any).sonicDna,
+        genreContext: [], genre: "", primaryGenre: "", genreTags: [], subgenres: [],
+        languages: ["Yoruba", "English"], lyricLanguage: "Yoruba",
+      },
+      marketObservations: [],
+    });
+    expect(blocks[0]?.marketVisuals?.some(item => /West Africa|Nigeria/i.test(item.territory))).toBe(true);
+    expect(blocks[0]?.value).toMatch(/language/i);
+    expect(blocks[1]?.value).toMatch(/REGIONAL TEST — West Africa \/ Contemporary Afrobeats: Match basis: language supplied: yoruba/i);
+  });
+
+  it("uses supplied artist cultural background as an additional cultural-fit signal", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      ...(fullAudioFixture as any),
+      evidence: {
+        ...(fullAudioFixture as any).evidence,
+        fixture: false,
+        artist: "Artist with an uninformative stage name",
+        genre: "",
+        artistDevelopmentContext: { nationality: "Nigerian", culturalBackground: "Nigerian" },
+      },
+      sonicDna: {
+        ...(fullAudioFixture as any).sonicDna,
+        genreContext: [], genre: "", primaryGenre: "", genreTags: [], subgenres: [], languages: [],
+      },
+      marketObservations: [],
+    });
+    expect(blocks[0]?.marketVisuals?.some(item => /Nigeria|West Africa/i.test(item.territory))).toBe(true);
+    expect(blocks[0]?.value).toMatch(/artist/i);
+    expect(blocks[1]?.value).toMatch(/REGIONAL TEST — Nigeria \/ Nigerian Afro-soul: Match basis: artist identity supplied: nigerian/i);
+  });
+
+  it("combines genre, language and supplied artist identity without allowing language to override genre", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      ...(fullAudioFixture as any),
+      evidence: {
+        ...(fullAudioFixture as any).evidence,
+        fixture: false,
+        genre: "Pop",
+        artistDevelopmentContext: { nationality: "Nigerian" },
+      },
+      sonicDna: {
+        ...(fullAudioFixture as any).sonicDna,
+        genreContext: ["K-pop"], languages: ["Yoruba", "Korean"], lyricLanguage: "Yoruba",
+      },
+      marketObservations: [],
+    });
+    const territories = blocks[0]?.marketVisuals?.map(item => item.territory) ?? [];
+    expect(territories.some(item => /North America|United Kingdom/i.test(item))).toBe(true);
+    expect(territories.some(item => /Nigeria|West Africa/i.test(item))).toBe(true);
+    expect(territories.some(item => /South Korea/i.test(item))).toBe(false);
+    expect(blocks[1]?.value).toMatch(/REGIONAL TEST — Nigeria \/ Nigerian Afro-soul: Match basis: language \+ artist identity supplied: yoruba/i);
+    expect(blocks[0]?.marketVisuals?.find(item => /Nigeria/i.test(item.territory))?.basis?.some(item => /language \+ artist identity supplied: yoruba/i.test(item))).toBe(true);
+  });
+
+  it("recognizes language and artist identity supplied through explicit profile fields", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      ...(fullAudioFixture as any),
+      evidence: {
+        ...(fullAudioFixture as any).evidence,
+        fixture: false,
+        genre: "",
+        language: "Yoruba",
+        artistProfile: { country: "Nigeria", identity: "Nigerian" },
+      },
+      sonicDna: {
+        ...(fullAudioFixture as any).sonicDna,
+        genreContext: [], genre: "", primaryGenre: "", genreTags: [], subgenres: [],
+        languages: [], lyricLanguage: "",
+      },
+      marketObservations: [],
+    });
+    expect(blocks[0]?.marketVisuals?.some(item => /West Africa|Nigeria/i.test(item.territory))).toBe(true);
+    expect(blocks[0]?.marketVisuals?.some(item => item.basis?.some(basis => /language \+ artist identity supplied: yoruba/i.test(basis)))).toBe(true);
+    expect(blocks[1]?.value).toMatch(/REGIONAL TEST — West Africa \/ Contemporary Afrobeats: Match basis: language \+ artist identity supplied: yoruba/i);
   });
 
   it("retains source-backed territory hypotheses as proposed map markers, never observed audience activity", () => {

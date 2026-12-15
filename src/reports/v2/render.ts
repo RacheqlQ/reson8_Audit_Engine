@@ -1214,6 +1214,18 @@ export function getReadableAxisLabelPlacement(
  };
 }
 
+export function calculatePage8ContourLayout(top:number,summaryLineCount:number):{summaryY:number;summaryLineGap:number;titleY:number;originY:number;chartTopY:number}{
+ const summaryY=top-23;
+ const summaryLineGap=8.2;
+ const titleY=summaryY-Math.max(0,summaryLineCount-1)*summaryLineGap-16;
+ // Keep the chart anchored to the page grid: moving it with every wrapped
+ // narrative line pushed the transition table into the footer. The narrative
+ // still gets a clear 16pt baseline gap before its heading, and the contour
+ // begins at a fixed, tested 20pt separation below that heading.
+ const originY=top-300;
+ return {summaryY,summaryLineGap,titleY,originY,chartTopY:originY+151};
+}
+
 function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:AuditReportInput):number{
  const model=buildPage8EnergyContourModel(input);
  const x=M+32,width=W-2*M-64;
@@ -1238,7 +1250,10 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   }
   return boxHeight;
  }
- const originX=x+42,originY=top-300,scaleX=width-80,scaleY=62;
+ const summaryCopy=completeCardCopy(model.summary,220);
+  const summaryLines=wrap(summaryCopy,fonts.regular,6.2,width);
+ const layout=calculatePage8ContourLayout(top,summaryLines.length);
+ const originX=x+42,originY=layout.originY,scaleX=width-80,scaleY=62;
  // High-angle aerial projection: depth dominates the page plane while energy relief remains visible.
  const depthX=-28,depthY=84;
  const project=(progress:number,energy:number,depth:number)=>({
@@ -1251,11 +1266,9 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  };
  const sections=model.suggested.sections;
  const contourStyle=getProposedArrangementContourStyle();
- const summaryLines=wrap(model.summary,fonts.regular,7.1,width);
  page.drawText(model.suggested.available?"ARRANGEMENT ENERGY PROPOSAL · TARGET ARC":"MEASURED MASTER ENERGY & STRUCTURE REVIEW",{x,y:top-8,size:8.2,font:fonts.bold,color:C.ink});
- let summaryY=top-23;
- summaryLines.forEach((line,index)=>page.drawText(line,{x,y:summaryY-index*9,size:7.1,font:fonts.regular,color:C.ink}));
- const titleY=summaryY-summaryLines.length*9-8;
+ const {summaryY,summaryLineGap,titleY}=layout;
+ summaryLines.forEach((line,index)=>page.drawText(line,{x,y:summaryY-index*summaryLineGap,size:6.2,font:fonts.regular,color:C.ink}));
  page.drawText(model.suggested.available?"SECTION FLOW · EDITORIAL ENERGY TARGET":"MEASURED ENERGY CONTOUR · NO SUPPORTED TARGET",{x,y:titleY,size:7.1,font:fonts.bold,color:C.ink});
  // Open axonometric box: cream floor, left back wall and rear wall.
  const fl=project(0,0,0),fr=project(1,0,0),bl=project(0,0,1.05),br=project(1,0,1.05);

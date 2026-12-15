@@ -4,7 +4,7 @@ import { GROQ_TPM_EFFECTIVE_BUDGET, GEMINI_TPM_EFFECTIVE_BUDGET, sharedGroqToken
 import { markAssessmentProviderUnavailable } from "../provider-policy.js";
 import { buildMarketPracticeContext } from "../../strategy/market-practice-context.js";
 
-export const GROQ_PROMPT_VERSION = "audit-ar-v14-expanded-evidence-swot-2026-12-14";
+export const GROQ_PROMPT_VERSION = "audit-ar-v15-consented-listening-calibration-2026-12-15";
 export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 
 const EvidenceLabelSchema = z.object({
@@ -1114,6 +1114,8 @@ function providerErrorType(status: number): ProviderAttemptDiagnostic["errorType
 
 async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: string, input: GroqAssessmentInput,
   groupName: string, instructions: string, schema: z.ZodType<T>, sleepImpl:(ms:number, signal?:AbortSignal)=>Promise<void>, signal?: AbortSignal, requestTimeoutMs = GROQ_REQUEST_TIMEOUT_MS, endpoint = "https://api.groq.com/openai/v1/chat/completions", providerName = "groq"): Promise<T> {
+  const learningContext = typeof input.evidence.listeningCalibrationContext === "string" ? input.evidence.listeningCalibrationContext : "";
+  if (learningContext) instructions = instructions + "\n" + learningContext;
   let lastError = "No valid response was returned";
   // Preserve the latest failed candidate so each bounded repair is an iteration
   // over the prior output, not a fresh one-shot generation from narration.

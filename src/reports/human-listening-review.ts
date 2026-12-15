@@ -14,6 +14,8 @@ export interface HumanListeningReview {
   reviewer: "human_listener";
   overallNotes: string;
   decisions: HumanListeningDecisionRecord[];
+  /** Explicit opt-in; aggregate calibration stores only category/decision counts. */
+  contributeToEngineLearning: boolean;
 }
 
 const categories = new Set<HumanListeningCategory>(["vocal", "key", "tempo", "section", "transition", "mix", "other"]);
@@ -35,6 +37,9 @@ export function validateHumanListeningReview(value: unknown, durationSeconds: nu
     throw new Error("Listening review must be an object");
   }
   const input = value as Record<string, unknown>;
+  if (input.contributeToEngineLearning !== undefined && typeof input.contributeToEngineLearning !== "boolean") {
+    throw new Error("Listening review learning consent must be a boolean");
+  }
   if (!Array.isArray(input.decisions) || input.decisions.length < 1) {
     throw new Error("At least one timestamped listening decision is required");
   }
@@ -71,6 +76,7 @@ export function validateHumanListeningReview(value: unknown, durationSeconds: nu
   }).sort((a, b) => a.timeSeconds - b.timeSeconds);
   return {
     reviewer: "human_listener",
+    contributeToEngineLearning: input.contributeToEngineLearning === true,
     overallNotes: boundedText(input.overallNotes, "overall notes", 1500),
     decisions: normalized,
   };

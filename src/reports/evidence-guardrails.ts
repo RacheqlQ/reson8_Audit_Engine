@@ -821,5 +821,35 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   if(tonalResolution?.status==="PROVISIONAL"){
     result=reconcileProvisionalTonalCopy(result,provisionalTonalSummary(tonalResolution)) as T;
   }
+  // Legacy provider prose can survive numeric-claim filtering even when the
+  // canonical report has a candidate value. Normalize these exact stale
+  // contradictions across every assessment field before any report section
+  // consumes the assessment object.
+  const rhythmFeatures=sonicDna?.rhythmFeatures&&typeof sonicDna.rhythmFeatures==="object"
+    ?sonicDna.rhythmFeatures as Record<string,unknown>:{};
+  const tempoVerdict=rhythmFeatures.tempoVerdict&&typeof rhythmFeatures.tempoVerdict==="object"
+    ?rhythmFeatures.tempoVerdict as Record<string,unknown>:{};
+  const tempoCandidate=typeof tempoVerdict.primary_candidate_bpm==="number"&&Number.isFinite(tempoVerdict.primary_candidate_bpm)
+    ?tempoVerdict.primary_candidate_bpm
+    :typeof sonicDna?.tempoCandidateBpm==="number"&&Number.isFinite(sonicDna.tempoCandidateBpm)
+      ?sonicDna.tempoCandidateBpm:null;
+  const tempoReplacement=tempoCandidate!==null
+    ?"The uploaded master yields a tempo candidate of "+tempoCandidate+" BPM; confirm the pulse and half-time/double-time interpretation by listening before using it for release metadata."
+    :"Tempo remains unconfirmed from the uploaded master; confirm the pulse by listening before using it for release metadata.";
+  const keyReplacement=tonalResolution?.status==="PROVISIONAL"
+    ?provisionalTonalSummary(tonalResolution)
+    :"The tonal centre remains unresolved; confirm the key by listening before using it for release metadata.";
+  const normalizeLegacyTempoKeyCopy=(value:unknown):unknown=>{
+    if(typeof value==="string")return value
+      .replace(/Tempo and confidence metrics could not be fully determined[^.!?]*[.!?]?/gi,tempoReplacement)
+      .replace(/Tempo could not be determined definitively[^.!?]*[.!?]?/gi,tempoReplacement)
+      .replace(/Tonal center remains provisional due to low window consensus[^.!?]*[.!?]?/gi,keyReplacement)
+      .replace(/\bpossible\s+([A-G](?:#|b)?\s+(?:major|minor))\s+tonal cent(?:er|re)(?:\s*\(\d+% window agreement\))?/gi,keyReplacement);
+    if(Array.isArray(value))return value.map(normalizeLegacyTempoKeyCopy);
+    if(value&&typeof value==="object")return Object.fromEntries(Object.entries(value as Record<string,unknown>)
+      .map(([key,item])=>[key,normalizeLegacyTempoKeyCopy(item)]));
+    return value;
+  };
+  result=normalizeLegacyTempoKeyCopy(result) as T;
   return result;
 }

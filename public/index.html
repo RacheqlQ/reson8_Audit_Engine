@@ -152,6 +152,7 @@
               </div>
               <ol class="listening-review-decisions" id="listeningReviewDecisions" aria-live="polite"></ol>
               <label for="reviewOverallNotes">Overall listening notes</label><textarea id="reviewOverallNotes" rows="3" maxlength="1500" placeholder="Summarise any important differences between the automated analysis and your listening."></textarea>
+                  <label class="learning-consent"><input id="contributeListeningLearning" type="checkbox"> <span><strong>Contribute to Reson8 improvement (optional)</strong><small>Allow anonymous category-level counts of confirmations, corrections and rejections to calibrate confidence across future audits. Audio, artist identity, timestamps, labels and listening notes are not included in this aggregate.</small></span></label>
                   <button class="primary-btn" id="saveListeningReview" type="button" disabled>Save review + regenerate reports</button><p id="listeningReviewMessage" role="status"></p>
                 </div>
               </details>
@@ -223,7 +224,7 @@
     </main>
     <button class="back-to-top" type="button" aria-label="Back to top" hidden>↑</button>
   </div>
-  <script src="/app.js?v=20261214-account-9" type="module"></script>
+  <script src="/app.js?v=20261215-learning-1" type="module"></script>
   <script src="/wave-mesh.js?v=20261209-1" defer></script>
   <script src="/ui-effects.js?v=20261205-1" type="module" defer></script>
 </body>
