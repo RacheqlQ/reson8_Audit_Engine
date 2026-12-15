@@ -25,7 +25,7 @@ describe("email account library API", () => {
     expect(login).toContain("env(safe-area-inset-bottom)");
     expect(login).toContain("overflow-x:clip");
     expect(login).toContain("#accountForm input,.claim-audit-form input{font-size: 16px}");
-    expect(login).toContain('/account-auth.js?v=20261214-5');
+    expect(login).toContain('/account-auth.js?v=20261215-1');
     expect(login).not.toContain("Clearance Granted");
     expect(login).not.toContain("Request Workstation Access");
     expect(login).not.toContain("cdn.tailwindcss.com");
@@ -46,7 +46,7 @@ describe("email account library API", () => {
       readFile(new URL("../public/auth-callback.js", import.meta.url), "utf8"),
     ]);
     for (const page of [login, history, intake, callback]) {
-      expect(page).toContain("account-auth.js?v=20261214-5");
+      expect(page).toContain("account-auth.js?v=20261215-1");
       expect(page).not.toContain("account-auth.js?v=20261214-2");
     }
   });
