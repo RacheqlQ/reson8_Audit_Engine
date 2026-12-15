@@ -1466,7 +1466,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   ];
   values.forEach(([value,offset])=>drawPublicText(page,String(value),{x:x+Number(offset),y,size:tableLayout.fontSize,font:fonts.regular,color:marker&&Number(offset)===0?C.gold:C.ink}));
  });
- const endText=model.transitions.endRetention===null?"End-of-track energy carry-through not calculated":("End-of-track energy carry-through "+Math.round(model.transitions.endRetention*100)+"% (final 20% relative to the strongest section mean).");
+ const endText=model.transitions.endRetention===null?"End-of-track energy carry-through: not calculated":("End-of-track energy carry-through: "+Math.round(model.transitions.endRetention*100)+"% (final 20% relative to the strongest section mean).");
  const continuityRows=rows.slice(0,3).map(item=>item.fromLabel+" to "+item.toLabel+": "+(item.retention===null?"not available":Math.round(item.retention*100)+"% carry-through")).join("; ");
  const pathText=continuityRows?"Measured transition energy continuity: "+continuityRows+".":"Measured transition energy continuity could not be calculated from the available section boundaries.";
  const footerY=tableLayout.footerY;
