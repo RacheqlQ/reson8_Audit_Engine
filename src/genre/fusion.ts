@@ -114,7 +114,11 @@ export function fuseGenreEvidence(input: GenreFusionInput): GenreFusionResult {
     const prior = tempoUsed ? tempoFit(genre, bpm, tempoConfidence) : 0;
     const score = providerScore * (tempoUsed ? 1 - TEMPO_WEIGHT_CAP : 1)
       + prior * (tempoUsed ? TEMPO_WEIGHT_CAP : 0);
-    return { id: genre.id, label: genre.label, confidence: Math.max(0, Math.min(1, score)), sources: [...providers].sort() };
+    // Normalizing a single provider to 100% of the available votes is not
+    // independent confirmation. Cap one-provider confidence while preserving
+    // its recognized genre as a useful catalogue prior.
+    const independentSupport = providers.size >= 2 ? 1 : providers.size === 1 ? 0.55 : 0;
+    return { id: genre.id, label: genre.label, confidence: Math.max(0, Math.min(1, score * independentSupport)), sources: [...providers].sort() };
   }).sort((a, b) => b.confidence - a.confidence || a.label.localeCompare(b.label));
 
   const first = candidates[0];
