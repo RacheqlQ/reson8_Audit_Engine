@@ -442,6 +442,7 @@ export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContex
     id: "nigeria-afrobeats",
     matchTerms: ["afrobeats"],
     languageMatchTerms: ["yoruba", "igbo", "hausa", "nigerian pidgin", "pidgin english", "nigerian english"],
+    artistMatchTerms: ["nigerian", "nigeria", "west african"],
     territory: "West Africa",
     genreLane: "Contemporary Afrobeats",
     context: "Afrobeats is a broad contemporary popular-music category with Nigerian and wider West African associations. Do not conflate it with the distinct historical genre Afrobeat; language, artist identity and local listening review must narrow any territory hypothesis.",
