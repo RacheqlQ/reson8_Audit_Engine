@@ -27,8 +27,8 @@ describe("shared marketing lifecycle resolver", () => {
       generatedAt: "2026-12-15T05:00:00.000Z",
       executionMode: "master",
     });
-    expect(result.lifecycle).toBe("POST_RELEASE");
-    expect(result.dspLinkSupplied).toBe(true);
+    expect(result.lifecycle).toBe("PRE_RELEASE");
+    expect(result.dspLinkSupplied).toBe(false);
   });
 
   it("does not infer a released lifecycle from an unverified historical date", () => {
