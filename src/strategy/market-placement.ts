@@ -373,7 +373,7 @@ function isrcCoverage(evidence: Record<string, unknown>): IsrcCoverageSummary {
     : matched.some(item => ["spotify","apple_music","youtube_music","deezer","tidal","audiomack"].includes(clean(item.platform))) ? "dsp_metadata"
     : records.some(item => clean(item.platform) === "id3" && clean(item.isrc) === isrc) ? "id3_metadata"
     : "unresolved";
-  const status = isrc && matched.length > 0 ? "RESOLVED" : "ISRC_UNRESOLVED";
+  const status = isrc && matched.some(item => clean(item.evidenceStatus) === "recognized") ? "RESOLVED" : "ISRC_UNRESOLVED";
   const tier = platforms.length > 1 ? "MULTI_PLATFORM"
     : platforms.length === 1 && platforms[0] === "musicbrainz" ? "MUSICBRAINZ_ONLY"
     : platforms.length === 1 ? "SINGLE_PLATFORM" : "NO_CATALOG_MATCH";
