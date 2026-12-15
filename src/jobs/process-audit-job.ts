@@ -903,6 +903,7 @@ export async function processAuditJob(
       auditType: hasMaster && hasCatalog ? "COMBINED MASTER + DSP AUDIT" : hasCatalog ? "METADATA-BASED AUDIT" : "MASTER-BASED AUDIT",
       ...recognitionEvidence(recognition, recognitionProviderOutcome, recognitionWasAttempted),
       ...identityEvidence(reportIdentity),
+      genre: hasRecordingIdentityConflict(reconciliation) ? null : metadata?.genre ?? null,
       evidenceClass: reconciliation.status === "reconciled"
         ? "RECONCILED"
         : reportIdentity.sourceProviders.length > 0 ? "RECOGNIZED" : null,
@@ -1092,6 +1093,7 @@ export async function processAuditJob(
       ...(assessmentMetadata ? catalogEvidence(assessmentMetadata, assessmentIdentity) : { auditType: evidence.auditType }),
       ...assessmentRecognition,
       ...identityEvidence(assessmentIdentity),
+      genre: hasRecordingIdentityConflict(assessmentReconciliation) ? null : assessmentMetadata?.genre ?? null,
       evidenceClass: assessmentReconciliation.status === "reconciled"
         ? "RECONCILED"
         : assessmentIdentity.sourceProviders.length > 0 ? "RECOGNIZED" : null,
