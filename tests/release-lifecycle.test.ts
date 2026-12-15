@@ -16,6 +16,30 @@ describe("shared marketing lifecycle resolver", () => {
     expect(result.identityConfidence).toBe("NOT_APPLICABLE");
   });
 
+  it("selects POST_RELEASE when a source-attributed release date is reconciled and predates the report", () => {
+    const result = resolveMarketingLifecycle({
+      evidence: {
+        releaseDate: "2025-08-24",
+        releaseDateSource: "Apple Music",
+        fieldProvenance: { releaseDate: "Apple Music" },
+        reconciliation: { reconciledFields: ["releaseDate"] },
+      },
+      generatedAt: "2026-12-15T05:00:00.000Z",
+      executionMode: "master",
+    });
+    expect(result.lifecycle).toBe("POST_RELEASE");
+    expect(result.dspLinkSupplied).toBe(true);
+  });
+
+  it("does not infer a released lifecycle from an unverified historical date", () => {
+    const result = resolveMarketingLifecycle({
+      evidence: { releaseDate: "2025-08-24" },
+      generatedAt: "2026-12-15T05:00:00.000Z",
+      executionMode: "master",
+    });
+    expect(result.lifecycle).toBe("PRE_RELEASE");
+  });
+
   it("selects POST_RELEASE from an explicit DSP URL even when identity is unresolved", () => {
     const result = resolveMarketingLifecycle({
       evidence: { dspLink: "https://open.spotify.com/track/example", catalogSources: [] },
