@@ -2181,7 +2181,12 @@ function sanitizeSingleSourceGenreClaim(value:string,input:AuditReportInput):str
  }).join(" ").trim();
  return changed?safe:value;
 }
-export function buildSwotSmartLines(input: AuditReportInput): string[] {
+export type SwotSection = {
+ title:"STRENGTHS"|"WEAKNESSES"|"OPPORTUNITIES"|"THREATS";
+ items:string[];
+ accent:"teal"|"coral"|"blue"|"violet";
+};
+export function buildSwotSections(input:AuditReportInput):SwotSection[]{
  const intelligence=buildArIntelligence(input);
  const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence)));
  const strengths=creative.strengths.length
@@ -2201,16 +2206,28 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const threats=existingThreats.length?existingThreats:[
   "Unresolved rights, recording-version or artist-credit discrepancies could delay licensing, playlist pitching and partner delivery."
  ];
- const compact=(value:string)=>readerFacingCopy(completeCardCopy(value,145));
- const render=(label:string,prefix:string,items:string[])=>label+": "+(items.length?items.map((item,index)=>prefix+(index+1)+" — "+compact(item)).join(" "):"No evidence-supported item is available.");
+ const clean=(items:string[])=>[...new Set(items.map(item=>readerFacingCopy(sanitizePublicReportLine(item)).trim()).filter(Boolean))];
  return [
-  render("STRENGTHS","S",strengths),
-  render("WEAKNESSES","W",weaknesses),
-  render("OPPORTUNITIES","O",opportunities),
-  render("THREATS","T",threats),
-  "NEXT ACTIONS: "+(()=>{const conflicts=buildIdentityReconciliationRows(input).filter(row=>["Conflict","Release variant"].includes(row.status)).map(row=>row.field);const identity=conflicts.length?"resolve the "+conflicts.join(" and ").toLowerCase()+" difference with distributor/catalogue records":"verify the recording version and core identity fields against distributor records";const arrangement=hasHumanReviewedFinalChorusOutro(normalizeArrangementSections(arrangementSectionsFrom(mergedVocalArrangementSource(input))))?"review the remaining provisional section labels and approve the hook excerpt by listening":"complete a human listening review of the hook, section labels and transition map";return "A1 — "+identity+"; A2 — "+arrangement+"; A3 — confirm master/composition ownership, splits and credits before outreach.";})(),
+  {title:"STRENGTHS",items:clean(strengths),accent:"teal"},
+  {title:"WEAKNESSES",items:clean(weaknesses),accent:"coral"},
+  {title:"OPPORTUNITIES",items:clean(opportunities),accent:"blue"},
+  {title:"THREATS",items:clean(threats),accent:"violet"}
  ];
 }
+function buildSwotNextActions(input:AuditReportInput):string{
+ const conflicts=buildIdentityReconciliationRows(input).filter(row=>["Conflict","Release variant"].includes(row.status)).map(row=>row.field);
+ const identity=conflicts.length?"resolve the "+conflicts.join(" and ").toLowerCase()+" difference with distributor/catalogue records":"verify the recording version and core identity fields against distributor records";
+ const arrangement=hasHumanReviewedFinalChorusOutro(normalizeArrangementSections(arrangementSectionsFrom(mergedVocalArrangementSource(input))))?"review the remaining provisional section labels and approve the hook excerpt by listening":"complete a human listening review of the hook, section labels and transition map";
+ return "A1 — "+identity+"; A2 — "+arrangement+"; A3 — confirm master/composition ownership, splits and credits before outreach.";
+}
+export function buildSwotSmartLines(input: AuditReportInput): string[] {
+ const prefixes=["S","W","O","T"];
+ return [
+  ...buildSwotSections(input).map((group,index)=>group.title+": "+group.items.map((item,itemIndex)=>prefixes[index]+(itemIndex+1)+" — "+item).join(" ")),
+  "NEXT ACTIONS: "+buildSwotNextActions(input)
+ ];
+}
+
 function normalizePlatformPublishingLanguage(value:string):string{
  return value
   .replace(/schedule releases on YouTube for Artists and Instagram Reels/gi,"publish official videos, visualizers and Shorts on YouTube; schedule Instagram Reels separately; manage uploads, metadata and analytics in YouTube Studio; use YouTube for Artists resources for artist-channel guidance")
@@ -3050,9 +3067,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    ...(data.sonicAxes?["SONIC DNA AXES — "+Object.entries(data.sonicAxes).map(([name,axis])=>name+" "+axis.value+"/100"+(axis.note?" ("+axis.note+")":"")).join("; ")]:[])
   ]},
   {title:"Predictive A&R & Regional Micro-Trend Outlook",kind:"predictive-outlook",blocks:buildPredictiveOutlookBlocks(input)},
-  {title:"Strengths, risks and actions",blocks:[],lines:[
-   ...(()=>{const lines=buildSwotSmartLines(input).filter(line=>!/^Days\s+\d+/i.test(line));return lines.length?lines:["No supported A&R strengths or risks were supplied; complete a human listening review before external presentation."];})()
-  ]},
+  {title:"Strengths, risks and actions",kind:"swot",blocks:buildSwotSections(input).map(group=>({label:group.title,value:group.items.join("\n")}))},
   {title:"Release and promotion plan",blocks:[],lines:[
    buildReleaseFramingLine(input),
    buildLaneConstellationSummaryLine(input),
@@ -3707,6 +3722,61 @@ export function snapshotPage3LayoutContract():{
  const overviewTop=vocalBottom-10-8,overviewBottom=overviewTop-overviewHeight;
  return {pageNumber:3,metricHeight,keyMapHeight,vocalModuleHeight,overviewHeight,vocalTop,vocalBottom,overviewTop,overviewBottom,bottomMargin:overviewBottom};
 }
+export type SwotPageGeometry={
+ firstRowTop:number;firstRowBottom:number;secondRowTop:number;secondRowBottom:number;
+ actionTop:number;actionBottom:number;chartTop:number;chartBottom:number;
+};
+export function calculateSwotPageGeometry(firstRowHeight:number,secondRowHeight:number,chartHeight=175,actionHeight=48):SwotPageGeometry{
+ const firstRowTop=H-112;
+ const firstRowBottom=firstRowTop-firstRowHeight;
+ const secondRowTop=firstRowBottom-10;
+ const secondRowBottom=secondRowTop-secondRowHeight;
+ const actionTop=secondRowBottom-10;
+ const actionBottom=actionTop-actionHeight;
+ const chartTop=actionBottom-18;
+ const chartBottom=chartTop-chartHeight;
+ if(![firstRowHeight,secondRowHeight,chartHeight,actionHeight].every(value=>Number.isFinite(value)&&value>0)||chartBottom<76)
+  throw new Error("SWOT analysis and comparison chart cannot fit safely above the report footer.");
+ return {firstRowTop,firstRowBottom,secondRowTop,secondRowBottom,actionTop,actionBottom,chartTop,chartBottom};
+}
+function measureSwotCardHeight(group:SwotSection,width:number,font:PDFFont):number{
+ const bodyWidth=width-20,bodySize=5.8,lineHeight=6.8,itemGap=2.4;
+ const content=group.items.reduce((sum,item,index)=>sum+wrap((index+1)+". "+readerFacingCopy(item),font,bodySize,bodyWidth).length*lineHeight+itemGap,0);
+ return 29+content+7;
+}
+function drawSwotCard(page:PDFPage,group:SwotSection,x:number,top:number,width:number,height:number,fonts:Fonts):void{
+ const accent=C[group.accent],bottom=top-height,pad=9;
+ page.drawRectangle({x,y:bottom,width,height,color:C.white,borderColor:C.line,borderWidth:.75});
+ page.drawRectangle({x,y:top-3,width,height:3,color:accent});
+ page.drawText(group.title,{x:x+pad,y:top-16,size:7,font:fonts.bold,color:accent});
+ page.drawText(String(group.items.length)+" "+(group.items.length===1?"finding":"findings"),{x:x+width-66,y:top-16,size:5.6,font:fonts.regular,color:C.muted});
+ let y=top-29;
+ group.items.forEach((item,index)=>{
+  const lines=wrap((index+1)+". "+readerFacingCopy(item),fonts.regular,5.8,width-20);
+  lines.forEach(line=>{page.drawText(line,{x:x+pad,y,size:5.8,font:fonts.regular,color:C.ink});y-=6.8;});
+  y-=2.4;
+ });
+}
+function drawSwotPage(page:PDFPage,groups:SwotSection[],input:AuditReportInput,fonts:Fonts):number{
+ const gap=12,width=(W-2*M-gap)/2,xs=[M,M+width+gap];
+ page.drawText("FOUR-PART SWOT ANALYSIS · COMPLETE FINDINGS",{x:M,y:H-88,size:6.5,font:fonts.bold,color:C.gold});
+ page.drawText("Each item is shown in full. The comparison chart is independently separated below.",{x:M,y:H-99,size:6.1,font:fonts.regular,color:C.muted});
+ const first=groups.slice(0,2),second=groups.slice(2,4);
+ const firstHeight=Math.max(...first.map(group=>measureSwotCardHeight(group,width,fonts.regular)));
+ const secondHeight=Math.max(...second.map(group=>measureSwotCardHeight(group,width,fonts.regular)));
+ const actions=buildSwotNextActions(input),actionLines=wrap(actions,fonts.regular,6.1,W-2*M-24);
+ const actionHeight=28+actionLines.length*7.2+6;
+ const layout=calculateSwotPageGeometry(firstHeight,secondHeight,175,actionHeight);
+ first.forEach((group,index)=>drawSwotCard(page,group,xs[index]!,layout.firstRowTop,width,firstHeight,fonts));
+ second.forEach((group,index)=>drawSwotCard(page,group,xs[index]!,layout.secondRowTop,width,secondHeight,fonts));
+ page.drawRectangle({x:M,y:layout.actionBottom,width:W-2*M,height:actionHeight,color:C.white,borderColor:C.line,borderWidth:.7});
+ page.drawRectangle({x:M,y:layout.actionTop-3,width:W-2*M,height:3,color:C.gold});
+ page.drawText("PRIORITY ACTIONS",{x:M+9,y:layout.actionTop-15,size:6.5,font:fonts.bold,color:C.gold});
+ actionLines.forEach((line,index)=>page.drawText(line,{x:M+9,y:layout.actionTop-27-index*7.2,size:6.1,font:fonts.regular,color:C.ink}));
+ page.drawLine({start:{x:M,y:layout.chartTop+8},end:{x:W-M,y:layout.chartTop+8},color:C.line,thickness:.65});
+ page.drawText("STRENGTH / RISK COUNT COMPARISON",{x:M,y:layout.chartTop+12,size:6.1,font:fonts.bold,color:C.muted});
+ return layout.chartTop;
+}
 export function reportNarrativeLayout(title:string):{bodyFontSize:number;bodyLineHeight:number;bodyGap:number;chartGap:number}{
  if(title==="Strengths, risks and actions")return {bodyFontSize:5.9,bodyLineHeight:6.9,bodyGap:1.2,chartGap:23};
  return {bodyFontSize:5.8,bodyLineHeight:6.8,bodyGap:1.2,chartGap:14};
@@ -4107,6 +4177,8 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    const recommendationHeight=recommendationTop-82;
    drawAandRRecommendationsPanel(page,recommendations,M,recommendationTop,W-2*M,recommendationHeight,fonts);
    chartCursor=74;
+  }else if(spec.kind==="swot"){
+   chartCursor=drawSwotPage(page,buildSwotSections(input),input,fonts);
   }else if(spec.kind==="narrative"){
    let y=H-92;
    const compactNarrative=spec.title==="Promotion and campaign strategy";
