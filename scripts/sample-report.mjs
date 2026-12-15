@@ -188,12 +188,10 @@ if(forbiddenImplementationDisclosure.test(normalizedUnsafeText))throw new Error(
    throw new Error("Generated PDF exposed an internal analysis status notice: "+notice);
   }
  }
- if(!normalizedUnsafeText.includes("Research proposed music platform playlist archetypes")||
-    !normalizedUnsafeText.includes("no platform shortlist or placement is asserted")){
-  throw new Error("Generated fixture PDF must distinguish playlist research archetypes from a sourced shortlist or confirmed placement.");
- }
- if(normalizedUnsafeText.includes("A music-platform search could not be completed.")){
-  throw new Error("Generated fixture PDF must not claim a provider search failed when no provider lookup was attempted.");
+ if(!normalizedUnsafeText.includes("Spotify playlist search unavailable")||
+    !normalizedUnsafeText.includes("Apple Music playlist search unavailable")||
+    !normalizedUnsafeText.includes("A music-platform search could not be completed.")){
+  throw new Error("Generated fixture PDF must distinguish both attempted provider failures from a successful playlist discovery.");
  }
  const forbiddenClaims=[
   "The recording is a 128 BPM high-energy Afrobeats release.",
