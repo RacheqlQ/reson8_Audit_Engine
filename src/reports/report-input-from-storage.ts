@@ -261,7 +261,7 @@ export function buildStoredAuditReportInput(input: {
     catalogLinks: submittedLinks,
     dspLinks: submittedLinks,
     metadataSources,
-    metadataSourcesChecked: providers,
+    metadataSourcesChecked,
     ...(metadataSourcesUnavailable.length ? { metadataSourcesUnavailable } : {}),
     catalogSources,
     evidenceStatus,
