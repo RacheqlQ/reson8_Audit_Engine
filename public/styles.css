@@ -434,3 +434,5 @@ h3 { font-size:16px; }
   .topbar { flex-wrap:wrap; }
   .intake-account-controls { width:100%; justify-content:flex-end; }
 }
+
+.learning-consent{display:flex;align-items:flex-start;gap:10px;margin:12px 0;padding:12px;border:1px solid rgba(148,163,184,.24);border-radius:10px;background:rgba(148,163,184,.06);font-size:13px;line-height:1.45}.learning-consent input{width:17px;height:17px;flex:0 0 auto;margin:2px 0 0;accent-color:#c9a86a}.learning-consent span{display:grid;gap:4px}.learning-consent small{color:var(--muted,#94a3b8);font-size:12px;line-height:1.45}
