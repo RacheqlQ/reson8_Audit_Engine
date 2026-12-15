@@ -2077,7 +2077,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    const arrangementSource=mergedVocalArrangementSource(input);
    const sections=buildPage3ArrangementEvidence(input).sections;
    const recognizedCount=sections.filter(section=>isRecognizedArrangementLabel(String(section.label??""))).length;
-   if(hasUsableArrangementSequence(sections)&&recognizedCount){
+   if(sections.length>0&&recognizedCount>0){
     const unclassified=sections.length-recognizedCount;
     const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections);
     const unclassifiedNote=unclassified?(unclassified===1?"1 block remains unclassified":unclassified+" blocks remain unclassified"):"";
