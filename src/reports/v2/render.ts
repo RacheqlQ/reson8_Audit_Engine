@@ -583,8 +583,6 @@ export function buildRecordingOverviewKeyLabel(data:ReportV2Data):string{
 }
 export function buildCoverKeyLabel(input:AuditReportInput,data:ReportV2Data):string{
  const evidence=rec(input.evidence),audio=rec(input.sonicDna);
- const dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
- if(dspOnly&&!hasSubmittedMasterAudio(evidence,audio))return "Not measured";
  if(!hasSubmittedMasterAudio(evidence,audio))return "Not analysed";
  const harmonic=rec(audio.harmonicFeatures);
  const resolution=rec(data.tonalResolution??input.tonalResolution??harmonic.tonalResolution??audio.tonalResolution);
