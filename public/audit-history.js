@@ -635,7 +635,7 @@ async function syncAccountHistory(options = {}) {
   }
 }
 
-window.addEventListener("reson8:accountchange", () => {
+window.addEventListener("reson8:accountchange", (event) => {
   void syncAccountHistory();
 });
 window.addEventListener("focus", () => {
