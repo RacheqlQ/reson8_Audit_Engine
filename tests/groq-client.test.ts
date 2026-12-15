@@ -206,6 +206,24 @@ describe("GroqClient section groups",()=>{
   expect(narrativePayloads[0].correction).toBeNull();
   expect(result.strengths).toHaveLength(2);
  });
+ it("removes repeated A&R strengths and risks before they reach the report",async()=>{
+  const repeated = long("The recording has a clearly documented musical identity supported by the supplied source evidence.");
+  const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{
+   const body=JSON.parse(String(init?.body));
+   const payload=JSON.parse(body.messages[1].content);
+   const response=p(payload.sectionGroup);
+   if(payload.sectionGroup==="narrative"){
+    response.strengths=[repeated,repeated.toUpperCase(),long("The arrangement develops through clearly differentiated sections supported by the measured audio evidence.")];
+    response.risks=[long("Release rights still require confirmation from the appropriate rights holders."),long("release rights still require confirmation from the appropriate rights holders")];
+   }
+   return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(response)}}]}),{status:200});
+  });
+  const result=await new GeminiClient("test-gemini-key","test-model",mock as typeof fetch,async()=>{})
+   .assess({evidence:{artist:"Duplicate Fixture"},sonicDna:null});
+  expect(result.strengths).toHaveLength(2);
+  expect(result.risks).toHaveLength(1);
+ });
+
  it("accepts empty SWOT arrays when no findings are supported",async()=>{
   let narrativeSystem="";
   const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{
