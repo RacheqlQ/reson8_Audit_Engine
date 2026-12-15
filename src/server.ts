@@ -3,6 +3,7 @@ import { DEFAULT_SUPABASE_PUBLISHABLE_KEY, resolveSupabaseUser } from "./auth/su
 import { timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createAuditJob } from "./jobs/create-audit-job.js";
+import { sha256 } from "./jobs/content-hash.js";
 import { CatalogUrlValidationError, createCatalogAuditJob } from "./jobs/create-catalog-audit-job.js";
 import { MAX_AUDIO_FILE_BYTES, validateAudioDuration, validateAudioSignature, validateAudioUpload } from "./jobs/audio-intake.js";
 import { createSupabaseAuditStore } from "./integrations/supabase-audit-store.js";
@@ -12,6 +13,7 @@ import { getAssessmentProviderReadiness } from "./providers/provider-policy.js";
 
 export interface AuditStore {
   createJobDependencies(): CreateAuditJobDependencies;
+  findOwnedMasterStatus?(ownerId: string, digest: string): Promise<string | null>;
   claimAuditForOwner?(jobId: string, token: string, ownerId: string): Promise<boolean>;
   listAccountAudits?(ownerId: string): Promise<Array<{ jobId: string; status: string; sourceType: string | null; filename: string | null; submittedAt: string; completedAt: string | null; sample: { available: boolean; version?: number }; full: { available: boolean; version?: number }; displayName: string | null; artistName: string | null }>>;
   getAuditStatus(jobId: string): Promise<{
@@ -588,6 +590,21 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
       // happen before any audit row or storage object is created.
       const validatedUpload = validateAudioUpload({ filename, mimeType: contentType, sizeBytes: bytes.length });
       validateAudioSignature(bytes, validatedUpload.mimeType);
+      if (ownerId && store.findOwnedMasterStatus) {
+        const digest = await sha256(bytes);
+        const existingStatus = await store.findOwnedMasterStatus(ownerId, digest);
+        // Active audits short-circuit. Failed audits continue into the atomic
+        // retry path; completed audits continue into the existing reuse path so
+        // createAuditJob can issue a fresh report access token.
+        if (existingStatus === "queued" || existingStatus === "processing") {
+          return reply.code(409).header("cache-control", "no-store").send({
+            error: "DUPLICATE_AUDIT_EXISTS",
+            message: "This exact audio master already has an audit in your account. Open Audit History to view or continue it.",
+            historyUrl: "/audit-history",
+            status: existingStatus,
+          });
+        }
+      }
       await validateAudioDuration(bytes, validatedUpload.mimeType);
 
       let catalogUrls: string[] | undefined;

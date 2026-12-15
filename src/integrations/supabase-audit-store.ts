@@ -50,6 +50,7 @@ export function isReusableAssessmentSectionCheckpoint(
 
 export interface SupabaseAuditStore {
   admin: SupabaseClient;
+  findOwnedMasterStatus(ownerId: string, digest: string): Promise<string | null>;
   checkDatabaseReadiness(): Promise<void>;
   createJobDependencies(): CreateAuditJobDependencies;
   claimNextQueuedJob(): Promise<AuditJobRecord | null>;
@@ -241,6 +242,12 @@ export function createSupabaseAuditStore(
 
   return {
     admin,
+    async findOwnedMasterStatus(ownerId: string, digest: string) {
+      const { data, error } = await admin.from("audit_jobs").select("status")
+        .eq("owner_id", ownerId).eq("sha256", digest).limit(1).maybeSingle();
+      if (error) throw new Error("Unable to check for an existing audit");
+      return data ? String(data.status) : null;
+    },
     async checkDatabaseReadiness() {
       const { error } = await admin.from("audit_jobs").select("id").limit(1)
         .abortSignal(AbortSignal.timeout(5_000));
