@@ -55,7 +55,22 @@ export function resolveMarketingLifecycle(input: {
   const releaseDateSource = text(evidence.releaseDateSource)
     ?? (typeof releaseDateProvenance === "string" ? text(releaseDateProvenance)
       : text(record(releaseDateProvenance).source) ?? text(record(releaseDateProvenance).provider));
-  const releaseDateMs = releaseDate ? Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(releaseDate) ? releaseDate + "T00:00:00.000Z" : releaseDate) : NaN;
+  // Date.parse normalizes impossible ISO dates (for example, February 30) into
+  // another calendar day. Validate the supplied calendar components before
+  // allowing a reconciled date to change the marketing lifecycle.
+  const isoCalendarDate = releaseDate?.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T)/);
+  const isoCalendarDateValid = !isoCalendarDate || (() => {
+    const year = Number(isoCalendarDate[1]);
+    const month = Number(isoCalendarDate[2]);
+    const day = Number(isoCalendarDate[3]);
+    const parsed = new Date(Date.UTC(year, month - 1, day));
+    return parsed.getUTCFullYear() === year
+      && parsed.getUTCMonth() === month - 1
+      && parsed.getUTCDate() === day;
+  })();
+  const releaseDateMs = releaseDate && isoCalendarDateValid
+    ? Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(releaseDate) ? releaseDate + "T00:00:00.000Z" : releaseDate)
+    : NaN;
   const reportDateMs = Date.parse(input.generatedAt ?? new Date().toISOString());
   const releaseDateConflictRecords = [
     ...(Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : []),
