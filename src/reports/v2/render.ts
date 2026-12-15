@@ -61,7 +61,7 @@ type PageSpec={title:string;blocks:Block[];lines?:string[];kind?:string};
 const rec=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
 const finite=(value:unknown):value is number=>typeof value==="number"&&Number.isFinite(value);
 export function normalizePdfText(value:string):string {
- return sanitizePublicReportLine(value)
+ return value
   .replace(/[\u2018\u2019]/g,"'")
   .replace(/[\u201c\u201d]/g,'"')
   // Narrow no-break and word-joiner spaces are invisible but outside Latin-1;
@@ -1485,9 +1485,7 @@ function scoreChip(page:PDFPage,x:number,y:number,width:number,label:string,valu
  drawWrapped(page,readerFacingCopy(value),x+12,y+15,width-24,fonts.bold,8.2,color,10);
 }
 export function readerFacingCopy(value:string):string{
- const safe=sanitizePublicReportLine(value);
- if(!safe)return "";
- return safe
+ return value
   .replace(/\bnot source-reconciled\b/gi,"pending")
   .replace(/\bindependent source reconciliation\b/gi,"independent source review")
   .replace(/\breconciliation\b/gi,"source review")
