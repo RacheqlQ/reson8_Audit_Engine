@@ -523,7 +523,7 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     regionalProfiles: INITIAL_REGIONAL_POCKET_COVERAGE,
     marketObservations: input.marketObservations ?? [],
   });
-  const regionalReferences = matchedRegionalContextReferences(input.sonicDna, input.evidence);
+  const regionalReferences = matchedRegionalContextReferences(input.sonicDna, input.evidence, input.assessment);
   const mapReferences = [...new Map(regionalReferences.map(reference => [reference.territory, reference])).values()];
   const visuals: RegionalMarketVisual[] = [
     ...result.marketMomentum.slice(0, 8).map(item => ({
@@ -554,7 +554,7 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
   const mapDisclosure = result.marketMomentum.some(item => item.status === "OBSERVED")
     ? "Observed markers represent supplied, attributable market records. Proposed cultural-fit markers are separate research hypotheses; map geography is schematic."
     : mapReferences.length
-      ? "Highlighted territories are source-backed proposed research leads only. They are not audience locations, demand rankings or observed activity."
+      ? "Highlighted territories are source-backed proposed research leads only. Each marker states whether its cultural context is supported by genre, language and/or supplied artist-profile details. They are not audience locations, demand rankings or observed activity."
       : "No territory-specific fit or attributable market observations are available. The map is geographic orientation only; no market is ranked or recommended.";
   return [
     {
