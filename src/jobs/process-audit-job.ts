@@ -440,6 +440,12 @@ function genreProviderTags(metadataSources: readonly CatalogMetadata[], masterTa
   return result;
 }
 
+function hasRecordingIdentityConflict(reconciliation: MetadataReconciliation): boolean {
+  return reconciliation.conflicts.some((conflict) =>
+    conflict.field === "title" || conflict.field === "artist" || conflict.field === "isrc",
+  );
+}
+
 function recognitionMetadataInput(recognition: AuditRecognition) {
   return {
     matched: recognition.matched,
@@ -691,7 +697,15 @@ export async function processAuditJob(
       const decoded = await awaitWithStage(deps, "audio_decode", 90_000, (signal) => deps.decode(master, job.mimeType!, signal));
       const dna = await awaitWithStage(deps, "sonic_dna", 90_000, async (signal) => {
         signal?.throwIfAborted();
-        const dspArrangementGenre = fuseGenreEvidence({ providerTags: genreProviderTags(metadataSources, null) }).primaryGenre ?? undefined;
+        const preAudioReconciliation = reconcileMetadata({
+          ...(metadataSources.length ? catalogMetadataInput(metadataSources) : {}),
+          ...(masterTags ? { id3: masterTags } : {}),
+          ...(job.filename ? { filename: job.filename } : {}),
+          audd: recognitionMetadataInput(recognition),
+        });
+        const dspArrangementGenre = hasRecordingIdentityConflict(preAudioReconciliation)
+          ? undefined
+          : fuseGenreEvidence({ providerTags: genreProviderTags(metadataSources, null) }).primaryGenre ?? undefined;
         const result = analyzePcm(decoded.samples, decoded.sampleRate, decoded.channels, dspArrangementGenre);
         signal?.throwIfAborted();
         return result;
@@ -826,7 +840,7 @@ export async function processAuditJob(
     const reconciliation = reconcileMetadata(metadataInput);
 
     const fusedGenreClassification = fuseGenreEvidence({
-      providerTags: genreProviderTags(metadataSources, masterTags),
+      providerTags: hasRecordingIdentityConflict(reconciliation) ? [] : genreProviderTags(metadataSources, masterTags),
       bpm: masterDna?.bpm ?? null,
       tempoConfidence: masterDna?.tempoConfidence ?? null,
     });
