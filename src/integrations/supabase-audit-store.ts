@@ -59,7 +59,7 @@ export interface SupabaseAuditStore {
   downloadMaster(path: string, signal?: AbortSignal): Promise<Uint8Array>;
   getMasterAudio(jobId: string): Promise<{ bytes: Uint8Array; mimeType: string; filename: string } | null>;
   saveListeningReview(jobId: string, review: unknown): Promise<{ revision: number; sampleVersion: number; fullVersion: number }>;
-  loadListeningCalibrationProfile(): Promise<ListeningCalibrationProfile>;
+  loadListeningCalibrationProfile?(): Promise<ListeningCalibrationProfile>;
   saveRecognition(jobId: string, claimToken: string, recognition: AuditRecognition, signal?: AbortSignal): Promise<void>;
   saveEvidence(jobId: string, claimToken: string, recognition: AuditRecognition, reconciliation: MetadataReconciliation, metadata?: CatalogMetadata, signal?: AbortSignal, metadataSources?: readonly CatalogMetadata[]): Promise<void>;
   saveCatalogMetadata(jobId: string, claimToken: string, metadata: CatalogMetadata, signal?: AbortSignal): Promise<void>;
