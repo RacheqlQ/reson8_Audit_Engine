@@ -3,7 +3,7 @@ import { MIN_RELIABLE_KEY_CONFIDENCE, MIN_KEY_SEGMENT_AGREEMENT } from "../audio
 import { MIN_RELIABLE_TEMPO_CONFIDENCE } from "../audio/sonic-dna.js";
 export { MIN_RELIABLE_KEY_CONFIDENCE, MIN_RELIABLE_TEMPO_CONFIDENCE };
 
-const SWOT_OUT_OF_SCOPE = /(?:\bBPM\b|tempo reading|musical key|key reading|tonal centre|LUFS|loudness|RMS|dBFS|true peak|sample rate|spectral|vocal-band|vocal-range activity|vocal feature detection|vocal presence|vocal-like activity|voice identity|singer count|stream(?:s|ing)? count|listener count|revenue|commercial metrics|\bISRC\b|\bUPC\b|territory audience|audience data|marketability(?:\s+(?:score|cannot be scored))?)/i;
+const SWOT_OUT_OF_SCOPE = /(?:\bBPM\b|tempo reading|musical key|key reading|tonal centre|LUFS|loudness|RMS|dBFS|true peak|sample rate|spectral|vocal-band|vocal-range activity|vocal feature detection|vocal presence|vocal-like activity|voice identity|singer count|stream(?:s|ing)? count|listener count|revenue|commercial metrics|commercial telemetry|commercial performance|market performance|catalog(?:ue)? popularity|popularity score|historical interest|metadata|recording identity|artist identity|track title|album attribution|release date|\bISRC\b|\bUPC\b|territory audience|audience data|marketability(?:\s+(?:score|cannot be scored))?)/i;
 
 /** True only for creative A&R observations suitable for the SWOT page. */
 export function isReportableSwotItem(value: unknown): boolean {
@@ -133,7 +133,7 @@ function stripUnsupportedClaims(value: unknown, suppressTempo: boolean, suppress
       const contradictsProviderGenre = !suppressGenre
         && /\bgenre\b/i.test(sentence)
         && /\b(?:unverified|unknown|undetermined|not established|not confirmed)\b/i.test(sentence);
-      const commercialTerms = /\b(?:streams?|monthly listeners?|listeners?|saves?|sales?|revenue|playlist adds?|conversions?|completion rate|marketability|commercial performance|commercial potential|commercial success|commercially (?:promising|viable|strong|successful|attractive|competitive)|demand|traction|market fit)\b/i;
+      const commercialTerms = /\b(?:streams?|monthly listeners?|listeners?|saves?|sales?|revenue|playlist adds?|conversions?|completion rate|marketability|commercial performance|commercial potential|commercial success|commercial telemetry|catalog(?:ue)? popularity|popularity score|historical interest|market performance|commercially (?:promising|viable|strong|successful|attractive|competitive)|demand|traction|market fit)\b/i;
       const cautionaryCommercialContext = /\b(?:cannot|can't|could not|unable|withheld|requires? review)\b/i.test(sentence)
         || /\bno\s+(?:(?:verified|source-attributed|reliable|supporting|sufficient)\s+)*(?:streams?|monthly listeners?|listeners?|saves?|sales?|revenue|playlist adds?|conversions?|commercial (?:performance|potential|success|metrics?)|market demand|traction|market fit|evidence)\b/i.test(sentence)
         || /\bwithout\s+(?:(?:verified|source-attributed|reliable|sufficient)\s+)*(?:commercial (?:performance|metrics?|potential|success)|audience|streams?|monthly listeners?|listeners?|saves?|sales?|revenue|playlist adds?|conversions?|evidence)\b/i.test(sentence)
@@ -411,6 +411,65 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
   return rewrite(value) as T;
 }
 
+function sanitizeUnsupportedIdentityConflictClaims<T extends Record<string, any>>(
+  value: T,
+  evidence?: Record<string, unknown> | null,
+): T {
+  const reconciliation = evidence?.reconciliation && typeof evidence.reconciliation === "object"
+    ? evidence.reconciliation as Record<string, unknown> : {};
+  const supportedFields = new Set([
+    ...(Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : []),
+    ...(Array.isArray(reconciliation.releaseContextDifferences) ? reconciliation.releaseContextDifferences : []),
+  ].map((item) => item && typeof item === "object" ? String((item as Record<string, unknown>).field ?? "") : "")
+    .filter(Boolean));
+  const fieldPatterns: Array<[string, RegExp]> = [
+    ["title", /\\b(?:track )?title\\b/i],
+    ["artist", /\\bartist\\b/i],
+    ["album", /\\balbum\\b/i],
+    ["releaseDate", /\\brelease[- ]date\\b|\\bdate of release\\b/i],
+    ["isrc", /\\bISRC\\b/i],
+    ["upc", /\\bUPC\\b/i],
+    ["label", /\\blabel\\b/i],
+    ["genre", /\\bgenre\\b/i],
+  ];
+  const conflictLanguage = /\\b(?:conflict(?:ing)?|contradict(?:ory|s)?|discrepanc(?:y|ies)|inconsistent|unresolved|differ(?:s|ent|ing)|do not match|does not match)\\b/i;
+  const rewrite = (item: unknown): unknown => {
+    if (typeof item === "string") {
+      return item.split(/(?<=[.!?])\\s+(?=[A-Z])/).filter((sentence) => {
+        if (!conflictLanguage.test(sentence)) return true;
+        const mentionedFields = fieldPatterns.filter(([, pattern]) => pattern.test(sentence)).map(([field]) => field);
+        return mentionedFields.length === 0 || mentionedFields.some((field) => supportedFields.has(field));
+      }).join(" ").trim();
+    }
+    if (Array.isArray(item)) return item.map(rewrite);
+    if (item && typeof item === "object") {
+      return Object.fromEntries(Object.entries(item as Record<string, unknown>).map(([key, child]) => [key, rewrite(child)]));
+    }
+    return item;
+  };
+  return rewrite(value) as T;
+}
+
+function sanitizeMeasurementQualityNarrative<T extends Record<string, any>>(value: T): T {
+  const measurementQuality = /\\b(?:RMS|dBFS|LUFS|crest factor|spectral centroid|spectral flatness|spectral rolloff|low[- ]band energy|mid[- ]band energy|high[- ]band energy|energy ratio)\\b/i;
+  const evaluativeClaim = /\\b(?:suggests?|indicates?|reflects?|demonstrates?|proves?|confirms?|shows?)\\b.{0,100}\\b(?:professional|well[- ]balanced|balanced mix|mastering|mastered|solid bass|clear tonal structure|without excessive noise|reducing harshness|controlled high[- ]frequency|upbeat production|mix quality|production quality)\\b/i;
+  const neutral = "Signal measurements are descriptive characteristics; they do not establish mix balance, production quality or mastering readiness.";
+  const cleanText = (input: string): string => {
+    const sentences = input.split(/(?<=[.!?])\\s+(?=[A-Z])/);
+    const kept = sentences.filter((sentence) => !(measurementQuality.test(sentence) && evaluativeClaim.test(sentence)));
+    return (kept.join(" ").trim() || neutral);
+  };
+  const result = { ...value };
+  for (const key of ["executiveSummary", "creativeIdentity"]) {
+    if (typeof result[key] === "string") result[key] = cleanText(result[key]);
+  }
+  for (const key of ["strengths", "risks"]) {
+    if (Array.isArray(result[key])) result[key] = result[key].map((item: unknown) => typeof item === "string" ? cleanText(item) : item);
+  }
+  return result as T;
+}
+
+
 
 function provisionalTonalResolution(sonicDna:Record<string,unknown>|null|undefined):Record<string,unknown>|null{
   if(!sonicDna)return null;
@@ -484,6 +543,8 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   const suppressBrightTimbre = typeof measuredCentroid === "number" && Number.isFinite(measuredCentroid) && measuredCentroid <= 2_000;
   result = stripUnsupportedTechnicalClaims(result, suppressLoudnessOptimisation, suppressBrightTimbre, typeof sonicDna?.dynamicRangeDb === "number" ? sonicDna.dynamicRangeDb : undefined) as T;
   result = stripMismatchedMeasuredNumericClaims(result, sonicDna) as T;
+  result = sanitizeUnsupportedIdentityConflictClaims(result, evidence);
+  result = sanitizeMeasurementQualityNarrative(result);
   result = sanitizeUnreconciledIdentityClaims(result, evidence);
   // Catalogue identity and provider reconciliation are metadata diligence,
   // not artistic or recording-performance strengths. Keep those facts in the
