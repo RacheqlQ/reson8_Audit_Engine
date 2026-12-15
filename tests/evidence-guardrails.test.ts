@@ -665,6 +665,33 @@ describe("Phillo evidence guardrails", () => {
     expect(result.verificationMethod).toContain("Release details remain subject to independent source reconciliation.");
   });
 
+  it("removes whole-recording and release-date claims when only artist, title and album are reconciled", () => {
+    const assessment = {
+      ...baseAssessment,
+      executiveSummary: "The track Human Nature shows fully reconciled metadata across Tidal, Apple Music and ID3.",
+      executionPlan: {
+        days30: "Confirm the 1982 release date (30 Nov 1982) and the fact that the track is RECONCILED from multiple independent sources.",
+        days60: "Develop a targeted pre-release activation plan for the campaign.",
+      },
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, {}, {
+      artist: "Michael Jackson",
+      title: "Human Nature",
+      album: "Thriller",
+      releaseDate: "1982-11-30",
+      isrc: "USSM19902992",
+      reconciliation: {
+        reconciledFields: ["artist", "title", "album"],
+        conflicts: [],
+        releaseContextDifferences: [{ field: "releaseDate", values: ["1982-11-30", "1982-11-29"] }],
+      },
+    });
+    expect(result.executiveSummary).not.toMatch(/fully reconciled metadata/i);
+    expect(result.executionPlan.days30).not.toMatch(/confirmed release date|release date.*confirmed|track is RECONCILED/i);
+    expect(result.executionPlan.days30).toContain("subject to independent source review");
+    expect(result.executionPlan.days60).toContain("pre-release activation plan");
+  });
+
   it("does not claim a reconciled platform genre consensus when Page 2 has no genre source", () => {
     const assessment = {
       ...baseAssessment,
