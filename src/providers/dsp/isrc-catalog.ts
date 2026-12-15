@@ -33,7 +33,7 @@ function unanimousCandidateValue(
 ): string | null {
   if (!values.length || values.some(value => typeof value !== "string" || !value.trim())) return null;
   const first = values[0]!.trim();
-  const normalize = (value: string) => value.normalize("NFKC").replace(/\\s+/g, " ").trim().toLocaleLowerCase("en");
+  const normalize = (value: string) => value.normalize("NFKC").replace(/\s+/g, " ").trim().toLocaleLowerCase("en");
   return values.every(value => normalize(value!) === normalize(first)) ? first : null;
 }
 
