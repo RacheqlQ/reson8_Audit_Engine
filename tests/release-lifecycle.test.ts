@@ -69,6 +69,33 @@ describe("shared marketing lifecycle resolver", () => {
     expect(result.dspLinkSupplied).toBe(false);
   });
 
+  it("rejects impossible calendar dates even when source-attributed and marked reconciled", () => {
+    const result = resolveMarketingLifecycle({
+      evidence: {
+        releaseDate: "2025-02-30",
+        releaseDateSource: "Apple Music",
+        reconciliation: { reconciledFields: ["releaseDate"] },
+      },
+      generatedAt: "2026-12-15T05:00:00.000Z",
+      executionMode: "master",
+    });
+    expect(result.lifecycle).toBe("PRE_RELEASE");
+    expect(result.dspLinkSupplied).toBe(false);
+  });
+
+  it("accepts a valid leap-day release date when source-attributed and reconciled", () => {
+    const result = resolveMarketingLifecycle({
+      evidence: {
+        releaseDate: "2024-02-29",
+        releaseDateSource: "Apple Music",
+        reconciliation: { reconciledFields: ["releaseDate"] },
+      },
+      generatedAt: "2026-12-15T05:00:00.000Z",
+      executionMode: "master",
+    });
+    expect(result.lifecycle).toBe("POST_RELEASE");
+  });
+
   it("does not infer a released lifecycle from an unverified historical date", () => {
     const result = resolveMarketingLifecycle({
       evidence: { releaseDate: "2025-08-24" },
