@@ -224,6 +224,23 @@ describe("GroqClient section groups",()=>{
   expect(result.risks).toHaveLength(1);
  });
 
+ it("keeps A&R group prompts bounded to supplied artist facts and verified release context",async()=>{
+  const prompts = new Map<string,string>();
+  const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{
+   const body=JSON.parse(String(init?.body));
+   const payload=JSON.parse(body.messages[1].content);
+   prompts.set(String(payload.sectionGroup),String(body.messages[0].content));
+   return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(p(payload.sectionGroup))}}]}),{status:200});
+  });
+  await new GeminiClient("test-gemini-key","test-model",mock as typeof fetch,async()=>{})
+   .assess({evidence:{artist:"Prompt Boundary Fixture"},sonicDna:null});
+  expect(prompts.get("narrative")).toContain("Do not use pretrained memory");
+  expect(prompts.get("narrative")).toContain("catalog-popularity score");
+  expect(prompts.get("positioning")).toContain("Never use pretrained knowledge");
+  expect(prompts.get("comparables")).toContain("If the recording identity is disputed");
+  expect(prompts.get("promotion")).toContain("Do not invent historical milestones");
+ });
+
  it("accepts empty SWOT arrays when no findings are supported",async()=>{
   let narrativeSystem="";
   const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{
