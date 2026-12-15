@@ -307,6 +307,66 @@ describe("Phillo evidence guardrails", () => {
     expect(isReportableSwotItem("The arrangement develops through clearly differentiated sections supported by measured audio evidence.")).toBe(true);
   });
 
+  it("replaces unsupported legacy and estate assumptions with actionable artist-development work", () => {
+    const assessment = {
+      ...baseAssessment,
+      releaseStrategy: { recommendation: "Reactivate the iconic legacy catalogue with an anniversary campaign.", priorities: ["Contact the estate about a reissue.", "Prepare archival visuals.", "Pitch legacy playlists."] },
+      laneHypothesis: "The artist's historic influence defines a contemporary pop crossover lane.",
+      referencesToVerify: ["Use historical chart history to select famous comparables for this estate."],
+      verificationMethod: "Compare the artist's posthumous catalogue performance with legacy peers and their historic audience data.",
+      promotionPlan: {
+        ...baseAssessment.promotionPlan,
+        preRelease: "Prepare an anniversary campaign for the legacy catalogue.",
+        releaseWindow: "Use the reissue window to pitch the estate's archival assets.",
+        postRelease: "Reactivate the catalogue through historic milestones and legacy fan engagement.",
+        contentIdeas: ["Create archival estate content.", "Publish an anniversary retrospective.", "Prepare a legacy documentary feature.", "Share historical chart milestones."],
+        pitchingAngles: ["Lead with the artist's iconic legacy.", "Highlight posthumous catalogue demand.", "Promote the anniversary reissue."],
+        playlistCategories: ["Classic legacy pop hits", "Historic artist spotlights", "Anniversary catalogue features"],
+      },
+      labelPartnerFit: {
+        ...baseAssessment.labelPartnerFit,
+        partnerProfile: "The artist is an established legacy act with an estate and a globally recognized catalogue.",
+        diligenceBeforeContact: "Contact the estate and verify the historical publishing and catalogue ownership before reissue negotiations.",
+      },
+      executionPlan: {
+        days30: "Coordinate with the estate to prepare the anniversary reissue and historical rights review.",
+        days60: "Build the posthumous catalogue activation and legacy visual campaign.",
+        days90: "Execute the anniversary campaign and measure historic audience reactivation.",
+      },
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, null, {
+      genre: "Pop",
+      fieldProvenance: { genre: "apple_music" },
+      sources: [{ provider: "apple_music", evidenceClass: "RECOGNIZED" }],
+      externalResearch: { items: [{ sourceName: "Wikipedia", sourceQuality: "secondary", sourceUrl: "https://en.wikipedia.org/wiki/Example_Artist" }] },
+      releaseDateStatus: "NOT_DETERMINED",
+      releaseContext: "NOT_DETERMINED",
+      reconciliation: { conflicts: [{ field: "title" }], releaseContextDifferences: [] },
+    });
+
+    expect(result.labelPartnerFit.partnerProfile).not.toMatch(/estate|legacy act|globally recognized/i);
+    expect(result.executionPlan.days60).not.toMatch(/posthumous|legacy visual/i);
+    expect(result.promotionPlan.pitchingAngles.join(" ")).not.toMatch(/iconic legacy|posthumous|anniversary reissue/i);
+    expect(result.promotionPlan.releaseWindow).toContain("Do not represent the recording as a new release");
+    expect(result.promotionPlan.playlistCategories[0]).toContain("Pop discovery");
+    expect(result.referencesToVerify[0]).toContain("artist biography");
+    expect(result.releaseStrategy.recommendation).toContain("supplied artist-development brief");
+  });
+
+  it("retains tailored A&R context when the artist-development brief is explicitly supplied", () => {
+    const assessment = {
+      ...baseAssessment,
+      labelPartnerFit: {
+        ...baseAssessment.labelPartnerFit,
+        partnerProfile: "This emerging independent artist is seeking a distribution partner with flexible services and transparent reporting.",
+      },
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, null, {
+      artistDevelopmentContext: { careerStage: "emerging", goals: ["independent distribution"] },
+    });
+    expect(result.labelPartnerFit.partnerProfile).toContain("emerging independent artist");
+  });
+
   it("forces marketability to undetermined without verified source-attributed commercial metrics", () => {
     const result = sanitizeAssessmentForEvidence(baseAssessment, {
       genreClassification: { primaryGenre: "Afrobeats", abstained: false },
