@@ -1215,10 +1215,10 @@ export function getReadableAxisLabelPlacement(
 }
 
 export function calculatePage8TransitionTableLayout(tableTitleY:number,rowCount:number):{rowStart:number;rowGap:number;fontSize:number;footerY:number}{
- const rowGap=10;
+ const rowGap=14;
  const safeRows=Math.max(1,Math.min(10,Math.floor(rowCount)));
- const rowStart=tableTitleY-22;
- return {rowStart,rowGap,fontSize:6,footerY:rowStart-safeRows*rowGap-6};
+ const rowStart=tableTitleY-26;
+ return {rowStart,rowGap,fontSize:7.2,footerY:rowStart-(safeRows-1)*rowGap-9};
 }
 
 export function calculatePage8ContourLayout(top:number,summaryLineCount:number):{summaryY:number;summaryLineGap:number;titleY:number;originY:number;chartTopY:number}{
