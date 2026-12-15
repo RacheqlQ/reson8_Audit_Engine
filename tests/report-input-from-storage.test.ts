@@ -133,4 +133,32 @@ describe("stored audit report input recovery", () => {
     });
     expect(result).toBeNull();
   });
+
+  it("restores market-placement intelligence for older persisted report inputs", async () => {
+    const { restoreStoredReportMarketPlacement } = await import("../src/reports/report-input-from-storage.js");
+    const stored = {
+      auditId: "legacy-market-placement",
+      generatedAt: "2026-11-15T12:00:00.000Z",
+      evidence: {
+        artist: "Example Artist",
+        title: "Example Track",
+        isrc: "USABC2000001",
+        sourceCombination: "master",
+      },
+      sonicDna: null,
+      assessment: { executiveSummary: "Historical assessment." },
+      executionMode: "master",
+      marketPlacement: null,
+      tonalResolution: null,
+      vocalAndSectionPageData: null,
+    } as any;
+
+    const restored = restoreStoredReportMarketPlacement(stored);
+    expect(restored.marketPlacement).toMatchObject({
+      version: "market-placement-v1",
+      isrcCoverage: { isrc: "USABC2000001" },
+    });
+    expect(restored.evidence).toEqual(stored.evidence);
+    expect(restored.assessment).toEqual(stored.assessment);
+  });
 });

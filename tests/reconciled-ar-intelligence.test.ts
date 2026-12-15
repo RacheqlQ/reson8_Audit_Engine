@@ -83,7 +83,7 @@ describe("zero-cost reconciled A&R intelligence", () => {
         arrangementAnalysis: {
           status: "INFERRED_PROVISIONAL",
           sections: [{ id: "S1", displayLabel: "Verse 1", startSeconds: 0, endSeconds: 120, role: "Verse" }],
-          transitions: [{ id: "T1", timestampSeconds: 12, fromLabel: "Intro", toLabel: "Verse 1", energyDeltaDb: 3, noveltyScore: .8 }],
+          transitions: [{ id: "T1", timestampSeconds: 12, fromLabel: "Intro", toLabel: "Verse 1", energyDeltaDb: 3, noveltyScore: .8, reason: "Measured energy rise of 3.0 dB with high spectral novelty." }],
           vocalSummary: {
             coverageRatio: .25, intervalCount: 1, medianRegisterHz: 220,
             intervals: [{ startSeconds: 12, endSeconds: 18, meanScore: .4, medianF0Hz: 220 }],
@@ -99,7 +99,7 @@ describe("zero-cost reconciled A&R intelligence", () => {
     expect(result.vocalActivityIntervals).toEqual([{ startSeconds: 12, endSeconds: 18 }]);
     expect(result.inferredSections).toEqual([{ label: "Verse 1", startSeconds: 0, endSeconds: 120 }]);
     expect(result.detectedTransitions).toEqual([
-      { id: "T1", timestampSeconds: 12, fromLabel: "Intro", toLabel: "Verse 1", reason: "Energy/novelty boundary" },
+      { id: "T1", timestampSeconds: 12, fromLabel: "Intro", toLabel: "Verse 1", reason: "Measured energy rise of 3.0 dB with high spectral novelty." },
     ]);
   });
 

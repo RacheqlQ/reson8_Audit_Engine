@@ -13,7 +13,7 @@ import { AUDIO_DECODER_VERSION } from "../audio/decoder.js";
 import type { ExternalResearchResult } from "../providers/research/web-research.js";
 import { DEFAULT_GROQ_MODEL, GROQ_PROMPT_VERSION, type ArAssessment, type ProviderAttemptDiagnostic } from "../providers/groq/client.js";
 import type { AuditReportInput, AuditReportTier } from "../reports/generate-audit-report.js";
-import { buildStoredAuditReportInput } from "../reports/report-input-from-storage.js";
+import { buildStoredAuditReportInput, restoreStoredReportMarketPlacement } from "../reports/report-input-from-storage.js";
 import { ensurePdfReport, isPdf } from "../reports/pdf-output.js";
 import { sha256 } from "../jobs/content-hash.js";
 import { hashReportAccessKey, normalizeReportAccessKey } from "../jobs/report-access-token.js";
@@ -201,7 +201,7 @@ export function createSupabaseAuditStore(
         const reviewPayload = reviewEvent?.payload as Record<string, unknown> | null;
         const review = reviewPayload?.review;
         if (!review || typeof review !== "object" || Array.isArray(review)) return payload.reportInput;
-        const reportInput = payload.reportInput as Record<string, unknown>;
+        const reportInput = restoreStoredReportMarketPlacement(payload.reportInput as AuditReportInput) as unknown as Record<string, unknown>;
         const evidence = reportInput.evidence && typeof reportInput.evidence === "object" && !Array.isArray(reportInput.evidence)
           ? reportInput.evidence as Record<string, unknown> : {};
         return {

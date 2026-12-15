@@ -10,6 +10,34 @@ const array = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 const string = (value: unknown): string => typeof value === "string" ? value : "";
 const unique = (values: string[]): string[] => [...new Set(values.filter(Boolean))];
 
+
+/**
+ * Older persisted Full-report inputs predate the market-placement projection.
+ * Rebuild that derived layer from the same persisted evidence without inventing
+ * audience or performance telemetry.
+ */
+export function restoreStoredReportMarketPlacement(input: AuditReportInput): AuditReportInput {
+  const existing = record(input.marketPlacement);
+  if (existing.version === "market-placement-v1"
+      && Object.keys(record(existing.isrcCoverage)).length > 0
+      && Object.keys(record(existing.commercialStrategy)).length > 0) return input;
+  const evidence = record(input.evidence);
+  const playlistDiscovery = record(evidence.playlistDiscovery);
+  const executionMode = input.executionMode
+    ?? (evidence.sourceCombination === "combined" || evidence.sourceType === "combined" ? "combined"
+      : evidence.sourceCombination === "dsp_link" || evidence.sourceType === "dsp_link" ? "dsp_link" : "master");
+  return {
+    ...input,
+    marketPlacement: buildMarketPlacementPlan({
+      executionMode,
+      evidence,
+      sonicDna: input.sonicDna && typeof input.sonicDna === "object"
+        ? input.sonicDna as unknown as Record<string, unknown> : null,
+      playlistDiscovery: Object.keys(playlistDiscovery).length ? playlistDiscovery : null,
+    }),
+  };
+}
+
 export function buildStoredAuditReportInput(input: {
   job: JsonRecord | null | undefined;
   sonicDna: JsonRecord | null | undefined;

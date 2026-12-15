@@ -8,6 +8,7 @@ import { normalizeReportAccessKey } from "./report-download.js?v=20261121-9";
 const AUDIT_RECORDS = [];
 
 const STORAGE_KEY = "reson8.audit-history.v1";
+const ACCOUNT_HISTORY_REFRESH_INTERVAL_MS = 30_000;
 const ORBIT_COUNT = 10;
 
 const els = {
@@ -85,6 +86,7 @@ function mergeRecords() {
 }
 
 let accountRecords = [];
+let accountHistorySyncPromise = null;
 let activeReportRecord = null;
 let activeReportUrl = null;
 let allRecords = mergeRecords();
@@ -579,7 +581,7 @@ document.addEventListener("reson8:audit-status", (event) => {
   applyFilter(filter, els.filterLabel?.textContent || "All audits");
 });
 
-async function syncAccountHistory({ throwOnError = false } = {}) {
+async function performAccountHistorySync({ throwOnError = false } = {}) {
   if (!els.books) return false;
   const token = await getAccountAccessToken();
   if (!token) {
@@ -615,7 +617,7 @@ async function syncAccountHistory({ throwOnError = false } = {}) {
     applyFilter(filter, els.filterLabel?.textContent || "All audits");
     if (els.accountMessage) els.accountMessage.textContent = accountRecords.length
       ? accountRecords.length + " account-owned audit record(s) loaded."
-      : "Your account is signed in. No account-owned audits are available yet.";
+      : "No account-owned audits are available yet. Anonymous audits remain on their original device until claimed using their private audit key.";
     return true;
   } catch (error) {
     if (els.accountMessage) els.accountMessage.textContent = error instanceof Error ? error.message : "Unable to sync account history.";
@@ -623,9 +625,31 @@ async function syncAccountHistory({ throwOnError = false } = {}) {
     return false;
   }
 }
+async function syncAccountHistory(options = {}) {
+  if (accountHistorySyncPromise) return accountHistorySyncPromise;
+  accountHistorySyncPromise = performAccountHistorySync(options);
+  try {
+    return await accountHistorySyncPromise;
+  } finally {
+    accountHistorySyncPromise = null;
+  }
+}
+
 window.addEventListener("reson8:accountchange", (event) => {
   void syncAccountHistory();
 });
+window.addEventListener("focus", () => {
+  void syncAccountHistory();
+});
+window.addEventListener("pageshow", () => {
+  void syncAccountHistory();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") void syncAccountHistory();
+});
+window.setInterval(() => {
+  if (document.visibilityState === "visible") void syncAccountHistory();
+}, ACCOUNT_HISTORY_REFRESH_INTERVAL_MS);
 
 document.addEventListener("reson8:audit-submitted", (event) => {
   const d = event.detail || {};
