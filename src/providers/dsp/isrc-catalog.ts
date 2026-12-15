@@ -36,11 +36,18 @@ function musicBrainzMetadata(
   if (!recordings.length) return null;
   const uniqueIdentity = recordings.length === 1;
   const recording = uniqueIdentity ? recordings[0] : null;
+  // An ISRC may resolve to duplicate catalogue entries. Preserve only values
+  // that agree across every candidate; never select the first result.
+  const unanimous = (values: Array<string | null | undefined>): string | null => {
+    const normalized = values.map(value => typeof value === "string" ? value.trim() : "");
+    if (!normalized.length || normalized.some(value => !value)) return null;
+    return normalized.every(value => value === normalized[0]) ? normalized[0]! : null;
+  };
   const releaseCandidates = recording?.releases ?? [];
   const release = releaseCandidates.length === 1 ? releaseCandidates[0] : null;
   const recordingId = recording?.recordingId ?? null;
-  const title = recording?.title ?? null;
-  const artist = recording?.artist ?? null;
+  const title = recording ? recording.title : unanimous(recordings.map(item => item.title));
+  const artist = recording ? recording.artist : unanimous(recordings.map(item => item.artist));
   const linkedPlatformUrls = (recording?.externalUrls ?? []).filter(item => platformFromUrl(item.resource));
   const externalIds: Record<string,string> = recordingId ? { musicbrainz: recordingId } : {};
   for (const item of linkedPlatformUrls) {
@@ -75,6 +82,7 @@ function musicBrainzMetadata(
       tags: recording?.tags ?? [],
       externalPlatformUrls: linkedPlatformUrls,
       releaseSelection: release ? "single_release_match" : "not_selected_ambiguous_or_unavailable",
+      unanimousFields: { title: Boolean(title), artist: Boolean(artist) },
     },
     evidenceStatus: uniqueIdentity && title && artist ? "recognized" : "partial",
     retrievedAt,
@@ -101,7 +109,7 @@ export async function collectIsrcCatalogMetadata(
         status: source?.evidenceStatus ?? "partial",
         reason: source
           ? recordings.length > 1
-            ? "Multiple recording candidates returned; ambiguous fields were withheld."
+            ? "Multiple recording candidates returned; only title and artist fields that agree across every candidate were retained. Recording ID and release edition remain unresolved."
             : "MusicBrainz returned an ISRC recording match."
           : "MusicBrainz returned no recording for this ISRC.",
       });

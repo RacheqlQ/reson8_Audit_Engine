@@ -67,6 +67,34 @@ export interface EnergyArrangementResult {
 }
 const MIN_DYNAMIC_RANGE_DB = 2.2;
 const MIN_SECTION_SECONDS = 12;
+
+/**
+ * Recurring sections may be repeated at their original length or deliberately
+ * extended by an integer phrase multiple (for example, a 16-bar final chorus
+ * following 8-bar choruses). Duration compatibility is only a pre-filter:
+ * feature similarity and energy compatibility remain independent gates.
+ */
+export function recurrenceDurationCompatible(leftSeconds: number, rightSeconds: number, maxRatio = 1.6): boolean {
+  if (!Number.isFinite(leftSeconds) || !Number.isFinite(rightSeconds) || leftSeconds <= 0 || rightSeconds <= 0) return false;
+  const ratio = Math.max(leftSeconds, rightSeconds) / Math.min(leftSeconds, rightSeconds);
+  if (ratio <= maxRatio) return true;
+  const phraseMultiple = Math.round(ratio);
+  return phraseMultiple >= 2 && phraseMultiple <= 3 && Math.abs(ratio - phraseMultiple) <= 0.16;
+}
+/**
+ * A phrase-grid boundary is retained only when at least one independent,
+ * recording-derived transition cue supports it. Phrase similarity is
+ * deliberately not a veto: separate verses can share the same backing.
+ */
+export function hasIndependentPhraseBoundaryEvidence(
+  localFeatureChange: number,
+  energyChangeDb: number,
+  vocalChange: number,
+): boolean {
+  return (Number.isFinite(localFeatureChange) && localFeatureChange >= 0.1) ||
+    (Number.isFinite(energyChangeDb) && energyChangeDb >= 1.25) ||
+    (Number.isFinite(vocalChange) && vocalChange >= 0.18);
+}
 const clamp = (value: number, low = 0, high = 1) => Math.max(low, Math.min(high, value));
 const mean = (values: number[]) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
 const median = (values: number[]) => {
@@ -269,7 +297,10 @@ export function mergeAdjacentSameRoleFragments<T extends MergeableArrangementFra
       measuredEnergyDeltaDb <= 2.0 &&
       Math.abs(previous.relativeEnergy - fragment.relativeEnergy) <= (fragment.role === "Verse" ? 0.5 : 0.35) &&
       (fragment.boundaryNovelty ?? 1) < 0.9;
-    const sameClusterMerge = !!previous && sameCluster && featureSimilarity >= minimumSimilarity;
+    const sameClusterMerge = !!previous && sameCluster && featureSimilarity >= minimumSimilarity &&
+      // A recurrence cluster identifies a family, not one continuous occurrence.
+      // Keep full phrase-length repetitions separate; only collapse short detector fragments.
+      Math.min(leftDuration, rightDuration) <= 12;
     if (!previous || !mergeableRoles.has(fragment.role) || fragment.role !== previous.role ||
       gap < -0.05 || gap > maxGapSeconds || (!sameClusterMerge && !safeContinuation)) {
       merged.push({ ...fragment });
@@ -322,7 +353,8 @@ export function normalizePreChorusSequence<T extends { role: string; confidence:
 }
 
 export function analyzeEnergyFirstArrangement(
-  inputWindows: AnalysisWindow[], durationSeconds: number, references = loadReferenceArrangementCorpus(), _genreHint?: string
+  inputWindows: AnalysisWindow[], durationSeconds: number, references = loadReferenceArrangementCorpus(), _genreHint?: string,
+  tempoBpm: number | null = null, downbeatOffsetSeconds = 0
 ): EnergyArrangementResult {
   const windows = [...inputWindows].filter(window => Number.isFinite(window.startSeconds) && Number.isFinite(window.endSeconds) &&
     window.endSeconds > window.startSeconds && Number.isFinite(window.rmsDbfs)).sort((a, b) => a.startSeconds - b.startSeconds);
@@ -331,6 +363,9 @@ export function analyzeEnergyFirstArrangement(
   if (!windows.length || duration <= 0) return { status: "UNAVAILABLE", provenanceLabel: "INFERRED - PROVISIONAL LABELS", durationSec: 0, dynamicRangeDb: 0, sections: [], transitions: [], contourPoints: [],
     vocalSummary: { coverageRatio: 0, intervalCount: 0, medianRegisterHz: null, intervals: [], provenanceNote: "Audio not supplied; arrangement and vocal-band metrics unavailable." } };
   const step = median(windows.slice(1, 80).map((window, index) => window.startSeconds - windows[index]!.startSeconds).filter(value => value > 0)) || 0.05;
+  const hasConfirmedTempo = typeof tempoBpm === "number" && Number.isFinite(tempoBpm) && tempoBpm >= 40 && tempoBpm <= 220;
+  const eightBarPhraseSeconds = hasConfirmedTempo ? 1920 / tempoBpm : 0;
+  const minimumSectionSeconds = hasConfirmedTempo ? Math.min(MIN_SECTION_SECONDS, eightBarPhraseSeconds * 0.6) : MIN_SECTION_SECONDS;
   const smooth = movingAverage(windows.map(window => window.rmsDbfs), Math.max(1, Math.round(1.5 / step)));
   const dynamicRangeDb = Number((quantile(smooth, .98) - quantile(smooth, .02)).toFixed(2));
   const vocalSummary = buildVocalSummary(windows, duration);
@@ -360,14 +395,57 @@ export function analyzeEnergyFirstArrangement(
     if (novelty[index]! < threshold || novelty[index]! < novelty[index - 1]! || novelty[index]! < novelty[index + 1]!) continue;
     const time = windows[index]!.startSeconds;
     const prior = candidates[candidates.length - 1];
-    if (!prior || time - windows[prior.index]!.startSeconds >= MIN_SECTION_SECONDS) candidates.push({ index, score: novelty[index]! });
+    if (!prior || time - windows[prior.index]!.startSeconds >= minimumSectionSeconds) candidates.push({ index, score: novelty[index]! });
     else if (novelty[index]! > prior.score) candidates[candidates.length - 1] = { index, score: novelty[index]! };
   }
-  const boundaries = [0, ...candidates.map(candidate => windows[candidate.index]!.startSeconds).filter(time => time >= MIN_SECTION_SECONDS && duration - time >= MIN_SECTION_SECONDS), duration];
+
+  // A confirmed eight-bar grid can nominate a boundary, but cannot create one
+  // without measured evidence from this master. Whole-phrase similarity is not
+  // a boundary veto because distinct sections can share their accompaniment.
+  if (hasConfirmedTempo && eightBarPhraseSeconds >= minimumSectionSeconds) {
+    const offset = Number.isFinite(downbeatOffsetSeconds) ? downbeatOffsetSeconds : 0;
+    for (let gridTime = offset + eightBarPhraseSeconds; gridTime < duration; gridTime += eightBarPhraseSeconds) {
+      // Resolve the actual nearest analysis window rather than assuming a perfectly
+      // uniform window cadence from the median step (uploads can contain gaps).
+      let index = windows.findIndex(window => window.startSeconds >= gridTime);
+      if (index < 0) index = windows.length - 1;
+      if (index > 0 && Math.abs(windows[index - 1]!.startSeconds - gridTime) <=
+        Math.abs(windows[index]!.startSeconds - gridTime)) index--;
+      if (index < radius || index >= windows.length - radius ||
+        Math.abs(windows[index]!.startSeconds - gridTime) > Math.max(step * 2, 0.75)) continue;
+      const before = windows.filter(window => window.startSeconds >= gridTime - 3 && window.startSeconds < gridTime);
+      const after = windows.filter(window => window.startSeconds >= gridTime && window.startSeconds < gridTime + 3);
+      if (!before.length || !after.length) continue;
+      const beforeVector = frameVector(before), afterVector = frameVector(after);
+      const localFeatureChange = beforeVector.length && afterVector.length ? 1 - similarity(beforeVector, afterVector) : 0;
+      const energyChange = Math.abs(mean(smooth.slice(Math.max(0, index - radius), index)) -
+        mean(smooth.slice(index, Math.min(smooth.length, index + radius))));
+      const vocalChange = Math.abs(mean(before.map(window => window.vocalActivity ? 1 : 0)) -
+        mean(after.map(window => window.vocalActivity ? 1 : 0)));
+      // Do not require the novelty score to cross a second threshold here:
+      // the local feature, energy, or vocal contrast is itself the independent
+      // measured evidence. This also preserves vocal-only phrase transitions.
+      if (!hasIndependentPhraseBoundaryEvidence(localFeatureChange, energyChange, vocalChange)) continue;
+      const nearby = candidates.findIndex(candidate =>
+        Math.abs(windows[candidate.index]!.startSeconds - gridTime) <= Math.max(step * 2, 1.25));
+      if (nearby >= 0) candidates[nearby] = { index, score: Math.max(candidates[nearby]!.score, novelty[index]!) };
+      else candidates.push({ index, score: novelty[index]! });
+    }
+    candidates.sort((left, right) => left.index - right.index);
+    const separated: typeof candidates = [];
+    for (const candidate of candidates) {
+      const previous = separated[separated.length - 1];
+      if (!previous || windows[candidate.index]!.startSeconds - windows[previous.index]!.startSeconds >= minimumSectionSeconds) separated.push(candidate);
+      else if (candidate.score > previous.score) separated[separated.length - 1] = candidate;
+    }
+    candidates.splice(0, candidates.length, ...separated);
+  }
+
+  const boundaries = [0, ...candidates.map(candidate => windows[candidate.index]!.startSeconds).filter(time => time >= minimumSectionSeconds && duration - time >= minimumSectionSeconds), duration];
   const merged = [boundaries[0]!];
   for (let index = 1; index < boundaries.length; index++) {
     const previous = merged[merged.length - 1]!;
-    if (boundaries[index]! - previous < MIN_SECTION_SECONDS) {
+    if (boundaries[index]! - previous < minimumSectionSeconds) {
       if (index === boundaries.length - 1 && merged.length > 1) merged[merged.length - 1] = duration;
       continue;
     }
@@ -389,9 +467,9 @@ export function analyzeEnergyFirstArrangement(
     raw[index]!.cluster = nextCluster;
     for (let other = index + 1; other < raw.length; other++) {
       const left = raw[index]!, right = raw[other]!;
-      const ratio = Math.max(left.end - left.start, right.end - right.start) / Math.max(1, Math.min(left.end - left.start, right.end - right.start));
+      const leftDuration = left.end - left.start, rightDuration = right.end - right.start;
       if (right.cluster >= 0) continue;
-      if (ratio <= 1.6 && similarity(left.vector, right.vector) >= .85 &&
+      if (recurrenceDurationCompatible(leftDuration, rightDuration) && similarity(left.vector, right.vector) >= .85 &&
         Math.abs(left.relativeEnergy - right.relativeEnergy) <= .4) right.cluster = nextCluster;
     }
     nextCluster++;
@@ -403,8 +481,10 @@ export function analyzeEnergyFirstArrangement(
     const count = clusterCounts.get(segment.cluster) ?? 1, repeats = count >= 2;
     const scores: Record<ReferenceSectionRole, number> = { Intro: 0, Verse: 0, "Pre-Chorus": 0, Chorus: 0, Bridge: 0, Breakdown: 0, Instrumental: 0, "Final Chorus": 0, Outro: 0 };
     const previous = raw[index - 1], next = raw[index + 1];
-    if (first && segment.relativeEnergy <= .45 && next && segment.meanDb <= next.meanDb - 1.5) scores.Intro = .64;
-    if (last && previous && segment.meanDb <= previous.meanDb - 1.5) scores.Outro = .66;
+    const openingBuild = first && segment.vocal < .12 && segment.slope >= .025 && segment.end - segment.start >= 6;
+    if (first && ((segment.relativeEnergy <= .45 && next && segment.meanDb <= next.meanDb - 1.5) || openingBuild)) scores.Intro = .68;
+    const closingFade = last && segment.slope <= -.025 && segment.end - segment.start >= 6;
+    if (last && previous && (segment.meanDb <= previous.meanDb - 1.5 || closingFade)) scores.Outro = .68;
     // A repeated lower-energy cluster is a defensible Verse hypothesis; a
     // repeated higher-energy cluster is a Chorus hypothesis. Keep both
     // provisional and abstain when recurrence is absent.

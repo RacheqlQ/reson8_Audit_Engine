@@ -201,9 +201,9 @@ describe("Phase 5 market placement strategy", () => {
         dspLink: "https://open.spotify.com/track/market-placement-fixture",
         generatedAt: "2026-11-23T12:00:00.000Z",
         metadataSources: [
-          { platform: "musicbrainz", catalogId: "mb-rec-1", isrc: "NGABC2600001", album: "Night Drive", releaseDate: "2025-08-27", upc: null, label: "Test Label", retrievedAt: "2026-11-23T12:00:00.000Z", externalIds: { musicbrainz: "mb-rec-1" }, raw: { recordings: [{ releases: [{ releaseId: "rel-1" }, { releaseId: "rel-2" }] }] } },
-          { platform: "spotify", catalogId: "sp-1", isrc: "NGABC2600001", album: "Night Drive - EP", upc: "123456789012", label: "Test Label", externalIds: { spotify: "sp-1" } },
-          { platform: "apple_music", catalogId: "am-1", isrc: "NGABC2600001", externalIds: { apple_music: "am-1" } },
+          { platform: "musicbrainz", evidenceStatus: "recognized", catalogId: "mb-rec-1", isrc: "NGABC2600001", album: "Night Drive", releaseDate: "2025-08-27", upc: null, label: "Test Label", retrievedAt: "2026-11-23T12:00:00.000Z", externalIds: { musicbrainz: "mb-rec-1" }, raw: { recordings: [{ releases: [{ releaseId: "rel-1" }, { releaseId: "rel-2" }] }] } },
+          { platform: "spotify", evidenceStatus: "recognized", catalogId: "sp-1", isrc: "NGABC2600001", album: "Night Drive - EP", upc: "123456789012", label: "Test Label", externalIds: { spotify: "sp-1" } },
+          { platform: "apple_music", evidenceStatus: "recognized", catalogId: "am-1", isrc: "NGABC2600001", externalIds: { apple_music: "am-1" } },
         ],
         genreClassification: { primaryGenre: "Afrobeats", adjacentLanes: ["Afro-fusion", "Alt-R&B"] },
       },
@@ -223,6 +223,34 @@ describe("Phase 5 market placement strategy", () => {
     expect(plan.commercialStrategy.kpis.some((kpi) => /metadata parity/i.test(kpi.metric))).toBe(false);
     expect(plan.commercialStrategy.kpis.some((kpi) => /streams|listeners/i.test(kpi.metric) && kpi.status === "awaiting_telemetry")).toBe(true);
     expect(JSON.stringify(plan.commercialStrategy)).not.toMatch(/streamCount|monthlyListeners|conversionRate/i);
+  });
+
+  it("does not mark an ambiguous multi-recording MusicBrainz ISRC result as resolved", () => {
+    const plan = buildMarketPlacementPlan({
+      executionMode: "combined",
+      evidence: {
+        isrc: "GBAYE1212345",
+        metadataSources: [{
+          platform: "musicbrainz",
+          evidenceStatus: "partial",
+          isrc: "GBAYE1212345",
+          catalogId: null,
+          raw: {
+            matchedRecordingCount: 2,
+            recordings: [
+              { recordingId: "candidate-a", title: "Shared Title", artist: "Shared Artist", releases: [] },
+              { recordingId: "candidate-b", title: "Shared Title", artist: "Shared Artist", releases: [] },
+            ],
+          },
+        }],
+      },
+      sonicDna: master,
+    });
+    expect(plan.isrcCoverage).toMatchObject({
+      status: "ISRC_UNRESOLVED",
+      resolvedVia: "unresolved",
+      isrc: "GBAYE1212345",
+    });
   });
 
   it("uses a reconciled historical release date for POST_RELEASE without claiming a DSP link", () => {

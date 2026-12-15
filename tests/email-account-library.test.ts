@@ -284,10 +284,20 @@ describe("email account library API", () => {
     expect(auth).toContain("await ensureAccountProfile(name)");
   });
 
+  it("does not silently accept anonymous audits that cannot sync across devices", async () => {
+    const app = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
+    const submitStart = app.indexOf("async function submitAudit()");
+    const submitEnd = app.indexOf("\nfunction renderAccessToken", submitStart);
+    const submitFlow = app.slice(submitStart, submitEnd);
+    expect(submitFlow).toContain("const accountToken=await getAccountAccessToken();");
+    expect(submitFlow).toContain("if(!accountToken)throw new Error(");
+    expect(submitFlow).toContain("cross-device Audit History");
+    expect(submitFlow).not.toContain("...(accountToken?{Authorization:");
+  });
   it("avoids account-history requests on intake and performs one history load from the signed-in state", async () => {
     const history = await readFile(new URL("../public/audit-history.js", import.meta.url), "utf8");
     expect(history).toContain("if (!els.books) return false;");
-    expect(history).toContain('window.addEventListener("reson8:accountchange", (event) => {');
+    expect(history).toContain('window.addEventListener("reson8:accountchange", () => {');
     expect(history).toContain("void syncAccountHistory();");
     expect(history).toContain("void syncAccountHistory();\nif (reduceMotion) layoutOrbit();");
     expect(history).toMatch(/renderCards\(\); rebuildDots\(\);\s*void syncAccountHistory\(\);/);

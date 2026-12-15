@@ -267,16 +267,20 @@ async function submitAudit(){
     const hasMaster=Boolean(selectedFile&&digest),hasCatalog=catalogReady;
     const urls=hasCatalog?getCatalogUrls():[];
     const accountToken=await getAccountAccessToken();
+    // Never silently create a device-local audit when the user expects a
+    // cross-device account library. Expired/missing sessions must be renewed
+    // through sign-in before a job is accepted.
+    if(!accountToken)throw new Error("Your account session is not active. Sign in again before submitting so this audit is saved to your cross-device Audit History.");
     let response;
     if(hasMaster){
       const extension=extensionOf(selectedFile.name);
       const audioMimeTypes={mp3:"audio/mpeg",wav:"audio/wav",flac:"audio/flac",aiff:"audio/aiff",aif:"audio/aiff",aifc:"audio/aiff",caf:"audio/caf",au:"audio/basic",snd:"audio/basic"};
       const headers={"Content-Type":audioMimeTypes[extension]||selectedFile.type||"application/octet-stream","X-Audio-Filename":selectedFile.name};
-      if(accountToken)headers.Authorization="Bearer "+accountToken;
+      headers.Authorization="Bearer "+accountToken;
       if(hasCatalog){headers["X-Catalog-Url"]=urls[0];headers["X-Catalog-Urls"]=JSON.stringify(urls);}
       response=await fetch("/v1/audits",{method:"POST",headers,body:selectedFile});
     }else if(hasCatalog){
-      response=await fetch("/v1/audits/catalog",{method:"POST",headers:{"Content-Type":"application/json",...(accountToken?{Authorization:"Bearer "+accountToken}:{})},body:JSON.stringify({urls})});
+      response=await fetch("/v1/audits/catalog",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+accountToken},body:JSON.stringify({urls})});
     }else throw new Error("Provide a valid master file, DSP link, or both.");
     const payload=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(payload.message||"Audit intake failed");
