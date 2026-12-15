@@ -540,12 +540,16 @@ function hasAuthoritativeArtistDevelopmentContext(evidence: Record<string, unkno
     ...(Array.isArray(external.sources) ? external.sources : []),
     ...(Array.isArray(externalResult.items) ? externalResult.items : []),
   ];
+  const artistName = String(evidence.artist ?? (evidence.identity && typeof evidence.identity === "object"
+    ? (evidence.identity as Record<string, unknown>).artist ?? "" : "")).trim().toLowerCase();
   return items.some((value) => {
     if (!value || typeof value !== "object" || Array.isArray(value)) return false;
     const item = value as Record<string, unknown>;
     const quality = String(item.sourceQuality ?? item.quality ?? "").toLowerCase();
     const url = String(item.sourceUrl ?? item.url ?? "").trim();
-    return Boolean(url && ["primary", "official", "authoritative"].includes(quality));
+    const sourceText = [item.title, item.summary, item.description].map(value => String(value ?? "")).join(" ").toLowerCase();
+    return Boolean(url && ["primary", "official", "authoritative"].includes(quality)
+      && artistName && sourceText.includes(artistName));
   });
 }
 
