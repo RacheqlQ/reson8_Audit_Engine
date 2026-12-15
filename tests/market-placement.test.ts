@@ -198,6 +198,8 @@ describe("Phase 5 market placement strategy", () => {
         upc: "123456789012",
         label: "Test Label",
         releaseDate: "2025-08-27",
+        fieldProvenance: { releaseDate: "musicbrainz" },
+        reconciliation: { reconciledFields: ["releaseDate"], conflicts: [] },
         dspLink: "https://open.spotify.com/track/market-placement-fixture",
         generatedAt: "2026-11-23T12:00:00.000Z",
         metadataSources: [
@@ -314,14 +316,14 @@ describe("Phase 5 market placement strategy", () => {
     expect(plan.rollout[2].actions.join(" ")).toMatch(/Re-pitch only to qualified curators/i);
   });
 
-  it("marks unresolved ISRC and preserves pre-release framing with a determined date", () => {
+  it("marks unresolved ISRC and preserves pre-release framing with an unverified future date", () => {
     const plan = buildMarketPlacementPlan({
       executionMode: "master",
       evidence: { isrc: "NGABC2600001", releaseDate: "2027-02-01", fieldProvenance: { releaseDate: "musicbrainz" }, generatedAt: "2026-11-23T12:00:00.000Z", artist: "Test Artist", title: "Future Single", metadataSources: [] },
       sonicDna: master,
     });
     expect(plan.isrcCoverage).toMatchObject({ status: "ISRC_UNRESOLVED", isrc: "NGABC2600001", resolvedVia: "unresolved", matchedPlatforms: [], linkedReleasesCount: 0 });
-    expect(plan.commercialStrategy).toMatchObject({ marketVerdict: "PROPOSED", releaseDateVerdict: "DETERMINED", releaseLifecycle: "PRE_RELEASE" });
+    expect(plan.commercialStrategy).toMatchObject({ marketVerdict: "PROPOSED", releaseDateVerdict: "UNDETERMINED", releaseLifecycle: "PRE_RELEASE" });
     expect(plan.commercialStrategy.catalogueAndRightsGates.join(" ")).toMatch(/ISRC|UPC|label/i);
   });
 
