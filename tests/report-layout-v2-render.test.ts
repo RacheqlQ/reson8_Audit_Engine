@@ -1318,7 +1318,7 @@ describe("cross-section tempo and key consistency", () => {
       ...reportV2Render.buildPositioningLines(input),
     ].join(" ");
     expect(lines).toContain("100 BPM candidate tempo");
-    expect(lines).toContain("provisional F# major tonal centre (50% window agreement)");
+    expect(lines).toContain("candidate F# major tonal centre (50% window agreement)");
     expect(lines).not.toMatch(/Tempo and confidence metrics could not be fully determined|Tempo could not be determined definitively|Tonal center remains provisional due to low window consensus/i);
     const executive = reportV2Render.normalizeTempoKeyCopy(
       "Measured audio candidates: 100 BPM candidate tempo and possible F# major tonal centre (50% window agreement).",
