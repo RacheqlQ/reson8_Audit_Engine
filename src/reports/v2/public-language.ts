@@ -116,7 +116,7 @@ export function sanitizePublicReportLine(value: string): string {
     .replace(/\bunconfirmed\b/gi, "pending")
     .replace(/\breconciled\b/gi, "matched")
     .replace(/\breconciliation\b/gi, "source review")
-    .replace(/\bDETERMINED\b/gi, "established")
+    .replace(/(?<!not )\bDETERMINED\b/gi, "established")
     .replace(/\bNOT ANALYSED\b/gi, "Not measured")
     .replace(/\bNOT CALCULATED\b/gi, "Not calculated")
     .replace(/\bPROVISIONAL\b/gi, "candidate")
