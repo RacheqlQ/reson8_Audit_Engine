@@ -1467,7 +1467,8 @@ describe("v2 analysis provenance", () => {
     input.sonicDna.analysisVersion = "audit-engine-0.3.0";
     input.sonicDna.decoderVersion = "audiobox-1.1.0";
     expect(reportV2Render.buildAnalysisProvenanceLine(input))
-      .toBe("Sonic DNA analysis version: audit-engine-0.3.0; audio decoder version: audiobox-1.1.0. Historical records are not assigned a decoder version that was not persisted.");
+      .toBe("Audio analysis details are retained with this audit record.");
+    expect(reportV2Render.buildAnalysisProvenanceLine(input)).not.toMatch(/audit-engine|audiobox|decoder version/i);
     input.evidence.reportInputRecovery = "PERSISTED_AUDIT_REPLAY";
     expect(reportV2Render.buildAnalysisProvenanceLine(input)).toContain("Report regenerated from persisted audit records; no new audio analysis or A&R assessment was performed.");
     input.sonicDna.decoderVersion = null;
