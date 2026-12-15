@@ -1485,7 +1485,9 @@ function scoreChip(page:PDFPage,x:number,y:number,width:number,label:string,valu
  drawWrapped(page,readerFacingCopy(value),x+12,y+15,width-24,fonts.bold,8.2,color,10);
 }
 export function readerFacingCopy(value:string):string{
- return value
+ const safe=sanitizePublicReportLine(value);
+ if(!safe)return "";
+ return safe
   .replace(/\bnot source-reconciled\b/gi,"pending")
   .replace(/\bindependent source reconciliation\b/gi,"independent source review")
   .replace(/\breconciliation\b/gi,"source review")
