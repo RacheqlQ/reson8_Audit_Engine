@@ -89,6 +89,39 @@ describe("stored audit report input recovery", () => {
     expect((input?.assessment as unknown as Record<string, unknown>)?.humanVocalReview).toEqual(review);
   });
 
+  it("labels historical ISRC attribution without inventing a missing provider outcome", () => {
+    const input = buildStoredAuditReportInput({
+      job: { id: "job-historical-isrc", source_type: "dsp_link", catalog_url: "https://tidal.com/browse/track/1781812", completed_at: "2026-12-14T22:00:00.000Z" },
+      sonicDna: null,
+      assessment: { assessment: { executiveSummary: "Stored assessment." } },
+      events: [
+        { event_type: "evidence_reconciliation", status: "partial", payload: {
+          identity: {
+            artist: "Michael Jackson", title: "Human Nature", isrc: "USSM19902992",
+            sourceProviders: ["musicbrainz"],
+            fieldProvenance: { artist: "tidal", title: "tidal", isrc: "musicbrainz" },
+          },
+          sources: [{ provider: "tidal", evidenceClass: "RECOGNIZED" }],
+          conflicts: [], reconciledFields: ["artist", "title"], reconciledRecordingFields: ["artist", "title"],
+          releaseContextFields: [], releaseContextDifferences: [],
+        } },
+        { event_type: "catalog_ingestion", status: "recognized", payload: {
+          platform: "tidal", provider: "tidal", catalogId: "1781812",
+          canonicalUrl: "https://tidal.com/browse/track/1781812",
+          fields: { artist: "Michael Jackson", title: "Human Nature", isrc: "USSM19902992" },
+        } },
+      ],
+    });
+
+    expect(input?.evidence.isrcLookupSources).toEqual([
+      expect.objectContaining({
+        platform: "musicbrainz",
+        status: "recorded",
+        reason: expect.stringContaining("original provider lookup outcome was not retained"),
+      }),
+    ]);
+  });
+
   it("replays ISRC enrichment stored atomically with the reconciliation record", () => {
     const input = buildStoredAuditReportInput({
       job: { id: "job-fenced-isrc", source_type: "dsp_link", catalog_url: "https://tidal.com/browse/track/1781812" },
