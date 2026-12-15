@@ -1217,9 +1217,11 @@ export function getReadableAxisLabelPlacement(
 export function calculatePage8ContourLayout(top:number,summaryLineCount:number):{summaryY:number;titleY:number;originY:number;chartTopY:number}{
  const summaryY=top-23;
  const titleY=summaryY-Math.max(0,summaryLineCount)*9-16;
- // Longer explanations move the whole contour down, preserving clear space
- // between narrative, chart heading and the projected 3D surface.
- const originY=titleY-195;
+ // Keep the chart anchored to the page grid: moving it with every wrapped
+ // narrative line pushed the transition table into the footer. The narrative
+ // still gets a clear 16pt baseline gap before its heading, and the contour
+ // begins at a fixed, tested 20pt separation below that heading.
+ const originY=top-300;
  return {summaryY,titleY,originY,chartTopY:originY+151};
 }
 
