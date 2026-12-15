@@ -465,7 +465,7 @@ function recommendationsBlock(
     if (uniqueMarkets.has(key)) continue;
     uniqueMarkets.add(key);
     if (uniqueMarkets.size > 5) break;
-    lines.push("REGIONAL TEST — " + reference.territory + " / " + reference.genreLane + ": seek local listener / curator review; validate language, lyrical and cultural context, scene fit and campaign access before activation. Proposed research context only, not observed demand. Source: " + reference.sourceTitle + ".");
+    lines.push("REGIONAL TEST — " + reference.territory + " / " + reference.genreLane + ": Match basis: " + reference.matchBasis + ". Seek local listener / curator review; validate language, lyrical and cultural context, scene fit and campaign access before activation. Proposed research context only, not observed demand. Source: " + reference.sourceTitle + ".");
   }
   if (!culturalReferences.length) {
     lines.push("REGIONAL TESTING: No territory-specific fit is supported by the supplied genre, language or artist-profile context. Select a test market only after artist-approved identity, local scene research, distribution access and a measurable baseline are available.");
@@ -567,7 +567,7 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
   const mapDisclosure = result.marketMomentum.some(item => item.status === "OBSERVED")
     ? "Observed markers represent supplied, attributable market records. Proposed cultural-fit markers are separate research hypotheses; map geography is schematic."
     : mapReferences.length
-      ? "Highlighted territories are source-backed proposed research leads only. Each marker states whether its cultural context is supported by genre, language and/or supplied artist-profile details. They are not audience locations, demand rankings or observed activity."
+      ? "Highlighted territories are source-backed proposed research leads only. The corresponding A&R regional-test notes identify whether each fit is supported by genre, language and/or supplied artist-profile details. They are not audience locations, demand rankings or observed activity."
       : "No territory-specific fit or attributable market observations are available. The map is geographic orientation only; no market is ranked or recommended.";
   return [
     {
