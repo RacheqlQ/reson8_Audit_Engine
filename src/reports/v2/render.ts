@@ -1216,7 +1216,7 @@ export function getReadableAxisLabelPlacement(
 
 export function calculatePage8ContourLayout(top:number,summaryLineCount:number):{summaryY:number;summaryLineGap:number;titleY:number;originY:number;chartTopY:number}{
  const summaryY=top-23;
- const summaryLineGap=summaryLineCount>8?5.5:9;
+ const summaryLineGap=8.2;
  const titleY=summaryY-Math.max(0,summaryLineCount-1)*summaryLineGap-16;
  // Keep the chart anchored to the page grid: moving it with every wrapped
  // narrative line pushed the transition table into the footer. The narrative
@@ -1250,7 +1250,8 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   }
   return boxHeight;
  }
- const summaryLines=wrap(model.summary,fonts.regular,7.1,width);
+ const summaryCopy=completeCardCopy(model.summary,220);
+  const summaryLines=wrap(summaryCopy,fonts.regular,6.2,width);
  const layout=calculatePage8ContourLayout(top,summaryLines.length);
  const originX=x+42,originY=layout.originY,scaleX=width-80,scaleY=62;
  // High-angle aerial projection: depth dominates the page plane while energy relief remains visible.
@@ -1267,7 +1268,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const contourStyle=getProposedArrangementContourStyle();
  page.drawText(model.suggested.available?"ARRANGEMENT ENERGY PROPOSAL · TARGET ARC":"MEASURED MASTER ENERGY & STRUCTURE REVIEW",{x,y:top-8,size:8.2,font:fonts.bold,color:C.ink});
  const {summaryY,summaryLineGap,titleY}=layout;
- summaryLines.forEach((line,index)=>page.drawText(line,{x,y:summaryY-index*summaryLineGap,size:7.1,font:fonts.regular,color:C.ink}));
+ summaryLines.forEach((line,index)=>page.drawText(line,{x,y:summaryY-index*summaryLineGap,size:6.2,font:fonts.regular,color:C.ink}));
  page.drawText(model.suggested.available?"SECTION FLOW · EDITORIAL ENERGY TARGET":"MEASURED ENERGY CONTOUR · NO SUPPORTED TARGET",{x,y:titleY,size:7.1,font:fonts.bold,color:C.ink});
  // Open axonometric box: cream floor, left back wall and rear wall.
  const fl=project(0,0,0),fr=project(1,0,0),bl=project(0,0,1.05),br=project(1,0,1.05);
