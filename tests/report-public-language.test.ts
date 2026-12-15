@@ -158,6 +158,7 @@ describe("public report language", () => {
       "stackFingerprint stk-4c3d811f",
       "validationField scorecard.tempoLaneFit.rationale",
       "DATABASE_CONNECTION_FAILED",
+      "INVALIDATED",
     ];
     for (const line of unsafe) expect(sanitizePublicReportLine(line)).toBe("");
   });
