@@ -2057,13 +2057,14 @@ export function buildPlaylistProviderStatusLines(input: AuditReportInput): strin
  // Provider names and diagnostics are operational details, not report content.
  // Collapse multiple unavailable providers into one neutral disclosure.
  return unavailable
-  ?["A music-platform search could not be completed; no playlist target is asserted from this result."]
+  ?["A music-platform search could not be completed. No playlist target is asserted from this result."]
   :[];
 }
 
 export function buildPlaylistArchetypesDisclosureLine(input:AuditReportInput):string{
  const archetypes=buildPlaylistArchetypesLine(input).split(/(?<=[.!?])\s+/)[0]?.replace(/[.!?]+$/,"")??"Playlist archetypes to research";
- const status=buildPlaylistProviderStatusLines(input).map(sanitizePublicReportLine).find(Boolean);
+ const rawStatus=buildPlaylistProviderStatusLines(input).map(sanitizePublicReportLine).find(Boolean);
+ const status=rawStatus?.replace(/^A music-platform search could not be completed\\.\\s*No playlist target is asserted from this result\\.$/i,"A music-platform search could not be completed; no playlist target is asserted from this result.");
  return status?archetypes+"; "+status.replace(/[.!?]+$/,"")+".":buildPlaylistArchetypesLine(input);
 }
 
