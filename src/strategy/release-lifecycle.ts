@@ -57,8 +57,12 @@ export function resolveMarketingLifecycle(input: {
       : text(record(releaseDateProvenance).source) ?? text(record(releaseDateProvenance).provider));
   const releaseDateMs = releaseDate ? Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(releaseDate) ? releaseDate + "T00:00:00.000Z" : releaseDate) : NaN;
   const reportDateMs = Date.parse(input.generatedAt ?? new Date().toISOString());
-  const releaseDateConflict = Array.isArray(reconciliation.conflicts) && reconciliation.conflicts
-    .some(value => text(record(value).field)?.toLowerCase() === "releasedate");
+  const releaseDateConflictRecords = [
+    ...(Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : []),
+    ...(Array.isArray(reconciliation.releaseContextDifferences) ? reconciliation.releaseContextDifferences : []),
+  ];
+  const releaseDateConflict = releaseDateConflictRecords
+    .some(value => text(record(value).field)?.replace(/[^a-z]/gi, "").toLowerCase() === "releasedate");
   const metadataDate = text(record(evidence.catalogMetadata).releaseDate)?.slice(0, 10);
   const normalizedSource = releaseDateSource?.toLowerCase().replace(/[^a-z0-9]+/g, "") ?? "";
   const matchingRecognizedCatalogDate = Boolean(
