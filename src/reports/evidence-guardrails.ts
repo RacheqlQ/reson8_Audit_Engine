@@ -423,19 +423,19 @@ function sanitizeUnsupportedIdentityConflictClaims<T extends Record<string, any>
   ].map((item) => item && typeof item === "object" ? String((item as Record<string, unknown>).field ?? "") : "")
     .filter(Boolean));
   const fieldPatterns: Array<[string, RegExp]> = [
-    ["title", /\\b(?:track )?title\\b/i],
-    ["artist", /\\bartist\\b/i],
-    ["album", /\\balbum\\b/i],
-    ["releaseDate", /\\brelease[- ]date\\b|\\bdate of release\\b/i],
-    ["isrc", /\\bISRC\\b/i],
-    ["upc", /\\bUPC\\b/i],
-    ["label", /\\blabel\\b/i],
-    ["genre", /\\bgenre\\b/i],
+    ["title", /\b(?:track )?title\b/i],
+    ["artist", /\bartist\b/i],
+    ["album", /\balbum\b/i],
+    ["releaseDate", /\brelease[- ]date\b|\bdate of release\b/i],
+    ["isrc", /\bISRC\b/i],
+    ["upc", /\bUPC\b/i],
+    ["label", /\blabel\b/i],
+    ["genre", /\bgenre\b/i],
   ];
-  const conflictLanguage = /\\b(?:conflict(?:ing)?|contradict(?:ory|s)?|discrepanc(?:y|ies)|inconsistent|unresolved|differ(?:s|ent|ing)|do not match|does not match)\\b/i;
+  const conflictLanguage = /\b(?:conflict(?:ing)?|contradict(?:ory|s)?|discrepanc(?:y|ies)|inconsistent|unresolved|differ(?:s|ent|ing)|do not match|does not match)\b/i;
   const rewrite = (item: unknown): unknown => {
     if (typeof item === "string") {
-      return item.split(/(?<=[.!?])\\s+(?=[A-Z])/).filter((sentence) => {
+      return item.split(/(?<=[.!?])\s+(?=[A-Z])/).filter((sentence) => {
         if (!conflictLanguage.test(sentence)) return true;
         const mentionedFields = fieldPatterns.filter(([, pattern]) => pattern.test(sentence)).map(([field]) => field);
         return mentionedFields.length === 0 || mentionedFields.some((field) => supportedFields.has(field));
@@ -451,11 +451,11 @@ function sanitizeUnsupportedIdentityConflictClaims<T extends Record<string, any>
 }
 
 function sanitizeMeasurementQualityNarrative<T extends Record<string, any>>(value: T): T {
-  const measurementQuality = /\\b(?:RMS|dBFS|LUFS|crest factor|spectral centroid|spectral flatness|spectral rolloff|low[- ]band energy|mid[- ]band energy|high[- ]band energy|energy ratio)\\b/i;
-  const evaluativeClaim = /\\b(?:suggests?|indicates?|reflects?|demonstrates?|proves?|confirms?|shows?)\\b.{0,100}\\b(?:professional|well[- ]balanced|balanced mix|mastering|mastered|solid bass|clear tonal structure|without excessive noise|reducing harshness|controlled high[- ]frequency|upbeat production|mix quality|production quality)\\b/i;
+  const measurementQuality = /\b(?:RMS|dBFS|LUFS|crest factor|spectral centroid|spectral flatness|spectral rolloff|low[- ]band energy|mid[- ]band energy|high[- ]band energy|energy ratio)\b/i;
+  const evaluativeClaim = /\b(?:suggests?|indicates?|reflects?|demonstrates?|proves?|confirms?|shows?)\b.{0,100}\b(?:professional|well[- ]balanced|balanced mix|mastering|mastered|solid bass|clear tonal structure|without excessive noise|reducing harshness|controlled high[- ]frequency|upbeat production|mix quality|production quality)\b/i;
   const neutral = "Signal measurements are descriptive characteristics; they do not establish mix balance, production quality or mastering readiness.";
   const cleanText = (input: string): string => {
-    const sentences = input.split(/(?<=[.!?])\\s+(?=[A-Z])/);
+    const sentences = input.split(/(?<=[.!?])\s+(?=[A-Z])/);
     const kept = sentences.filter((sentence) => !(measurementQuality.test(sentence) && evaluativeClaim.test(sentence)));
     return (kept.join(" ").trim() || neutral);
   };
