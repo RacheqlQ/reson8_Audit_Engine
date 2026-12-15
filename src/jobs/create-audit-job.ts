@@ -28,6 +28,7 @@ export interface CreateAuditJobDependencies {
   setSourcePath: (jobId: string, path: string) => Promise<void>;
   deleteMaster: (path: string) => Promise<void>;
   deleteJob?: (jobId: string) => Promise<void>;
+  refreshAccessToken?: (jobId: string, reportAccessTokenHash: string) => Promise<void>;
 }
 
 export async function createAuditJob(
@@ -75,6 +76,7 @@ export async function createAuditJob(
   try {
     await deps.uploadMaster(sourceAudioPath, input.bytes, validated.mimeType);
     await deps.setSourcePath(jobId, sourceAudioPath);
+    if (reusedExisting) await deps.refreshAccessToken?.(jobId, reportAccessTokenHash);
   } catch (error) {
     if (!reusedExisting) {
       try {
