@@ -455,10 +455,10 @@ export function ensurePredictiveOutlookBlocks(
 ): OutlookBlock[] {
   const rebuilt=input?buildPredictiveOutlookBlocks(input):[];
   const regional=rebuilt.find(block=>block.label==="REGIONAL MARKET MAP")
-    ??blocks.find(block=>block.label==="REGIONAL MARKET MAP")
+    ??(input?blocks.find(block=>block.label==="REGIONAL MARKET MAP"):undefined)
     ??{label:"REGIONAL MARKET MAP",value:"NOT GENERATED — no track-specific regional evidence was available to build this map.",provenance:"NOT GENERATED",marketVisuals:[]};
   const recommendations=rebuilt.find(block=>block.label==="A&R RECOMMENDATIONS")
-    ??blocks.find(block=>block.label==="A&R RECOMMENDATIONS")
+    ??(input?blocks.find(block=>block.label==="A&R RECOMMENDATIONS"):undefined)
     ??{label:"A&R RECOMMENDATIONS",value:"NOT GENERATED — no track-specific A&R recommendation data was available to rebuild this section.",provenance:"NOT GENERATED"};
   return [regional,recommendations];
 }
