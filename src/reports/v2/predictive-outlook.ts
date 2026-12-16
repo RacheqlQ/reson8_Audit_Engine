@@ -8,20 +8,6 @@ import { isReliableTempo } from "../evidence-guardrails.js";
 
 type RecordValue = Record<string, unknown>;
 export type RegionalMarketVisual = { territory: string; city?: string; cityPoint?: readonly [number, number]; metric: string; status: string; kind?: "OBSERVED" | "PREDICTED_CULTURAL_FIT" | "RESEARCH_COVERAGE"; growthRate: number | null; acceleration: number | null; concentrationShare: number | null; observationCount: number; basis?: string[]; sourceTitle?: string; sourceUrl?: string };
-const RESEARCH_COVERAGE_REGIONS = ["North America", "United States", "United Kingdom", "Latin America", "Europe", "Africa", "MENA", "Asia-Pacific"] as const;
-function researchCoverageVisuals(): RegionalMarketVisual[] {
-  return RESEARCH_COVERAGE_REGIONS.map(territory => ({
-    territory,
-    metric: "research_coverage",
-    status: "RESEARCH_COVERAGE_ONLY",
-    kind: "RESEARCH_COVERAGE" as const,
-    growthRate: null,
-    acceleration: null,
-    concentrationShare: null,
-    observationCount: 0,
-    basis: ["Broad atlas coverage only; no track-specific cultural match has been established."],
-  }));
-}
 type OutlookBlock = { label: string; value: string; provenance: string; marketVisuals?: RegionalMarketVisual[] };
 type PredictiveOutlookInput = { generatedAt: string; sonicDna: unknown; evidence?: unknown; assessment?: unknown; vocalAndSectionPageData?: unknown; marketObservations?: readonly MarketObservation[] };
 const record = (value: unknown): RecordValue =>
