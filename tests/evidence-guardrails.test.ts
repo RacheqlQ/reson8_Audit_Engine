@@ -842,3 +842,28 @@ describe("executive report specificity guardrails", () => {
   });
 });
 
+
+
+describe("low-confidence executive publication gate", () => {
+  it("withholds track-specific A&R findings and campaign plans below 50 percent provider confidence", () => {
+    const result = sanitizeAssessmentForEvidence({
+      ...structuredClone(baseAssessment),
+      confidence: 0.45,
+    }, null, {
+      artistMarketContext: {
+        positioningStatement: "Artist-led alternative soul project built around live vocal performance and original repertoire.",
+        audienceSegments: [{ label: "Existing independent soul listeners", status: "hypothesis" }],
+        goals: ["Build a live audience in the artist's confirmed home market."],
+      },
+    }) as any;
+    expect(result.executiveSummary).toBe("");
+    expect(result.creativeIdentity).toBe("");
+    expect(result.strengths).toEqual([]);
+    expect(result.risks).toEqual([]);
+    expect(result.releaseStrategy).toEqual({ recommendation: "", priorities: [] });
+    expect(result.promotionPlan.contentIdeas).toEqual([]);
+    expect(result.executionPlan).toEqual({ days30: "", days60: "", days90: "" });
+    expect(result.productionArrangementGuidance).toBe("");
+  });
+});
+
