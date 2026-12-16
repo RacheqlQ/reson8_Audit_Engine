@@ -246,6 +246,9 @@ function hasArtistDevelopmentEvidence(evidence:Record<string,unknown>):boolean{
  return ["artistGoals","repertoire","creativePriorities","careerStage","teamContext","currentCampaignBrief"]
   .some(key=>{const value=evidence[key];return Array.isArray(value)?value.length>0:typeof value==="string"?value.trim().length>0:value!==null&&value!==undefined;});
 }
+function isUnsupportedInstrumentPrescription(value:unknown):boolean{
+ return typeof value==="string"&&/\b(?:add|introduce|layer|boost|enhance|bring in|use)\b.{0,90}\b(?:synth(?:esizer)?s?|pads?|cymbals?|drums?|guitars?|bass(?:es)?|pianos?|strings?|brass|woodwinds?)\b/i.test(value);
+}
 function isLyricRecommendation(value:unknown):boolean{return typeof value==="string"&&/\blyric(?:s|[- ]video|[- ]based)?\b/i.test(value);}
 function industryPractice(v:string):string{return "General industry guidance — "+v.replace(/^(?:INDUSTRY PRACTICE\s*[—:-]\s*)+/i,"").trim();}
 
@@ -867,8 +870,9 @@ const curatorCampaignBody=[
  {title:"Evidence-derived scorecard",accent:"blue",body:[score("Tempo and lane fit",a.scorecard.tempoLaneFit),score("Rhythmic consistency",a.scorecard.rhythmicConsistency),score("RMS-envelope spread (internal proxy) and RMS signal level",a.scorecard.dynamicRangeLoudness),score("Metadata completeness",a.scorecard.metadataCompleteness),score("Release readiness",a.scorecard.releaseReadiness)]},
  {title:"Human listening checklist (unscored)",accent:"violet",body:a.humanListeningChecklist.length?a.humanListeningChecklist:["NOT GENERATED — no track-specific human-listening checks were returned."]},
  {title:"Production and arrangement guidance",accent:"teal",body:[
-  ...[a.productionArrangementGuidance,...a.listeningChecks].filter(value=>Boolean(String(value??"").trim())),
-  ...(!a.productionArrangementGuidance?.trim()&&!a.listeningChecks.length?["NOT GENERATED — no track-specific production or arrangement guidance was returned."]:[])
+  ...[a.productionArrangementGuidance,...a.listeningChecks].filter(value=>Boolean(String(value??"").trim())&&!isUnsupportedInstrumentPrescription(value)),
+  ...(!a.productionArrangementGuidance?.trim()&&!a.listeningChecks.length?["NOT GENERATED — no track-specific production or arrangement guidance was returned."]:[]),
+   ...(!a.productionArrangementGuidance?.trim()&&a.listeningChecks.length&&a.listeningChecks.every(isUnsupportedInstrumentPrescription)?["NOT GENERATED — master-only spectral descriptors do not support instrument-addition prescriptions."]:[])
  ]},
  {title:"Comparable lanes and listening references",accent:"violet",body:hasArtistDevelopmentEvidence(i.evidence)
   ?["Analytical hypotheses — comparisons have not been checked against external records",a.laneHypothesis,...a.referencesToVerify,a.verificationMethod]
