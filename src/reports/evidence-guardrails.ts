@@ -570,6 +570,11 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       contentIdeas:[],pitchingAngles:[],playlistCategories:[],industryPractice:"",
     };
     mutableAssessment.executionPlan={days30:"",days60:"",days90:""};
+    mutableAssessment.releaseStrategy={recommendation:"",priorities:[]};
+    mutableAssessment.productionArrangementGuidance="";
+    mutableAssessment.industryPractice="";
+    mutableAssessment.listeningChecks=[];
+    mutableAssessment.humanListeningChecklist=[];
     const labelFit=mutableAssessment.labelPartnerFit&&typeof mutableAssessment.labelPartnerFit==="object"&&!Array.isArray(mutableAssessment.labelPartnerFit)
       ?mutableAssessment.labelPartnerFit as Record<string,unknown>:{};
     mutableAssessment.labelPartnerFit={
