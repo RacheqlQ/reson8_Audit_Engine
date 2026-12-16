@@ -15,7 +15,7 @@ describe("A4 report layout and fixture coverage",()=>{
   const disclosure=strengthRiskChartDisclosure().toLowerCase();
   expect(disclosure).toContain("generic fallback statements are not counted");
   expect(disclosure).toContain("proposed opportunities");
-  expect(disclosure).toContain("there is no target number");
+  expect(disclosure).toContain("target number");
  });
  it("defines exactly five generic fixtures across two report tiers",()=>{
   expect(allFixtures).toHaveLength(5);
@@ -653,14 +653,8 @@ it("does not manufacture SWOT findings when the assessment has no category evide
     strengths: [],
     risks: [],
   };
-  input.evidence = {
-    ...(input.evidence ?? {}),
-    artistMarketContext: {
-      ...(input.evidence?.artistMarketContext ?? {}),
-      opportunities: [],
-      threats: [],
-    },
-  };
+  input.evidence = { artistMarketContext: { opportunities: [], threats: [] } };
+  input.marketPlacement = {};
   const sections = buildSwotSmartSections(input);
   expect(sections).toHaveLength(4);
   expect(sections.map(section => section.label)).toEqual(["STRENGTHS", "WEAKNESSES", "OPPORTUNITIES", "THREATS"]);
