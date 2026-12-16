@@ -455,7 +455,7 @@ export function buildReconciledArIntelligence(input: {
           ? "A music-platform source returned the genre tag: " + providerGenre + ". It is not corroborated across platform records, so use it only as a research cue; do not present it as a confirmed primary lane or audience classification."
           : "NOT GENERATED — no source-backed or audio-derived genre result was returned." },
     { question: "5. Who is the intended audience and where is the market opportunity?", answer: [
-      "Regional fit hypothesis; audience hypotheses, not analytics. " + marketingContext.lifecycle.replace("_", "-") + " market opportunity: ",
+      "Market context: " + marketingContext.lifecycle.replace("_", "-") + ". Regional-fit and audience evidence: ",
       regionalFit,
       artistPosition ? "Artist positioning: " + artistPosition : "Artist positioning: NOT GENERATED — no artist-approved positioning statement was supplied.",
       audienceSegments.length ? "Audience segments: " + audienceSegments.join("; ") + "." : "Audience segments: NOT GENERATED — no track-specific audience segments were supplied.",
