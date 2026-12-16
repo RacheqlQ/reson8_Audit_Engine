@@ -1034,7 +1034,7 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
  const firstVocalOnset=windows.find(window=>window.vocalActivity)?.startSeconds??null;
  if(first.group.length>=3&&first.section.endSeconds-first.section.startSeconds>=3&&first.activity<=.1&&first.energy<=second.energy-3&&
    (firstVocalOnset===null||firstVocalOnset>=first.section.endSeconds-.5))first.section.label="Intro";
- if(last.group.length>=3&&last.activity<=.1&&last.energy<=penultimate.energy-3)last.section.label="Outro";
+ if(firstVocalOnset!==null&&last.group.length>=3&&last.activity<=.1&&last.energy<=penultimate.energy-3)last.section.label="Outro";
 
  const inner=entries.filter(item=>item.section.label!=="Intro"&&item.section.label!=="Outro");
  if(!inner.length){
@@ -1073,10 +1073,21 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
  // Adjacent matching segments can be two analysis slices of one passage,
  // not independent recurrences. Require at least one intervening section before
  // a repeated family is eligible for Verse/Chorus labelling.
- const repeated=clusters.filter(cluster=>{
+ const occurrenceRepresentatives=(cluster:{items:typeof inner}):typeof inner=>{
   const ordered=[...cluster.items].sort((a,b)=>a.index-b.index);
-  const hasSeparatedOccurrences=ordered.some((item,index)=>index>0&&item.index>ordered[index-1]!.index+1);
-  return ordered.length>=2&&ordered.length<inner.length*.8&&hasSeparatedOccurrences;
+  const representatives:typeof inner=[];
+  for(const item of ordered){
+   const previous=representatives.at(-1);
+   // Consecutive sections in one recurrence cluster are one continuous
+   // occurrence split by segmentation, not two independent chorus/verse passes.
+   if(previous&&item.index===previous.index+1)continue;
+   representatives.push(item);
+  }
+  return representatives;
+ };
+ const repeated=clusters.filter(cluster=>{
+  const occurrences=occurrenceRepresentatives(cluster);
+  return occurrences.length>=2&&occurrences.length<inner.length*.8;
  });
  const clusterMetrics=(cluster:{items:typeof inner})=>({
   energy:median(cluster.items.map(item=>item.energy)),
@@ -1106,19 +1117,29 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   if(contrast)contrast.section.label="Bridge";
  }
 
- const numberRepeated=(cluster:{items:typeof inner},role:"chorus"|"verse")=>{
-  const ordered=[...cluster.items].sort((a,b)=>a.index-b.index);
-  ordered.forEach((item,index)=>{
+ const numberRepeated=(cluster:{items:typeof inner},role:"chorus"|"verse"):typeof inner=>{
+  const occurrences=occurrenceRepresentatives(cluster);
+  const occurrenceIndexes=new Set(occurrences.map(item=>item.index));
+  for(const item of cluster.items){
+   if(occurrenceIndexes.has(item.index))continue;
+   item.section.label="Section "+(item.index+1);
+   item.section.ruleFired="ADJACENT_SUBDIVISION_NOT_COUNTED_AS_RECURRENCE";
+   item.section.confidence=.52;
+   item.section.status="PROVISIONAL";
+   item.section.reason="This adjacent segment shares the same recurrence family as the preceding section and is retained as a subdivision, not counted as a separate verse or chorus occurrence.";
+  }
+  occurrences.forEach((item,index)=>{
    item.section.label=role==="chorus"?"Chorus "+(index+1):"Verse "+(index+1);
   });
+  return occurrences;
  };
- if(chorusCluster)numberRepeated(chorusCluster,"chorus");
- if(verseCluster)numberRepeated(verseCluster,"verse");
+ const chorusOccurrences=chorusCluster?numberRepeated(chorusCluster,"chorus"):[];
+ const verseOccurrences=verseCluster?numberRepeated(verseCluster,"verse"):[];
  // "Final Chorus" is a closing-form designation, not simply the last member
  // of any repeated timbral family. Require the last chorus to occupy the
  // closing structural slot (or immediately precede a separately detected Outro).
  if(chorusCluster){
-  const chorusItems=[...chorusCluster.items].sort((a,b)=>a.index-b.index);
+  const chorusItems=[...chorusOccurrences].sort((a,b)=>a.index-b.index);
   const finalItem=chorusItems.at(-1);
   const closingIndex=entries.length-1;
   const trailing=entries[closingIndex];
