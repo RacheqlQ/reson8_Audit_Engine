@@ -138,9 +138,6 @@ describe("Page 4 A&R recommendations and regional map", () => {
     const coverage = blocks[0]?.marketVisuals ?? [];
     expect(coverage).toHaveLength(0);
     expect(coverage.every(item => item.kind !== "RESEARCH_COVERAGE")).toBe(true);
-    expect(coverage.map(item => item.territory)).toEqual(expect.arrayContaining([
-      "North America", "United States", "United Kingdom", "Latin America", "Europe", "Africa", "MENA", "Asia-Pacific",
-    ]));
     expect(blocks[0]?.value).toMatch(/NOT GENERATED/);
     expect(blocks[0]?.value).not.toMatch(/predicted cultural fit|observed audience locations|demand ranking/i);
     expect(blocks[0]?.value).not.toMatch(/momentum|breakout|audience size|weak demand/i);
