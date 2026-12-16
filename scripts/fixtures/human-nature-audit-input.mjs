@@ -59,7 +59,7 @@ export const humanNatureAuditInput = {
       "lookupType": "isrc",
       "providerStatus": "not_configured"
     },
-    "catalogPlatform": "spotify",
+    "catalogPlatform": null,
     "fieldProvenance": {
       "upc": "not_supplied",
       "isrc": "reconciled_tracks",
@@ -73,12 +73,10 @@ export const humanNatureAuditInput = {
     "metadataSourcesChecked": [
       "Apple Music",
       "TIDAL",
-      "Spotify (not connected)"
     ],
     "providerResponses": [
       "Apple Music: recognized",
       "TIDAL: recognized",
-      "Spotify: not connected; lookup not attempted"
     ]
   },
   "sonicDna": {
