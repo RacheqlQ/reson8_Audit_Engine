@@ -871,8 +871,7 @@ const curatorCampaignBody=[
  {title:"Human listening checklist (unscored)",accent:"violet",body:a.humanListeningChecklist.length?a.humanListeningChecklist:["NOT GENERATED — no track-specific human-listening checks were returned."]},
  {title:"Production and arrangement guidance",accent:"teal",body:[
   ...[a.productionArrangementGuidance,...a.listeningChecks].filter(value=>Boolean(String(value??"").trim())&&!isUnsupportedInstrumentPrescription(value)),
-  ...(!a.productionArrangementGuidance?.trim()&&!a.listeningChecks.length?["NOT GENERATED — no track-specific production or arrangement guidance was returned."]:[]),
-   ...(!a.productionArrangementGuidance?.trim()&&a.listeningChecks.length&&a.listeningChecks.every(isUnsupportedInstrumentPrescription)?["NOT GENERATED — master-only spectral descriptors do not support instrument-addition prescriptions."]:[])
+  ...(![a.productionArrangementGuidance,...a.listeningChecks].some(value=>Boolean(String(value??"").trim())&&!isUnsupportedInstrumentPrescription(value))?["NOT GENERATED — no track-specific production or arrangement guidance was returned; master-only spectral descriptors do not support instrument-addition prescriptions."]:[])
  ]},
  {title:"Comparable lanes and listening references",accent:"violet",body:hasArtistDevelopmentEvidence(i.evidence)
   ?["Analytical hypotheses — comparisons have not been checked against external records",a.laneHypothesis,...a.referencesToVerify,a.verificationMethod]
