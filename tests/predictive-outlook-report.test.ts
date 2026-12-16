@@ -5,7 +5,7 @@ import { buildReportSectionTitles, generateAuditReportV2, PAGE4_REGIONAL_MAP_HEI
 import { PDFDocument } from "@cantoo/pdf-lib";
 
 describe("Page 4 A&R recommendations and regional map", () => {
-  it("keeps global coverage visible but requires track-specific identity or language support for cultural-fit markers", () => {
+  it("withholds global coverage pins but retains qualified source-backed cultural-fit markers", () => {
     const genreOnly = buildPredictiveOutlookBlocks({
       generatedAt: "2026-12-15T06:00:00.000Z",
       evidence: { fixture: false, genre: "Afrobeats" },
@@ -14,8 +14,8 @@ describe("Page 4 A&R recommendations and regional map", () => {
       marketObservations: [],
     }).find(block => block.label === "REGIONAL MARKET MAP")!;
     expect(genreOnly.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
-    expect(genreOnly.marketVisuals?.filter(item => item.kind === "RESEARCH_COVERAGE").map(item => item.territory))
-      .toEqual(expect.arrayContaining(["Africa", "Asia-Pacific", "Europe", "Latin America", "MENA", "North America", "United Kingdom", "United States"]));
+    expect(genreOnly.marketVisuals).toEqual([]);
+    expect(genreOnly.value).toContain("NOT GENERATED");
 
     const identityAndLanguageMatch = buildPredictiveOutlookBlocks({
       generatedAt: "2026-12-15T06:00:00.000Z",
@@ -32,7 +32,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
       item.kind === "PREDICTED_CULTURAL_FIT" && item.territory === "West Africa" &&
       item.sourceUrl?.startsWith("https://")
     )).toBe(true);
-    expect(identityAndLanguageMatch.value).toMatch(/genre and at least one independent supplied language or artist-identity signal/i);
+    expect(identityAndLanguageMatch.value).toMatch(/source-attributed market observations and cultural-context matches/i);
   });
 
   it("matches multilingual phrases with longer supplied language labels without inferring artist identity", () => {
@@ -120,11 +120,11 @@ describe("Page 4 A&R recommendations and regional map", () => {
     const recommendations = rebuilt.find(block => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
     expect(recommendations).toContain("A&R CREATIVE READ:");
     expect(recommendations).toContain("PLAYLIST STRATEGY:");
-    expect(recommendations).toContain("PRESS KIT / EPK:");
+    expect(recommendations).toContain("PITCH ANGLE: NOT GENERATED");
     expect(recommendations).toContain("CONTENT CONCEPTS: NOT GENERATED");
-    expect(recommendations).toContain("RELEASE ROLL-OUT:");
-    expect(recommendations).toContain("RIGHTS / DELIVERY GATE:");
-    expect(recommendations.split(/\r?\n/).filter(Boolean).length).toBeGreaterThan(8);
+    expect(recommendations).toContain("CONTENT CONCEPTS: NOT GENERATED");
+    expect(recommendations).toContain("RIGHTS / DELIVERY: NOT GENERATED");
+    expect(recommendations).not.toMatch(/PRESS KIT \/ EPK: Prepare|VISUAL CAMPAIGN: Develop|RELEASE ROLL-OUT: Confirm/);
     expect(recommendations).not.toBe(stale[1].value);
   });
 
@@ -293,7 +293,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
   it("keeps Page 4 to the regional map and detailed recommendations when telemetry panels have no data", () => {
     const blocks = buildPredictiveOutlookBlocks(fullAudioFixture as any);
     expect(blocks.map(block => block.label)).toEqual(["REGIONAL MARKET MAP", "A&R RECOMMENDATIONS"]);
-    expect(blocks[0]?.value).toMatch(/research coverage only/i);
+    expect(blocks[0]?.value).toMatch(/NOT GENERATED/);
     expect(blocks[0]?.value).not.toMatch(/SONIC IDENTITY|POCKET ALIGNMENT|MARKET TELEMETRY|BREAKOUT|OPPORTUNITY OUTLOOK|A&R DECISION CONTEXT/i);
      expect(blocks[1]?.value).toMatch(/NOT GENERATED/);
   });
@@ -302,7 +302,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     const blocks = buildPredictiveOutlookBlocks(fullAudioFixture as any);
     const recommendations = blocks[1]?.value ?? "";
     expect(recommendations).toContain("PLAYLIST");
-    expect(recommendations).toContain("PRESS KIT");
+    expect(recommendations).toContain("PLAYLIST STRATEGY: NOT GENERATED");
     expect(recommendations).toContain("VISUAL");
     expect(recommendations).toContain("RIGHTS");
     expect(recommendations).toContain("ROLL-OUT");
@@ -334,9 +334,9 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(recommendations).toContain("central refrain needs a human memorability check");
     expect(recommendations).toContain("Alternative R&B discovery");
     expect(recommendations).toContain("PRESS KIT / EPK:");
-    expect(recommendations).toContain("VISUAL CAMPAIGN:");
-    expect(recommendations).toContain("RELEASE ROLL-OUT:");
-    expect(recommendations).toContain("RIGHTS / DELIVERY GATE:");
+    expect(recommendations).toContain("CONTENT CONCEPTS: NOT GENERATED");
+    expect(recommendations).not.toContain("RELEASE ROLL-OUT:");
+    expect(recommendations).toContain("RIGHTS / DELIVERY: NOT GENERATED");
     expect(recommendations).toMatch(/COMMERCIAL EVIDENCE BOUNDARY:.*commercial audience and territory-performance data were not supplied/i);
     expect(recommendations).not.toMatch(/confirmed audience demand|guaranteed placement|breakout probability/i);
   });
@@ -380,7 +380,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(recommendations).toContain("00:54");
     expect(recommendations).toMatch(/provisional|human listening review/i);
     expect(recommendations).toContain("PLAYLIST STRATEGY:");
-    expect(recommendations).toContain("VISUAL CAMPAIGN:");
+    expect(recommendations).toContain("CONTENT CONCEPTS: NOT GENERATED");
     expect(recommendations).not.toMatch(/confirmed hook|a memorable melody is established|proven audience demand|demonstrated playlist traction/i);
   });
 
@@ -389,8 +389,8 @@ describe("Page 4 A&R recommendations and regional map", () => {
     const blocks = ensurePredictiveOutlookBlocks([]);
     expect(blocks.map(block => block.label)).toEqual(["REGIONAL MARKET MAP", "A&R RECOMMENDATIONS"]);
     expect(blocks[0]?.value).toMatch(/research coverage only/i);
-    expect(blocks[1]?.value).toMatch(/PLAYLIST STRATEGY:[\s\S]*PRESS KIT \/ EPK:[\s\S]*VISUAL CAMPAIGN:[\s\S]*RELEASE ROLL-OUT:[\s\S]*RIGHTS \/ DELIVERY GATE:/i);
-    expect(blocks[1]?.provenance).toMatch(/fallback/i);
+    expect(blocks[1]?.value).toMatch(/NOT GENERATED/);
+    expect(blocks[1]?.provenance).toBe("NOT GENERATED");
   });
 
 
