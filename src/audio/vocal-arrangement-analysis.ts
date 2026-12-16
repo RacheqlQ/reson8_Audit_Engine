@@ -1134,7 +1134,7 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   return occurrences;
  };
  const chorusOccurrences=chorusCluster?numberRepeated(chorusCluster,"chorus"):[];
- const verseOccurrences=verseCluster?numberRepeated(verseCluster,"verse"):[];
+ if(verseCluster)numberRepeated(verseCluster,"verse");
  // "Final Chorus" is a closing-form designation, not simply the last member
  // of any repeated timbral family. Require the last chorus to occupy the
  // closing structural slot (or immediately precede a separately detected Outro).
