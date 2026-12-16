@@ -2103,7 +2103,7 @@ export function buildPlaylistProviderStatusLines(input: AuditReportInput): strin
  // Provider names and diagnostics are operational details, not report content.
  // Collapse multiple unavailable providers into one neutral disclosure.
  return unavailable
-  ?["A music-platform search could not be completed. No playlist target is asserted from this result."]
+  ?["Playlist search unavailable; no target is asserted."]
   :[];
 }
 
@@ -2242,8 +2242,8 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    const regionalFit=regionalFitMatches[regionalFitMatches.length-1]?.[0]
     ??sourceAnswer.match(/Regional fit cannot yet be assigned responsibly:[\s\S]*?\./)?.[0];
     const regionalFitCopy=regionalFit
-     ?"regional fit hypothesis: "+regionalFit.replace(/^Regional fit hypothesis:\s*/i,"").replace(/[.]$/,"")
-     :"regional fit remains a hypothesis to validate against artist context and attributable market evidence";
+     ?regionalFit.replace(/[.]$/,"")+"; this is not audience-demand evidence"
+     :"Regional fit remains a hypothesis to validate against artist context and attributable market evidence; this is not audience-demand evidence";
     answer="Audience hypotheses, not analytics; audience data has not yet been supplied; proposed groups are research hypotheses, not observed listener groups; "+regionalFitCopy+".";
    }
    if(index===6){
@@ -2763,10 +2763,10 @@ export function buildSpotifyCatalogLookupNote(input:AuditReportInput):string{
  const failed=[...outcomes].reverse().find(source=>/^(?:unavailable|failed|error)$/i.test(str(source.status,"")));
  if(failed)return "Spotify track lookup was attempted but did not return a catalogue match. "+safeProviderReason(str(failed.reason,"The provider did not return a track."));
  if(outcomes.some(source=>/^(?:recognized|matched|cross_checked)$/i.test(str(source.status,""))))return "";
- if(outcomes.some(source=>/^not_configured$/i.test(str(source.status,""))))return "Spotify was not connected for this audit; no Spotify lookup was attempted.";
+ if(outcomes.some(source=>/^not_configured$/i.test(str(source.status,""))))return "Spotify was not connected; no lookup attempted.";
  const catalogMetadata=rec(evidence.catalogMetadata);
  if (/not_configured/i.test(str(catalogMetadata.providerStatus,"")) && /spotify/i.test(str(catalogMetadata.reason,""))) {
-  return "Spotify was not connected for this audit; no Spotify lookup was attempted.";
+  return "Spotify was not connected; no lookup attempted.";
  }
  return "";
 }
