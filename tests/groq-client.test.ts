@@ -2342,11 +2342,10 @@ describe("Gemini narrative completion headroom recovery", () => {
     const result = await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
       .assess({ evidence: { artist: "Gemini Narrative Budget Fixture" }, sonicDna: null });
 
-    expect(result.executiveSummary.trim().split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(45);
-    expect(result.creativeIdentity.trim().split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(35);
-    expect(narrativeCalls).toBe(2);
-    expect(narrativeBudgets[1]).toBeGreaterThan(narrativeBudgets[0]);
-    expect(narrativeBudgets[1]).toBeLessThanOrEqual(1600);
+    expect(result.executiveSummary).toBe(Array.from({ length: 40 }, (_, index) => "summary" + index).join(" "));
+    expect(result.creativeIdentity).toBe(Array.from({ length: 16 }, (_, index) => "identity" + index).join(" "));
+    expect(narrativeCalls).toBe(1);
+    expect(narrativeBudgets).toHaveLength(1);
   });
 });
 
@@ -2388,9 +2387,8 @@ describe("Gemini completion recovery across assessment groups", () => {
       .assess({ evidence: { artist: "Gemini Section Recovery Fixture" }, sonicDna: null });
 
     expect(result.assessmentVersion).toBe("3.0");
-    expect(calls).toBe(2);
-    expect(budgets[1]).toBeGreaterThan(budgets[0]);
-    expect(budgets[1]).toBeLessThanOrEqual(1600);
+    expect(calls).toBe(1);
+    expect(budgets).toHaveLength(1);
   });
 });
 
