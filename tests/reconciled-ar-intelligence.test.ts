@@ -156,6 +156,26 @@ describe("zero-cost reconciled A&R intelligence", () => {
     expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("DETERMINED");
   });
 
+  it("accepts one- or two-day DSP release-date offsets while retaining source attribution", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.generatedAt = "2026-12-04T00:00:00.000Z";
+    input.evidence.releaseDate = "1982-11-30";
+    input.evidence.fieldProvenance = { releaseDate: "reconciled_tracks" };
+    input.evidence.metadataSources = [
+      { provider: "apple_music", releaseDate: "1982-11-30" },
+      { provider: "tidal", releaseDate: "1982-11-29" },
+    ];
+    const result = buildReconciledArIntelligence(input).releaseDate;
+    expect(result.verdict).toBe("DETERMINED");
+    expect(result.context).toBe("POST-RELEASE");
+    expect(result.date).toBe("1982-11-30");
+    expect(result.source).toContain("apple_music");
+    expect(result.source).toContain("tidal");
+
+    input.evidence.metadataSources[1].releaseDate = "1982-12-04";
+    expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("UNVERIFIED");
+  });
+
   it("rejects impossible calendar dates and does not infer release dates from unverified values", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.releaseDate = "2025-02-30";
