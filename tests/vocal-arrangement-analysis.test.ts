@@ -765,6 +765,39 @@ it("collapses adjacent matching segments into one chorus occurrence even when th
 });
 
 
+it("does not count a chorus-like return after a short transition as a second chorus occurrence", () => {
+  const segments = [
+    { duration: 4, energy: -32, vocal: false, pitch: 0 },
+    { duration: 8, energy: -10, vocal: true, pitch: 1 },
+    { duration: 8, energy: -10, vocal: true, pitch: 1 },
+    { duration: 2, energy: -20, vocal: true, pitch: 5 },
+    { duration: 8, energy: -10, vocal: true, pitch: 1 },
+    { duration: 8, energy: -20, vocal: true, pitch: 8 },
+    { duration: 8, energy: -20, vocal: true, pitch: 9 },
+    { duration: 4, energy: -34, vocal: false, pitch: 0 },
+  ];
+  let cursor = 0;
+  const sections = segments.map((segment, index) => {
+    const startSeconds = cursor;
+    cursor += segment.duration;
+    return { index, label: "Section " + (index + 1), startSeconds, endSeconds: cursor, provisional: true as const };
+  });
+  const windows: AnalysisWindow[] = segments.flatMap((profile, index) => {
+    const start = sections[index]!.startSeconds;
+    return Array.from({ length: profile.duration }, (_, frame) => ({
+      startSeconds: start + frame, endSeconds: start + frame + 1,
+      rmsDbfs: profile.energy, midBandRatio: profile.vocal ? 0.3 : 0.04,
+      harmonicity: 0.7, spectralFlux: 0.02,
+      chroma: Array.from({ length: 12 }, (_, pitch) => pitch === profile.pitch ? 1 : 0),
+      mfcc: Array.from({ length: 13 }, (_, coefficient) => coefficient === profile.pitch ? 1 : 0),
+      spectralContrast: Array.from({ length: 6 }, (_, band) => band === profile.pitch % 6 ? 1 : 0),
+      vocalActivity: profile.vocal,
+    }));
+  });
+  assignSectionLabels(sections, windows);
+  expect(sections.filter(section => /^(?:Chorus(?: \d+)?|Final Chorus)$/i.test(section.label))).toHaveLength(0);
+});
+
 it("does not infer Intro or Outro when no vocal onset was detected", () => {
   const sections = [
     { index: 1, label: "Section 1", startSeconds: 0, endSeconds: 8, provisional: true as const },
