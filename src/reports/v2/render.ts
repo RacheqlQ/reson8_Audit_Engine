@@ -2470,7 +2470,7 @@ export function buildPlaylistArchetypesLine(input:AuditReportInput):string{
  const assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence));
  const promotion=rec(assessment.promotionPlan);
  const archetypes=arr(promotion.playlistCategories).map(value=>str(value,"").trim()).filter(Boolean).slice(0,3);
- return "Illustrative playlist archetypes to research: "+(archetypes.length?archetypes.join("; "):"no archetypes supplied")+". Research directions only; verify fit and eligibility before pitching.";
+ return "Illustrative playlist archetypes to research: "+(archetypes.length?archetypes.join("; "):"no archetypes supplied")+". Research only; verify fit and eligibility.";
 }
 export function buildCommercialStrategyLines(input: AuditReportInput): string[] {
  const plan=rec(input.marketPlacement),strategy=rec(plan.commercialStrategy);
