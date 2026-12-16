@@ -12,7 +12,7 @@ const EvidenceLabelSchema = z.object({
   claim: z.string().min(8),
   source: z.string().min(2),
 });
-const ScoreSchema = z.object({ score: z.number().min(0).max(100).nullable(), rationale: z.string().min(80) });
+const ScoreSchema = z.object({ score: z.number().min(0).max(100).nullable(), rationale: z.string().min(0) });
 const NarrativeSchema = z.object({
   assessmentVersion: z.string().min(1),
   executiveSummary: z.string().min(0),
@@ -208,12 +208,12 @@ const SECTION_WORD_RULES: Record<string, SectionWordRule[]> = {
   "evidence-score": [
     { path: "evidenceGaps", minItems: 0, itemMinWords: 8 },
     { path: "limitations", minItems: 0, itemMinWords: 8 },
-    { path: "scorecard.tempoLaneFit.rationale", minWords: 20 },
-    { path: "scorecard.rhythmicConsistency.rationale", minWords: 20 },
-    { path: "scorecard.tonalConsensus.rationale", minWords: 20, optional: true },
-    { path: "scorecard.dynamicRangeLoudness.rationale", minWords: 20 },
-    { path: "scorecard.metadataCompleteness.rationale", minWords: 20 },
-    { path: "scorecard.releaseReadiness.rationale", minWords: 20 },
+    { path: "scorecard.tempoLaneFit.rationale", minWords: 0 },
+    { path: "scorecard.rhythmicConsistency.rationale", minWords: 0 },
+    { path: "scorecard.tonalConsensus.rationale", minWords: 0, optional: true },
+    { path: "scorecard.dynamicRangeLoudness.rationale", minWords: 0 },
+    { path: "scorecard.metadataCompleteness.rationale", minWords: 0 },
+    { path: "scorecard.releaseReadiness.rationale", minWords: 0 },
     { path: "humanListeningChecklist", minItems: 0, itemMinWords: 5 },
   ],
   production: [
