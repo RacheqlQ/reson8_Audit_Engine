@@ -492,18 +492,23 @@ export function spectrumScaleForValue(label:string,value:ChartRow["value"]):Spec
 }
 
 function drawSwot(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
- const accents=[C.teal,C.coral,C.gold,C.violet],labelX=g.x+12,countX=g.x+112,barX=g.x+158,barW=g.width-178;
- const startY=g.contentTop-20,rowGap=16;
+ const accents=[C.teal,C.coral,C.gold,C.violet];
+ const labelX=g.x+12,countX=g.x+126,barX=g.x+170,barW=g.width-190;
+ const startY=g.contentTop-20,rowGap=27;
  const counts=rows.slice(0,4).map(row=>validNumber(row.value)??0),maxCount=Math.max(1,...counts);
+ const labels=["STRENGTHS","WEAKNESSES","OPPORTUNITIES","THREATS"];
  for(let index=0;index<4;index++){
   const row=rows[index],accent=accents[index]!,y=startY-index*rowGap,count=counts[index]??0;
-  text(p,String(row?.label??"").toUpperCase(),labelX,y+2,b,6.8,C.ink);
-  text(p,String(count),countX,y+2,b,7.2,accent);
-  p.drawRectangle({x:barX,y:y+1,width:barW,height:7,color:C.line,opacity:.45});
+  const label=String(row?.label??labels[index]).toUpperCase();
+  text(p,label,labelX,y+2,b,7.4,C.ink);
+  text(p,String(count)+" "+(count===1?"finding":"findings"),countX,y+2,b,7.2,accent);
+  p.drawRectangle({x:barX,y:y+1,width:barW,height:8,color:C.line,opacity:.45});
   const fillWidth=count===0?0:Math.max(2,barW*count/maxCount);
-  if(fillWidth>0)p.drawRectangle({x:barX,y:y+1,width:fillWidth,height:7,color:accent});
+  if(fillWidth>0)p.drawRectangle({x:barX,y:y+1,width:fillWidth,height:8,color:accent});
  }
+ text(p,"Counts include only evidence-backed findings; proposed actions are excluded.",g.x+12,g.contentBottom+15,f,6.2,C.muted);
 }
+
 function drawSpectrum(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
  const trackX=g.x+170,trackW=240,trackH=8;
  rows.slice(0,3).forEach((row,index)=>{
