@@ -2484,22 +2484,18 @@ function normalizePlatformPublishingLanguage(value:string):string{
   .replace(/assign a social-media manager/gi,"appoint a social-media manager (appointment pending)")
   .replace(/social-media manager to monitor engagement rates/gi,"social-media manager (appointment pending) to report attributable engagement");
 }
-export function buildReleasePrioritiesLine(input:AuditReportInput):string{
- const lifecycle=buildArIntelligence(input).marketingContext.lifecycle;
- if(lifecycle==="POST_RELEASE")
-  return "Resolve the EP/album version and missing ISRC/UPC with the distributor; clear rights, credits and master delivery; approve the EPK and up to three hook-reviewed edits; then build a sourced curator/press shortlist.";
- return "Confirm distributor delivery, rights, metadata, approved master and campaign assets before scheduling release activity.";
+export function buildReleasePrioritiesLine(_input:AuditReportInput):string{
+ return "NOT GENERATED — the assessment did not return track-specific release priorities.";
 }
-export function buildPublishingRolesLine(input:AuditReportInput):string{
- const phase=buildArIntelligence(input).marketingContext.lifecycle==="POST_RELEASE"?"catalogue reactivation":"release launch";
- return "Publishing roles for the "+phase+" plan: YouTube is the public destination for the official video, visualizer and Shorts; YouTube Studio is the channel workspace for uploads, metadata, visibility, rights checks and analytics; YouTube for Artists provides artist-specific resources and Official Artist Channel guidance, while artist insights are accessed through YouTube Studio. Proposed owners: artist/manager for story and final-asset approval; video editor/content producer for asset production; campaign lead for scheduling, captions and reporting (appointment pending).";
+export function buildPublishingRolesLine(_input:AuditReportInput):string{
+ return "NOT GENERATED — no track-specific publishing roles or confirmed campaign owners were supplied.";
 }
 export function buildPlaylistArchetypesLine(input:AuditReportInput):string{
  const assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence));
  const promotion=rec(assessment.promotionPlan);
  const archetypes=arr(promotion.playlistCategories).map(value=>str(value,"").trim()).filter(Boolean).slice(0,3);
  const prefix="Illustrative playlist research directions (not verified targets): ";
- const fallback="genre- and mood-led discovery";
+ const fallback="";
  const selected:string[]=[];
  for(const archetype of archetypes){
   const candidate=[...selected,archetype].join("; ");
@@ -2507,12 +2503,12 @@ export function buildPlaylistArchetypesLine(input:AuditReportInput):string{
   if(!selected.length){
    const budget=200-prefix.length;
    const shortened=archetype.slice(0,budget).replace(/\s+\S*$/,"").trim();
-   selected.push(shortened||fallback.slice(0,budget));
+   if(shortened)selected.push(shortened);
   }
   break;
  }
- const categories=selected.length?selected.join("; "):fallback;
- return prefix+categories;
+ const categories=selected.length?selected.join("; "):"";
+ return categories?prefix+categories:"NOT GENERATED — no track-specific playlist categories were returned by the assessment.";
 }
 export function buildCommercialStrategyLines(input: AuditReportInput): string[] {
  const plan=rec(input.marketPlacement),strategy=rec(plan.commercialStrategy);
@@ -2678,10 +2674,9 @@ export function buildNextActionLine(input: AuditReportInput): string {
  const hasDspLink=hasSubmittedDspDestination(evidence);
  const lifecycle=hasDspLink||buildReleaseDateStatus(input).context==="POST-RELEASE"?"POST_RELEASE":marketing.lifecycle;
  const lifecycleAlignedRecommendation=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,lifecycle)?safeRecommendation:"";
- const fallback=lifecycle==="POST_RELEASE"
-  ?"Start by confirming the correct track version with the distributor and confirm the recording identifier and release version. Then listen through the full song, prepare a clear artist story and fresh visual clips, and plan a post-release campaign to bring the track back to listeners. Contact playlist editors and press only with suitable, current submission details."
-  :"Start by confirming the correct track version, recording identifier and release version with the distributor. Confirm distributor delivery and rights, then prepare the final master and artwork, agree the release date, and build the artist story, short-form videos and press materials. Submit suitable playlist pitches before release and review audience and platform results after launch.";
- return "Recommended next step: "+(lifecycleAlignedRecommendation||fallback);
+ return lifecycleAlignedRecommendation
+  ?"Recommended next step: "+lifecycleAlignedRecommendation
+  :"NOT GENERATED — the assessment did not return a track-specific next-step recommendation.";
 }
 
 function hasSubmittedDspDestination(evidence:Record<string,unknown>):boolean {
@@ -3418,23 +3413,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
  const e=rec(input.evidence),a=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence)),sonic=rec(input.sonicDna);
  const campaignReady=buildArIntelligence(input).marketingContext.lifecycle!=="POST_RELEASE"||isPostReleaseCampaignReady(input);
  const rawPromotion=rec(a.promotionPlan);
- const promotionPlan=campaignReady?rawPromotion:{
-  ...rawPromotion,
-  postRelease:"Research-only post-release work: verify the supplied DSP destination and recording identity; do not pitch or activate a campaign until release-version, rights and genre evidence are confirmed.",
-  contentIdeas:[
-   "Build an EPK checklist: approved artist bio, track synopsis, artwork, credits, contact and verified DSP links; leave missing fields blank.",
-   "Select a 15–30-second excerpt only after human listening confirms the hook and exact timestamps.",
-   "Prepare a performance-led visual brief using approved artwork or a neutral performance setup; clear usage rights before publication."
-  ],
-  pitchingAngles:(()=>{const genreRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre");const genreCue=genreRow&&genreRow.value&&!/^(?:unavailable|not supplied|not provided)$/i.test(genreRow.value)?genreRow.value:"";return [
-   genreCue
-    ?"Proposed "+genreCue+" catalogue-reactivation angle: use the source-returned recording tag as a research cue, then validate the track's creative fit through human listening and the wider artist catalogue before external pitching."
-    :"Do not select a genre-led catalogue-reactivation angle until a source-backed recording genre and human listening review support it.",
-   "Artist-story angle: build the narrative from an artist-approved biography, point of view, catalogue context and cleared press imagery; do not infer the story from audio measurements."
-  ];})(),
-  playlistCategories:arr(rawPromotion.playlistCategories).map(value=>str(value,"")).filter(Boolean).slice(0,3),
-  industryPractice:buildDiscoveryContextLine(input)+" Verify current platform submission guidance and eligibility before pitching."
- };
+ const promotionPlan=rawPromotion;
  const notesContext=buildArNotesDecisionContext(input);
  const pages:PageSpec[]=[
   {title:"Cover and verdict",kind:"cover",blocks:metricBlock(data,input),lines:[
