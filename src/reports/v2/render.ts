@@ -2273,10 +2273,10 @@ export function buildRegionalFitHypothesisLine(input:AuditReportInput):string{
  const matches=[...sourceAnswer.matchAll(/Regional fit hypothesis[^.]*\./g)];
  const sourceLine=matches[matches.length-1]?.[0]??"";
  const context=rec(rec(input.evidence).artistMarketContext);
- const origins=[text(context.artistOrigin),text(context.baseCity),text(context.homeTerritory)].filter((value):value is string=>Boolean(value));
- const languages=list(context.languages??context.language).slice(0,2);
- const cultures=list(context.culturalContext??context.culturalReferences).slice(0,1);
- const scenes=list(context.sceneAffiliations??context.localScenes).slice(0,1);
+ const origins=[str(context.artistOrigin,""),str(context.baseCity,""),str(context.homeTerritory,"")].filter(Boolean);
+ const languages=arr(context.languages??context.language).map(value=>str(value,"")).filter(Boolean).slice(0,2);
+ const cultures=arr(context.culturalContext??context.culturalReferences).map(value=>str(value,"")).filter(Boolean).slice(0,1);
+ const scenes=arr(context.sceneAffiliations??context.localScenes).map(value=>str(value,"")).filter(Boolean).slice(0,1);
  const anchors=[...origins,...scenes,...languages,...cultures].filter(Boolean).slice(0,2).map(value=>value.slice(0,36));
  if(anchors.length){
   return "Regional fit hypothesis: test "+anchors.join(" / ")+" through local tastemakers and comparable releases; scene relevance, not evidence of demand.";
