@@ -2742,7 +2742,7 @@ export function buildMusicBrainzLookupNote(input:AuditReportInput):string{
  }
  const successfulOutcome=outcomes.find(source=>/^(?:recognized|matched|cross_checked)$/i.test(str(source.status,"")));
  if(successfulOutcome)return "";
- if(checked)return "MusicBrainz lookup was attempted, but no recording match was returned for the supplied identifier.";
+ if(checked)return "MusicBrainz was marked as checked, but no provider result was retained in this audit; a no-match result cannot be distinguished from an interrupted or unavailable request.";
  const isrc=str(evidence.isrc,"").replace(/[^A-Z0-9]/gi,"").toUpperCase();
  const validIsrc=/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/.test(isrc);
  return validIsrc
@@ -2757,7 +2757,11 @@ export function buildSpotifyCatalogLookupNote(input:AuditReportInput):string{
  const failed=[...outcomes].reverse().find(source=>/^(?:unavailable|failed|error)$/i.test(str(source.status,"")));
  if(failed)return "Spotify track lookup was attempted but did not return a catalogue match. "+safeProviderReason(str(failed.reason,"The provider did not return a track."));
  if(outcomes.some(source=>/^(?:recognized|matched|cross_checked)$/i.test(str(source.status,""))))return "";
- if(outcomes.some(source=>/^not_configured$/i.test(str(source.status,""))))return "Spotify track lookup was not configured for this audit.";
+ if(outcomes.some(source=>/^not_configured$/i.test(str(source.status,""))))return "Spotify was not connected for this audit; no Spotify lookup was attempted.";
+ const catalogMetadata=rec(evidence.catalogMetadata);
+ if (/not_configured/i.test(str(catalogMetadata.providerStatus,"")) && /spotify/i.test(str(catalogMetadata.reason,""))) {
+  return "Spotify was not connected for this audit; no Spotify lookup was attempted.";
+ }
  return "";
 }
 
