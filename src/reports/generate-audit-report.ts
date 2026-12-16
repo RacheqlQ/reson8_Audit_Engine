@@ -835,15 +835,29 @@ const curatorCampaignBody=[
  playlistMoodSummary,
  a.aAndRPositioning.rationale]},
  {title:"Strengths and creative leverage",accent:"teal",body:publicSwotItems(a.strengths).length?publicSwotItems(a.strengths):["NOT GENERATED — no track-specific strengths were returned by the assessment."]},
- {title:"Risks and diligence",accent:"coral",body:publicSwotItems(a.risks)},
+ {title:"Risks and diligence",accent:"coral",body:publicSwotItems(a.risks).length?publicSwotItems(a.risks):["NOT GENERATED — no track-specific risks or diligence findings were returned."]},
  {title:"Evidence-derived scorecard",accent:"blue",body:[score("Tempo and lane fit",a.scorecard.tempoLaneFit),score("Rhythmic consistency",a.scorecard.rhythmicConsistency),score("RMS-envelope spread (internal proxy) and RMS signal level",a.scorecard.dynamicRangeLoudness),score("Metadata completeness",a.scorecard.metadataCompleteness),score("Release readiness",a.scorecard.releaseReadiness)]},
- {title:"Human listening checklist (unscored)",accent:"violet",body:a.humanListeningChecklist},
- {title:"Production and arrangement guidance",accent:"teal",body:[a.productionArrangementGuidance,industryPractice("General lane craft knowledge, not track-specific evidence."),industryPractice(a.industryPractice),...a.listeningChecks]},
+ {title:"Human listening checklist (unscored)",accent:"violet",body:a.humanListeningChecklist.length?a.humanListeningChecklist:["NOT GENERATED — no track-specific human-listening checks were returned."]},
+ {title:"Production and arrangement guidance",accent:"teal",body:[
+  ...[a.productionArrangementGuidance,...(a.industryPractice?.trim()?[industryPractice(a.industryPractice)]:[]),...a.listeningChecks].filter(value=>Boolean(String(value??"").trim())),
+  ...(!a.productionArrangementGuidance?.trim()&&!a.listeningChecks.length?["NOT GENERATED — no track-specific production or arrangement guidance was returned."]:[])
+ ]},
  {title:"Comparable lanes and listening references",accent:"violet",body:["Analytical hypotheses — comparisons have not been checked against external records",a.laneHypothesis,...a.referencesToVerify,a.verificationMethod]},
- {title:"Promotion plan",accent:"coral",body:[a.promotionPlan.preRelease,a.promotionPlan.releaseWindow,a.promotionPlan.postRelease,"Content concepts: "+a.promotionPlan.contentIdeas.join(" • "),"General pitching guidance — angles to adapt to confirmed track facts: "+a.promotionPlan.pitchingAngles.join(" • "),industryPractice(a.promotionPlan.industryPractice)]},
+ {title:"Promotion plan",accent:"coral",body:[
+  ...[a.promotionPlan.preRelease,a.promotionPlan.releaseWindow,a.promotionPlan.postRelease].filter(value=>Boolean(String(value??"").trim())),
+  "Content concepts: "+(a.promotionPlan.contentIdeas.length?a.promotionPlan.contentIdeas.join(" • "):"NOT GENERATED — no track-specific content concepts were returned."),
+  "Pitch angles: "+(a.promotionPlan.pitchingAngles.length?a.promotionPlan.pitchingAngles.join(" • "):"NOT GENERATED — no track-specific pitching angles were returned.")
+ ]},
  {title:"Curator campaign and target review",accent:"coral",body:curatorCampaignBody},
- {title:"Label and partner fit",accent:"blue",body:[a.labelPartnerFit.partnerProfile,...a.labelPartnerFit.criteriaToDemonstrate,a.labelPartnerFit.diligenceBeforeContact,industryPractice(a.labelPartnerFit.industryPractice)]},
- {title:"30 / 60 / 90-day execution plan",accent:"violet",body:["DAYS 01–30 — "+a.executionPlan.days30,"DAYS 31–60 — "+a.executionPlan.days60,"DAYS 61–90 — "+a.executionPlan.days90]},
+ {title:"Label and partner fit",accent:"blue",body:[
+  ...[a.labelPartnerFit.partnerProfile,...a.labelPartnerFit.criteriaToDemonstrate,a.labelPartnerFit.diligenceBeforeContact].filter(value=>Boolean(String(value??"").trim())),
+  ...(!a.labelPartnerFit.partnerProfile?.trim()&&!a.labelPartnerFit.criteriaToDemonstrate.length&&!a.labelPartnerFit.diligenceBeforeContact?.trim()?["NOT GENERATED — no track-specific label or partner-fit assessment was returned."]:[])
+ ]},
+ {title:"30 / 60 / 90-day execution plan",accent:"violet",body:[
+  "DAYS 01–30 — "+(a.executionPlan.days30?.trim()||"NOT GENERATED — no track-specific milestone was returned."),
+  "DAYS 31–60 — "+(a.executionPlan.days60?.trim()||"NOT GENERATED — no track-specific milestone was returned."),
+  "DAYS 61–90 — "+(a.executionPlan.days90?.trim()||"NOT GENERATED — no track-specific milestone was returned.")
+ ]},
  ...(i.marketPlacement?[
  {title:"Executive market placement and DSP targeting",accent:"blue" as const,body:[
   ...(i.marketPlacement.playlistPresence.length?["EXISTING ISRC PRESENCE — not an outreach prospect",...i.marketPlacement.playlistPresence.map((target)=>target.provider+" — "+target.name+" — exact ISRC present — "+target.matchBasis.join("; ")+" — retrieved "+val(target.retrievedAt))]:[]),
