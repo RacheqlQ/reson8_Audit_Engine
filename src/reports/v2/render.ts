@@ -2456,7 +2456,7 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
   .filter(item=>!/(audience|territory|marketability|commercial performance|telemetry|demand forecast)/i.test(item))??[];
  const threats=existingThreats;
  const compact=(value:string)=>readerFacingCopy(completeCardCopy(value,145));
- const render=(label:string,prefix:string,items:string[])=>label+": "+(items.length?items.map((item,index)=>prefix+(index+1)+" — "+compact(item)).join(" "):"No evidence-supported item is available.");
+ const render=(label:string,prefix:string,items:string[])=>label+": "+(items.length?items.map((item,index)=>prefix+(index+1)+" — "+compact(item)).join(" "):"NOT GENERATED — no track-specific finding was returned for this category.");
  return [
   render("STRENGTHS","S",strengths),
   render("WEAKNESSES","W",weaknesses),
