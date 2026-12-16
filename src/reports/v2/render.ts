@@ -2103,7 +2103,7 @@ export function buildPlaylistProviderStatusLines(input: AuditReportInput): strin
  // Provider names and diagnostics are operational details, not report content.
  // Collapse multiple unavailable providers into one neutral disclosure.
  return unavailable
-  ?["Playlist search unavailable; no target is asserted."]
+  ?["A music-platform search could not be completed. No playlist target is asserted from this result."]
   :[];
 }
 
@@ -2791,7 +2791,7 @@ export function buildPlaylistDiscoveryAvailabilityLine(input:AuditReportInput):s
    :safeProviderReason(reason).replace(/\.\s+/g,"; ").replace(/\.$/,"");
   return label==="Spotify"&&notConfigured.includes(outcome)?"Spotify was not connected; no lookup attempted":label+": "+detail;
  });
- if(details.length)return [...new Set(details)].sort((a,b)=>/^Spotify/i.test(a)?-1:/^Spotify/i.test(b)?1:0).join(". ")+".";
+ if(details.length)return "No named playlist shortlist: "+[...new Set(details)].sort((a,b)=>/^Spotify/i.test(a)?-1:/^Spotify/i.test(b)?1:0).join("; ")+".";
  return Object.keys(discovery).length
   ?"No named playlist shortlist was returned for this audit; no playlist placement is claimed."
   :"";
