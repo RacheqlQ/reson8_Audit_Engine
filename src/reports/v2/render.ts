@@ -2972,8 +2972,8 @@ export function buildDays3160Plan(input:AuditReportInput):string{
 export function buildReleaseFramingLine(input: AuditReportInput): string {
  const status=buildReleaseDateStatus(input),marketing=buildArIntelligence(input).marketingContext;
  if(marketing.lifecycle==="PRE_RELEASE"||status.context==="UPCOMING"){
-  if(status.verdict==="DETERMINED")return "PRE-RELEASE PLAN — Target release date: "+status.date+". Confirm current distributor status before scheduling the campaign.";
-  return "PRE-RELEASE PLAN — Prepare distributor delivery, metadata, rights documentation, artwork, credits and eligible DSP/editorial pitches. Confirm the release date with the distributor before scheduling the campaign.";
+  if(status.verdict==="DETERMINED")return "PRE-RELEASE CONTEXT — target release date: "+status.date+"; no campaign recommendation is inferred beyond the supplied assessment.";
+  return "PRE-RELEASE CONTEXT — no independently supported target release date is available; no track-specific release plan was returned by the assessment.";
  }
  const campaignReady=isPostReleaseCampaignReady(input);
  if(!campaignReady)return "POST-RELEASE REVIEW — "+(status.verdict==="DETERMINED"?"Release date: "+status.date+". ":"")+"Confirm the recording version and release date against distributor and music-platform records; keep the campaign baseline and curator follow-up on hold until recording identity, rights, genre lane and human-listening gates are cleared.";
@@ -3084,7 +3084,7 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
  const source=mergedVocalArrangementSource(input);
  const sections=getReportableArrangementSequence(arrangementSectionsFrom(source));
  if(!sections.length)
-  return ["No section sequence cleared the evidence threshold. Complete a human listening map before making section-specific arrangement changes."];
+  return ["NOT GENERATED — no section sequence cleared the evidence threshold; no section-specific arrangement recommendation is issued."];
  const clock=(seconds:number)=>{
   const safe=Math.max(0,Math.round(seconds));
   return Math.floor(safe/60)+":"+String(safe%60).padStart(2,"0");
@@ -3449,7 +3449,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    buildReleaseFramingLine(input),
    buildLaneConstellationSummaryLine(input),
    "Release priorities: "+buildReleasePrioritiesLine(input),
-   "Release readiness: "+((!str(a.releaseReadiness,"").trim()||/^(?:not supplied|not provided|not available)/i.test(str(a.releaseReadiness,"").trim()))?"Pending — verify rights, credits and delivery requirements before partner outreach.":completeCardCopy(str(a.releaseReadiness),180)),
+   "Release readiness: "+((!str(a.releaseReadiness,"").trim()||/^(?:not supplied|not provided|not available)/i.test(str(a.releaseReadiness,"").trim()))?"NOT GENERATED — no track-specific release-readiness result was returned.":completeCardCopy(str(a.releaseReadiness),180)),
    ...buildCommercialStrategyLines(input),
    buildPublishingRolesLine(input)
   ]},
