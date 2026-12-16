@@ -2268,6 +2268,26 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
  });
 }
 
+export function buildRegionalFitHypothesisLine(input:AuditReportInput):string{
+ const sourceAnswer=buildArIntelligence(input).answers[4]?.answer??"";
+ const matches=[...sourceAnswer.matchAll(/Regional fit hypothesis[^.]*\./g)];
+ const sourceLine=matches[matches.length-1]?.[0]??"";
+ const context=rec(rec(input.evidence).artistMarketContext);
+ const origins=[text(context.artistOrigin),text(context.baseCity),text(context.homeTerritory)].filter((value):value is string=>Boolean(value));
+ const languages=list(context.languages??context.language).slice(0,2);
+ const cultures=list(context.culturalContext??context.culturalReferences).slice(0,1);
+ const scenes=list(context.sceneAffiliations??context.localScenes).slice(0,1);
+ const anchors=[...origins,...scenes,...languages,...cultures].filter(Boolean).slice(0,2);
+ if(anchors.length){
+  return "Regional fit hypothesis: test "+anchors.join(" / ")+" through local tastemakers and comparable releases; scene relevance, not evidence of demand.";
+ }
+ if(/West African soul scenes/i.test(sourceLine)){
+  return "Regional fit hypothesis: test contemporary West African soul scenes and diaspora-facing African-soul programming with local tastemakers and comparable releases; repertoire fit, not audience-demand evidence.";
+ }
+ if(sourceLine&&sourceLine.length<=200)return sourceLine;
+ return "Regional fit hypothesis cannot yet be assigned responsibly: artist origin, language, cultural references and scene affiliations are not supplied; keep territory selection open.";
+}
+
 function formatAssessmentAnswer(input:AuditReportInput,index:number,label:string,max=170):string|null{
  const item=buildArIntelligence(input).answers[index];
  if(!item)return null;
@@ -2818,9 +2838,9 @@ export function buildDiscoveryContextLine(input:AuditReportInput):string{
  );
  const summaries=lastFmItems.map(item=>str(item.summary,"").replace(/^Community-applied track tags:\s*/i,"").trim()).filter(Boolean);
  if(summaries.length)
-  return "Last.fm community tags returned: "+summaries.join("; ")+". Qualitative discovery context only; not evidence of streams, listeners or commercial performance.";
+  return "Last.fm community tags returned: "+summaries.join("; ")+ "; qualitative discovery context only, not evidence of streams, listeners or commercial performance.";
  const limitation=arr(research.limitations).map(value=>sanitizePublicReportLine(str(value,""))).find(value=>/last\.?fm/i.test(value));
- return "No Last.fm community-tag result is included in this audit. Last.fm community tags may be reviewed as qualitative discovery context only; they are not evidence of streams, listeners or commercial performance."
+ return "No Last.fm community-tag result is included in this audit; Last.fm community tags may be reviewed as qualitative discovery context only, not evidence of streams, listeners or commercial performance."
   +(limitation?" "+limitation:"");
 }
 
@@ -3528,6 +3548,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
       :[]),
     list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100))),
     list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),
+    paragraph("Regional fit hypothesis",buildRegionalFitHypothesisLine(input)),
     paragraph("Pitch execution","Build a current named target list from the archetypes above; record playlist name, curator/source, fit rationale, submission route and eligibility. No named target or placement is verified in this report. Proposed owner: campaign lead (appointment pending)."),
     ...(buildPlaylistDiscoveryAvailabilityLine(input)
        ?[{label:"Playlist platform status",value:buildPlaylistDiscoveryAvailabilityLine(input)}]
@@ -3535,12 +3556,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     paragraph("DSP playlist archetypes to investigate",buildPlaylistArchetypesDisclosureLine(input)),
     paragraph("Catalogue identity coverage",buildRecordingIdentityCoverageLine(input)
       .replace(" Confirm the recording code and release-version mapping before catalogue-level pitching.","")),
-    ...(buildDiscoveryContextLine(input).startsWith("No Last.fm community-tag result is included")
-      ?[
-       paragraph("Discovery availability","No Last.fm community-tag result is included in this audit."),
-       paragraph("Discovery qualification","Last.fm community tags may be reviewed as qualitative discovery context only; they are not evidence of streams, listeners or commercial performance.")
-      ]
-      :[paragraph("Discovery context",buildDiscoveryContextLine(input))])
+    paragraph("Discovery context",buildDiscoveryContextLine(input))
    ],lines:[...buildMarketStrategyAnswerLines(input).slice(0,1),...buildMarketStrategyAnswerLines(input).slice(2),...(e.label||e.partner?["Supplied label / partner: "+str(e.label??e.partner)]:[])],kind:"narrative"},
    {title:"Audio findings and listening notes",blocks:[
     paragraph("Audio source",hasSubmittedMasterAudio(e,sonic)
