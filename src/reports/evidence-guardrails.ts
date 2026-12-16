@@ -424,13 +424,29 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
       }
       const genreValue = typeof evidence?.genre === "string" ? evidence.genre.trim()
         : Array.isArray(evidence?.genres) ? evidence.genres.filter((entry): entry is string => typeof entry === "string").join(" ").trim() : "";
+      const genreProvider = typeof (evidence?.fieldProvenance as Record<string,unknown>|undefined)?.genre === "string"
+        ? String((evidence?.fieldProvenance as Record<string,unknown>).genre).trim() : "";
+      const sourceRows = [
+        ...(Array.isArray(evidence?.sources) ? evidence.sources : []),
+        ...(Array.isArray(evidence?.catalogSources) ? evidence.catalogSources : []),
+      ].filter((row): row is Record<string,unknown> => Boolean(row && typeof row === "object" && !Array.isArray(row)));
+      const recognizedGenreSource = Boolean(genreProvider && sourceRows.some(row => {
+        const provider=String(row.provider??row.platform??"").trim().toLowerCase();
+        const status=String(row.status??"").trim().toLowerCase();
+        return provider===genreProvider.toLowerCase()&&(status==="recognized"||status==="matched"||status==="cross_checked");
+      }));
       const genreReconciled = Boolean(genreValue) && reconciled.includes("genre") && !hasConflict("genre");
       if (!genreReconciled) {
+        const genreDisclosure = recognizedGenreSource && genreValue
+          ? "One source ("+genreProvider+") lists "+genreValue+"; this is recognized metadata, not an independently reconciled genre or evidence of audience fit, market positioning or playlist placement."
+          : "Genre is not independently source-reconciled; no audience, market-positioning or playlist-fit claim is established.";
         result = result
           .replace(/First,\s*confirm that both providers independently assign[^.!?]*primary genre[^.!?]*[.!?]?/gi,
             "Page 2 records genre as unavailable; provider genre tags have not been source-reconciled.")
           .replace(/[^.!?]*\bstrong platform consensus\b[^.!?]*[.!?]?/gi,
-            "No platform genre consensus is established while Page 2 records genre as unavailable.");
+            "No platform genre consensus is established while Page 2 records genre as unavailable.")
+          .replace(/[^.!?]*\bgenre\b[^.!?]*(?:confirmed|confirmation|consensus|confidence|historical market positioning|playlist placement)[^.!?]*[.!?]?/gi,
+            genreDisclosure);
       }
       return result;
     }
