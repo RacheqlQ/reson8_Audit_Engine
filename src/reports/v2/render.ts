@@ -2700,7 +2700,7 @@ function buildArIntelligence(input: AuditReportInput) {
  }
  const sonicDna={...audio,vocalArrangementAnalysis};
  const canonicalReportData=adaptReportV2(input);
- const result=buildReconciledArIntelligence({evidence:enrichedEvidence,sonicDna,assessment:rec(input.assessment),tonalResolution:rec(input.tonalResolution),tempoResolution:canonicalReportData.tempo,generatedAt:input.generatedAt});
+ const result=buildReconciledArIntelligence({evidence:enrichedEvidence,sonicDna,assessment:rec(input.assessment),tonalResolution:rec(input.tonalResolution),tempoResolution:canonicalReportData.tempo as unknown as Record<string,unknown>,generatedAt:input.generatedAt});
  const sourceAlignedResult={...result,releaseDate:{...result.releaseDate,source:humanizeSource(str(result.releaseDate?.source,resolvedSource))}};
  const lifecycleAlignedResult=hasSubmittedDspDestination(evidence)
   ?{...sourceAlignedResult,marketingContext:{...sourceAlignedResult.marketingContext,lifecycle:"POST_RELEASE" as const}}
