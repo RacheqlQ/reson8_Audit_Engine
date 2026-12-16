@@ -2,7 +2,7 @@ import { isReliableKey, isReliableTempo } from "../evidence-guardrails.js";
 import { resolveMarketingLifecycle } from "../../strategy/release-lifecycle.js";
 export type ReleaseDateStatus = {
   verdict: "DETERMINED" | "UNVERIFIED";
-  context: "POST-RELEASE" | "UPCOMING" | "SOURCE-REPORTED RELEASE DATE";
+  context: "POST-RELEASE" | "UPCOMING" | "SOURCE-REPORTED RELEASE DATE" | "RELEASE DATE NOT RECONCILED";
   date: string;
   source: string;
 };
@@ -76,10 +76,10 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
     ?? text(releaseDateProvenance.source)
     ?? text(releaseDateProvenance.provider)
     ?? "";
-  const attributed = Boolean(rawSource) && !/^(?:unknown|unavailable|unverified|not_supplied)$/i.test(rawSource);
+  const attributed = Boolean(rawSource) && !/^(?:unknown|unavailable|unverified|not_supplied|reconciled_tracks|catalogue|catalog|source_returned)$/i.test(rawSource);
   // DSP-specific release/availability dates can differ without changing recording identity.
   // Keep those source values in the evidence ledger; use a valid attributed date as context.
-  const independentlyReconciled = Boolean(rawSource) && !/^(?:unknown|unavailable|unverified|not_supplied)$/i.test(rawSource);
+  const independentlyReconciled = attributed;
   const source = rawSource.toLowerCase() === "apple_music" ? "Apple Music"
     : rawSource.toLowerCase() === "musicbrainz" ? "MusicBrainz"
     : rawSource.toLowerCase() === "id3" ? "ID3"
