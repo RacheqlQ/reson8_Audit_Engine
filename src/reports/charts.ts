@@ -109,7 +109,7 @@ function constellationLabelRowHeights(rows:ChartRow[],width:number):number[]{
 export function chartPanelHeight(kind:ChartKind="bars",rows:ChartRow[]=[],width=CARD_W):number{
  if(kind==="constellation")return 218+constellationLabelRowHeights(rows.slice(0,5),width).reduce((sum,height)=>sum+height,0);
  if(kind==="radar")return 345;
- if(kind==="layers")return 180;if(kind==="tension"||kind==="swot")return 175;
+ if(kind==="layers")return 180;if(kind==="tension")return 175;if(kind==="swot")return 145;
  if(kind==="sonic")return 340;
  if(kind==="spectrum")return 270;
  if(kind==="timeline")return 260;
@@ -151,19 +151,14 @@ export function chartPanelLayoutRects(kind:ChartKind,rows:ChartRow[],x=CARD_X,to
   });
  }
  else if(kind==="swot"){
-  const panelTop=contentTop-4,panelBottom=contentBottom+7,panelH=panelTop-panelBottom,rowGap=8,rowH=(panelH-rowGap)/2;
-  const columns=[x+12,x+width/2+4],colW=(width-32)/2;
+  const rowGap=16,startY=contentTop-20,labelX=x+12,countX=x+112,barX=x+158,barW=width-178;
   for(let index=0;index<4;index++){
-   const column=index%2,row=Math.floor(index/2),cx=columns[column]!,cardTop=panelTop-row*(rowH+rowGap),cardBottom=cardTop-rowH;
-   result.push({x:cx+2,y:cardBottom+2,width:colW-4,height:rowH-4,id:"shape-swot-shadow-"+index});
-   result.push({x:cx,y:cardBottom,width:colW,height:rowH,id:"shape-swot-card-"+index});
-   result.push({x:cx,y:cardTop-17,width:colW,height:17,id:"shape-swot-header-"+index});
-   result.push({x:cx+9,y:cardTop-15,width:colW-18,height:12,id:"label-swot-title-"+index});
-   result.push({x:cx+9,y:cardTop-35,width:colW-18,height:12,id:"label-swot-count-"+index});
-   result.push({x:cx+9,y:cardTop-51,width:colW-18,height:8,id:"shape-swot-count-bar-"+index});
-   result.push({x:cx+9,y:cardBottom+7,width:colW-18,height:8,id:"label-swot-note-"+index});
+   const rowY=startY-index*rowGap;
+   result.push({x:labelX,y:rowY,width:94,height:10,id:"label-swot-category-"+index});
+   result.push({x:countX,y:rowY,width:34,height:10,id:"label-swot-count-"+index});
+   result.push({x:barX,y:rowY+1,width:barW,height:7,id:"shape-swot-count-track-"+index});
   }
- }else if(kind==="spectrum"){
+ else if(kind==="spectrum"){
   const trackX=x+170,trackW=240;
   rows.slice(0,3).forEach((row,index)=>{
    const labelY=contentTop-14-index*57,trackY=labelY-24;
@@ -497,18 +492,16 @@ export function spectrumScaleForValue(label:string,value:ChartRow["value"]):Spec
 }
 
 function drawSwot(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
- const accents=[C.teal,C.coral,C.gold,C.violet],columns=[g.x+12,g.x+g.width/2+4],colW=(g.width-32)/2;
- const panelTop=g.contentTop-4,panelBottom=g.contentBottom+7,panelH=panelTop-panelBottom,rowGap=8,rowH=(panelH-rowGap)/2;
+ const accents=[C.teal,C.coral,C.gold,C.violet],labelX=g.x+12,countX=g.x+112,barX=g.x+158,barW=g.width-178;
+ const startY=g.contentTop-20,rowGap=16;
  const counts=rows.slice(0,4).map(row=>validNumber(row.value)??0),maxCount=Math.max(1,...counts);
  for(let index=0;index<4;index++){
-  const row=rows[index],accent=accents[index]!,column=index%2,rowIndex=Math.floor(index/2),x=columns[column]!,top=panelTop-rowIndex*(rowH+rowGap),bottom=top-rowH,count=counts[index]??0;
-  p.drawRectangle({x:x+2,y:bottom+2,width:colW-4,height:rowH-4,color:C.navy,opacity:.07});
-  p.drawRectangle({x,y:bottom,width:colW,height:rowH,color:C.white,borderColor:accent,borderWidth:.8});
-  p.drawRectangle({x,y:top-17,width:colW,height:17,color:accent});
-  tracked(p,String(row?.label??"").toUpperCase(),x+9,top-12,b,6.5,C.white,.45);
-  text(p,String(count)+" "+(count===1?"inference":"inferences"),x+9,top-34,b,8.2,accent);
-  shadowBar(p,x+9,top-51,(colW-18)*count/maxCount,7,accent,index);
-  text(p,count>0?"Evidence-backed items listed above.":"No evidence-backed item recorded.",x+9,bottom+7,f,5.6,C.muted);
+  const row=rows[index],accent=accents[index]!,y=startY-index*rowGap,count=counts[index]??0;
+  text(p,String(row?.label??"").toUpperCase(),labelX,y+2,b,6.8,C.ink);
+  text(p,String(count),countX,y+2,b,7.2,accent);
+  p.drawRectangle({x:barX,y:y+1,width:barW,height:7,color:C.line,opacity:.45});
+  const fillWidth=count===0?0:Math.max(2,barW*count/maxCount);
+  if(fillWidth>0)p.drawRectangle({x:barX,y:y+1,width:fillWidth,height:7,color:accent});
  }
 }
 function drawSpectrum(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
