@@ -158,7 +158,7 @@ export function chartPanelLayoutRects(kind:ChartKind,rows:ChartRow[],x=CARD_X,to
    result.push({x:countX,y:rowY,width:34,height:10,id:"label-swot-count-"+index});
    result.push({x:barX,y:rowY+1,width:barW,height:7,id:"shape-swot-count-track-"+index});
   }
- else if(kind==="spectrum"){
+ } else if(kind==="spectrum"){
   const trackX=x+170,trackW=240;
   rows.slice(0,3).forEach((row,index)=>{
    const labelY=contentTop-14-index*57,trackY=labelY-24;
