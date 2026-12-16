@@ -4,6 +4,7 @@ import { buildCoverKeyLabel, buildKeyDiagnosticLines, buildRecordingOverviewKeyL
 import type { AuditReportInput } from "../src/reports/generate-audit-report.js";
 import { parseHumanKeyReview } from "../src/audio/tonal-resolution.js";
 import { chartsForSection, sonicDashboardRowsForReport } from "../src/reports/generate-audit-report.js";
+import { sanitizeAssessmentForEvidence } from "../src/reports/evidence-guardrails.js";
 
 const candidate = {
   tonic: "C", pitchClass: 0, mode: "major" as const, score: 0.52,
@@ -118,6 +119,16 @@ describe("tonal resolution payload-to-report mapping", () => {
     const sonicPanel = chartsForSection(reportInput, "Sonic DNA and technical profile")[0];
     expect(sonicPanel?.rows.find(row => row.label.startsWith("KEY / MODE"))?.label).toBe("KEY / MODE · HUMAN-REVIEWED");
     expect(rows.find(row => row.label === "KEY / MODE CANDIDATES")?.value).toContain("Relative minor: B minor");
+    const sanitized = sanitizeAssessmentForEvidence({
+      risks: [
+        "Competing key readings: A minor, A major and B minor remain unresolved.",
+        "The release-date difference still needs distributor-record confirmation.",
+      ],
+      productionArrangementGuidance: "Competing key readings remain provisional; confirm the key before changing the arrangement.",
+    }, reportInput.sonicDna as Record<string, unknown>, reportInput.evidence, reportInput.tonalResolution as Record<string, unknown>);
+    expect(sanitized.risks).not.toContain("Competing key readings: A minor, A major and B minor remain unresolved.");
+    expect(sanitized.productionArrangementGuidance).toBe("");
+
   });
 
 });
