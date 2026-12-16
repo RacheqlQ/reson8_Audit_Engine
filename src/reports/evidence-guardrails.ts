@@ -623,7 +623,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   // genre assertions subject to the normal evidence sanitizer.
   const originalPromotion = assessment.promotionPlan && typeof assessment.promotionPlan === "object" && !Array.isArray(assessment.promotionPlan)
     ? assessment.promotionPlan as Record<string, unknown> : null;
-  if (Array.isArray(originalPromotion?.playlistCategories)) {
+  if (campaignContextAvailable && Array.isArray(originalPromotion?.playlistCategories)) {
     const promotion = mutable.promotionPlan && typeof mutable.promotionPlan === "object" && !Array.isArray(mutable.promotionPlan)
       ? mutable.promotionPlan as Record<string, unknown> : {};
     promotion.playlistCategories = originalPromotion.playlistCategories
