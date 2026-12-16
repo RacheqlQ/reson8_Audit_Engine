@@ -3489,7 +3489,7 @@ describe("full-report cross-page consistency regressions", () => {
     expect(note).toMatch(/No named playlist shortlist/i);
     expect(note).toMatch(/spotify/i);
     expect(note).toMatch(/HTTP 403/i);
-    expect(note).toMatch(/Apple Music: not configured/i);
+    expect(note).toMatch(/Apple Music: not connected; no lookup attempted/i);
   });
 
   it("replaces pre-release and stale anniversary instructions in a post-release execution plan", () => {
