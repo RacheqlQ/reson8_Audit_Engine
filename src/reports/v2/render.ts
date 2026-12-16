@@ -1987,8 +1987,10 @@ export function sanitizeExecutiveSummaryIdentityClaims(summary:string,input:Audi
  if(labelUnresolved)unsafeFieldClaims.push(/\blabel\b[^.;]{0,80}\b(?:confirmed|reconciled|determined)\b|\b(?:confirmed|reconciled|determined)\b[^.;]{0,80}\blabel\b/i);
  if(artistTrackUnresolved)unsafeFieldClaims.push(/\b(?:artist|track)\b[^.;]{0,80}\b(?:confirmed|reconciled|determined)\b|\b(?:confirmed|reconciled|determined)\b[^.;]{0,80}\b(?:artist|track)\b/i);
  const unsafe=(sentence:string)=>/\bfully identified\b|\bcore release details?.{0,32}reconcil|\breconciled across\b/i.test(sentence)||unsafeFieldClaims.some(pattern=>pattern.test(sentence));
- const retained=summary.split(/(?<=[.!?])\s+/).filter(sentence=>!unsafe(sentence)).join(" ").trim();
- return retained || "Recording identity needs a final check: confirm the artist, track, release date and identifiers against authoritative release records before approving metadata or campaign copy.";
+  const retained=summary.split(/(?<=[.!?])\s+/).filter(sentence=>!unsafe(sentence)).join(" ").trim();
+  const identityNote="Recording identity needs a final check: confirm the remaining artist, release-version and identifier details against authoritative release records before approving catalogue-level claims or campaign copy.";
+  if (!retained) return identityNote;
+  return /recording identity needs a final check/i.test(retained) ? retained : retained + " " + identityNote;
 }
 export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):string{
  const evidence=rec(input.evidence),audio=rec(input.sonicDna),assessment=sanitizeAssessmentForEvidence(rec(input.assessment),audio,evidence);
