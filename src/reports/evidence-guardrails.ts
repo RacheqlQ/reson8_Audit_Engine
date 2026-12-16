@@ -515,6 +515,15 @@ function hasTrackSpecificCampaignContext(evidence:Record<string,unknown>):boolea
  });
 }
 
+function isEvidenceBackedGapText(value:unknown):boolean{
+ return typeof value==="string"&&/(?:conflict|unreconciled|release date|metadata|identity|\bISRC\b|\bUPC\b|rights|clearance|delivery|master approval|source record|provider record|DSP record|vocal analysis.{0,30}(?:not performed|unavailable|not analysed|not analyzed)|human listening review|not supplied|not available|not measured|no .{0,80}(?:supplied|available|measured|provided)|required next input|upload the actual master|DSP metadata alone)/i.test(value);
+}
+function retainEvidenceBackedGapCopy(value:unknown):string{
+ if(typeof value!=="string")return "";
+ return (value.match(/[^.!?]+[.!?]?/g)??[]).map(sentence=>sentence.trim())
+  .filter(sentence=>isEvidenceBackedGapText(sentence)).join(" ");
+}
+
 function deduplicateAssessmentFindings(value:unknown):unknown{
  if(!Array.isArray(value))return value;
  const seen=new Set<string>();
@@ -572,9 +581,11 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     mutableAssessment.executionPlan={days30:"",days60:"",days90:""};
     mutableAssessment.releaseStrategy={recommendation:"",priorities:[]};
     mutableAssessment.productionArrangementGuidance="";
-    mutableAssessment.industryPractice="";
-    mutableAssessment.listeningChecks=[];
-    mutableAssessment.humanListeningChecklist=[];
+    mutableAssessment.industryPractice=retainEvidenceBackedGapCopy(mutableAssessment.industryPractice);
+    mutableAssessment.listeningChecks=Array.isArray(mutableAssessment.listeningChecks)
+      ?mutableAssessment.listeningChecks.filter(isEvidenceBackedGapText):[];
+    mutableAssessment.humanListeningChecklist=Array.isArray(mutableAssessment.humanListeningChecklist)
+      ?mutableAssessment.humanListeningChecklist.filter(isEvidenceBackedGapText):[];
     const labelFit=mutableAssessment.labelPartnerFit&&typeof mutableAssessment.labelPartnerFit==="object"&&!Array.isArray(mutableAssessment.labelPartnerFit)
       ?mutableAssessment.labelPartnerFit as Record<string,unknown>:{};
     mutableAssessment.labelPartnerFit={
@@ -864,11 +875,9 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     mutable.executiveSummary = "";
     mutable.creativeIdentity = "";
     mutable.strengths = [];
-    const evidenceBackedGap = (value:unknown):boolean => typeof value === "string"
-      && /(?:conflict|unreconciled|release date|metadata|identity|\bISRC\b|\bUPC\b|rights|clearance|delivery|master approval|source record|provider record|DSP record|vocal analysis.{0,30}(?:not performed|unavailable|not analysed|not analyzed)|human listening review|not supplied|not available|not measured)/i.test(value);
-    mutable.risks = Array.isArray(mutable.risks) ? mutable.risks.filter(evidenceBackedGap) : [];
-    if (Array.isArray(mutable.evidenceGaps)) mutable.evidenceGaps = mutable.evidenceGaps.filter(evidenceBackedGap);
-    if (Array.isArray(mutable.limitations)) mutable.limitations = mutable.limitations.filter(evidenceBackedGap);
+    mutable.risks = Array.isArray(mutable.risks) ? mutable.risks.filter(isEvidenceBackedGapText) : [];
+    if (Array.isArray(mutable.evidenceGaps)) mutable.evidenceGaps = mutable.evidenceGaps.filter(isEvidenceBackedGapText);
+    if (Array.isArray(mutable.limitations)) mutable.limitations = mutable.limitations.filter(isEvidenceBackedGapText);
     mutable.aAndRPositioning = { ...(mutable.aAndRPositioning ?? {}), primaryLane: "", adjacentLanes: [], rationale: "" };
     mutable.laneHypothesis = "";
     mutable.releaseStrategy = { recommendation: "", priorities: [] };
@@ -882,9 +891,9 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     };
     mutable.executionPlan = { days30: "", days60: "", days90: "" };
     mutable.productionArrangementGuidance = "";
-    mutable.industryPractice = "";
-    mutable.listeningChecks = [];
-    mutable.humanListeningChecklist = [];
+    mutable.industryPractice = retainEvidenceBackedGapCopy(mutable.industryPractice);
+    mutable.listeningChecks = Array.isArray(mutable.listeningChecks) ? mutable.listeningChecks.filter(isEvidenceBackedGapText) : [];
+    mutable.humanListeningChecklist = Array.isArray(mutable.humanListeningChecklist) ? mutable.humanListeningChecklist.filter(isEvidenceBackedGapText) : [];
     if (Array.isArray(mutable.evidenceLabels)) mutable.evidenceLabels = mutable.evidenceLabels.filter((entry: unknown) =>
       Boolean(entry && typeof entry === "object" && !Array.isArray(entry) && (entry as Record<string,unknown>).label !== "INFERRED"));
   }
