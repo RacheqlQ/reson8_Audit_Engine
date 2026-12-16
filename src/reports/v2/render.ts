@@ -2054,7 +2054,7 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
   :tonal.status==="PROVISIONAL"&&tonal.tonic&&tonal.mode
    ?"Provisional song key: "+String(tonal.tonic)+" "+String(tonal.mode)+"."
    :"No stable key reading could be established.";
- const defaultSummary="A&R review: "+artist+" — "+title+albumClause+". "+releaseClause+" "+identityClause+" "+keyCandidateClause+" "+keyAgreement+" "+(genre?"Primary style direction: "+genre+". ":"")+"Recording measurements: "+(audioDetails.join(", ")||"the available recording measurements")+". "+signalClause+" Commercial outlook and audience strategy are recommendations; use platform reporting to set measurable campaign targets.";
+ const defaultSummary="A&R review: "+artist+" — "+title+albumClause+". "+releaseClause+" "+identityClause+" "+keyCandidateClause+" "+keyAgreement+" "+(genre?"Primary style direction: "+genre+". ":"")+(audioDetails.length?"Recording measurements: "+audioDetails.join(", ")+". ":"Recording measurements: NOT GENERATED — no reportable master-signal measurements were available. ")+signalClause+" Commercial performance, audience demand and campaign outcomes are not inferred from audio or metadata.";
  return normalizeTempoKeyCopy(sanitizeExecutiveSummaryIdentityClaims(defaultSummary,input),input,data);
 }
 export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
