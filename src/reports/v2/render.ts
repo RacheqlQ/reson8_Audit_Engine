@@ -2293,9 +2293,6 @@ export function buildRegionalFitHypothesisLine(input:AuditReportInput):string{
  if(anchors.length){
   return "Regional fit hypothesis: test "+anchors.join(" / ")+" through local tastemakers and comparable releases; scene relevance, not evidence of demand.";
  }
- if(/West African soul scenes/i.test(sourceLine)){
-  return "Regional fit hypothesis: test West African soul scenes and diaspora-facing African-soul programming with local tastemakers and comparable releases; repertoire fit, not audience-demand evidence.";
- }
  if(sourceLine&&sourceLine.length<=200)return sourceLine;
  return "NOT GENERATED — no track-specific regional-fit inference was returned from the supplied artist and market context.";
 }
@@ -2484,7 +2481,8 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
     actions.push("Complete a human listening review of the hook, section labels and transition map.");
    const rightsGates=arr(rec(rec(input.marketPlacement).commercialStrategy).catalogueAndRightsGates)
     .map(value=>str(value,"").trim()).filter(Boolean).slice(0,2);
-   actions.push(...rightsGates);
+   const specificRightsRisks=creative.risks.filter(value=>/(rights|credit|version|release|sample|ownership|delivery)/i.test(value)).slice(0,1);
+   actions.push(...rightsGates,...specificRightsRisks.map(value=>"Address the track-specific rights/delivery finding: "+value));
    return actions.length?"NEXT ACTIONS: "+actions.map((action,index)=>"A"+(index+1)+" — "+action).join(" ")
     :"NEXT ACTIONS: NOT GENERATED — no outstanding track-specific action was identified by the assessment.";
   })(),
