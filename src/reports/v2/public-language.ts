@@ -38,7 +38,7 @@ export function sanitizePublicReportLine(value: string): string {
   if (/wikipedia\.org|\bwikipedia\b/i.test(line)) return "";
   const providerHttpStatus = line.match(/\bHTTP\s+(\d{3})\b/i)?.[1];
   if (providerHttpStatus) {
-    const attemptedProvider = line.match(/\b(MusicBrainz|Spotify|Apple Music|TIDAL|Deezer) lookup was attempted\b/i)?.[0];
+    const attemptedProvider = line.match(/\b(MusicBrainz|Spotify|Apple Music|TIDAL|Deezer)(?:\s+(?:track|ISRC))?\s+lookup was attempted\b/i)?.[0];
     return attemptedProvider
       ? attemptedProvider + " but the request failed (HTTP " + providerHttpStatus + ")."
       : "A music-platform search could not be completed."; 
