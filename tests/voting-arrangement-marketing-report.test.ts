@@ -184,7 +184,7 @@ describe("DSP-driven release lifecycle decision tree", () => {
     expect(result.swot.find(item => item.category === "Opportunities")?.items.join(" ")).toMatch(/POST-RELEASE/);
     expect(buildReleaseFramingLine(input)).toMatch(/POST-RELEASE REVIEW/);
     expect(buildReleaseCampaignLabels(input).days6190).toMatch(/post-release/i);
-    expect(buildDays6190Plan(input)).toMatch(/Post-release hold/i);
+    expect(buildDays6190Plan(input)).toMatch(/NOT GENERATED/);
     expect(buildReleaseFramingLine(input)).toMatch(/campaign baseline and curator follow-up on hold/i);
   });
 
