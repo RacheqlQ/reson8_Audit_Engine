@@ -864,7 +864,11 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     mutable.executiveSummary = "";
     mutable.creativeIdentity = "";
     mutable.strengths = [];
-    mutable.risks = [];
+    const evidenceBackedGap = (value:unknown):boolean => typeof value === "string"
+      && /(?:conflict|unreconciled|release date|metadata|identity|\bISRC\b|\bUPC\b|rights|clearance|delivery|master approval|source record|provider record|DSP record|vocal analysis.{0,30}(?:not performed|unavailable|not analysed|not analyzed)|human listening review|not supplied|not available|not measured)/i.test(value);
+    mutable.risks = Array.isArray(mutable.risks) ? mutable.risks.filter(evidenceBackedGap) : [];
+    if (Array.isArray(mutable.evidenceGaps)) mutable.evidenceGaps = mutable.evidenceGaps.filter(evidenceBackedGap);
+    if (Array.isArray(mutable.limitations)) mutable.limitations = mutable.limitations.filter(evidenceBackedGap);
     mutable.aAndRPositioning = { ...(mutable.aAndRPositioning ?? {}), primaryLane: "", adjacentLanes: [], rationale: "" };
     mutable.laneHypothesis = "";
     mutable.releaseStrategy = { recommendation: "", priorities: [] };
@@ -881,8 +885,6 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     mutable.industryPractice = "";
     mutable.listeningChecks = [];
     mutable.humanListeningChecklist = [];
-    mutable.evidenceGaps = [];
-    mutable.limitations = [];
     if (Array.isArray(mutable.evidenceLabels)) mutable.evidenceLabels = mutable.evidenceLabels.filter((entry: unknown) =>
       Boolean(entry && typeof entry === "object" && !Array.isArray(entry) && (entry as Record<string,unknown>).label !== "INFERRED"));
   }
