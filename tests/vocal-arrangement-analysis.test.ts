@@ -756,5 +756,5 @@ it("does not count adjacent subdivisions of one repeated passage as two chorus o
     }))
   );
   assignSectionLabels(sections, windows);
-  expect(sections.slice(1, 3).every(section => !/^Chorus(?:\\s|$)/i.test(section.label))).toBe(true);
+  expect(sections.slice(1, 3).every(section => !/^Chorus(?:\s|$)/i.test(section.label))).toBe(true);
 });
