@@ -2237,9 +2237,14 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    answer="Working track position: "+lane+" is "+sourceCue+"; test "+(adjacent.join(" / ")||"adjacent lanes not yet established")+" as repertoire neighbours; use this as a starting point for track discovery, not an established artist identity or cross-platform genre match; validate against artist-approved positioning, vocal delivery, groove and arrangement before final pitch copy.";
   }
   if(index===4){
-   // Preserve the evidence-derived regional fit assessment. Never hard-code
-   // African or diaspora markets when the artist's origin and scene are unknown.
-   answer=intelligence.answers[4]?.answer??answer;
+   // Keep both the regional-fit boundary and the audience-evidence boundary
+   // in the compact first sentence; card copy intentionally drops later prose.
+   const sourceAnswer=intelligence.answers[4]?.answer??answer;
+   const regionalFit=sourceAnswer.match(/Regional fit hypothesis:[\\s\\S]*?\\./)?.[0]
+    ??sourceAnswer.match(/Regional fit cannot yet be assigned responsibly:[\\s\\S]*?\\./)?.[0];
+   answer=regionalFit
+    ?regionalFit.replace(/\\.$/,"")+"; audience hypotheses, not analytics."
+    :"Audience hypotheses, not analytics. "+sourceAnswer;
   }
   if(index===6){
    answer="Campaign preparation: assemble a one-page EPK, artist-approved bio and artwork, a credits/rights sheet, a visualizer or performance brief, and up to three short-form edits after a human listener approves hook timestamps; appoint a campaign lead before outreach.";
