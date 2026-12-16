@@ -180,7 +180,7 @@ function stripUnsupportedTechnicalClaims(
      && /\b(?:optimis\w*|increas\w*|rais\w*|louder|target level|push the level)\b/i.test(sentence)) return [];
    if (suppressBrightTimbre && /\bbright(?:ness)?\b/i.test(sentence)) return [];
    if (/spectral flatness/i.test(sentence) && /clean mix|limited harshness|mastering quality|diverse playback systems/i.test(sentence)) return [];
-   if (/\b(?:add|introduce|layer|replace|remove|increase|enhance|boost|reinforce)\b.{0,120}\b(?:synth(?:esizer)?s?|pads?|cymbals?|strings?|guitars?|bass(?:line)?s?|drums?|percussion|pianos?|keyboards?|pedal tone|new (?:verse|chorus|bridge|outro|final chorus))\b/i.test(sentence)
+   if (/\b(?:add(?:ing)?|introduc(?:e|ing)|layer(?:ing)?|replac(?:e|ing)|remov(?:e|ing)|increas(?:e|ing)|enhanc(?:e|ing)|boost(?:ing)?|reinforc(?:e|ing))\b.{0,120}\b(?:synth(?:esizer)?s?|pads?|cymbals?|strings?|guitars?|bass(?:line)?s?|drums?|percussion|pianos?|keyboards?|pedal tone|new (?:verse|chorus|bridge|outro|final chorus))\b/i.test(sentence)
      && !/human[- ]reviewed|human listening review|multitrack|isolated stems|approved production notes/i.test(sentence)) return [];
    // The stored dynamicRangeDb field is an RMS-envelope proxy, not EBU LRA or mastering dynamic range.
    if (/\bdynamic range\b/i.test(sentence) && /\b\d+(?:\.\d+)?\s*dB\b/i.test(sentence)) {
