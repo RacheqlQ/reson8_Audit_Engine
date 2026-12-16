@@ -13,7 +13,7 @@ import { AUDIO_DECODER_VERSION } from "../audio/decoder.js";
 import type { ExternalResearchResult } from "../providers/research/web-research.js";
 import { DEFAULT_GROQ_MODEL, GROQ_PROMPT_VERSION, type ArAssessment, type ProviderAttemptDiagnostic } from "../providers/groq/client.js";
 import type { AuditReportInput, AuditReportTier } from "../reports/generate-audit-report.js";
-import { buildStoredAuditReportInput } from "../reports/report-input-from-storage.js";
+import { buildStoredAuditReportInput, compactStoredReportReplayInput } from "../reports/report-input-from-storage.js";
 import { ensurePdfReport, isPdf } from "../reports/pdf-output.js";
 import { sha256 } from "../jobs/content-hash.js";
 import { hashReportAccessKey, normalizeReportAccessKey } from "../jobs/report-access-token.js";
@@ -1137,7 +1137,7 @@ export function createSupabaseAuditStore(
               eventPayload: {
                 tier, accessStatus: "available", sha256: digest,
                 ...(tier === "full" && reportInput ? {
-                  reportInput,
+                  reportInput: compactStoredReportReplayInput(reportInput),
                   isrcCoverage: reportInput.marketPlacement?.isrcCoverage ?? null,
                   commercialStrategy: reportInput.marketPlacement?.commercialStrategy ?? null,
                 } : {}),
