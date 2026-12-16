@@ -2277,12 +2277,12 @@ export function buildRegionalFitHypothesisLine(input:AuditReportInput):string{
  const languages=list(context.languages??context.language).slice(0,2);
  const cultures=list(context.culturalContext??context.culturalReferences).slice(0,1);
  const scenes=list(context.sceneAffiliations??context.localScenes).slice(0,1);
- const anchors=[...origins,...scenes,...languages,...cultures].filter(Boolean).slice(0,2);
+ const anchors=[...origins,...scenes,...languages,...cultures].filter(Boolean).slice(0,2).map(value=>value.slice(0,36));
  if(anchors.length){
   return "Regional fit hypothesis: test "+anchors.join(" / ")+" through local tastemakers and comparable releases; scene relevance, not evidence of demand.";
  }
  if(/West African soul scenes/i.test(sourceLine)){
-  return "Regional fit hypothesis: test contemporary West African soul scenes and diaspora-facing African-soul programming with local tastemakers and comparable releases; repertoire fit, not audience-demand evidence.";
+  return "Regional fit hypothesis: test West African soul scenes and diaspora-facing African-soul programming with local tastemakers and comparable releases; repertoire fit, not audience-demand evidence.";
  }
  if(sourceLine&&sourceLine.length<=200)return sourceLine;
  return "Regional fit hypothesis cannot yet be assigned responsibly: artist origin, language, cultural references and scene affiliations are not supplied; keep territory selection open.";
