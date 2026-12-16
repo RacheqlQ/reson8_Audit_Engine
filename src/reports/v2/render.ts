@@ -3649,12 +3649,17 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
  const dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
  const harmonic=rec(audio.harmonicFeatures);
  const resolution=rec(data.tonalResolution??input.tonalResolution??harmonic.tonalResolution??audio.tonalResolution);
- const tonic=hasMasterAudio?normalizeCircleNote(str(resolution.tonic,"")):"";
- const confirmed=hasMasterAudio&&resolution.status==="CONFIRMED"?tonic
-  :hasMasterAudio&&!resolution.status&&isResolvedKeyLabel(data.key.value)?normalizeCircleNote(String(data.key.value)):"";
- const provisional=hasMasterAudio&&resolution.status==="PROVISIONAL"?tonic:"";
+ const humanReview=rec(resolution.humanReview);
+ const humanReviewed=humanReview.source==="operator_review"&&Boolean(str(humanReview.tonic,""))
+  &&(humanReview.mode==="major"||humanReview.mode==="minor");
+ const reviewedTonic=humanReviewed?normalizeCircleNote(str(humanReview.tonic,"")):"";
+ const tonic=hasMasterAudio?(reviewedTonic||normalizeCircleNote(str(resolution.tonic,""))):"";
+ const confirmed=hasMasterAudio&&humanReviewed?reviewedTonic
+  :hasMasterAudio&&resolution.status==="CONFIRMED"?tonic
+   :hasMasterAudio&&!resolution.status&&isResolvedKeyLabel(data.key.value)?normalizeCircleNote(String(data.key.value)):"";
+ const provisional=hasMasterAudio&&!humanReviewed&&resolution.status==="PROVISIONAL"?tonic:"";
  const selected=confirmed||provisional;
- const relationship=selected?buildRelativeKeyRelationship(selected,String(resolution.mode??"")):null;
+ const relationship=selected?buildRelativeKeyRelationship(selected,String(humanReviewed?humanReview.mode:resolution.mode??"")):null;
  order.forEach((note,index)=>{
   const angle=-Math.PI/2+index*2*Math.PI/12,px=cx+Math.cos(angle)*radius,py=cy+Math.sin(angle)*radius;
   const isSelected=Boolean(selected&&note===selected),isRelative=!isSelected&&Boolean(relationship&&note===relationship.note);
@@ -3664,13 +3669,15 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
   drawPublicText(page,note,{x:px-labelWidth/2,y:py-2.2,size:6.5,font:fonts.bold,color:isSelected||isRelative?C.white:C.ink});
  });
  const status = !hasMasterAudio ? "Not analysed — no uploaded master recording was supplied."
-  :resolution.status==="CONFIRMED"&&data.key.value!==null
-   ?"Key: "+String(data.key.value)+"."
-   :resolution.status==="UNAVAILABLE"
-    ?"No stable key reading could be established from the master."
-    :resolution.status==="PROVISIONAL"&&tonic&&resolution.mode
-     ?"Selected provisional key: "+tonic+" "+String(resolution.mode)+". Validate the melodic centre and bass-root movement by listening."
-     :"No stable key reading could be established from the master.";
+  :humanReviewed
+   ?"Human-reviewed song key: "+str(humanReview.tonic,"")+" "+String(humanReview.mode)+". "+(humanReview.relativeMinor?"Relative minor: "+String(humanReview.relativeMinor)+" minor. ":"")+"The signal-only estimator remains provisional."
+   :resolution.status==="CONFIRMED"&&data.key.value!==null
+    ?"Key: "+String(data.key.value)+"."
+    :resolution.status==="UNAVAILABLE"
+     ?"No stable key reading could be established from the master."
+     :resolution.status==="PROVISIONAL"&&tonic&&resolution.mode
+      ?"Selected provisional key: "+tonic+" "+String(resolution.mode)+". Validate the melodic centre and bass-root movement by listening."
+      :"No stable key reading could be established from the master.";
  const statusUsed=drawWrapped(page,status,x+174,top-52,width-190,fonts.regular,8,C.ink,11);
  const namesUsed=relationship?drawWrapped(page,relationship.label,x+174,top-52-statusUsed-5,width-190,fonts.bold,6.2,C.purple,7.2):0;
  const allKeyDiagnostics=hasMasterAudio?buildKeyDiagnosticLines(input):[];
