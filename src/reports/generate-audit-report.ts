@@ -164,7 +164,7 @@ export function paginateArNotesSummary(lines:string[]):string[][] {
  return chunks;
 }
 export function buildArNotesDecisionContext(input:AuditReportInput):ArNotesDecisionContext {
- const safeAssessment=sanitizeAssessmentForEvidence(input.assessment,input.sonicDna,input.evidence);
+ const safeAssessment=sanitizeAssessmentForEvidence(input.assessment,input.sonicDna,input.evidence,input.tonalResolution as unknown as Record<string,unknown>);
  const openItems=[...(Array.isArray(safeAssessment.evidenceGaps)?safeAssessment.evidenceGaps:[]),...(Array.isArray(safeAssessment.risks)?safeAssessment.risks:[])]
   .filter((item):item is string=>typeof item==="string"&&item.trim().length>0)
   .map(professionalEvidenceLanguage)
@@ -192,7 +192,7 @@ export function buildArNotesDecisionContext(input:AuditReportInput):ArNotesDecis
  };
 }
 export function buildArNotesDecisionContextFull(input:AuditReportInput):ArNotesDecisionContext {
- const safeAssessment=sanitizeAssessmentForEvidence(input.assessment,input.sonicDna,input.evidence);
+ const safeAssessment=sanitizeAssessmentForEvidence(input.assessment,input.sonicDna,input.evidence,input.tonalResolution as unknown as Record<string,unknown>);
  const internalStatusNotice=/(?:vocal analysis.{0,80}(?:temporarily disabled|not performed|unavailable|disabled|not run)|vocal presence(?:\s*\/\s*absence)? is unknown|no vocal conclusion is available|learned audio model.{0,40}disabled|detection model.{0,40}disabled)/i;
  // The A&R Notes panel is a concise decision brief, not a second copy of the
  // complete assessment. Keep its text bounded so unusually verbose provider output
@@ -236,7 +236,7 @@ export function buildArNotesDecisionContextFull(input:AuditReportInput):ArNotesD
 }
 
 export function coverVerdictLabel(input:AuditReportInput):string {
- const safeAssessment=sanitizeAssessmentForEvidence(input.assessment,input.sonicDna,input.evidence);
+ const safeAssessment=sanitizeAssessmentForEvidence(input.assessment,input.sonicDna,input.evidence,input.tonalResolution as unknown as Record<string,unknown>);
  return verdictLabel(val(safeAssessment.commercialRead?.marketability,"undetermined"));
 }
 function verdictRule(v:string):string{const m:Record<string,string>={high:"Ready to pitch requires documented commercial-performance evidence, a defined reporting period and a supportable release proposition.",moderate:"Develop applies when evidence supports a credible direction but important execution or positioning work remains.",low:"Needs work applies when supplied evidence identifies material gaps that should be addressed before pitching.",undetermined:"A proposed A&R/commercial thesis is provided from available audio and source-matched metadata; no historical performance, demand or partner interest is inferred."};return m[v.toLowerCase()]??m.undetermined;}
@@ -532,7 +532,7 @@ export function signalDashboardRowsForReport(s:Record<string,unknown>|null,hasAu
 const reportRecord=(value:unknown):Record<string,unknown>=>value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{};
 const reportArray=(value:unknown):unknown[]=>Array.isArray(value)?value:[];
 export function chartsForSection(i:AuditReportInput,title:string,assessmentOverride?:AuditReportInput["assessment"]):ChartPanelInput[]{
- const a=assessmentOverride??sanitizeAssessmentForEvidence(i.assessment,i.sonicDna,i.evidence),e=i.evidence,s=i.sonicDna,hasAudio=hasSubmittedMasterAudio(e,s),dspOnly=i.executionMode==="dsp_link"||e.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(e.auditType??"")),noAudioLabel=dspOnly?"Not measured":"Not analysed",counts=countEvidenceLayers(a.evidenceLabels);
+ const a=assessmentOverride??sanitizeAssessmentForEvidence(i.assessment,i.sonicDna,i.evidence,i.tonalResolution as unknown as Record<string,unknown>),e=i.evidence,s=i.sonicDna,hasAudio=hasSubmittedMasterAudio(e,s),dspOnly=i.executionMode==="dsp_link"||e.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(e.auditType??"")),noAudioLabel=dspOnly?"Not measured":"Not analysed",counts=countEvidenceLayers(a.evidenceLabels);
 
  if(title==="Evidence ledger and provenance")return [{title:"Evidence layers",kind:"layers",evidenceClass:"assessment-derived",rows:[{label:"Measured",value:counts.OBSERVED},{label:"Source matches",value:counts.RECOGNIZED},{label:"Matched",value:counts.RECONCILED},{label:"Hypotheses",value:counts.INFERRED}],shows:"Counts of claims carrying each evidence label in this assessment.",cantShow:"Whether a claim is true, complete or commercially meaningful.",evidenceRefs:["assessment.evidenceLabels"]}];
  if(title==="Recording identity and source details"){
@@ -651,7 +651,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
 }
 
 function sections(i:AuditReportInput):Section[]{
- const a=sanitizeAssessmentForEvidence(i.assessment,i.sonicDna,i.evidence),e=i.evidence,s=i.sonicDna,hasAudio=Boolean(s&&s.provenance==="uploaded_audio_master"),hasMasterAudio=hasSubmittedMasterAudio(e,s),tempoReliable=isReliableTempo(s);
+ const a=sanitizeAssessmentForEvidence(i.assessment,i.sonicDna,i.evidence,i.tonalResolution as unknown as Record<string,unknown>),e=i.evidence,s=i.sonicDna,hasAudio=Boolean(s&&s.provenance==="uploaded_audio_master"),hasMasterAudio=hasSubmittedMasterAudio(e,s),tempoReliable=isReliableTempo(s);
  const tonalSource=i.tonalResolution??(s?.harmonicFeatures&&typeof s.harmonicFeatures==="object"?(s.harmonicFeatures as Record<string,unknown>).tonalResolution:undefined)??s?.tonalResolution;
  const tonalResolution=tonalSource&&typeof tonalSource==="object"?tonalSource as Record<string,unknown>:{};
  const catalogSources=Array.isArray(e.catalogSources)?e.catalogSources.filter((item):item is Record<string,unknown>=>Boolean(item&&typeof item==="object")):[];
