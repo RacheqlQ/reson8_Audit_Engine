@@ -327,7 +327,7 @@ function breakoutBlock(result: ReturnType<typeof buildPredictiveTrendResult>): s
   } else {
     lines.push("No evidence-supported regional opportunity was generated from comparable market observations; no territory is ranked.");
   }
-  if (result.crossBorderOpportunities.length) {
+  if (result.marketMomentum.some(item=>item.status==="OBSERVED")&&result.crossBorderOpportunities.length) {
     lines.push("Cross-border research: " + result.crossBorderOpportunities.map((item) =>
       item.pocketName + " across " + item.territories.join(", ") + " — proposed for further validation only."
     ).join("; "));
