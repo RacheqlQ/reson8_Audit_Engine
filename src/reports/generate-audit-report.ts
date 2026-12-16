@@ -247,7 +247,7 @@ function hasPostReleaseSourceContext(input:AuditReportInput):boolean{
 function hasArtistDevelopmentEvidence(evidence:Record<string,unknown>):boolean{
  const context=evidence.artistDevelopmentContext;
  if(context&&typeof context==="object"&&!Array.isArray(context)&&Object.keys(context as Record<string,unknown>).length>0)return true;
- return ["artistGoals","repertoire","creativePriorities","careerStage","teamContext","currentCampaignBrief"]
+ return ["artistMarketContext","artistDevelopmentContext","campaignBrief","artistGoals","repertoire","creativePriorities","careerStage","teamContext","currentCampaignBrief"]
   .some(key=>{const value=evidence[key];return Array.isArray(value)?value.length>0:typeof value==="string"?value.trim().length>0:value!==null&&value!==undefined;});
 }
 function isUnsupportedInstrumentPrescription(value:unknown):boolean{
