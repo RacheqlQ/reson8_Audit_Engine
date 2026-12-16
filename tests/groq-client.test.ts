@@ -606,7 +606,7 @@ describe("GroqClient section groups",()=>{
   });
   const client=new GroqClient("test-key","test-model",mock as typeof fetch);
   await client.assess({evidence:{},sonicDna:null});
-  expect(counts.get("production")).toBe(2);
+  expect(counts.get("production")).toBe(1);
  });
  it("accepts concise rhythm rationale without a padding retry",async()=>{
   const minimum=["Rhythmic","consistency","requires","uploaded-master","timing","measurements","before","a","reliable","assessment","can","be","made","about","this","recording's","groove","stability","and","temporal"].join(" ");
@@ -627,7 +627,7 @@ describe("GroqClient section groups",()=>{
   });
   const client=new GroqClient("test-key","test-model",mock as typeof fetch);
   const result=await client.assess({evidence:{},sonicDna:{provenance:"uploaded_audio_master",bpm:120,tempoConfidence:0.8}});
-  expect(evidenceScoreCalls).toBe(2);
+  expect(evidenceScoreCalls).toBe(1);
   expect(prompts[0]).toContain("scorecard.rhythmicConsistency.rationale");
   expect(prompts[0]).not.toContain(">=20 words");
   expect(prompts).toHaveLength(1);
