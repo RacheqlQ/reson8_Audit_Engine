@@ -12,10 +12,10 @@ import type { VocalArrangementAnalysis } from "../audio/vocal-arrangement-analys
 import { sanitizePublicReportLine, sanitizePublicReportText } from "./v2/public-language.js";
 import { buildReconciledArIntelligence } from "./v2/reconciled-ar-intelligence.js";
 import { adaptReportV2 } from "./v2/adapters.js";
-import { buildStrengthRiskSummary, isPostReleaseCampaignReady } from "./v2/render.js";
+import { buildStrengthRiskSummary, buildSwotSmartSections, isPostReleaseCampaignReady } from "./v2/render.js";
 
 export function strengthRiskChartDisclosure():string{
- return "Counts distinct, evidence-backed strength and risk inferences listed in the SWOT above. The two counts may differ; there is no target number. Proposed opportunities and generic fallback statements are not counted.";
+ return "Counts evidence-backed inferences across Strengths, Weaknesses, Opportunities and Threats. Proposed opportunities and generic fallback statements are not counted; the category counts are not a severity score or target number.";
 }
 export type AuditReportTier = "sample" | "full";
 export interface AuditReportInput { auditId:string; generatedAt:string; evidence:Record<string,unknown>; sonicDna:Record<string,unknown>|null; marketObservations?: readonly MarketObservation[]; assessment:ArAssessment; executionMode?:"master"|"combined"|"dsp_link"; realMasterContract?:RealMasterAuditContract; marketPlacement?:MarketPlacementPlan; tonalResolution?:TonalResolution|null; vocalAndSectionPageData?:VocalArrangementAnalysis|null; }
@@ -608,11 +608,17 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
  }
  if(title==="Evidence-derived scorecard")return [{title:"Evidence scorecard",kind:"radar",evidenceClass:"assessment-derived",rows:[{label:"Tempo / lane fit",value:a.scorecard.tempoLaneFit.score},{label:"Rhythmic consistency",value:a.scorecard.rhythmicConsistency.score},{label:"Tonal consensus",value:a.scorecard.tonalConsensus?.score ?? null},{label:"RMS / envelope",value:a.scorecard.dynamicRangeLoudness.score},{label:"Metadata",value:a.scorecard.metadataCompleteness.score},{label:"Release readiness",value:a.scorecard.releaseReadiness.score}],shows:"Evidence-derived numeric scores for dimensions with adequate source support.",cantShow:"Artistic taste, hook quality, originality or unmeasured release outcomes.",evidenceRefs:["assessment.scorecard"]}];
  if(title==="Strengths and creative leverage"){
-   // Match the exact public-facing item set used by the report summary. The
-   // renderer intentionally removes internal diagnostics and confidence-only
-   // lines; chart counts must be computed after that same sanitization.
-   const swot=buildStrengthRiskSummary(i,a);
-   return [{title:"Strengths versus risks",kind:"tension",evidenceClass:"assessment-derived",rows:buildStrengthRiskChartRows(swot.strengths,swot.risks,10),shows:strengthRiskChartDisclosure(),cantShow:"Relative severity, weighting, probability of success or commercial outcomes.",evidenceRefs:["assessment.strengths","assessment.risks","catalogue.identity","catalogue.rights"]}];
+   // Use the same four category model as the report cards. Count only
+   // evidence-backed items; proposed fallbacks remain visible but count as zero.
+   const swot=buildSwotSmartSections(i);
+   const rows=swot.map(section=>({
+    label:section.label[0]+section.label.slice(1).toLowerCase(),
+    value:section.inferenceCount
+   }));
+   return [{title:"SWOT inference counts",kind:"swot",evidenceClass:"assessment-derived",rows,
+    shows:"Evidence-backed findings in each of the four SWOT categories. Proposed placeholders and generic fallback statements are not counted.",
+    cantShow:"Relative severity, probability, priority or commercial outcomes.",
+    evidenceRefs:["assessment.strengths","assessment.risks","evidence.artistMarketContext.opportunities","evidence.artistMarketContext.threats"]}];
   }
  if(title==="Promotion plan"){
   const intelligence=buildReconciledArIntelligence({evidence:i.evidence,sonicDna:i.sonicDna,assessment:a,tonalResolution:(i.tonalResolution&&typeof i.tonalResolution==="object"?i.tonalResolution as unknown as Record<string,unknown>:{}),tempoResolution:adaptReportV2(i).tempo as unknown as Record<string,unknown>,generatedAt:i.generatedAt});
