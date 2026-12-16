@@ -598,13 +598,14 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    evidenceRefs:["assessment.strengths","assessment.risks","evidence.artistMarketContext.opportunities","evidence.artistMarketContext.threats"]}];
  }
  if(title==="Promotion and campaign strategy"){
-  const catalogMetadata=reportRecord(e.catalogMetadata);
-  const sourceGenre=String(e.genre??catalogMetadata.primaryGenreName??"").trim();
+  const catalogMetadata=reportRecord(e.catalogMetadata),genreClassification=reportRecord(e.genreClassification);
+  const sourceGenre=String(e.genre??catalogMetadata.primaryGenreName??genreClassification.primaryGenre??"").trim();
   const market=reportRecord(i.marketPlacement),commercialStrategy=reportRecord(market.commercialStrategy);
   const primaryMarketLane=reportRecord(commercialStrategy.primaryLane);
-  const marketAdjacent=Array.isArray(commercialStrategy.adjacentLanes)?commercialStrategy.adjacentLanes:[];
+  const marketAdjacent=reportArray(commercialStrategy.adjacentLanes);
   const assessmentPosition=reportRecord(rawAssessment.aAndRPositioning);
-  const adjacentSource=marketAdjacent.length?marketAdjacent:reportArray(assessmentPosition.adjacentLanes);
+  const assessmentAdjacent=reportArray(assessmentPosition.adjacentLanes);
+  const adjacentSource=marketAdjacent.length?marketAdjacent:assessmentAdjacent.length?assessmentAdjacent:reportArray(genreClassification.adjacentLanes);
   const adjacentLanes=adjacentSource.map(value=>typeof value==="string"?value.trim():String(reportRecord(value).label??"").trim()).filter(Boolean).slice(0,4);
   if(sourceGenre||adjacentLanes.length){
    const primaryLane=String(primaryMarketLane.label??"").trim()||sourceGenre;
