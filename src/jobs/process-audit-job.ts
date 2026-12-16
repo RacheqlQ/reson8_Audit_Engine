@@ -40,6 +40,7 @@ export interface AuditJobRecord {
 
 export interface AuditProcessorDependencies {
   getJob(jobId: string, signal?: AbortSignal): Promise<AuditJobRecord | null>;
+  getHumanKeyReview?(jobId: string): Promise<HumanKeyReview | null>;
   markProcessing(jobId: string, claimToken: string, signal?: AbortSignal): Promise<void>;
   collectCatalogMetadata(url: string, signal?: AbortSignal): Promise<CatalogMetadata>;
   collectIsrcCatalogMetadata?(isrc: string, signal?: AbortSignal): Promise<IsrcCatalogLookup>;
@@ -1278,7 +1279,11 @@ export async function processAuditJob(
     }
     const commercialEvidence = { ...reportEvidence, industryPractice: assessment.industryPractice ?? null };
     const marketPlacement = buildMarketPlacementPlan({ executionMode, evidence: commercialEvidence, sonicDna: masterDna ? dnaEvidence(masterDna) : sonicDna, playlistDiscovery });
-    const reportInput: AuditReportInput = { auditId: jobId, generatedAt, evidence: commercialEvidence, sonicDna, assessment, executionMode, marketPlacement, tonalResolution: masterDna?.tonalResolution ?? null, vocalAndSectionPageData: masterDna?.vocalArrangementAnalysis ?? null, ...(realMasterContract ? { realMasterContract } : {}) };
+    const humanKeyReview = await deps.getHumanKeyReview?.(jobId) ?? null;
+    const reportTonalResolution = masterDna?.tonalResolution
+      ? { ...masterDna.tonalResolution, ...(humanKeyReview ? { humanReview: humanKeyReview } : {}) }
+      : null;
+    const reportInput: AuditReportInput = { auditId: jobId, generatedAt, evidence: commercialEvidence, sonicDna, assessment, executionMode, marketPlacement, tonalResolution: reportTonalResolution, vocalAndSectionPageData: masterDna?.vocalArrangementAnalysis ?? null, ...(realMasterContract ? { realMasterContract } : {}) };
     // Report tiers are independent deliverables. A failure in one renderer or
     // storage write must not prevent the other tier from being generated.
     // Keep generation sequential to avoid doubling peak PDF memory on the worker.
