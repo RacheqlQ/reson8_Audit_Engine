@@ -3069,25 +3069,11 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
   const safe=Math.max(0,Math.round(seconds));
   return Math.floor(safe/60)+":"+String(safe%60).padStart(2,"0");
  };
- const roleAdvice=(label:string)=>{
-  const role=label.toLowerCase().replace(/\s+\d+$/,"").trim();
-  if(role==="intro"||role==="opening")return "Establish the track's defining motif and pulse without crowding the first lead entrance; make the hand-off into the next section intentional.";
-  if(role==="verse")return "Keep the lead vocal and arrangement narrative clear; reserve a controlled texture or rhythmic change for the latter half so the next lift has somewhere to go.";
-  if(role==="pre-chorus")return "Build tension in stages through harmony, rhythm or texture; make the final pickup clearly point into the chorus rather than adding density all at once.";
-  if(role==="chorus"||role==="hook"||role==="refrain")return "Protect the central hook and give it the clearest melodic and rhythmic space; strengthen supporting layers only where they do not compete with the lead.";
-  if(role==="bridge"||role==="middle eight")return "Create a meaningful contrast in harmony, register, rhythm or texture, then shape the final bar to make the return to the last chorus feel earned.";
-  if(role==="instrumental"||role==="solo")return "Give the instrumental passage a distinct melodic or textural purpose and make its exit cue lead naturally into the following section.";
-  if(role==="breakdown"||role==="drop")return "Use the reduced or intensified texture as a deliberate contrast; audition the return point so the next section lands with clarity.";
-  if(role==="final chorus")return "Treat this as the principal payoff; audition a modest lift in supporting texture or performance intensity while preserving the established hook.";
-  if(role==="outro"||role==="ending"||role==="coda")return "Choose a deliberate resolution—retain the natural tail, restate a key motif or make a clean cut—and audition the transition from the final chorus.";
-  if(role==="interlude")return "Use the passage to reset the listener or connect two ideas; keep its duration and motif clearly purposeful.";
-  return "Role not established; retain the measured boundary and confirm the musical function by listening before changing the arrangement.";
- };
  const unclassified=sections.filter(section=>/^Section(?:\s+\d+)?$/i.test(String(section.label??"").trim()));
  const roleSections=sections.filter(section=>!/^Section(?:\s+\d+)?$/i.test(String(section.label??"").trim()));
  const lines=[
-  "EDITORIAL PROPOSAL — role-based options for human audition; this report does not modify the uploaded master.",
-  "Preserve the original section order and measured boundaries. Use the page 8 proposed energy contour as a separate editorial target for listening and production review."
+  "MEASURED ARRANGEMENT OBSERVATIONS — section boundaries, recurrence cues and signal-derived metrics are reported below. Section-role labels remain provisional unless explicitly human-reviewed.",
+  "These observations describe the supplied stereo master; they do not identify individual instruments, stems or performers."
  ];
  if(unclassified.length)
   lines.push(unclassified.length+" measured interval(s) retain neutral Section labels; no verse, chorus or bridge role is inferred. Listen through and label these intervals before making role-specific edits.");
@@ -3110,7 +3096,14 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
   const basis=section.humanReviewSource==="USER_REVIEW"||section.status==="HUMAN_REVIEWED"
    ?"user listening review"
    :"measured audio boundaries and structural changes; section role remains provisional";
-  lines.push(label+" ("+clock(start)+"–"+clock(end)+"): "+roleAdvice(label)+" [Basis: "+basis+"; timing is mapped on page 3.]");
+  const observations:string[]=[];
+  if(finite(section.meanRmsDbfs))observations.push("mean RMS "+Number(section.meanRmsDbfs).toFixed(1)+" dBFS");
+  if(finite(section.relativeEnergy))observations.push("relative energy "+Number(section.relativeEnergy).toFixed(2));
+  if(finite(section.energySlope))observations.push("energy slope "+Number(section.energySlope).toFixed(3));
+  if(finite(section.vocalLikeCoverage))observations.push("vocal-like band activity "+(Number(section.vocalLikeCoverage)*100).toFixed(1)+"% (not proof of human vocals)");
+  if(finite(section.confidence))observations.push("label confidence "+Math.round(Number(section.confidence)*100)+"%");
+  const structuralReason=str(section.reason,"");
+  lines.push(label+" ("+clock(start)+"–"+clock(end)+"): "+(observations.length?observations.join("; "):"No section-level measurements were returned.")+(structuralReason?" Evidence: "+structuralReason:"")+" [Basis: "+basis+"; timing is mapped on page 3.]");
  }
  return lines;
 }
