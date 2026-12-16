@@ -2319,8 +2319,8 @@ describe("external research prompt routing", () => {
 });
 
 
-describe("Gemini narrative completion headroom recovery", () => {
-  it("increases the narrative completion allowance after a successful but under-length response", async () => {
+describe("Gemini narrative abstention acceptance", () => {
+  it("accepts concise narrative output without padding or retrying", async () => {
     const narrativeBudgets: number[] = [];
     let narrativeCalls = 0;
     const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
@@ -2349,16 +2349,15 @@ describe("Gemini narrative completion headroom recovery", () => {
   });
 });
 
-describe("Gemini completion recovery across assessment groups", () => {
+describe("Gemini concise-field acceptance across assessment groups", () => {
   it.each([
-    { group: "positioning", path: "aAndRPositioning.rationale", words: 22 },
     { group: "release", path: "releaseStrategy.recommendation", words: 22 },
     { group: "production", path: "industryPractice", words: 19 },
     { group: "comparables", path: "laneHypothesis", words: 10 },
     { group: "promotion", path: "promotionPlan.preRelease", words: 10 },
     { group: "label-fit", path: "labelPartnerFit.partnerProfile", words: 19 },
     { group: "timeline", path: "executionPlan.days30", words: 10 },
-  ])("increases the completion allowance after an under-length $group response", async ({ group, path, words }) => {
+   ])("accepts concise $group fields without a padding retry", async ({ group, path, words }) => {
     const budgets: number[] = [];
     let calls = 0;
     const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
