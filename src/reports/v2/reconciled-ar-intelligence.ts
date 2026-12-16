@@ -68,7 +68,6 @@ function verifiedCommercialEvidence(evidence: UnknownRecord): boolean {
   return false;
 }
 function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): ReleaseDateStatus {
-  const date = text(evidence.releaseDate) ?? "";
   const provenance = record(evidence.fieldProvenance);
   const releaseDateProvenance = record(provenance.releaseDate);
   const rawSource = text(evidence.releaseDateSource)
@@ -76,15 +75,37 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
     ?? text(releaseDateProvenance.source)
     ?? text(releaseDateProvenance.provider)
     ?? "";
-  const attributed = Boolean(rawSource) && !/^(?:unknown|unavailable|unverified|not_supplied|reconciled_tracks|catalogue|catalog|source_returned)$/i.test(rawSource);
-  // DSP-specific release/availability dates can differ without changing recording identity.
-  // Keep those source values in the evidence ledger; use a valid attributed date as context.
-  const independentlyReconciled = attributed;
-  const source = rawSource.toLowerCase() === "apple_music" ? "Apple Music"
+  const directAttribution = Boolean(rawSource)
+    && !/^(?:unknown|unavailable|unverified|not_supplied|reconciled_tracks|catalogue|catalog|source_returned)$/i.test(rawSource);
+  const sourceRecords = [...(Array.isArray(evidence.metadataSources) ? evidence.metadataSources : []),
+    ...(Array.isArray(evidence.catalogSources) ? evidence.catalogSources : [])].map(record);
+  const dateClaims = sourceRecords.flatMap(item => {
+    const provider = text(item.platform) ?? text(item.provider) ?? text(item.source);
+    const date = (text(item.releaseDate) ?? text(record(item.metadata).releaseDate)
+      ?? text(record(item.catalogMetadata).releaseDate) ?? "").slice(0, 10);
+    return provider && validCalendarDate(date)
+      && !/^(?:reconciled_tracks|catalogue|catalog|source_returned|unknown|unavailable)$/i.test(provider)
+      ? [{ provider, date, day: Date.parse(date + "T00:00:00.000Z") / 86_400_000 }]
+      : [];
+  });
+  const dateSpreadDays = dateClaims.length > 1
+    ? (Math.max(...dateClaims.map(item => item.day)) - Math.min(...dateClaims.map(item => item.day)))
+    : 0;
+  // DSP release/availability dates can differ by up to two calendar days because
+  // territory delivery and ingestion are not simultaneous. Keep each claim visible,
+  // but do not turn that small difference into an identity/version conflict.
+  const sourceClaimsUsable = dateClaims.length > 0 && dateSpreadDays <= 2;
+  const attributed = directAttribution || sourceClaimsUsable;
+  const date = text(evidence.releaseDate) && validCalendarDate(text(evidence.releaseDate)!)
+    ? text(evidence.releaseDate)!
+    : dateClaims[0]?.date ?? "";
+  const source = sourceClaimsUsable
+    ? [...new Set(dateClaims.map(item => item.provider))].join(" + ")
+    : rawSource.toLowerCase() === "apple_music" ? "Apple Music"
     : rawSource.toLowerCase() === "musicbrainz" ? "MusicBrainz"
     : rawSource.toLowerCase() === "id3" ? "ID3"
     : rawSource.replace(/[_-]+/g, " ").replace(/(^|[ _-])([a-z])/g, (_match, prefix, letter) => prefix + letter.toUpperCase());
-  if (!validCalendarDate(date) || !attributed || !independentlyReconciled) {
+  if (!validCalendarDate(date) || !attributed || (dateClaims.length > 1 && dateSpreadDays > 2)) {
     return { verdict: "UNVERIFIED", context: "RELEASE DATE NOT RECONCILED", date: "Date not reconciled", source: "Source not reconciled" };
   }
   const auditDate = typeof generatedAt === "string" ? generatedAt.slice(0, 10) : "";
