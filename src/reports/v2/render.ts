@@ -2423,11 +2423,24 @@ function sanitizeSingleSourceGenreClaim(value:string,input:AuditReportInput):str
 }
 export type SwotReviewerSection = { label: "STRENGTHS" | "WEAKNESSES" | "OPPORTUNITIES" | "THREATS"; items: string[]; inferenceCount: number };
  
+function buildEvidenceBackedIdentityRisks(input:AuditReportInput):string[]{
+ return buildIdentityReconciliationRows(input)
+  .filter(row=>row.status==="Conflict"||row.status==="Release variant")
+  .map(row=>row.field+" metadata is present but conflicting across supplied records: "+row.value+".");
+}
+function uniqueFindingLines(items:string[]):string[]{
+ const seen=new Set<string>();
+ return items.filter(item=>{
+  const key=item.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+  if(!key||seen.has(key))return false;seen.add(key);return true;
+ });
+}
+
 export function buildSwotSmartSections(input: AuditReportInput): SwotReviewerSection[] {
  const intelligence=buildArIntelligence(input);
  const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence)));
  const strengths=creative.strengths.map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input));
- const weaknesses=creative.risks;
+ const weaknesses=uniqueFindingLines([...creative.risks,...buildEvidenceBackedIdentityRisks(input)]);
  const existingOpportunities=intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items.filter(isReportableSwotItem)??[];
  const opportunities=existingOpportunities;
  const existingThreats=intelligence.swot.find(group=>group.category.toLowerCase()==="threats")?.items
@@ -2438,7 +2451,7 @@ export function buildSwotSmartSections(input: AuditReportInput): SwotReviewerSec
  const countNonProposed=(items:string[])=>items.filter(item=>!/^\s*\[PROPOSED\]/i.test(item)).length;
  return [
   {label:"STRENGTHS",items:readable(strengths),inferenceCount:creative.strengths.length},
-  {label:"WEAKNESSES",items:readable(weaknesses),inferenceCount:creative.risks.length},
+  {label:"WEAKNESSES",items:readable(weaknesses),inferenceCount:weaknesses.length},
   {label:"OPPORTUNITIES",items:readable(opportunities),inferenceCount:countNonProposed(existingOpportunities)},
   {label:"THREATS",items:readable(threats),inferenceCount:countNonProposed(existingThreats)}
  ];
