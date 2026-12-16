@@ -687,3 +687,39 @@ it("builds the SWOT chart from all four evidence-backed categories",()=>{
  expect(panel!.rows.slice(0,4).map(row=>row.value)).toEqual([1,1,1,1]);
 });
 
+
+it("uses post-release context and removes lyric-based promotion concepts",()=>{
+ const input=structuredClone(fullAudioFixture) as any;
+ input.executionMode="combined";
+ input.evidence={...input.evidence,sourceCombination:"master_and_dsp",artistDevelopmentContext:{artistGoals:["Re-engage the existing catalog with a current, rights-cleared editorial campaign."]}};
+ input.assessment={...input.assessment,
+  promotionPlan:{...input.assessment.promotionPlan,
+   preRelease:"SHOULD_NOT_APPEAR_PRE_RELEASE",
+   releaseWindow:"SHOULD_NOT_APPEAR_ORIGINAL_RELEASE_WINDOW",
+   postRelease:"A current catalog campaign should centre on the recording's documented arrangement and verified release identity.",
+   contentIdeas:["Create a lyric video for the song.","Prepare a rights-cleared archival visual treatment for the recording."],
+   pitchingAngles:["Position the documented arrangement and production credits for a source-checked editorial retrospective."]
+  }
+ };
+ const report=planAuditReportPages(input,"full").flatMap(page=>page.text).join(" ");
+ expect(report).toContain("current catalog campaign");
+ expect(report).toContain("rights-cleared archival visual treatment");
+ expect(report).not.toContain("SHOULD_NOT_APPEAR_PRE_RELEASE");
+ expect(report).not.toContain("SHOULD_NOT_APPEAR_ORIGINAL_RELEASE_WINDOW");
+ expect(report).not.toMatch(/lyric video/i);
+});
+it("withholds generic campaign and execution templates when artist-development context is absent",()=>{
+ const input=structuredClone(fullAudioFixture) as any;
+ delete input.evidence.artistDevelopmentContext;
+ for(const key of ["artistGoals","repertoire","creativePriorities","careerStage","teamContext","currentCampaignBrief"])delete input.evidence[key];
+ input.assessment={...input.assessment,
+  promotionPlan:{...input.assessment.promotionPlan,preRelease:"A generic teaser campaign should begin two weeks before release.",releaseWindow:"Launch on the original historical release date.",postRelease:"Post generic short-form content and monitor analytics.",contentIdeas:["Create a lyric video for the song."],pitchingAngles:["Use a generic nostalgia angle for editorial playlists."]},
+  executionPlan:{days30:"Assign a generic campaign manager.",days60:"Create generic promotional content.",days90:"Review generic campaign KPIs."}
+ };
+ const report=planAuditReportPages(input,"full").flatMap(page=>page.text).join(" ");
+ expect(report).toContain("no current artist campaign brief");
+ expect(report).toContain("dated artist campaign brief");
+ expect(report).not.toContain("generic teaser campaign");
+ expect(report).not.toContain("Create a lyric video");
+});
+
