@@ -573,16 +573,16 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    {label:"Vocal-band energy",value:vocalBandEnergy,rationale:"Signal-derived proxy; not proof of human vocals"}
   ],shows:"Direct master-signal measurements and a signal-derived vocal-band proxy where an uploaded master is present.",cantShow:"Mastering quality, delivery compliance, vocal identity or audience response.",evidenceRefs:["sonicDna"]}];
  }
- if(title==="Strengths, risks and actions"){
+ if(title==="Strengths, risks and actions"||title==="Strengths and creative leverage"){
   const swot=buildSwotSmartSections(i);
-  const rows=swot.map(section=>({label:section.label,value:section.inferenceCount}));
+  const rows=swot.map(section=>({label:section.label[0]+section.label.slice(1).toLowerCase(),value:section.inferenceCount}));
   return [{title:"SWOT inference counts",kind:"swot",evidenceClass:"assessment-derived",rows,
    shows:"Evidence-backed inference counts across Strengths, Weaknesses, Opportunities and Threats. Missing findings remain zero; proposed actions are excluded.",
    cantShow:"Relative severity, priority, probability of success or commercial outcomes.",
    evidenceRefs:["assessment.strengths","assessment.risks","evidence.artistMarketContext.opportunities","evidence.artistMarketContext.threats"]}];
  }
  if(title==="Promotion and campaign strategy"){
-  const rawPromotion=rec(a.promotionPlan);
+  const rawPromotion=a.promotionPlan;
   const categories=Array.isArray(rawPromotion.playlistCategories)?rawPromotion.playlistCategories.map(value=>String(value??"").trim()).filter(Boolean).slice(0,3):[];
   const angles=Array.isArray(rawPromotion.pitchingAngles)?rawPromotion.pitchingAngles.map(value=>String(value??"").trim()).filter(Boolean).slice(0,3):[];
   const rows=categories.length?categories.map((category,index)=>({
@@ -597,7 +597,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
   return [{title:"DSP playlist & pitch matrix",kind:"matrix",evidenceClass:"assessment-derived",rows,shows:"Only assessment-supplied playlist categories and pitch angles; missing results are marked NOT GENERATED.",cantShow:"Playlist placement, curator acceptance, listener demand or campaign performance.",evidenceRefs:["assessment.promotionPlan.playlistCategories","assessment.promotionPlan.pitchingAngles"]}];
  }
  if(title==="30 / 60 / 90-day execution plan"){
-  const plan=rec(a.executionPlan);
+  const plan=a.executionPlan;
   const phases=[
    {label:"Days 1–30",value:String(plan.days30??"").trim()},
    {label:"Days 31–60",value:String(plan.days60??"").trim()},
