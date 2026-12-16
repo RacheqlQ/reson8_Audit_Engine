@@ -113,6 +113,11 @@ describe("A4 report layout and fixture coverage",()=>{
  it("collapses repeated industry-practice prefixes to one heading",()=>{
   const input=structuredClone(fullAudioFixture) as any;
   input.assessment.industryPractice="INDUSTRY PRACTICE — INDUSTRY PRACTICE — General guidance for release planning.";
+  input.evidence.artistMarketContext={
+   positioningStatement:"Artist-led alternative soul project built around original repertoire and live performance.",
+   audienceSegments:["Existing independent soul listeners"],
+   goals:["Build the artist's live audience in the confirmed home market."],
+  };
   const report=planAuditReportPages(input,"full").flatMap(page=>page.text).join(" ");
   expect(report).not.toContain("INDUSTRY PRACTICE — INDUSTRY PRACTICE");
   expect(report).toContain("General industry guidance — General guidance for release planning.");
@@ -337,7 +342,7 @@ describe("A4 report layout and fixture coverage",()=>{
   const context=buildArNotesDecisionContext(input);
   const forbidden=/\b(?:128\s*BPM(?!\s*candidate\b)|high-energy|Afrobeats|24000 streams|market demand|commercial potential)\b/i;
   expect(context.summary).not.toMatch(forbidden);
-  expect(context.summary).toContain("Further listening and source review are required");
+  expect(context.summary).toContain("NOT GENERATED — no track-specific executive summary was returned by the assessment.");
   const report=planAuditReportPages(input,"full").flatMap(page=>[page.title,...page.text]).join(" ");
   expect(report).not.toMatch(forbidden);
   const pdf=await generateAuditReport(input,"full");
