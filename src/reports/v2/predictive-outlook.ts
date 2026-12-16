@@ -284,16 +284,9 @@ function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResul
   const releaseLine = releaseMaturityLine(context.evidence, context.generatedAt);
   const hypotheses = conditionalRegionalHypotheses(context.sonicDna, context.evidence, context.assessment);
   if (!result.marketMomentum.length) {
-    const fallbackLines = [
-      "MARKET MOMENTUM: UNSCORED. No attributable regional performance observations were supplied; audience size, growth, acceleration and territory concentration are not established.",
-      "MARKET SELECTION: No territory is recommended from a genre label or audio similarity alone. Use the artist's approved identity, language, lyrical/cultural context, distribution access and local scene research to decide where a test is relevant.",
-      "VALIDATION: Establish a dated baseline from artist-owned or platform-native reporting. Record source, territory, metric, sample and comparable observation windows before ranking markets or allocating spend."
-    ];
-    if (hypotheses.length) {
-      fallbackLines.push("CONDITIONAL TERRITORY RESEARCH DIRECTIONS (PROPOSED; NOT A DEMAND RANKING):", ...hypotheses);
-    }
-    fallbackLines.unshift(releaseLine);
-    return fallbackLines.join("\n");
+    const lines=[releaseLine,"MARKET MOMENTUM: NOT GENERATED — no attributable regional performance observations were supplied; audience size, growth, acceleration and territory concentration are not established."];
+    if(hypotheses.length)lines.push("CONDITIONAL TERRITORY RESEARCH DIRECTIONS (PROPOSED; NOT A DEMAND RANKING):",...hypotheses);
+    return lines.join("\\n");
   }
   const lines = result.marketMomentum.slice(0, 5).map((item) => {
     if (item.status !== "OBSERVED" || item.growthRate === null || item.acceleration === null) {
@@ -474,32 +467,14 @@ export function ensurePredictiveOutlookBlocks(
   blocks: readonly OutlookBlock[],
   input?: PredictiveOutlookInput,
 ): OutlookBlock[] {
-  const rebuilt = input ? buildPredictiveOutlookBlocks(input) : [];
-  // Rebuild from current report evidence whenever it is available. A stale
-  // upstream Page 4 block may exist but contain only a genre cue, suppressing
-  // the recording-led recommendations that the current inputs can generate.
-  const regional = (input ? rebuilt.find(block => block.label === "REGIONAL MARKET MAP") : undefined) ??
-    blocks.find(block => block.label === "REGIONAL MARKET MAP") ?? {
-      label: "REGIONAL MARKET MAP",
-      value: "Broad regional and country markers are shown for research coverage only. North America, the United States and the United Kingdom are distinguished geographically; none is asserted as a track-specific cultural fit or proven audience market. Collect dated, source-attributed territory observations before making market claims.",
-      provenance: "EVIDENCE-AWARE FALLBACK · broad atlas coverage only; no song-to-region claim is made",
-      marketVisuals: researchCoverageVisuals(),
-    };
-  const recommendations = (input ? rebuilt.find(block => block.label === "A&R RECOMMENDATIONS") : undefined) ??
-    blocks.find(block => block.label === "A&R RECOMMENDATIONS") ?? {
-      label: "A&R RECOMMENDATIONS",
-      value: [
-        "A&R CREATIVE READ: No report-specific creative evidence was available to rebuild this section. Complete a human listening review and confirm the artist-approved creative proposition before positioning.",
-        "PLAYLIST STRATEGY: Build a shortlist of relevant editorial and independent playlist archetypes after confirming genre, release eligibility, rights and delivery status. Archetypes are research targets, not promised placements.",
-        "PRESS KIT / EPK: Prepare approved biographies, track synopsis, verified credits and splits, contact details, cleared press images, artwork, DSP links and a release note.",
-        "VISUAL CAMPAIGN: Develop an artist-approved visual treatment and performance-led video or visualiser brief. Select excerpts only after human listening and clear all rights.",
-        "RELEASE ROLL-OUT: Confirm release lifecycle, metadata, assets, delivery deadlines and owners before scheduling preparation, release-window and follow-through activity.",
-        "REGIONAL TESTING: No territory-specific demand is established. Choose test markets only after local scene research, distribution access and a dated baseline are available.",
-        "RIGHTS / DELIVERY GATE: Verify master and composition ownership, splits, samples, performer agreements, credits, artwork permissions and distributor delivery before pitching.",
-      ].join("\n"),
-      provenance: "PROPOSED ACTION PLAN · evidence-aware fallback because report inputs were unavailable",
-    };
-  return [regional, recommendations];
+  const rebuilt=input?buildPredictiveOutlookBlocks(input):[];
+  const regional=rebuilt.find(block=>block.label==="REGIONAL MARKET MAP")
+    ??blocks.find(block=>block.label==="REGIONAL MARKET MAP")
+    ??{label:"REGIONAL MARKET MAP",value:"NOT GENERATED — no track-specific regional evidence was available to build this map.",provenance:"NOT GENERATED",marketVisuals:[]};
+  const recommendations=rebuilt.find(block=>block.label==="A&R RECOMMENDATIONS")
+    ??blocks.find(block=>block.label==="A&R RECOMMENDATIONS")
+    ??{label:"A&R RECOMMENDATIONS",value:"NOT GENERATED — no track-specific A&R recommendation data was available to rebuild this section.",provenance:"NOT GENERATED"};
+  return [regional,recommendations];
 }
 
 export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): OutlookBlock[] {
@@ -523,20 +498,6 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     matchBasis: [...new Set(references.map(reference => reference.matchBasis))].join("; "),
     context: [...new Set(references.map(reference => reference.context))].join(" "),
   }));
-  const hasObservedMarketActivity = result.marketMomentum.some(item => item.status === "OBSERVED");
-  // A missing cultural match must not produce an empty atlas. These six broad
-  // regions are a research-coverage layer only, never a claim about this song,
-  // its audience, demand or commercial opportunity.
-  const representedTerritories = new Set([
-    ...mapReferences.map(reference => reference.territory),
-    ...result.marketMomentum.map(item => item.territory),
-  ]);
-  const broadCoverage = researchCoverageVisuals();
-  // Keep the complete global research-coverage layer even when one or more
-  // cultural-fit markets are supported. A fit marker replaces only the
-  // corresponding coverage marker; it never hides unrelated world regions.
-  const researchCoverage: RegionalMarketVisual[] = broadCoverage
-    .filter(item => !representedTerritories.has(item.territory));
   const visuals: RegionalMarketVisual[] = [
     ...result.marketMomentum.slice(0, 8).map(item => ({
       territory: item.territory,
@@ -562,14 +523,10 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
       sourceTitle: reference.sourceTitle,
       sourceUrl: reference.sourceUrl,
     })),
-    ...researchCoverage,
   ];
-  const mapDisclosure = [
-    "The world map shows global research coverage only, not global audience reach; broad coverage markers are not asserted as a track-specific cultural fit or a proven audience market.",
-    "A cultural-fit marker appears only when a curated, linked regional source matches the genre and at least one independent supplied language or artist-identity signal; genre alone is never sufficient.",
-    "Genre-only matches remain research context and are not promoted to cultural fit.",
-    "The map separates measured territory records, source-backed cultural context and unassessed coverage; it does not imply audience activity, listener reach or market performance."
-  ].join(" ");
+  const mapDisclosure=visuals.length
+    ?"Map markers are limited to source-attributed market observations and cultural-context matches supported by the supplied identity signals. They do not imply audience reach or forecast outcomes."
+    :"NOT GENERATED — no track-specific regional observations or qualified cultural-context matches were available for this map.";
   return [
     {
       label: "REGIONAL MARKET MAP",
