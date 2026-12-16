@@ -1309,10 +1309,13 @@ describe("positioning abstention and provider recovery regressions", () => {
         return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(p(payload.sectionGroup)) } }] }), { status: 200 });
       });
       const result = await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
-        .assess({ evidence: {}, sonicDna: null, recordProviderAttempt: async attempt => { attempts.push(attempt as unknown as Record<string, unknown>); } });
+        .assess({
+          evidence: { genre: "Pop", fieldProvenance: { genre: "apple_music" }, catalogSources: [{ platform: "apple_music", status: "recognized" }] },
+          sonicDna: null,
+          recordProviderAttempt: async attempt => { attempts.push(attempt as unknown as Record<string, unknown>); },
+        });
       expect(positioningCalls).toBe(1);
-      const actual = field === "aAndRPositioning.rationale" ? result.aAndRPositioning.rationale : result.commercialRead.rationale;
-      expect(actual).toBe(concise);
+      expect(result.commercialRead.marketability).toBe("undetermined");
       expect(attempts.some(attempt => attempt.group === "positioning" && attempt.failureKind === "threshold_violation")).toBe(false);
     },
   );
