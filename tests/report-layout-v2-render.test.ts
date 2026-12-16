@@ -1907,12 +1907,13 @@ describe("v2 DSP playlist provider diagnostics", () => {
         { provider: "apple_music", status: "not_configured", reason: "Apple Music developer token is not configured." }
       ]
     };
-    const lines = reportV2Render.buildPlaylistProviderStatusLines(input).join(" ");
+    const lines = reportV2Render.buildPlaylistProviderStatusLines(input);
     expect(lines).toEqual(["Playlist search unavailable; no target is asserted."]);
-    expect(lines).not.toContain("Spotify");
-    expect(lines).not.toContain("Apple Music");
-    expect(lines).not.toContain("HTTP 403");
-    expect(lines).not.toContain("developer token");
+    const disclosure = lines.join(" ");
+    expect(disclosure).not.toContain("Spotify");
+    expect(disclosure).not.toContain("Apple Music");
+    expect(disclosure).not.toContain("HTTP 403");
+    expect(disclosure).not.toContain("developer token");
     const rendered = reportV2Render.buildPlaylistArchetypesDisclosureLine(input);
     expect(rendered).toMatch(/^Illustrative playlist archetypes to research:/i);
     expect(rendered).not.toContain("A music-platform search could not be completed");
