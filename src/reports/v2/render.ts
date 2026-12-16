@@ -2017,10 +2017,10 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const releaseClause=postRelease
   ?release.verdict==="DETERMINED"
    ?"Release context: post-release. Release date: "+release.date+"."
-   :"Release context: post-release. Confirm the recording version and release date against the distributor and DSP catalogue before setting campaign targets."
+   :"Release context: post-release; the release date is not independently established in the supplied catalogue records."
   :release.verdict==="DETERMINED"
    ?"Release context: pre-release. Target release date: "+release.date+"."
-   :"Release context: pre-release. Prepare distribution, rights, artwork, credits and DSP pitching; confirm the release date with the distributor.";
+   :"Release context: pre-release; no independently supported target release date is available in the supplied catalogue records.";
  const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
  const vocalCadence=buildVocalCadenceSummaryLine(input);
  const signalClause="Audio and arrangement observations: "+[vocalCadence,buildArrangementGuidanceSummary(input)].filter(Boolean).join(" ")+(humanReviewConfirmed
@@ -2297,7 +2297,7 @@ export function buildRegionalFitHypothesisLine(input:AuditReportInput):string{
   return "Regional fit hypothesis: test West African soul scenes and diaspora-facing African-soul programming with local tastemakers and comparable releases; repertoire fit, not audience-demand evidence.";
  }
  if(sourceLine&&sourceLine.length<=200)return sourceLine;
- return "Regional fit hypothesis cannot yet be assigned responsibly: artist origin, language, cultural references and scene affiliations are not supplied; keep territory selection open.";
+ return "NOT GENERATED — no track-specific regional-fit inference was returned from the supplied artist and market context.";
 }
 
 function formatAssessmentAnswer(input:AuditReportInput,index:number,label:string,max=170):string|null{
@@ -2475,7 +2475,19 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
   render("WEAKNESSES","W",weaknesses),
   render("OPPORTUNITIES","O",opportunities),
   render("THREATS","T",threats),
-  "NEXT ACTIONS: "+(()=>{const conflicts=buildIdentityReconciliationRows(input).filter(row=>["Conflict","Release variant"].includes(row.status)).map(row=>row.field);const identity=conflicts.length?"resolve the "+conflicts.join(" and ").toLowerCase()+" difference with distributor/catalogue records":"verify the recording version and core identity fields against distributor records";const arrangement=hasHumanReviewedFinalChorusOutro(normalizeArrangementSections(arrangementSectionsFrom(mergedVocalArrangementSource(input))),mergedVocalArrangementSource(input).humanArrangementReview)?"review the remaining provisional section labels and approve the hook excerpt by listening":"complete a human listening review of the hook, section labels and transition map";return "A1 — "+identity+"; A2 — "+arrangement+"; A3 — confirm master/composition ownership, splits and credits before outreach.";})(),
+  (()=>{ 
+   const actions:string[]=[];
+   const conflicts=buildIdentityReconciliationRows(input).filter(row=>["Conflict","Release variant"].includes(row.status)).map(row=>row.field);
+   if(conflicts.length)actions.push("Resolve the "+conflicts.join(" and ").toLowerCase()+" difference against distributor/catalogue records.");
+   const arrangement=mergedVocalArrangementSource(input);
+   if(!hasHumanReviewedFinalChorusOutro(normalizeArrangementSections(arrangementSectionsFrom(arrangement)),arrangement.humanArrangementReview))
+    actions.push("Complete a human listening review of the hook, section labels and transition map.");
+   const rightsGates=arr(rec(rec(input.marketPlacement).commercialStrategy).catalogueAndRightsGates)
+    .map(value=>str(value,"").trim()).filter(Boolean).slice(0,2);
+   actions.push(...rightsGates);
+   return actions.length?"NEXT ACTIONS: "+actions.map((action,index)=>"A"+(index+1)+" — "+action).join(" ")
+    :"NEXT ACTIONS: NOT GENERATED — no outstanding track-specific action was identified by the assessment.";
+  })(),
  ];
 }
 function normalizePlatformPublishingLanguage(value:string):string{
@@ -3431,7 +3443,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   {title:"Predictive A&R & Regional Micro-Trend Outlook",kind:"predictive-outlook",blocks:buildPredictiveOutlookBlocks(input)},
   {title:"Strengths, risks and actions",blocks:buildSwotSmartSections(input).map(section=>({
    label:section.label,
-   value:section.items.map((item,index)=>(section.label==="STRENGTHS"?"S":section.label==="WEAKNESSES"?"W":section.label==="OPPORTUNITIES"?"O":"T")+(index+1)+" — "+item).join(" ||| ")||"No evidence-supported item is available."
+   value:section.items.map((item,index)=>(section.label==="STRENGTHS"?"S":section.label==="WEAKNESSES"?"W":section.label==="OPPORTUNITIES"?"O":"T")+(index+1)+" — "+item).join(" ||| ")||"NOT GENERATED — no track-specific finding was returned for this category."
   })),lines:[buildSwotSmartLines(input).find(line=>line.startsWith("NEXT ACTIONS:"))??"NEXT ACTIONS: Complete identity, listening and rights review before external outreach."]},
   {title:"Release and promotion plan",blocks:[],lines:[
    buildReleaseFramingLine(input),
