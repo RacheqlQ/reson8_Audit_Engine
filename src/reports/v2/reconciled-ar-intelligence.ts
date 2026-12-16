@@ -95,10 +95,12 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
   // territory delivery and ingestion are not simultaneous. Keep each claim visible,
   // but do not turn that small difference into an identity/version conflict.
   const sourceClaimsUsable = dateClaims.length > 0 && dateSpreadDays <= 2;
-  const attributed = directAttribution || sourceClaimsUsable;
-  const date = text(evidence.releaseDate) && validCalendarDate(text(evidence.releaseDate)!)
-    ? text(evidence.releaseDate)!
-    : dateClaims[0]?.date ?? "";
+  const evidenceDate = text(evidence.releaseDate) && validCalendarDate(text(evidence.releaseDate)!) ? text(evidence.releaseDate)! : "";
+  const date = evidenceDate || dateClaims[0]?.date || "";
+  const evidenceDateDay = evidenceDate ? Date.parse(evidenceDate + "T00:00:00.000Z") / 86_400_000 : null;
+  const evidenceDateAligned = evidenceDateDay === null || !sourceClaimsUsable
+    || dateClaims.some(item => Math.abs(item.day - evidenceDateDay) <= 2);
+  const attributed = directAttribution || (sourceClaimsUsable && evidenceDateAligned);
   const source = sourceClaimsUsable
     ? [...new Set(dateClaims.map(item => item.provider))].join(" + ")
     : rawSource.toLowerCase() === "apple_music" ? "Apple Music"
