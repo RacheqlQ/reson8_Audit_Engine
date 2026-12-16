@@ -3465,27 +3465,25 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   const rawAssessment=rec(input.assessment),promotion=promotionPlan,execution=rec(a.executionPlan??rawAssessment.executionPlan);
   const releaseStatus=buildReleaseDateStatus(input),campaignLabels=buildReleaseCampaignLabels(input);
   const isPostRelease=buildArIntelligence(input).marketingContext.lifecycle==="POST_RELEASE";
-  const paragraph=(label:string,value:unknown,fallback=""):Block=>{
-   const rendered=str(value,fallback);
-   const guarded=sanitizeCampaignIdentityClaims(rendered,input);
-   const candidate=/^(?:not supplied|not provided|not available)(?: in the assessment)?\.?$/i.test(rendered)?fallback:normalizeTempoKeyCopy(sanitizePublicReportLine(guarded),input,data);
-   return {label,value:candidate||fallback};
-  };
-  const compact=(value:unknown,max=220):string=>completeCardCopy(str(value,""),max);
-  const list=(label:string,value:unknown[],fallback=""):Block=>{
-   const items=value.map(item=>normalizeTempoKeyCopy(sanitizePublicReportLine(sanitizeCampaignIdentityClaims(str(item,""),input)),input,data)).filter(line=>line&&!/^(?:not supplied|not provided|not available)(?: in the assessment)?\.?$/i.test(line));
-   return {label,value:items.join("\n\n")||fallback};
-  };
-  const executionFallback=(phase:string)=>isPostRelease?"Post-release action: "+phase+". Confirm completion with dated source records; do not substitute estimated streams, sales, revenue, audience reach or conversion for unavailable reporting.":"Pre-release action: "+phase+". Build a release-ready asset and delivery checklist; confirm distributor deadlines, DSP pitch eligibility, rights and metadata before scheduling.";
-  const postReleasePhase=(label:string,value:unknown,fallback:string):Block=>{
-   const postReleaseFallback=label===campaignLabels.first30
-    ?"Complete the post-release identity, rights and approved-master checks; prepare the artist story, press materials and cleared visual assets before activation."
-    :label===campaignLabels.days3160
-     ?"Build a dated shortlist of relevant curators, media and creators; approve the pitch materials and rights terms, then activate only against the confirmed post-release objectives."
-     :"Run only the approved post-release campaign; compare dated platform and artist-owned reporting with the baseline, log partner responses and document the next investment decision.";
-   const safeFallback=isPostRelease?postReleaseFallback:fallback;
-   const block=paragraph(label,value,safeFallback);
-   const lifecycleSafe=sanitizeCampaignPhaseCopy(block.value,isPostRelease?"POST_RELEASE":"PRE_RELEASE",safeFallback,releaseStatus.verdict==="DETERMINED");
+  const missingSpecificResult="NOT GENERATED — the assessment did not return a track-specific result for this field.";
+   const paragraph=(label:string,value:unknown,_fallback=""):Block=>{
+    const rendered=str(value,"");
+    const guarded=sanitizeCampaignIdentityClaims(rendered,input);
+    const candidate=!rendered.trim()||/^(?:not supplied|not provided|not available)(?: in the assessment)?\.?$/i.test(rendered)
+     ?missingSpecificResult
+     :normalizeTempoKeyCopy(sanitizePublicReportLine(guarded),input,data);
+    return {label,value:candidate||missingSpecificResult};
+   };
+   const compact=(value:unknown,max=220):string=>completeCardCopy(str(value,""),max);
+   const list=(label:string,value:unknown[],_fallback=""):Block=>{
+    const items=value.map(item=>normalizeTempoKeyCopy(sanitizePublicReportLine(sanitizeCampaignIdentityClaims(str(item,""),input)),input,data)).filter(line=>line&&!/^(?:not supplied|not provided|not available)(?: in the assessment)?\.?$/i.test(line));
+    return {label,value:items.join("\n\n")||missingSpecificResult};
+   };
+   const executionFallback=(_phase:string)=>missingSpecificResult;
+   const postReleasePhase=(label:string,value:unknown,_fallback:string):Block=>{
+    const safeFallback=missingSpecificResult;
+    const block=paragraph(label,value,safeFallback);
+    const lifecycleSafe=sanitizeCampaignPhaseCopy(block.value,isPostRelease?"POST_RELEASE":"PRE_RELEASE",safeFallback,releaseStatus.verdict==="DETERMINED");
    if(!isPostRelease)return {...block,value:lifecycleSafe};
    const anchor=label===campaignLabels.first30
     ? releaseStatus.verdict==="DETERMINED"
