@@ -1,6 +1,7 @@
 import type { AuditReportInput } from "./generate-audit-report.js";
 import { buildMarketPlacementPlan } from "../strategy/market-placement.js";
 import { isReleaseDateIndependentlyReconciled } from "../strategy/release-lifecycle.js";
+import { parseHumanKeyReview } from "../audio/tonal-resolution.js";
 
 type JsonRecord = Record<string, unknown>;
 type StoredEvent = JsonRecord & { event_type?: unknown; status?: unknown; payload?: unknown; created_at?: unknown };
@@ -58,6 +59,7 @@ export function buildStoredAuditReportInput(input: {
     : Object.keys(storedPlaylistDiscovery).length ? storedPlaylistDiscovery : null;
   const reconciliation = eventPayload("evidence_reconciliation");
   const identity = record(reconciliation.identity);
+  const humanKeyReview = parseHumanKeyReview(eventPayload("human_key_review"));
   const listeningReviewPayload = eventPayload("human_listening_review");
   const humanListeningReview = record(listeningReviewPayload.review);
   const submittedLinks = array(eventPayload("catalog_links_submitted").submittedLinks)
@@ -172,6 +174,7 @@ export function buildStoredAuditReportInput(input: {
 
   const marketPlacement = buildMarketPlacementPlan({ executionMode, evidence, sonicDna, playlistDiscovery });
   const tonalResolution = record(harmonicFeatures.tonalResolution);
+  const reportTonalResolution = humanKeyReview ? { ...tonalResolution, humanReview: humanKeyReview } : tonalResolution;
   // The analysis writer persists this object as a top-level sonic_dna field
   // (dnaEvidence.vocalArrangementAnalysis). Older rows may instead place it
   // inside raw_features or vocal_features. Recover all supported shapes.
@@ -186,7 +189,7 @@ export function buildStoredAuditReportInput(input: {
     assessment: assessment as unknown as AuditReportInput["assessment"],
     executionMode,
     marketPlacement,
-    tonalResolution: Object.keys(tonalResolution).length ? tonalResolution as unknown as AuditReportInput["tonalResolution"] : null,
+    tonalResolution: Object.keys(reportTonalResolution).length ? reportTonalResolution as unknown as AuditReportInput["tonalResolution"] : null,
     vocalAndSectionPageData: vocalAndSectionPageData as unknown as AuditReportInput["vocalAndSectionPageData"],
   };
 }
