@@ -2244,7 +2244,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    const regionalFit=regionalFitMatches[regionalFitMatches.length-1]?.[0]
     ??sourceAnswer.match(/Regional fit cannot yet be assigned responsibly:[\s\S]*?\./)?.[0];
    answer=regionalFit
-    ?regionalFit.replace(/\.$/,"")+"; audience hypotheses, not analytics. Audience segments and attributable listener data have not yet been supplied; treat proposed segments as research hypotheses, not observed listener groups."
+    ?"Audience data has not yet been supplied; proposed groups are research hypotheses, not observed listener groups. "+regionalFit
     :"Audience hypotheses, not analytics. "+sourceAnswer;
   }
   if(index===6){
