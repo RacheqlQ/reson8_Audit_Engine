@@ -614,3 +614,43 @@ describe("processAuditJob", () => {
   });
 
 });
+
+
+it("does not mark an audit completed when the required Full report fails after Sample succeeds", async () => {
+  const events: string[] = [];
+  const result = await processAuditJob("full-report-fail-job", {
+    getJob: async () => ({
+      id: "full-report-fail-job", ownerId: "owner-123",
+      sourceAudioPath: "owner-123/full-report-fail-job/master.wav",
+      mimeType: "audio/mpeg", filename: "master.mp3", sourceType: "master",
+      catalogUrl: null, status: "processing" as const,
+      claimToken: "11111111-1111-4111-8111-111111111111",
+      leaseExpiresAt: "2099-01-01T00:00:00.000Z", workerId: "test-worker",
+    }),
+    markProcessing: async () => { events.push("processing"); },
+    recognitionProviderStatus: "not_configured",
+    collectCatalogMetadata: async () => { throw new Error("not used for master audits"); },
+    recognizeUrl: async () => ({ matched: false as const }),
+    downloadMaster: async () => new Uint8Array([1, 2, 3]),
+    createRecognitionSample: async () => new Uint8Array([4, 5]),
+    recognize: async () => ({ matched: false as const }),
+    saveRecognition: async () => { events.push("recognition"); },
+    saveEvidence: async () => { events.push("evidence"); },
+    decode: async () => ({ samples: new Float32Array(1000), sampleRate: 1000, channels: 1 }),
+    saveSonicDna: async () => { events.push("sonic-dna"); },
+    generateAssessment: async () => assessment,
+    saveAssessment: async () => { events.push("assessment"); },
+    generateReport: async () => new Uint8Array([37, 80, 68, 70, 45]),
+    saveReport: async (_jobId: string, _claimToken: string, tier: string) => {
+      events.push("saved-" + tier);
+      if (tier === "full") throw new Error("database statement timeout");
+    },
+    markCompleted: async () => { events.push("completed"); },
+    markFailed: async () => { events.push("failed"); },
+  } as unknown as import("../src/jobs/process-audit-job.js").AuditProcessorDependencies);
+  expect(result.status).toBe("failed");
+  expect(events).toContain("saved-sample");
+  expect(events).toContain("saved-full");
+  expect(events).toContain("failed");
+  expect(events).not.toContain("completed");
+});
