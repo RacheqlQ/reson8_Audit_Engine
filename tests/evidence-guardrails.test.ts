@@ -783,3 +783,53 @@ describe("Circle of Fifths reportability contract", () => {
     })).toBe(false);
   });
 });
+
+
+describe("executive report specificity guardrails", () => {
+  it("removes generic campaign, partner and execution templates when artist-specific context is absent", () => {
+    const result = sanitizeAssessmentForEvidence(structuredClone(baseAssessment), null, {
+      genre: "Pop",
+      fieldProvenance: { genre: "apple_music" },
+      catalogSources: [{ platform: "apple_music", status: "recognized" }],
+      externalResearch: { items: [{ sourceQuality: "secondary", use: "context_only", sourceUrl: "https://example.invalid" }] },
+    });
+    expect(result.promotionPlan).toMatchObject({
+      preRelease: "", releaseWindow: "", postRelease: "",
+      contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "",
+    });
+    expect(result.executionPlan).toEqual({ days30: "", days60: "", days90: "" });
+    expect(result.labelPartnerFit).toMatchObject({ partnerProfile: "", criteriaToDemonstrate: [], diligenceBeforeContact: "", industryPractice: "" });
+    expect(result.referencesToVerify).toEqual([]);
+    expect(result.laneHypothesis).toBe("");
+  });
+
+  it("preserves campaign strategy when artist goals and audience context are actually supplied", () => {
+    const result = sanitizeAssessmentForEvidence(structuredClone(baseAssessment), null, {
+      artistMarketContext: {
+        positioningStatement: "Artist-led alternative soul project built around live vocal performance and original repertoire.",
+        audienceSegments: [{ label: "Existing independent soul listeners", status: "hypothesis" }],
+        goals: ["Build a live audience in the artist's confirmed home market."],
+      },
+    });
+    expect(result.promotionPlan.contentIdeas.length).toBeGreaterThan(0);
+    expect(result.executionPlan.days30).toContain("instrumental campaign");
+  });
+
+  it("downgrades one-provider genre claims, removes unsupported mix-quality claims and deduplicates findings", () => {
+    const repeated = "Genre classification is confirmed as Pop with confidence 1 by Apple Music, aligning with historical market positioning and facilitating genre-based playlist placement.";
+    const result = sanitizeAssessmentForEvidence({
+      ...structuredClone(baseAssessment),
+      strengths: [repeated, repeated, "Spectral flatness median (0.09) suggests a clean mix with limited harshness for diverse playback systems."],
+      productionArrangementGuidance: "The spectral centroid suggests adding airy synth pads or brushed cymbals to enhance presence.",
+    }, { spectralCentroidHz: 1200 }, {
+      genre: "Pop",
+      fieldProvenance: { genre: "apple_music" },
+      catalogSources: [{ platform: "apple_music", status: "recognized" }],
+    });
+    expect(result.strengths).toHaveLength(1);
+    expect(result.strengths[0]).toContain("One source (apple_music) lists Pop");
+    expect(result.strengths[0]).not.toMatch(/confirmed|confidence 1|market positioning|playlist placement/i);
+    expect(result.productionArrangementGuidance).toBe("");
+  });
+});
+
