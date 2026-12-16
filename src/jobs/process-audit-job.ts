@@ -1304,8 +1304,12 @@ export async function processAuditJob(
         }));
       }
     }
-    if (reportFailures.length === 2) {
-      throw new Error("Both sample and full PDF reports failed to generate or persist");
+    // Full is the required deliverable. A successful Sample PDF must never
+    // make the job look complete while the current Full PDF is missing or stale.
+    if (reportFailures.some((failure) => failure.tier === "full")) {
+      throw new Error(reportFailures.length === 2
+        ? "Both sample and full PDF reports failed to generate or persist"
+        : "Full PDF report failed to generate or persist");
     }
 
     await awaitWithStage(deps, "job_completion", 15_000, (signal) => deps.markCompleted(jobId, job.claimToken, signal));
