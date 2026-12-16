@@ -1290,44 +1290,30 @@ describe("nine-section report-readiness integration", () => {
   });
 });
 
-describe("positioning contract and provider recovery regressions", () => {
+describe("positioning abstention and provider recovery regressions", () => {
   it.each(["aAndRPositioning.rationale", "commercialRead.rationale"])(
-    "reports the exact %s word-count threshold and recovers with a corrected response",
+    "accepts concise evidence-bounded %s without padding or a repair retry",
     async (field) => {
       const attempts: Array<Record<string, unknown>> = [];
       let positioningCalls = 0;
-      let positioningInstructions = "";
+      const concise = "No artist goals, audience research or attributable commercial telemetry were supplied.";
       const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
         const body = JSON.parse(String(init?.body));
         const payload = JSON.parse(body.messages[1].content);
         if (payload.sectionGroup === "positioning") {
-          positioningInstructions = body.messages[0].content;
           positioningCalls++;
-          if (positioningCalls === 1) {
-            const invalid = p("positioning") as any;
-            const short = "The supplied evidence supports this limited positioning hypothesis while important source limitations remain and require verification before any external decision is made.";
-            invalid[field === "aAndRPositioning.rationale" ? "aAndRPositioning" : "commercialRead"].rationale = short;
-            return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(invalid) } }] }), { status: 200 });
-          }
+          const value = p("positioning") as any;
+          value[field === "aAndRPositioning.rationale" ? "aAndRPositioning" : "commercialRead"].rationale = concise;
+          return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(value) } }] }), { status: 200 });
         }
         return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(p(payload.sectionGroup)) } }] }), { status: 200 });
       });
       const result = await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
         .assess({ evidence: {}, sonicDna: null, recordProviderAttempt: async attempt => { attempts.push(attempt as unknown as Record<string, unknown>); } });
-      expect(positioningCalls).toBe(2);
-      expect(positioningInstructions).toContain("aAndRPositioning.rationale");
-      expect(positioningInstructions).toContain("commercialRead.rationale");
-      expect(positioningInstructions).toContain("at least 40 words");
-      expect(result.aAndRPositioning.rationale.trim().split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(40);
-      expect(result.commercialRead.rationale.trim().split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(40);
-      const failed = attempts.find(attempt => attempt.group === "positioning" && attempt.failureKind === "threshold_violation");
-      expect(failed).toMatchObject({
-        validationField: field,
-        validationRule: "minimum_word_count",
-        minimumWords: 40,
-      });
-      expect(failed?.actualWords).toBe(22);
-      expect(JSON.stringify(attempts)).not.toContain("supplied evidence supports this limited positioning hypothesis");
+      expect(positioningCalls).toBe(1);
+      const actual = field === "aAndRPositioning.rationale" ? result.aAndRPositioning.rationale : result.commercialRead.rationale;
+      expect(actual).toBe(concise);
+      expect(attempts.some(attempt => attempt.group === "positioning" && attempt.failureKind === "threshold_violation")).toBe(false);
     },
   );
 
