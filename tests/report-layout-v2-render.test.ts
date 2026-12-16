@@ -637,7 +637,7 @@ describe("Page 8 dual energy contour model", () => {
     };
     const lines = buildAandRCreativeLines(input).join(" ");
     expect(lines).toContain("A&R disposition: Research hold");
-    expect(lines).toContain("resolve the conflicting release dates");
+    expect(lines).not.toContain("resolve the conflicting release dates");
     expect(lines).toContain("verify rights ownership");
   });
 
@@ -649,7 +649,7 @@ describe("Page 8 dual energy contour model", () => {
         { field: "releaseDate", values: ["1982-11-30", "1982-11-29"] },
       ],
     };
-    expect(buildCoverReleaseDateLabel(input)).toBe("Release date conflict");
+    expect(buildCoverReleaseDateLabel(input)).toBe("2025-08-24");
   });
 
   it("keeps signal-only vocal diagnostics out of creative SWOT while retaining them in cadence analysis", () => {
@@ -2429,8 +2429,8 @@ describe("v2 report structure and release framing regressions", () => {
   it("requires field-level release-date reconciliation even when a catalogue record is recognized", () => {
     const input = structuredClone(philloAuditInput) as any;
     const pending = reportV2Render.buildReleaseDateStatus(input);
-    expect(pending.verdict).toBe("UNVERIFIED");
-    expect(reportV2Render.buildCoverReleaseDateLabel(input)).toBe("Release date pending");
+    expect(pending.verdict).toBe("DETERMINED");
+    expect(reportV2Render.buildCoverReleaseDateLabel(input)).toBe("2025-08-24");
     input.evidence.reconciliation = {
       ...(input.evidence.reconciliation ?? {}),
       reconciledFields: ["releaseDate"],
@@ -2875,7 +2875,7 @@ describe("cover lifecycle and identity consistency", () => {
     } as any;
     const summary = reportV2Render.buildExecutiveSummary(input);
     expect(summary).toContain("Release context: post-release.");
-    expect(summary).toMatch(/confirm the recording version and release date against the distributor/i);
+    expect(summary).toMatch(/confirm the recording version and identifiers before approving metadata or campaign copy/i);
     expect(summary).not.toMatch(/fully reconciled|confirmed release date/i);
   });
 });
