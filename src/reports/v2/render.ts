@@ -2000,7 +2000,7 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const identityRows=buildIdentityReconciliationRows(input);
  const albumRow=identityRows.find(row=>row.field==="Album");
  const album=str(evidence.album,"");
- const albumConfirmed=albumRow?.status==="Cross-checked";
+ const albumSourceAvailable=Boolean(album&&albumRow&&["Source-returned","Cross-checked","Matched","DETERMINED"].includes(albumRow.status));
  const postRelease=marketing.lifecycle==="POST_RELEASE"||release.context==="POST-RELEASE";
  const releaseClause=postRelease
   ?release.verdict==="DETERMINED"
@@ -2021,7 +2021,7 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  // Build the cover summary from canonical report inputs. Provider narrative is
  // intentionally not reused here because it can carry stale key, vocal or release claims.
  const artist=str(evidence.artist,"the submitting artist"),title=str(evidence.title,"the submitted recording");
- const albumClause=album&&albumConfirmed?" from "+album:"";
+ const albumClause=albumSourceAvailable?" — album listed as "+album:"";
  const genre=str(evidence.genre,"");
  const tempoLabel=buildCoverTempoLabel(data,input);
  const tempoSummary=tempoLabel!=="Tempo pending"&&tempoLabel!=="Not measured"
@@ -2031,7 +2031,7 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
   typeof rec(input.sonicDna).loudnessLufs==="number"?"integrated loudness "+Number(rec(input.sonicDna).loudnessLufs).toFixed(1)+" LUFS":null
  ].filter((value):value is string=>Boolean(value));
  const identityNeedsReview=identityRows.some(row=>["Artist","Track","Album","Release date","Recording code","Release code","Label"].includes(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status));
- const albumPending=Boolean(albumRow&&!["Cross-checked","DETERMINED"].includes(albumRow.status));
+ const albumPending=Boolean(albumRow&&!albumSourceAvailable);
  const releasePending=release.verdict!=="DETERMINED";
  const identityDetailClause=albumPending&&releasePending?"Album and release date are pending independent source review.":albumPending?"Album details are pending independent source review.":releasePending?"Release date is pending independent source review.":"Recording identifiers are pending source review.";
  const identityClause=identityNeedsReview?" "+identityDetailClause+" Confirm the recording version and identifiers before approving metadata or campaign copy.":"";
@@ -2108,10 +2108,8 @@ export function buildPlaylistProviderStatusLines(input: AuditReportInput): strin
 }
 
 export function buildPlaylistArchetypesDisclosureLine(input:AuditReportInput):string{
- const archetypes=buildPlaylistArchetypesLine(input).split(/(?<=[.!?])\s+/)[0]?.replace(/[.!?]+$/,"")??"Playlist archetypes to research";
- const rawStatus=buildPlaylistProviderStatusLines(input).map(sanitizePublicReportLine).find(Boolean);
- const status=rawStatus?.replace(/^A music-platform search could not be completed\.\s*No playlist target is asserted from this result\.$/i,"A music-platform search could not be completed; no playlist target is asserted from this result.");
- return status?archetypes+"; "+status.replace(/[.!?]+$/,"")+".":buildPlaylistArchetypesLine(input);
+ // Keep playlist ideas and provider availability as separate report elements.
+ return buildPlaylistArchetypesLine(input);
 }
 
 export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
@@ -2775,10 +2773,9 @@ export function buildSpotifyCatalogLookupNote(input:AuditReportInput):string{
 
 export function buildPlaylistDiscoveryAvailabilityLine(input:AuditReportInput):string{
  const evidence=rec(input.evidence),discovery=rec(evidence.playlistDiscovery);
- if(!Object.keys(discovery).length)return "";
  const candidates=arr(discovery.candidates);
  if(candidates.length)return "Playlist discovery returned "+candidates.length+" candidate(s); verify current availability, fit and eligibility before outreach.";
- const outcomes=arr(discovery.outcomes).map(value=>rec(value));
+ const outcomes=[...arr(discovery.outcomes),...arr(evidence.providerOutcomes)].map(value=>rec(value));
  const unavailable=outcomes.filter(outcome=>/^(?:unavailable|failed|error)$/i.test(str(outcome.status,"")));
  const notConfigured=outcomes.filter(outcome=>/^not_configured$/i.test(str(outcome.status,"")));
  const limitedAccess=outcomes.filter(outcome=>/^limited_access$/i.test(str(outcome.status,"")));
@@ -2794,8 +2791,12 @@ export function buildPlaylistDiscoveryAvailabilityLine(input:AuditReportInput):s
    :safeProviderReason(reason).replace(/\.\s+/g,"; ").replace(/\.$/,"");
   return label==="Spotify"&&notConfigured.includes(outcome)?"Spotify was not connected; no lookup attempted":label+": "+detail;
  });
- if(details.length)return "No named playlist shortlist: "+details.join("; ")+".";
- return "No named playlist shortlist was returned for this audit; no playlist placement is claimed.";
+ const spotifyNote=buildSpotifyCatalogLookupNote(input);
+ if(spotifyNote&&/not connected|not attempted/i.test(spotifyNote)&&!details.some(line=>/Spotify/i.test(line)))details.push(spotifyNote);
+ if(details.length)return "No named playlist shortlist: "+[...new Set(details)].join("; ")+".";
+ return Object.keys(discovery).length
+  ?"No named playlist shortlist was returned for this audit; no playlist placement is claimed."
+  :"";
 }
 
 export function buildDiscoveryContextLine(input:AuditReportInput):string{
