@@ -57,8 +57,8 @@ describe("stored audit report input recovery", () => {
       artist: "Michael Jackson",
       title: "Human Nature",
       releaseDate: "1982-11-30",
-      releaseDateStatus: "UNVERIFIED",
-      releaseContext: "NOT_DETERMINED",
+      releaseDateStatus: "DETERMINED",
+      releaseContext: "POST_RELEASE",
       evidenceStatus: "verified",
       metadataSourcesUnavailable: ["spotify", "musicbrainz"],
       providerOutcomes: expect.arrayContaining([
@@ -83,12 +83,12 @@ describe("stored audit report input recovery", () => {
       ]),
     });
 
-    expect(input?.marketPlacement.commercialStrategy.releaseDateVerdict).toBe("UNDETERMINED");
+    expect(input?.marketPlacement.commercialStrategy.releaseDateVerdict).toBe("DETERMINED");
     expect(input?.vocalAndSectionPageData).toEqual({ sections: [] });
     expect((input?.assessment as unknown as Record<string, unknown>)?.humanVocalReview).toEqual(review);
   });
 
-  it("requires releaseDate to be independently reconciled before replay marks it determined", () => {
+  it("uses source-attributed release dates for lifecycle without requiring exact DSP date consensus", () => {
     const build = (reconciledFields: string[]) => buildStoredAuditReportInput({
       job: {
         id: "job-release-date",
@@ -115,10 +115,10 @@ describe("stored audit report input recovery", () => {
 
     const dateOnly = build(["artist", "title", "album"]);
     expect(dateOnly?.evidence).toMatchObject({
-      releaseDateStatus: "UNVERIFIED",
-      releaseContext: "NOT_DETERMINED",
+      releaseDateStatus: "DETERMINED",
+      releaseContext: "POST_RELEASE",
     });
-    expect(dateOnly?.marketPlacement.commercialStrategy.releaseDateVerdict).toBe("UNDETERMINED");
+    expect(dateOnly?.marketPlacement.commercialStrategy.releaseDateVerdict).toBe("DETERMINED");
 
     const independentlyReconciled = build(["artist", "title", "album", "releaseDate"]);
     expect(independentlyReconciled?.evidence).toMatchObject({
