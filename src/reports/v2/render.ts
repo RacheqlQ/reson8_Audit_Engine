@@ -2775,7 +2775,7 @@ export function buildPlaylistDiscoveryAvailabilityLine(input:AuditReportInput):s
  const evidence=rec(input.evidence),discovery=rec(evidence.playlistDiscovery);
  const candidates=arr(discovery.candidates);
  if(candidates.length)return "Playlist discovery returned "+candidates.length+" candidate(s); verify current availability, fit and eligibility before outreach.";
- const outcomes=[...arr(discovery.outcomes),...arr(evidence.providerOutcomes)].map(value=>rec(value));
+ const outcomes=arr(discovery.outcomes).map(value=>rec(value));
  const unavailable=outcomes.filter(outcome=>/^(?:unavailable|failed|error)$/i.test(str(outcome.status,"")));
  const notConfigured=outcomes.filter(outcome=>/^not_configured$/i.test(str(outcome.status,"")));
  const limitedAccess=outcomes.filter(outcome=>/^limited_access$/i.test(str(outcome.status,"")));
@@ -2791,8 +2791,6 @@ export function buildPlaylistDiscoveryAvailabilityLine(input:AuditReportInput):s
    :safeProviderReason(reason).replace(/\.\s+/g,"; ").replace(/\.$/,"");
   return label==="Spotify"&&notConfigured.includes(outcome)?"Spotify was not connected; no lookup attempted":label+": "+detail;
  });
- const spotifyNote=buildSpotifyCatalogLookupNote(input);
- if(spotifyNote&&/not connected|not attempted/i.test(spotifyNote)&&!details.some(line=>/Spotify/i.test(line)))details.push(spotifyNote);
  if(details.length)return "No named playlist shortlist: "+[...new Set(details)].join("; ")+".";
  return Object.keys(discovery).length
   ?"No named playlist shortlist was returned for this audit; no playlist placement is claimed."
