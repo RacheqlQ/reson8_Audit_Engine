@@ -1680,9 +1680,8 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
   drawGraticule(coordinates);
  }
  // Natural Earth country boundaries are projected onto the visible hemisphere.
- const countryBoundary=rgb(158/255,194/255,195/255),highlightBoundary=rgb(255/255,216/255,132/255);
+ const countryBoundary=rgb(186/255,216/255,220/255);
  for(const country of WORLD_COUNTRY_OUTLINES){
-  const highlighted=country.iso==="USA"||country.iso==="GBR";
   for(const ring of country.polygons){
    const pts=ring.map(([longitude,latitude])=>{const p=projectAtlasCoordinate(longitude,latitude);return Number.isFinite(p[0])?{x:globeX+p[0]*globeSize,y:cy+(0.5-p[1])*globeSize}:null;});
    for(let i=0;i<pts.length;i++){
@@ -1690,7 +1689,7 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
     if(!a||!b)continue;
     const ax=(a.x-cx)/r,ay=(a.y-cy)/r,bx=(b.x-cx)/r,by=(b.y-cy)/r;
     if(ax*ax+ay*ay>1.01||bx*bx+by*by>1.01)continue;
-    page.drawLine({start:a,end:b,color:highlighted?highlightBoundary:countryBoundary,thickness:highlighted?1.0:.58,opacity:highlighted?.98:.92});
+    page.drawLine({start:a,end:b,color:countryBoundary,thickness:.66,opacity:.94});
    }
   }
  }
