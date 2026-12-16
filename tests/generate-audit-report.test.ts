@@ -683,7 +683,7 @@ it("builds the SWOT chart from all four evidence-backed categories",()=>{
  };
  const panel=chartsForSection(input,"Strengths, risks and actions").find(item=>item.kind==="swot");
  expect(panel).toBeDefined();
- expect(panel!.rows.slice(0,4).map(row=>row.label)).toEqual(["STRENGTHS","WEAKNESSES","OPPORTUNITIES","THREATS"]);
+ expect(panel!.rows.slice(0,4).map(row=>row.label)).toEqual(["Strengths","Weaknesses","Opportunities","Threats"]);
  expect(panel!.rows.slice(0,4).map(row=>row.value)).toEqual([1,1,1,1]);
 });
 
