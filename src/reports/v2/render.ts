@@ -1669,7 +1669,7 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
  for(const country of WORLD_COUNTRY_OUTLINES){
   const highlighted=country.iso==="USA"||country.iso==="GBR";
   for(const ring of country.polygons){
-   const pts=ring.map(([longitude,latitude])=>{const p=projectAtlasCoordinate(longitude,latitude);return Number.isFinite(p[0])?{x:cx+p[0]*globeSize-cx,y:cy+(0.5-p[1])*globeSize}:null;});
+   const pts=ring.map(([longitude,latitude])=>{const p=projectAtlasCoordinate(longitude,latitude);return Number.isFinite(p[0])?{x:globeX+p[0]*globeSize,y:cy+(0.5-p[1])*globeSize}:null;});
    for(let i=0;i<pts.length;i++){
     const a=pts[i]!,b=pts[(i+1)%pts.length]!;
     if(!a||!b)continue;
@@ -1740,7 +1740,7 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
  for(const entry of mapped){
   const {item,point,territoryPoint,label}=entry;
   if(!Number.isFinite(point[0])||!Number.isFinite(point[1]))continue;
-  const pxv=cx+point[0]*globeSize-cx,pyv=cy+(0.5-point[1])*globeSize;
+  const pxv=globeX+point[0]*globeSize,pyv=cy+(0.5-point[1])*globeSize;
   const normalizedX=(pxv-cx)/r,normalizedY=(pyv-cy)/r;
   if(normalizedX*normalizedX+normalizedY*normalizedY>1.015)continue;
   const isPrediction=item.kind==="PREDICTED_CULTURAL_FIT";
