@@ -808,7 +808,12 @@ describe("executive report specificity guardrails", () => {
   });
 
   it("preserves campaign strategy when artist goals and audience context are actually supplied", () => {
-    const result = sanitizeAssessmentForEvidence(structuredClone(baseAssessment), null, {
+    const assessment = {
+      ...structuredClone(baseAssessment),
+      executionPlan: { ...baseAssessment.executionPlan, days30: "Build the artist-specific campaign around the documented live-performance goal." },
+      promotionPlan: { ...baseAssessment.promotionPlan, contentIdeas: ["Produce a visual asset that reflects the artist's approved live-performance identity."] },
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, null, {
       artistMarketContext: {
         positioningStatement: "Artist-led alternative soul project built around live vocal performance and original repertoire.",
         audienceSegments: [{ label: "Existing independent soul listeners", status: "hypothesis" }],
@@ -816,7 +821,7 @@ describe("executive report specificity guardrails", () => {
       },
     }) as any;
     expect(result.promotionPlan.contentIdeas.length).toBeGreaterThan(0);
-    expect(result.executionPlan.days30).toContain("instrumental campaign");
+    expect(result.executionPlan.days30).toContain("artist-specific campaign");
   });
 
   it("downgrades one-provider genre claims, removes unsupported mix-quality claims and deduplicates findings", () => {
