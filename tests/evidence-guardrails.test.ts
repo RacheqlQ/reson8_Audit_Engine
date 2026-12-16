@@ -791,7 +791,7 @@ describe("Circle of Fifths reportability contract", () => {
 
 describe("executive report specificity guardrails", () => {
   it("removes generic campaign, partner and execution templates when artist-specific context is absent", () => {
-    const result = sanitizeAssessmentForEvidence(structuredClone(baseAssessment), null, {
+    const result = sanitizeAssessmentForEvidence({ ...structuredClone(baseAssessment), referencesToVerify: ["Comparable reference A"] }, null, {
       genre: "Pop",
       fieldProvenance: { genre: "apple_music" },
       catalogSources: [{ platform: "apple_music", status: "recognized" }],
