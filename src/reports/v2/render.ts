@@ -2103,7 +2103,7 @@ export function buildPlaylistProviderStatusLines(input: AuditReportInput): strin
  // Provider names and diagnostics are operational details, not report content.
  // Collapse multiple unavailable providers into one neutral disclosure.
  return unavailable
-  ?["A music-platform search could not be completed. No playlist target is asserted from this result."]
+  ?["Playlist search unavailable; no target is asserted."]
   :[];
 }
 
