@@ -36,6 +36,16 @@ function attachFixtureEvidence(input){
  return input;
 }
 const phillo=attachFixtureEvidence(structuredClone(philloAuditInput));
+phillo.evidence={
+ ...phillo.evidence,
+ playlistDiscovery:{
+  status:"unavailable",candidates:[],
+  outcomes:[
+   {provider:"apple_music",status:"limited_access",reason:"Apple Music connection is active; deeper catalogue metadata is unavailable without the required subscription."},
+   {provider:"spotify",status:"not_configured",reason:"Spotify was not connected for this audit; no lookup was attempted."}
+  ]
+ }
+};
 if(phillo.vocalAndSectionPageData.energyOverTimeMethod!=="SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS"||phillo.vocalAndSectionPageData.energyOverTime?.length!==379)throw new Error("Phillo fixture did not preserve the stored 379-point master-energy series.");
 const humanNature=structuredClone(humanNaturePage8ContractInput);
 humanNature.evidence={
@@ -286,6 +296,7 @@ if(!page7.includes("MASTER SIGNAL & DELIVERY HEADROOM"))throw new Error("Page 7 
 if(!page8.includes("ARRANGEMENT ENERGY PROPOSAL · TARGET ARC")||!page8.includes("SECTION FLOW · EDITORIAL ENERGY TARGET"))throw new Error("Phillo Page 8 must show its measured-master and proposed editorial contours because the fixture contains timestamped master-energy data.");
 for(const metric of ["-11.4 LUFS","+0.8 dBFS","-13.2 dBFS","5.0 LU","-20.1 dBFS"])if(!page7.includes(metric))throw new Error("Page 7 is missing the measured signal headroom value: "+metric);
 if(!page9.includes("POST-RELEASE")||!page9.includes("PLAYLIST ARCHETYPES TO INVESTIGATE"))throw new Error("Page 9 is missing its post-release strategy heading or playlist archetype research section.");
+if(!page9.includes("No named playlist shortlist: Spotify was not connected; no lookup attempted; Apple Music: limited metadata access.")||!page9.includes("Regional fit hypothesis:"))throw new Error("Page 9 must disclose Spotify and Apple Music availability and include the qualified Afro Soul regional-fit hypothesis.");
 if(!["Late Night R and B Essentials","Global African Soundscapes"].every(category=>page9.includes(category)))throw new Error("Page 9 playlist matrix is missing an assessment-derived archetype.");
 if(!page11.includes("30 / 60 / 90-DAY EXECUTION PLAN")||!page11.includes("Partner outreach"))throw new Error("Page 11 is missing the execution and verification gates table.");
 if(!normalizedPhilloText.includes("DAYS 61")||normalizedPhilloText.includes("DAYS 61-90 NOT SUPPLIED")||!normalizedPhilloText.includes("CURATOR")||!normalizedPhilloText.includes("CREATOR")||!normalizedPhilloText.includes("ISRC")||!normalizedPhilloText.includes("DO NOT REPORT CAMPAIGN OUTCOMES BEFORE APPROVAL"))throw new Error("Phillo full fixture must preserve its Days 61-90 identity/rights gates and prohibit unsupported campaign-outcome reporting before approval.");
