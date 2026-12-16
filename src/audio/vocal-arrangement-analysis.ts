@@ -1127,7 +1127,7 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
    if(occurrenceIndexes.has(item.index))continue;
    item.section.label="Section "+(item.index+1);
    item.section.ruleFired="ADJACENT_SUBDIVISION_NOT_COUNTED_AS_RECURRENCE";
-   item.section.confidence=.52;
+   item.section.confidence=.56;
    item.section.status="PROVISIONAL";
    item.section.reason="This adjacent segment shares the same recurrence family as the preceding section and is retained as a subdivision, not counted as a separate verse or chorus occurrence.";
   }
@@ -1213,7 +1213,10 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
  for(const item of entries){
   const section=item.section,label=section.label,duration=section.endSeconds-section.startSeconds;
   let rule="NO_RULE_MET",confidence=.25,reason="No structural rule met the provisional evidence threshold.";
-  if(label==="Intro"){rule="INTRO_BEFORE_FIRST_VOCAL_ONSET";confidence=firstVocalOnset===null ? .56 : firstVocalOnset>=section.endSeconds-.5 ? .72 : .3;reason="Quiet opening precedes the first vocal-like onset.";}
+  if(section.ruleFired==="ADJACENT_SUBDIVISION_NOT_COUNTED_AS_RECURRENCE"){
+   rule=section.ruleFired;confidence=section.confidence;reason=section.reason;
+  }
+  else if(label==="Intro"){rule="INTRO_BEFORE_FIRST_VOCAL_ONSET";confidence=firstVocalOnset!==null&&firstVocalOnset>=section.endSeconds-.5 ? .72 : .3;reason="Quiet opening precedes the first detected vocal-like onset.";}
   else if(label==="Outro"){rule="OUTRO_AFTER_LAST_CHORUS_FADING_OR_LOOPED";confidence=.66;reason="Closing section has lower energy or vocal density than the preceding section.";}
   else if(/^Final Chorus$/i.test(label)){rule="FINAL_CHORUS_AT_CLOSING_SLOT";confidence=.72;reason="Closing refrain matches the repeated high-energy vocal-dense chorus family.";}
   else if(/^Chorus(?:\s|$)/i.test(label)){rule="REPEATED_HIGH_ENERGY_VOCAL_DENSE_CLUSTER";confidence=.68;reason="Repeated cluster ranks highest on section energy and vocal-like density.";}
