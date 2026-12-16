@@ -670,3 +670,20 @@ it("does not manufacture SWOT findings when the assessment has no category evide
   }
   expect(JSON.stringify(sections)).not.toMatch(/catalogue reactivation|release development|unresolved rights, recording-version or artist-credit discrepancies/i);
 });
+
+it("builds the SWOT chart from all four evidence-backed categories",()=>{
+ const input=structuredClone(fullAudioFixture) as any;
+ input.evidence={...input.evidence,fixture:false,artistMarketContext:{
+  opportunities:["The supplied artist-market context identifies a documented live-session opportunity for this recording."],
+  threats:["The supplied artist-market context records increasing competition in the artist's local scene."]
+ }};
+ input.assessment={...input.assessment,
+  strengths:["The restrained opening leaves clear space for the lead vocal and establishes an intimate first impression."],
+  risks:["The central refrain needs a human memorability check before it becomes the lead campaign excerpt."]
+ };
+ const panel=chartsForSection(input,"Strengths, risks and actions").find(item=>item.kind==="swot");
+ expect(panel).toBeDefined();
+ expect(panel!.rows.slice(0,4).map(row=>row.label)).toEqual(["STRENGTHS","WEAKNESSES","OPPORTUNITIES","THREATS"]);
+ expect(panel!.rows.slice(0,4).map(row=>row.value)).toEqual([1,1,1,1]);
+});
+
