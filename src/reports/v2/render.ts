@@ -2320,7 +2320,7 @@ export function buildAandRCreativeLines(input:AuditReportInput):string[]{
   formatAssessmentAnswer(input,1,"Arrangement development assessment",180),
   formatAssessmentAnswer(input,2,"Production craft assessment",180),
  ].filter((line):line is string=>Boolean(line));
- const assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence));
+ const assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution));
  const zeroConfidence=typeof assessment.confidence==="number"&&Number.isFinite(assessment.confidence)&&assessment.confidence<=0;
  if(zeroConfidence){
   const releaseRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Release date");
@@ -2435,7 +2435,7 @@ function uniqueFindingLines(items:string[]):string[]{
 
 export function buildSwotSmartSections(input: AuditReportInput): SwotReviewerSection[] {
  const intelligence=buildArIntelligence(input);
- const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence)));
+ const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution)));
  const strengths=uniqueFindingLines(creative.strengths.map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input)));
  const weaknesses=uniqueFindingLines([...creative.risks,...buildEvidenceBackedIdentityRisks(input)]);
  const existingOpportunities=intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items.filter(isReportableSwotItem)??[];
@@ -2456,7 +2456,7 @@ export function buildSwotSmartSections(input: AuditReportInput): SwotReviewerSec
 
 export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const intelligence=buildArIntelligence(input);
- const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence)));
+ const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution)));
  const strengths=uniqueFindingLines(creative.strengths.map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input)));
  const weaknesses=uniqueFindingLines(creative.risks);
  const existingOpportunities=intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items.filter(isReportableSwotItem)??[];
@@ -2511,7 +2511,7 @@ export function buildPublishingRolesLine(input:AuditReportInput):string{
  return roles.length?roles.join(" | "):"NOT GENERATED — no track-specific publishing roles or confirmed campaign owners were supplied.";
 }
 export function buildPlaylistArchetypesLine(input:AuditReportInput):string{
- const assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence));
+ const assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution));
  const promotion=rec(assessment.promotionPlan);
  const archetypes=arr(promotion.playlistCategories).map(value=>str(value,"").trim()).filter(Boolean).slice(0,3);
  const prefix="Illustrative playlist research directions (not verified targets): ";
@@ -3430,7 +3430,7 @@ export function buildSignalMeasurementTimestampLine(input: AuditReportInput): st
 }
 
 function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:AuditReportTier):PageSpec[]{
- const e=rec(input.evidence),a=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence)),sonic=rec(input.sonicDna);
+ const e=rec(input.evidence),a=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution)),sonic=rec(input.sonicDna);
  const campaignReady=buildArIntelligence(input).marketingContext.lifecycle!=="POST_RELEASE"||isPostReleaseCampaignReady(input);
  const rawPromotion=rec(a.promotionPlan);
  const promotionPlan=rawPromotion;
