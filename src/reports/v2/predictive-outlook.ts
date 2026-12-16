@@ -400,7 +400,8 @@ function recommendationsBlock(
   const evidence=record(input.evidence),assessment=record(input.assessment),audio=record(input.sonicDna);
   const fixture=evidence.fixture===true;
   const promotion=fixture?{}:record(assessment.promotionPlan??assessment.releaseStrategy);
-  const sourceGenre=clean(evidence.genre)||clean(record(audio.genreClassification).primaryGenre);
+  const suppliedGenre=clean(evidence.genre);
+  const audioGenre=clean(record(audio.genreClassification).primaryGenre);
   const creativeIdentity=fixture?"":clean(assessment.creativeIdentity);
   const strengths=(fixture?[]:array(assessment.strengths)).map(clean)
     .filter(value=>value.length>=20&&!/fixture|synthetic test|not supplied|not provided/i.test(value)
@@ -426,9 +427,11 @@ function recommendationsBlock(
   lines.push(marketEvidenceAvailable
     ?"COMMERCIAL EVIDENCE BOUNDARY: Source-attributed market observations are reported separately; recording-led recommendations do not establish demand or forecast outcomes."
     :"COMMERCIAL EVIDENCE: NOT GENERATED — no attributable audience or territory-performance observations met the reporting requirements.");
-  lines.push(sourceGenre
-    ?"RECORDING LANE: Source-returned genre cue: "+sourceGenre+"; this is a recording descriptor, not a confirmed artist lane or audience-demand result."
-    :"RECORDING LANE: NOT GENERATED — no source-backed recording genre was returned.");
+  lines.push(suppliedGenre
+    ?"RECORDING LANE: Supplied genre cue: "+suppliedGenre+"; this is a recording descriptor, not a confirmed artist lane or audience-demand result."
+    :audioGenre
+      ?"RECORDING LANE: Audio-derived genre candidate: "+audioGenre+"; provisional classification only, not a source-confirmed artist lane or audience-demand result."
+      :"RECORDING LANE: NOT GENERATED — no source-backed genre or reportable audio-derived genre candidate was returned.");
   lines.push(strengths.length?"RECORDING STRENGTHS: "+strengths.join(" "):"RECORDING STRENGTHS: NOT GENERATED — no track-specific strengths were returned by the assessment.");
   lines.push(risks.length?"DEVELOPMENT POINTS: "+risks.join(" "):"DEVELOPMENT POINTS: NOT GENERATED — no track-specific development risks were returned by the assessment.");
   lines.push(playlistCategories.length
