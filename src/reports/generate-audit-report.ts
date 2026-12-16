@@ -582,6 +582,25 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    evidenceRefs:["assessment.strengths","assessment.risks","evidence.artistMarketContext.opportunities","evidence.artistMarketContext.threats"]}];
  }
  if(title==="Promotion and campaign strategy"){
+  const catalogMetadata=rec(e.catalogMetadata);
+  const sourceGenre=String(e.genre??catalogMetadata.primaryGenreName??"").trim();
+  const market=rec(i.marketPlacement),commercialStrategy=rec(market.commercialStrategy);
+  const primaryMarketLane=rec(commercialStrategy.primaryLane);
+  const marketAdjacent=Array.isArray(commercialStrategy.adjacentLanes)?commercialStrategy.adjacentLanes:[];
+  const assessmentPosition=rec(a.aAndRPositioning);
+  const adjacentSource=marketAdjacent.length?marketAdjacent:arr(assessmentPosition.adjacentLanes);
+  const adjacentLanes=adjacentSource.map(value=>typeof value==="string"?value.trim():String(rec(value).label??"").trim()).filter(Boolean).slice(0,4);
+  if(sourceGenre||adjacentLanes.length){
+   const primaryLane=String(primaryMarketLane.label??"").trim()||sourceGenre;
+   const rows:ChartRow[]=[
+    ...(sourceGenre?[{label:"Source-returned genre cue",value:sourceGenre}]:primaryLane?[{label:"Primary market lane",value:primaryLane}]:[]),
+    ...adjacentLanes.map((lane,index)=>({label:"Adjacent lane "+(index+1),value:lane}))
+   ];
+   return [{title:"Lane constellation",kind:"constellation",evidenceClass:"assessment-derived",rows,
+    shows:"Source-returned genre context and assessment-supplied adjacent positioning hypotheses.",
+    cantShow:"Confirmed genre identity, playlist placement, audience demand or commercial performance.",
+    evidenceRefs:["evidence.genre","evidence.catalogMetadata.primaryGenreName","marketPlacement.commercialStrategy","assessment.aAndRPositioning.adjacentLanes"]}];
+  }
   const rawPromotion=a.promotionPlan??{};
   const categories=Array.isArray(rawPromotion.playlistCategories)?rawPromotion.playlistCategories.map(value=>String(value??"").trim()).filter(Boolean).slice(0,3):[];
   const angles=Array.isArray(rawPromotion.pitchingAngles)?rawPromotion.pitchingAngles.map(value=>String(value??"").trim()).filter(Boolean).slice(0,3):[];
