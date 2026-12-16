@@ -2571,8 +2571,8 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
  const sync=rec(strategy.syncFit);
  const syncStatus=str(sync.status,"REVIEW_REQUIRED");
  const syncLine=syncStatus==="BLOCKED"
-  ?"Sync suitability: not assessed; A&R review required before proposing a placement"
-  :"Sync suitability: review against the brief and usage before proposing a placement";
+  ?"Sync suitability: blocked; A&R review required before proposing a placement"
+  :Object.keys(sync).length?"Sync suitability: "+syncStatus.replace(/_/g," ").toLowerCase()+".":"NOT GENERATED — sync suitability was not assessed for this recording";
  const rightsSummary=rightsGates.length?completeCardCopy(rightsGates.join(" "),65)
   :"NOT GENERATED — no track-specific rights clearance result was returned";
  const partnerLine=syncLine+" Rights clearance: "+rightsSummary+"; partner fit: "+(partnerCriteria[0]??"NOT GENERATED — no partner-fit criteria were returned")+".";
