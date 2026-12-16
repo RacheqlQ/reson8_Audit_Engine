@@ -881,6 +881,10 @@ export async function processAuditJob(
         ...attemptedRecognitionProviders,
       ],
       ...(metadataSourcesUnavailable.length ? { metadataSourcesUnavailable } : {}),
+      // Preserve automatic ISRC catalogue outcomes in the exact report input.
+      // These are distinct from submitted DSP links and must survive initial
+      // generation as well as saved-report replay.
+      providerOutcomes: isrcLookup?.outcomes ?? [],
       auddRecognitionStatus: recognitionProviderOutcome,
       // This collection is deliberately restricted to the links supplied by
       // the user. ISRC discovery contributes reconciled field provenance but
