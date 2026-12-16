@@ -4,6 +4,7 @@ import { buildArNotesDecisionContext,checkLayout,checkPageDensity,chartLayoutIss
 import { fullAudioFixture,partialAudioFixture,metadataOnlyFixture,longFormAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
 import { buildStrengthRiskChartRows,chartPanelDisplayStatus,chartPanelHeight,constellationLabelLineCount } from "../src/reports/charts.js";
+import { buildSwotSmartSections } from "../src/reports/v2/render.js";
 const fixtures=[fullAudioFixture,partialAudioFixture,metadataOnlyFixture,longFormAudioFixture] as unknown as AuditReportInput[];
 const allFixtures=[...fixtures,ambiguousAudioFixture as unknown as AuditReportInput];
 const reportTiers=["sample","full"] as const;
@@ -642,4 +643,30 @@ it("renders four SWOT category counts from the same category items shown in the 
   expect(panel?.rows.slice(0, 4).map(row => [row.label, row.value])).toEqual([
     ["Strengths", 1], ["Weaknesses", 1], ["Opportunities", 1], ["Threats", 1],
   ]);
+});
+
+
+it("does not manufacture SWOT findings when the assessment has no category evidence", () => {
+  const input = structuredClone(partialAudioFixture) as any;
+  input.assessment = {
+    ...(input.assessment ?? {}),
+    strengths: [],
+    risks: [],
+  };
+  input.evidence = {
+    ...(input.evidence ?? {}),
+    artistMarketContext: {
+      ...(input.evidence?.artistMarketContext ?? {}),
+      opportunities: [],
+      threats: [],
+    },
+  };
+  const sections = buildSwotSmartSections(input);
+  expect(sections).toHaveLength(4);
+  expect(sections.map(section => section.label)).toEqual(["STRENGTHS", "WEAKNESSES", "OPPORTUNITIES", "THREATS"]);
+  for (const section of sections) {
+    expect(section.inferenceCount).toBe(0);
+    expect(section.items).toHaveLength(0);
+  }
+  expect(JSON.stringify(sections)).not.toMatch(/catalogue reactivation|release development|unresolved rights, recording-version or artist-credit discrepancies/i);
 });
