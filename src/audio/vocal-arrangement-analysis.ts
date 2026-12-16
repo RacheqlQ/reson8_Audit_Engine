@@ -1070,9 +1070,14 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
  }
  // A single family containing virtually every section is not meaningful
  // recurrence; it is usually a stable groove or missing discriminative data.
- const repeated=clusters.filter(cluster=>
-  cluster.items.length>=2&&cluster.items.length<inner.length*.8
- );
+ // Adjacent matching segments can be two analysis slices of one passage,
+ // not independent recurrences. Require at least one intervening section before
+ // a repeated family is eligible for Verse/Chorus labelling.
+ const repeated=clusters.filter(cluster=>{
+  const ordered=[...cluster.items].sort((a,b)=>a.index-b.index);
+  const hasSeparatedOccurrences=ordered.some((item,index)=>index>0&&item.index>ordered[index-1]!.index+1);
+  return ordered.length>=2&&ordered.length<inner.length*.8&&hasSeparatedOccurrences;
+ });
  const clusterMetrics=(cluster:{items:typeof inner})=>({
   energy:median(cluster.items.map(item=>item.energy)),
   activity:median(cluster.items.map(item=>item.activity)),
