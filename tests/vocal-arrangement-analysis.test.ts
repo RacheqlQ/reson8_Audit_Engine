@@ -763,3 +763,24 @@ it("collapses adjacent matching segments into one chorus occurrence even when th
   expect(sections[4]?.label).toBe("Final Chorus");
   expect(sections.filter(section => /^Chorus(?: \d+)?$|^Final Chorus$/i.test(section.label))).toHaveLength(2);
 });
+
+
+it("does not infer Intro or Outro when no vocal onset was detected", () => {
+  const sections = [
+    { index: 1, label: "Section 1", startSeconds: 0, endSeconds: 8, provisional: true as const },
+    { index: 2, label: "Section 2", startSeconds: 8, endSeconds: 16, provisional: true as const },
+    { index: 3, label: "Section 3", startSeconds: 16, endSeconds: 24, provisional: true as const },
+  ];
+  const profiles = [-32, -18, -35];
+  const windows: AnalysisWindow[] = profiles.flatMap((energy, index) =>
+    Array.from({ length: 8 }, (_, frame) => ({
+      startSeconds: index * 8 + frame, endSeconds: index * 8 + frame + 1,
+      rmsDbfs: energy, midBandRatio: 0.03, harmonicity: 0.2, spectralFlux: 0.01,
+      chroma: Array.from({ length: 12 }, (_, pitch) => pitch === index ? 1 : 0),
+      vocalActivity: false,
+    }))
+  );
+  assignSectionLabels(sections, windows);
+  expect(sections[0]?.label).not.toBe("Intro");
+  expect(sections[2]?.label).not.toBe("Outro");
+});
