@@ -542,7 +542,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
  if(title==="Sonic DNA and technical profile")return [
   {
    title:"Sonic DNA dashboard",kind:"sonic",evidenceClass:"measured",unavailable:!hasAudio,
-   rows:sonicDashboardRowsForReport(s,hasAudio,i.tonalResolution&&typeof i.tonalResolution==="object"?i.tonalResolution as unknown as Record<string,unknown>:null).map(row=>({...row,value:hasAudio?row.value:noAudioLabel,label:row.label==="TEMPO BPM"&&row.value!==null?row.label+" · CONFIRMED":row.label==="KEY / MODE"&&row.value!==null?row.label+" · CONFIRMED":row.label})),
+   rows:sonicDashboardRowsForReport(s,hasAudio,i.tonalResolution&&typeof i.tonalResolution==="object"?i.tonalResolution as unknown as Record<string,unknown>:null).map(row=>({...row,value:hasAudio?row.value:noAudioLabel,label:row.label==="TEMPO BPM"&&row.value!==null?row.label+" · CONFIRMED":row.label==="KEY / MODE"&&row.value!==null?row.label+(String(row.value).includes("human-reviewed")?" · HUMAN-REVIEWED":" · CONFIRMED"):row.label})),
    shows:"Supported tempo and song-key findings, plus direct loudness and signal-level measurements from the uploaded master.",cantShow:"Audience demand, listener response, mastering quality or commercial performance.",evidenceRefs:["sonicDna"]
   },
   {
