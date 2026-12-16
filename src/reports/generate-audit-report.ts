@@ -574,91 +574,35 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
   ],shows:"Direct master-signal measurements and a signal-derived vocal-band proxy where an uploaded master is present.",cantShow:"Mastering quality, delivery compliance, vocal identity or audience response.",evidenceRefs:["sonicDna"]}];
  }
  if(title==="Promotion and campaign strategy"){
-  const rawPositioning=(i.assessment&&typeof i.assessment==="object"?((i.assessment as Record<string,unknown>).aAndRPositioning as Record<string,unknown>|undefined):undefined)??{};
-  const marketStrategy=((i.marketPlacement as Record<string,unknown>|undefined)?.commercialStrategy as Record<string,unknown>|undefined)??{};
-  const usable=(value:unknown)=>typeof value==="string"&&value.trim()&&!/^(?:unconfirmed|unclassified|pending|not supplied|not established)/i.test(value.trim());
-  const strategyPrimary=(marketStrategy.primaryLane as Record<string,unknown>|undefined)?.label;
-  const catalogMetadata=e.catalogMetadata&&typeof e.catalogMetadata==="object"?e.catalogMetadata as Record<string,unknown>:{};
-  const fieldProvenance=e.fieldProvenance&&typeof e.fieldProvenance==="object"?e.fieldProvenance as Record<string,unknown>:{};
-  const identityGenre=String(fieldProvenance.genre??"").toLowerCase()!=="not_supplied"
-   ?String(catalogMetadata.primaryGenreName??"").trim():"";
-  const proposedPrimaryLane=[rawPositioning.primaryLane,strategyPrimary,a.aAndRPositioning.primaryLane].find(usable);
-  // A catalog/source-returned genre is the primary recording lane. A free-form
-  // model label may suggest an adjacent direction, but cannot replace it.
-  const primaryLane=identityGenre||proposedPrimaryLane;
-  const rawAdjacent=Array.isArray(rawPositioning.adjacentLanes)?rawPositioning.adjacentLanes:[];
-  const strategyAdjacent=Array.isArray(marketStrategy.adjacentLanes)?marketStrategy.adjacentLanes.map(value=>(value as Record<string,unknown>)?.label):[];
-  const assessedAdjacent=Array.isArray(a.aAndRPositioning.adjacentLanes)?a.aAndRPositioning.adjacentLanes:[];
-  const normalizeLane=(value:unknown)=>String(value??"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
-  const sourceLane=normalizeLane(identityGenre);
-  const conflictsWithSourceGenre=(value:unknown)=>{
-   const candidate=normalizeLane(value);
-   // K-pop is a distinct Korean music category, not a synonym for the
-   // broad Pop genre. Do not let substring matching or model copy conflate them.
-   return sourceLane==="pop"&&(candidate==="k pop"||candidate==="korean pop"||candidate.startsWith("k pop "));
-  };
-  const adjacentCandidates=[
-   ...(rawAdjacent.length?rawAdjacent:strategyAdjacent.length?strategyAdjacent:assessedAdjacent),
-   ...(identityGenre&&proposedPrimaryLane&&normalizeLane(proposedPrimaryLane)!==sourceLane?[proposedPrimaryLane]:[])
-  ];
-  const adjacentLanes=[...new Set(adjacentCandidates.filter(usable).filter(value=>
-   normalizeLane(value)!==sourceLane&&!conflictsWithSourceGenre(value)
-  ).map(value=>String(value).trim()))];
-  const rows=[
-   ...(primaryLane?[{label:identityGenre?"Source-returned genre cue":"Primary research lane",value:String(primaryLane)}]:[]),
-   ...adjacentLanes.slice(0,3).map(value=>({label:"Adjacent research lane",value:String(value)}))
-  ];
-  return [{title:"Lane constellation",kind:"constellation",evidenceClass:"inferred",inferred:true,rows,shows:"Proposed primary and adjacent repertoire lanes carried from the market-placement research plan.",cantShow:"Measured genre distance, market size or audience overlap.",evidenceRefs:["assessment.aAndRPositioning"]}];
- }
- if(title==="Evidence-derived scorecard")return [{title:"Evidence scorecard",kind:"radar",evidenceClass:"assessment-derived",rows:[{label:"Tempo / lane fit",value:a.scorecard.tempoLaneFit.score},{label:"Rhythmic consistency",value:a.scorecard.rhythmicConsistency.score},{label:"Tonal consensus",value:a.scorecard.tonalConsensus?.score ?? null},{label:"RMS / envelope",value:a.scorecard.dynamicRangeLoudness.score},{label:"Metadata",value:a.scorecard.metadataCompleteness.score},{label:"Release readiness",value:a.scorecard.releaseReadiness.score}],shows:"Evidence-derived numeric scores for dimensions with adequate source support.",cantShow:"Artistic taste, hook quality, originality or unmeasured release outcomes.",evidenceRefs:["assessment.scorecard"]}];
- if(title==="Strengths and creative leverage"){
-   // Use the same four category model as the report cards. Count only
-   // evidence-backed items; proposed fallbacks remain visible but count as zero.
-   const swot=buildSwotSmartSections(i);
-   const rows=swot.map(section=>({
-    label:section.label[0]+section.label.slice(1).toLowerCase(),
-    value:section.inferenceCount
-   }));
-   return [{title:"SWOT inference counts",kind:"swot",evidenceClass:"assessment-derived",rows,
-    shows:"Evidence-backed findings in each of the four SWOT categories. Proposed placeholders and generic fallback statements are not counted.",
-    cantShow:"Relative severity, probability, priority or commercial outcomes.",
-    evidenceRefs:["assessment.strengths","assessment.risks","evidence.artistMarketContext.opportunities","evidence.artistMarketContext.threats"]}];
-  }
- if(title==="Promotion plan"){
-  const rawPromotion=(i.assessment&&typeof i.assessment==="object"?((i.assessment as Record<string,unknown>).promotionPlan as Record<string,unknown>|undefined):undefined)??{};
-  const contentIdeas=Array.isArray(rawPromotion.contentIdeas)?rawPromotion.contentIdeas.map(value=>String(value).trim()).filter(Boolean):[];
-  const playlistCategories=Array.isArray(rawPromotion.playlistCategories)?rawPromotion.playlistCategories.map(value=>String(value).trim()).filter(Boolean):[];
-  const campaignObjective=typeof rawPromotion.postRelease==="string"?rawPromotion.postRelease.trim():"";
-  const missing="NOT GENERATED — no track-specific assessment result was returned.";
-  return [{title:"Assessment-derived campaign pathway",kind:"chain",evidenceClass:"assessment-derived",rows:[
-   {label:"Content concept",value:contentIdeas[0]??missing},
-   {label:"Discovery lane",value:playlistCategories[0]??missing},
-   {label:"Campaign objective",value:campaignObjective||missing}
-  ],shows:"Three campaign fields taken directly from the track-specific A&R assessment. Missing fields are shown as not generated; no generic recommendation is substituted.",cantShow:"Conversion, playlist placement or audience growth.",evidenceRefs:["assessment.promotionPlan.contentIdeas","assessment.promotionPlan.playlistCategories","assessment.promotionPlan.postRelease"]}];
- }
- if(title==="Promotion and campaign strategy"){
-  const rawPromotion=(i.assessment&&typeof i.assessment==="object"?((i.assessment as Record<string,unknown>).promotionPlan as Record<string,unknown>|undefined):undefined)??{};
-  const categories=Array.isArray(rawPromotion.playlistCategories)?rawPromotion.playlistCategories.map(value=>String(value)).filter(Boolean):Array.isArray(a.promotionPlan?.playlistCategories)?a.promotionPlan.playlistCategories.map(value=>String(value)).filter(Boolean):[];
-  // Keep the matrix evidence class aligned with its actual source. The rows
-  // are assessment-derived hypotheses; do not attach a marketPlacement
-  // reference to an illustrative template or claim external verification.
-  const rows=categories.slice(0,3).map(category=>({label:category,value:"After identity and hook review, adapt verified artist/title context to this playlist archetype.",rationale:"Verify current editorial fit and submission route; no playlist placement or curator relationship is asserted."}));
-  return [{title:"DSP playlist & pitch matrix",kind:"matrix",evidenceClass:"inferred",inferred:true,rows,shows:"Proposed playlist archetypes paired with pitch angles and review gates.",cantShow:"Playlist placement, curator acceptance, listener demand or campaign performance.",evidenceRefs:["assessment.promotionPlan.playlistCategories"]}];
+  const rawPromotion=rec(a.promotionPlan);
+  const categories=Array.isArray(rawPromotion.playlistCategories)?rawPromotion.playlistCategories.map(value=>String(value??"").trim()).filter(Boolean).slice(0,3):[];
+  const angles=Array.isArray(rawPromotion.pitchingAngles)?rawPromotion.pitchingAngles.map(value=>String(value??"").trim()).filter(Boolean).slice(0,3):[];
+  const rows=categories.length?categories.map((category,index)=>({
+   label:category,
+   value:angles[index]||"NOT GENERATED — no track-specific pitch angle was returned for this category.",
+   rationale:angles[index]?"Assessment-supplied pitch angle; verify current eligibility and source details before external use.":"NOT GENERATED — no category-specific pitch rationale was returned."
+  })):[{
+   label:"Playlist categories",
+   value:"NOT GENERATED — no track-specific playlist categories were returned by the assessment.",
+   rationale:"No playlist placement or curator relationship is claimed."
+  }];
+  return [{title:"DSP playlist & pitch matrix",kind:"matrix",evidenceClass:"assessment-derived",rows,shows:"Only assessment-supplied playlist categories and pitch angles; missing results are marked NOT GENERATED.",cantShow:"Playlist placement, curator acceptance, listener demand or campaign performance.",evidenceRefs:["assessment.promotionPlan.playlistCategories","assessment.promotionPlan.pitchingAngles"]}];
  }
  if(title==="30 / 60 / 90-day execution plan"){
-  // This is a proposed execution template, not a record of completed KPIs.
-  // Keep its campaign milestone language aligned with the same evidence gates as the narrative plan.
-  const intelligence=buildReconciledArIntelligence({evidence:i.evidence,sonicDna:i.sonicDna,assessment:a,tonalResolution:(i.tonalResolution&&typeof i.tonalResolution==="object"?i.tonalResolution as unknown as Record<string,unknown>:{}),tempoResolution:adaptReportV2(i).tempo as unknown as Record<string,unknown>,generatedAt:i.generatedAt});
-  const campaignReady=Boolean(intelligence.smartActions[2]?.specific.startsWith("Select the strongest human-reviewed hook"));
-  return [{title:"30 / 60 / 90-day execution plan",kind:"timeline",evidenceClass:"illustrative",chartState:"PROPOSED",unavailable:false,rows:[
-   {label:"Days 1–30",value:"Resolve album/version identity, rights, master approval and remaining listening review; appoint owners."},
-   {label:"Days 31–60",value:"Approve EPK, artwork, visual assets and a named playlist/press research shortlist."},
-   {label:"Days 61–90",value:campaignReady?"Conditionally submit approved pitches, publish cleared assets and review source-attributed responses.":"If gates clear, run sourced outreach and publish assets; otherwise record blockers and the next review."},
-   {label:"Release details parity",value:"Resolve EP/album version; ISRC and UPC not supplied."},
-   {label:"True-peak headroom",value:"Check -1.0 dBTP delivery target; true peak not measured."},
-   {label:"Campaign deliverables",value:"Prepare up to 3 cutdowns after hook, rights and asset approval."},
-   {label:"Partner outreach",value:"Name each target and source; no placement or acceptance is confirmed."}
-  ],shows:"Distinct proposed milestones, deliverables and source-review gates; targets are actions, not completed outcomes.",cantShow:"Calendar dates, delivery completion or guaranteed outcomes.",evidenceRefs:["reportTemplates.executionTimeline.v1"]}];
+  const plan=rec(a.executionPlan);
+  const phases=[
+   {label:"Days 1–30",value:String(plan.days30??"").trim()},
+   {label:"Days 31–60",value:String(plan.days60??"").trim()},
+   {label:"Days 61–90",value:String(plan.days90??"").trim()},
+  ];
+  const rows=phases.map(phase=>({
+   label:phase.label,
+   value:phase.value||"NOT GENERATED — no track-specific milestone was returned for this phase."
+  }));
+  return [{title:"30 / 60 / 90-day execution plan",kind:"timeline",evidenceClass:"assessment-derived",chartState:"PROPOSED",unavailable:!phases.some(phase=>Boolean(phase.value)),rows,
+   shows:"Only milestones returned in the A&R assessment; missing phases are marked NOT GENERATED.",
+   cantShow:"Completed deliverables, confirmed owners, calendar commitments or guaranteed outcomes.",
+   evidenceRefs:["assessment.executionPlan.days30","assessment.executionPlan.days60","assessment.executionPlan.days90"]}];
  }
  return [];
 }
