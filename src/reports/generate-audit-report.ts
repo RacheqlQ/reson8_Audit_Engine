@@ -839,7 +839,7 @@ const curatorCampaignBody=[
  {title:"Evidence-derived scorecard",accent:"blue",body:[score("Tempo and lane fit",a.scorecard.tempoLaneFit),score("Rhythmic consistency",a.scorecard.rhythmicConsistency),score("RMS-envelope spread (internal proxy) and RMS signal level",a.scorecard.dynamicRangeLoudness),score("Metadata completeness",a.scorecard.metadataCompleteness),score("Release readiness",a.scorecard.releaseReadiness)]},
  {title:"Human listening checklist (unscored)",accent:"violet",body:a.humanListeningChecklist.length?a.humanListeningChecklist:["NOT GENERATED — no track-specific human-listening checks were returned."]},
  {title:"Production and arrangement guidance",accent:"teal",body:[
-  ...[a.productionArrangementGuidance,...(a.industryPractice?.trim()?[industryPractice(a.industryPractice)]:[]),...a.listeningChecks].filter(value=>Boolean(String(value??"").trim())),
+  ...[a.productionArrangementGuidance,...a.listeningChecks].filter(value=>Boolean(String(value??"").trim())),
   ...(!a.productionArrangementGuidance?.trim()&&!a.listeningChecks.length?["NOT GENERATED — no track-specific production or arrangement guidance was returned."]:[])
  ]},
  {title:"Comparable lanes and listening references",accent:"violet",body:["Analytical hypotheses — comparisons have not been checked against external records",a.laneHypothesis,...a.referencesToVerify,a.verificationMethod]},
