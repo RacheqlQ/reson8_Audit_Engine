@@ -802,6 +802,9 @@ describe("executive report specificity guardrails", () => {
       contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "",
     });
     expect(result.executionPlan).toEqual({ days30: "", days60: "", days90: "" });
+    expect(result.releaseStrategy).toEqual({ recommendation: "", priorities: [] });
+    expect(result.productionArrangementGuidance).toBe("");
+    expect(result.industryPractice).toBe("");
     expect(result.labelPartnerFit).toMatchObject({ partnerProfile: "", criteriaToDemonstrate: [], diligenceBeforeContact: "", industryPractice: "" });
     expect(result.referencesToVerify).toEqual([]);
     expect(result.laneHypothesis).toBe("");
