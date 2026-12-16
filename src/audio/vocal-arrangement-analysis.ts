@@ -1073,14 +1073,23 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
  // Adjacent matching segments can be two analysis slices of one passage,
  // not independent recurrences. Require at least one intervening section before
  // a repeated family is eligible for Verse/Chorus labelling.
- const occurrenceRepresentatives=(cluster:{items:typeof inner}):typeof inner=>{
+ const occurrenceRepresentatives=(cluster:{id:string;items:typeof inner;centroid:number[]}):typeof inner=>{
   const ordered=[...cluster.items].sort((a,b)=>a.index-b.index);
   const representatives:typeof inner=[];
   for(const item of ordered){
    const previous=representatives.at(-1);
-   // Consecutive sections in one recurrence cluster are one continuous
-   // occurrence split by segmentation, not two independent chorus/verse passes.
-   if(previous&&item.index===previous.index+1)continue;
+   if(previous){
+    // A second chorus/verse pass needs a real intervening musical section,
+    // not a one-slice segmentation split or a short boundary fluctuation.
+    const intervening=inner.filter(entry=>entry.index>previous.index&&entry.index<item.index);
+    const separationSeconds=intervening.reduce((sum,entry)=>sum+Math.max(0,entry.section.endSeconds-entry.section.startSeconds),0);
+    const distinctIntervening=intervening.some(entry=>
+     entry.section.clusterId!==cluster.id&&entry.signature.length>0
+     &&sectionSimilarity(entry.signature,cluster.centroid)<.82
+     &&(Math.abs(entry.energy-previous.energy)>=1.5||Math.abs(entry.activity-previous.activity)>=.12)
+    );
+    if(item.index===previous.index+1||separationSeconds<6||!distinctIntervening)continue;
+   }
    representatives.push(item);
   }
   return representatives;
