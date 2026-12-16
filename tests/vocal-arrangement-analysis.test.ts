@@ -730,3 +730,31 @@ describe("refined vocal phrases", () => {
       typeof phrase.confidence==="number"&&phrase.cueContributions!==undefined)).toBe(true);
   });
 });
+
+it("does not count adjacent subdivisions of one repeated passage as two chorus occurrences", () => {
+  const sections = Array.from({ length: 6 }, (_, index) => ({
+    index: index + 1, label: "Section " + (index + 1),
+    startSeconds: index * 8, endSeconds: (index + 1) * 8, provisional: true as const,
+  }));
+  const profiles = [
+    { energy: -30, vocal: false, pitch: 0 },
+    { energy: -10, vocal: true, pitch: 1 },
+    { energy: -10, vocal: true, pitch: 1 },
+    { energy: -20, vocal: true, pitch: 5 },
+    { energy: -20, vocal: true, pitch: 8 },
+    { energy: -34, vocal: false, pitch: 0 },
+  ];
+  const windows: AnalysisWindow[] = profiles.flatMap((profile, index) =>
+    Array.from({ length: 8 }, (_, frame) => ({
+      startSeconds: index * 8 + frame, endSeconds: index * 8 + frame + 1,
+      rmsDbfs: profile.energy, midBandRatio: profile.vocal ? 0.3 : 0.04,
+      harmonicity: 0.7, spectralFlux: 0.02,
+      chroma: Array.from({ length: 12 }, (_, pitch) => pitch === profile.pitch ? 1 : 0),
+      mfcc: Array.from({ length: 13 }, (_, coefficient) => coefficient === profile.pitch ? 1 : 0),
+      spectralContrast: Array.from({ length: 6 }, (_, band) => band === profile.pitch % 6 ? 1 : 0),
+      vocalActivity: profile.vocal,
+    }))
+  );
+  assignSectionLabels(sections, windows);
+  expect(sections.slice(1, 3).every(section => !/^Chorus(?:\\s|$)/i.test(section.label))).toBe(true);
+});
