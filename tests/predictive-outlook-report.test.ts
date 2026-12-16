@@ -136,8 +136,8 @@ describe("Page 4 A&R recommendations and regional map", () => {
       marketObservations: [],
     });
     const coverage = blocks[0]?.marketVisuals ?? [];
-    expect(coverage).toHaveLength(8);
-    expect(coverage.every(item => item.kind === "RESEARCH_COVERAGE" && item.status === "RESEARCH_COVERAGE_ONLY")).toBe(true);
+    expect(coverage).toHaveLength(0);
+    expect(coverage.every(item => item.kind !== "RESEARCH_COVERAGE")).toBe(true);
     expect(coverage.map(item => item.territory)).toEqual(expect.arrayContaining([
       "North America", "United States", "United Kingdom", "Latin America", "Europe", "Africa", "MENA", "Asia-Pacific",
     ]));
@@ -154,8 +154,8 @@ describe("Page 4 A&R recommendations and regional map", () => {
       marketObservations: [],
     });
     expect(blocks[0]?.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
-    expect(blocks[0]?.marketVisuals?.some(item => item.territory === "North America" && item.kind === "RESEARCH_COVERAGE")).toBe(true);
-    expect(blocks[0]?.value).toContain("research coverage only");
+    expect(blocks[0]?.marketVisuals?.some(item => item.kind === "RESEARCH_COVERAGE")).toBe(false);
+    expect(blocks[0]?.value).toContain("NOT GENERATED");
     expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed|ranked market/i);
   });
 
@@ -168,7 +168,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     });
     const markers = blocks[0]?.marketVisuals ?? [];
     expect(markers.some(item => item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
-    expect(markers.some(item => item.territory === "Africa" && item.kind === "RESEARCH_COVERAGE")).toBe(true);
+    expect(markers.some(item => item.kind === "RESEARCH_COVERAGE")).toBe(false);
     expect(blocks[0]?.value).toContain("research coverage only");
     expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed|ranked market/i);
   });
@@ -263,7 +263,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
       marketObservations: [],
     });
     expect(blocks[0]?.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
-    expect(blocks[0]?.marketVisuals?.some(item => item.territory === "Africa" && item.kind === "RESEARCH_COVERAGE")).toBe(true);
+    expect(blocks[0]?.marketVisuals?.some(item => item.kind === "RESEARCH_COVERAGE")).toBe(false);
     expect(blocks[0]?.value).toContain("research coverage only");
     expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed/i);
     expect(blocks[1]?.value).toContain("No territory-specific fit is supported");
