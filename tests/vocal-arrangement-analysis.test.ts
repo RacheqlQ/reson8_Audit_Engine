@@ -817,3 +817,34 @@ it("does not infer Intro or Outro when no vocal onset was detected", () => {
   expect(sections[0]?.label).not.toBe("Intro");
   expect(sections[2]?.label).not.toBe("Outro");
 });
+
+it("does not promote a high-energy but structurally unrelated closing section to Final Chorus",()=>{
+ const segments=[
+  {duration:4,energy:-32,vocal:false,pitch:0},
+  {duration:8,energy:-10,vocal:true,pitch:1},
+  {duration:8,energy:-20,vocal:true,pitch:2},
+  {duration:8,energy:-10,vocal:true,pitch:1},
+  {duration:8,energy:-20,vocal:true,pitch:3},
+  {duration:8,energy:-10,vocal:true,pitch:8},
+  {duration:4,energy:-34,vocal:false,pitch:0},
+ ];
+ let cursor=0;
+ const sections=segments.map((segment,index)=>{
+  const startSeconds=cursor;cursor+=segment.duration;
+  return {index,label:"Section "+(index+1),startSeconds,endSeconds:cursor,provisional:true as const};
+ });
+ const windows:AnalysisWindow[]=segments.flatMap((profile,index)=>{
+  const start=sections[index]!.startSeconds;
+  return Array.from({length:profile.duration},(_,frame)=>({
+   startSeconds:start+frame,endSeconds:start+frame+1,rmsDbfs:profile.energy,
+   midBandRatio:profile.vocal?.3:.04,harmonicity:.7,spectralFlux:.02,
+   chroma:Array.from({length:12},(_,pitch)=>pitch===profile.pitch?1:0),
+   mfcc:Array.from({length:13},(_,coefficient)=>coefficient===profile.pitch?1:0),
+   spectralContrast:Array.from({length:6},(_,band)=>band===profile.pitch%6?1:0),
+   vocalActivity:profile.vocal,
+  }));
+ });
+ assignSectionLabels(sections,windows);
+ expect(sections.some(section=>section.label==="Final Chorus")).toBe(false);
+});
+
