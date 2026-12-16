@@ -156,6 +156,16 @@ const A_AND_R_DEVELOPMENT_CONTEXT = [
 ].join(" ");
 const A_AND_R_DEVELOPMENT_SUMMARY = "A&R DEVELOPMENT: assess repertoire and songwriting, artistic identity, live/performance capability, career stage, team and rights only where evidence is supplied. Separate development potential from commercial/deal readiness; mark missing facts as missing rather than filling them with generic tasks.";
 const RELEASE_DEVELOPMENT_CONTEXT = "RELEASE DEVELOPMENT — Give track-specific A&R strategy only where the supplied artist context, recording analysis or dated research supports it. Follow the actual PRE_RELEASE / POST_RELEASE lifecycle. Do not create a generic campaign template to fill report fields. Do not invent dates, anniversary windows, historical campaign timing, content concepts, press hooks, playlist categories, partner targets, KPIs, owners, budgets, clearances or audience outcomes. Do not recycle historical release dates as future campaign dates. When artist goals, audience evidence, research or rights information are absent, leave the corresponding strategy field empty and report the actual gap; do not convert missing information into an invented action plan. Do not duplicate recommendations across fields. No lyric-based concepts or lyric-video suggestions.";
+function releaseLifecyclePromptContext(evidence:Record<string,unknown>):string{
+ const combination=String(evidence.sourceCombination??"").toLowerCase();
+ const catalogSources=Array.isArray(evidence.catalogSources)?evidence.catalogSources:[];
+ const hasDspLink=combination==="master_and_dsp"||combination==="dsp_only"
+  ||(typeof evidence.canonicalUrl==="string"&&/^https?:\/\//i.test(evidence.canonicalUrl))
+  ||catalogSources.some(value=>value&&typeof value==="object"&&typeof (value as Record<string,unknown>).canonicalUrl==="string");
+ return hasDspLink
+  ?"POST_RELEASE — a DSP/catalogue link is present. Do not propose pre-release or original-release-window activity; recommend only current, evidence-supported post-release/catalogue actions."
+  :"PRE_RELEASE — no DSP link is present. Use pre-release planning only where the supplied artist brief, goals and resources support it; do not invent release dates or campaign assets.";
+}
 function hasArtistDevelopmentContext(evidence: Record<string, unknown> | undefined): boolean {
   if (!evidence) return false;
   const context = evidence.artistDevelopmentContext;
@@ -1296,7 +1306,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         content: JSON.stringify({
           promptVersion: GROQ_PROMPT_VERSION,
           sectionGroup: groupName,
-          ...(groupName === "release" ? { releaseDevelopmentContext: "RELEASE DEVELOPMENT: pre-release; release-window; post-release." } : {}),
+          ...(groupName === "release" ? { releaseDevelopmentContext: releaseLifecyclePromptContext(input.evidence) } : {}),
           evidence: compactPromptValue(compactEvidenceForGroq(input.evidence, groupName)),
           sonicDna: sonicDnaForGroup,
           catalogMetadata: compactCatalogMetadataForGroup(input.catalogMetadata, groupName, input.evidence),
