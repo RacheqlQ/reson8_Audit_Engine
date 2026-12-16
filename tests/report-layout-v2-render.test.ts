@@ -3901,7 +3901,7 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     expect(lines).toMatch(/audience hypotheses/i);
     expect(lines).toMatch(/Afro Soul/i);
     expect(lines).toMatch(/regional fit hypothesis|regional context/i);
-    expect(lines).toMatch(/not supplied|not provided/i);
+    expect(lines).toMatch(/not yet been supplied|not supplied|not provided/i);
     expect(lines).not.toMatch(/established audience|confirmed audience segment/i);
   });
 
@@ -4102,7 +4102,8 @@ it("keeps Phillo positioning strategic, evidence-bounded and deliverable-led", (
   expect(lines).toMatch(/Audience hypotheses, not analytics/i);
   expect(lines).toMatch(/regional fit hypothesis|regional context/i);
   expect(lines).not.toMatch(/West and Southern African/i);
-  expect(lines).toMatch(/global Afro-fusion/i);
+  expect(lines).toMatch(/Regional fit hypothesis cannot yet be assigned responsibly/i);
+  expect(lines).not.toMatch(/global Afro-fusion/i);
   expect(lines).toMatch(/one-page EPK/i);
   expect(lines).toMatch(/up to three short-form edits/i);
   expect(lines).toMatch(/album\/version, rights, final master/i);
