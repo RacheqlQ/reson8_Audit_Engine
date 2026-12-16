@@ -42,12 +42,10 @@ humanNature.evidence={
  ...humanNature.evidence,
  providerOutcomes:[
   {provider:"musicbrainz",status:"unavailable",reason:"MusicBrainz ISRC lookup failed with HTTP 503"},
-  {provider:"spotify",status:"unavailable",reason:"Spotify API returned HTTP 403 Forbidden"}
  ],
  playlistDiscovery:{
   status:"unavailable",candidates:[],
   outcomes:[
-   {provider:"spotify",status:"unavailable",reason:"Spotify playlist search returned HTTP 403 Forbidden"},
    {provider:"apple_music",status:"not_configured",reason:"Apple Music developer token is not configured."}
   ]
  },
