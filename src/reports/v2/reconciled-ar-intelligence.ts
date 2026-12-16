@@ -258,7 +258,7 @@ function releaseGaps(evidence: UnknownRecord): string[] {
   const labels:Record<string,string>={isrc:"ISRC",upc:"UPC",label:"label",album:"album",releaseDate:"release date",artist:"artist",title:"track title",genre:"genre"};
   return [...new Set([...gaps, ...conflictFields])].map(field=>labels[field]??field);
 }
-function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, marketing: MarketingContext): SwotItem[] {
+function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord): SwotItem[] {
   const technicalOrIdentity = /(?:\bBPM\b|tempo|tonal centre|key reading|spectral|loudness|RMS|vocal-band|signal-derived|ISRC|UPC|metadata parity|reconciliation|release date conflict)/i;
   const strengths = [...new Set(list(assessment.strengths).filter(cleanPlaceholder).filter(value => !technicalOrIdentity.test(value)))].slice(0, 10);
   const risks = [...new Set(list(assessment.risks).filter(cleanPlaceholder).filter(value => !technicalOrIdentity.test(value)))].slice(0, 10);
@@ -266,16 +266,10 @@ function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, marketing
   const opportunities = list(market.opportunities).filter(cleanPlaceholder).slice(0, 4);
   const threats = list(market.threats).filter(cleanPlaceholder).slice(0, 4);
   const fixture = evidence.fixture === true;
-  const safeStrengths = fixture ? [] : strengths;
-  const safeRisks = fixture ? [] : risks;
   return [
-    { category: "Strengths", items: safeStrengths },
-    { category: "Weaknesses", items: safeRisks },
-    { category: "Opportunities", items: opportunities.length ? opportunities : marketing.lifecycle === "POST_RELEASE"
-      ? [marketing.identityConfidence !== "MATCHED"
-        ? "[PROPOSED] POST-RELEASE — develop the positioning-led catalogue campaign only after recording identity, release version and genre lane are corroborated and the recording has received human listening review; keep pitching and cutdown approvals on hold until those gates close."
-        : "[PROPOSED] POST-RELEASE — develop a positioning-led catalogue campaign around the artist's differentiators, audience relationship and documented response; select channels after audience and territory research."]
-      : ["[PROPOSED] PRE-RELEASE — define the artist proposition, target audience, competitive lane and campaign objective before choosing channels, creative assets or promotional spend."] },
+    { category: "Strengths", items: fixture ? [] : strengths },
+    { category: "Weaknesses", items: fixture ? [] : risks },
+    { category: "Opportunities", items: opportunities },
     { category: "Threats", items: threats }
   ];
 }
