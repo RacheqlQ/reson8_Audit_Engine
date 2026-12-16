@@ -40,7 +40,7 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
   const source = typeof provenance === "string"
     ? text(provenance)
     : text(record(provenance).source) ?? text(record(provenance).provider);
-  return Boolean(source && !/^(?:unknown|unavailable|unverified|not[_ -]?supplied)$/i.test(source));
+  return Boolean(source && !/^(?:unknown|unavailable|unverified|not[_ -]?supplied|reconciled_tracks|catalogue|catalog|source_returned)$/i.test(source));
 }
 
 export function resolveMarketingLifecycle(input: {
@@ -118,7 +118,7 @@ export function resolveMarketingLifecycle(input: {
   if (isrcMatched) {
     nextGate = "Use matched provider and ISRC evidence to guide post-release growth; verify each additional release field independently.";
   } else if (historicalReleaseDateReconciled && !dspLinkSupplied) {
-    nextGate = "A source-reported historical release date is available; use the post-release strategy branch while confirming live DSP availability and the exact recording version.";
+    nextGate = "A source-attributed historical release date is available; use the post-release strategy branch while confirming live DSP availability and the exact recording version.";
   } else {
     nextGate = "A DSP link was supplied, so use the post-release strategy branch; verify the exact ISRC, artist, title and release-version mapping before making catalogue-specific claims. Retain platform-specific release and availability dates; normal DSP delivery or ingestion differences do not imply a different recording.";
   }
