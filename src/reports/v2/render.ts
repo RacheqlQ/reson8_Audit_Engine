@@ -1761,7 +1761,7 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
   const isCoverage=item.kind==="RESEARCH_COVERAGE";
   const isCityAnchor=Boolean(item.city&&atlasCityCoordinates[item.city]);
   if(isCityAnchor){
-   const tx=mapX+mapW*territoryPoint[0],ty=mapY+mapH*(1-territoryPoint[1]);
+   const tx=globeX+territoryPoint[0]*globeSize,ty=cy+(0.5-territoryPoint[1])*globeSize;
    page.drawLine({start:{x:tx,y:ty},end:{x:pxv,y:pyv},color:rgb(91/255,202/255,210/255),thickness:.55,opacity:.32});
    page.drawCircle({x:pxv,y:pyv,size:6.8,color:rgb(53/255,207/255,218/255),opacity:.08});
   }
@@ -1786,7 +1786,8 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
    const candidate={x:Math.max(mapX+2,Math.min(mapX+mapW-labelW-2,anchorX)),y:Math.max(mapY+2,Math.min(mapY+mapH-labelH-2,anchorY)),w:labelW,h:labelH};
    if(occupied.every(box=>candidate.x+candidate.w+2<box.x||box.x+box.w+2<candidate.x||candidate.y+candidate.h+1<box.y||box.y+box.h+1<candidate.y)){chosen=candidate;break;}
   }
-  if(!chosen)chosen={x:Math.max(mapX+2,Math.min(mapX+mapW-labelW-2,pxv+7)),y:Math.max(mapY+2,Math.min(mapY+mapH-labelH-2,pyv-13)),w:labelW,h:labelH};
+  // If every candidate label position is occupied, retain the marker and omit its label rather than create an overlap.
+  if(!chosen)continue;
   occupied.push(chosen);
   page.drawRectangle({x:chosen.x,y:chosen.y,width:chosen.w,height:chosen.h,color:ocean,opacity:.88});
   drawPublicText(page,label,{x:chosen.x+2.5,y:chosen.y+2.05,size:4.35,font:fonts.bold,color:isPrediction?rgb(185/255,244/255,241/255):isCoverage?rgb(244/255,211/255,148/255):rgb(156/255,232/255,197/255)});
