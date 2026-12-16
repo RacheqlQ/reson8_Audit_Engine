@@ -837,7 +837,7 @@ it("does not promote a high-energy but structurally unrelated closing section to
   const start=sections[index]!.startSeconds;
   return Array.from({length:profile.duration},(_,frame)=>({
    startSeconds:start+frame,endSeconds:start+frame+1,rmsDbfs:profile.energy,
-   midBandRatio:profile.vocal?.3:.04,harmonicity:.7,spectralFlux:.02,
+   midBandRatio:profile.vocal ? 0.3 : 0.04,harmonicity:.7,spectralFlux:.02,
    chroma:Array.from({length:12},(_,pitch)=>pitch===profile.pitch?1:0),
    mfcc:Array.from({length:13},(_,coefficient)=>coefficient===profile.pitch?1:0),
    spectralContrast:Array.from({length:6},(_,band)=>band===profile.pitch%6?1:0),
