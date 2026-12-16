@@ -10,7 +10,7 @@ export interface ChartRow {
   proportion?: number | null;
   group?: "strength" | "risk";
 }
-export type ChartKind = "bars" | "sonic" | "spectrum" | "constellation" | "layers" | "tension" | "timeline" | "chain" | "radar" | "signal" | "matrix";
+export type ChartKind = "bars" | "sonic" | "spectrum" | "constellation" | "layers" | "tension" | "timeline" | "chain" | "radar" | "signal" | "matrix" | "swot";
 export type ChartEvidenceClass = "measured" | "provider-recognized" | "inferred" | "assessment-derived" | "illustrative";
 export interface ChartPanelInput {
   title: string; rows: ChartRow[]; shows: string; cantShow: string; evidenceRefs?: string[];
@@ -109,7 +109,7 @@ function constellationLabelRowHeights(rows:ChartRow[],width:number):number[]{
 export function chartPanelHeight(kind:ChartKind="bars",rows:ChartRow[]=[],width=CARD_W):number{
  if(kind==="constellation")return 218+constellationLabelRowHeights(rows.slice(0,5),width).reduce((sum,height)=>sum+height,0);
  if(kind==="radar")return 345;
- if(kind==="layers")return 180;if(kind==="tension")return 175;
+ if(kind==="layers")return 180;if(kind==="tension"||kind==="swot")return 175;
  if(kind==="sonic")return 340;
  if(kind==="spectrum")return 270;
  if(kind==="timeline")return 260;
@@ -149,6 +149,19 @@ export function chartPanelLayoutRects(kind:ChartKind,rows:ChartRow[],x=CARD_X,to
    result.push({x:cx+9,y:panelTop-54,width:colW-13,height:10,id:"shape-tension-count-bar-and-shadow-"+col});
    result.push({x:cx+9,y:panelTop-70,width:colW-18,height:10,id:"label-tension-detail-"+col});
   });
+ }
+ else if(kind==="swot"){
+  const panelTop=contentTop-4,panelBottom=contentBottom+7,panelH=panelTop-panelBottom,rowGap=8,rowH=(panelH-rowGap)/2;
+  const columns=[x+12,x+width/2+4],colW=(width-32)/2;
+  for(let index=0;index<4;index++){
+   const column=index%2,row=Math.floor(index/2),cx=columns[column]!,cardTop=panelTop-row*(rowH+rowGap),cardBottom=cardTop-rowH;
+   result.push({x:cx+2,y:cardBottom+2,width:colW-4,height:rowH-4,id:"shape-swot-shadow-"+index});
+   result.push({x:cx,y:cardBottom,width:colW,height:rowH,id:"shape-swot-card-"+index});
+   result.push({x:cx,y:cardTop-17,width:colW,height:17,id:"shape-swot-header-"+index});
+   result.push({x:cx+9,y:cardTop-15,width:colW-18,height:12,id:"label-swot-title-"+index});
+   result.push({x:cx+9,y:cardTop-35,width:colW-18,height:12,id:"label-swot-count-"+index});
+   result.push({x:cx+9,y:cardTop-51,width:colW-18,height:8,id:"shape-swot-count-bar-"+index});
+  }
  }else if(kind==="spectrum"){
   const trackX=x+170,trackW=240;
   rows.slice(0,3).forEach((row,index)=>{
@@ -481,6 +494,22 @@ export function spectrumScaleForValue(label:string,value:ChartRow["value"]):Spec
  if(/TEMPO|BPM/.test(label)&&validNumber(value)===null)return null;
  return /TEMPO|BPM/.test(label)?{min:60,max:180,unit:"BPM"}:/RMS\s+ENERGY/.test(label)?{min:0,max:1,unit:""}:/RMS\s+ENVELOPE\s+SPREAD/.test(label)?{min:0,max:40,unit:"dB"}:{min:0,max:20,unit:"dB"};
 }
+
+function drawSwot(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
+ const accents=[C.teal,C.coral,C.gold,C.violet],columns=[g.x+12,g.x+g.width/2+4],colW=(g.width-32)/2;
+ const panelTop=g.contentTop-4,panelBottom=g.contentBottom+7,panelH=panelTop-panelBottom,rowGap=8,rowH=(panelH-rowGap)/2;
+ const counts=rows.slice(0,4).map(row=>validNumber(row.value)??0),maxCount=Math.max(1,...counts);
+ for(let index=0;index<4;index++){
+  const row=rows[index],accent=accents[index]!,column=index%2,rowIndex=Math.floor(index/2),x=columns[column]!,top=panelTop-rowIndex*(rowH+rowGap),bottom=top-rowH,count=counts[index]??0;
+  p.drawRectangle({x:x+2,y:bottom+2,width:colW-4,height:rowH-4,color:C.navy,opacity:.07});
+  p.drawRectangle({x,y:bottom,width:colW,height:rowH,color:C.white,borderColor:accent,borderWidth:.8});
+  p.drawRectangle({x,y:top-17,width:colW,height:17,color:accent});
+  tracked(p,String(row?.label??"").toUpperCase(),x+9,top-12,b,6.5,C.white,.45);
+  text(p,String(count)+" "+(count===1?"inference":"inferences"),x+9,top-34,b,8.2,accent);
+  shadowBar(p,x+9,top-51,(colW-18)*count/maxCount,7,accent,index);
+  text(p,count>0?"Evidence-backed items listed above.":"No evidence-backed item recorded.",x+9,bottom+7,f,5.6,C.muted);
+ }
+}
 function drawSpectrum(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
  const trackX=g.x+170,trackW=240,trackH=8;
  rows.slice(0,3).forEach((row,index)=>{
@@ -626,6 +655,7 @@ export function drawChartPanel(page:PDFPage,input:ChartPanelInput,font:PDFFont,b
   case "layers":drawLayers(page,cleanInput.rows,font,bold,g);break;
   case "radar":drawRadar(page,cleanInput.rows,font,bold,g);break;
   case "tension":drawTension(page,cleanInput.rows,font,bold,g);break;
+  case "swot":drawSwot(page,cleanInput.rows,font,bold,g);break;
   case "spectrum":drawSpectrum(page,cleanInput.rows,font,bold,g);break;
   case "constellation":drawConstellation(page,cleanInput.rows,font,bold,g);break;
   case "timeline":drawTimeline(page,cleanInput.rows,font,bold,g);break;
