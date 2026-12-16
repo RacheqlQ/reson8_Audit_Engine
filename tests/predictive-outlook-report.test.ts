@@ -102,7 +102,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(recommendations).toContain("The measured low-end remains controlled");
   });
 
-  it("rebuilds a stale one-line Page 4 recommendation block from the current recording and assessment", async () => {
+  it("rebuilds a stale Page 4 block from supplied track evidence without inventing campaign workstreams", async () => {
     const { ensurePredictiveOutlookBlocks } = await import("../src/reports/v2/predictive-outlook.js");
     const input = {
       ...(fullAudioFixture as any),
@@ -121,14 +121,14 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(recommendations).toContain("A&R CREATIVE READ:");
     expect(recommendations).toContain("PLAYLIST STRATEGY:");
     expect(recommendations).toContain("PRESS KIT / EPK:");
-    expect(recommendations).toContain("VISUAL CAMPAIGN:");
+    expect(recommendations).toContain("CONTENT CONCEPTS: NOT GENERATED");
     expect(recommendations).toContain("RELEASE ROLL-OUT:");
     expect(recommendations).toContain("RIGHTS / DELIVERY GATE:");
     expect(recommendations.split(/\r?\n/).filter(Boolean).length).toBeGreaterThan(8);
     expect(recommendations).not.toBe(stale[1].value);
   });
 
-  it("renders eight clearly labelled global research-coverage regions when no track-specific cultural fit or telemetry is supported", () => {
+  it("withholds regional map pins when no track-specific cultural fit or telemetry is supported", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
       evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "" },
@@ -141,7 +141,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(coverage.map(item => item.territory)).toEqual(expect.arrayContaining([
       "North America", "United States", "United Kingdom", "Latin America", "Europe", "Africa", "MENA", "Asia-Pacific",
     ]));
-    expect(blocks[0]?.value).toMatch(/research coverage only/i);
+    expect(blocks[0]?.value).toMatch(/NOT GENERATED/);
     expect(blocks[0]?.value).not.toMatch(/predicted cultural fit|observed audience locations|demand ranking/i);
     expect(blocks[0]?.value).not.toMatch(/momentum|breakout|audience size|weak demand/i);
   });
@@ -295,10 +295,10 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(blocks.map(block => block.label)).toEqual(["REGIONAL MARKET MAP", "A&R RECOMMENDATIONS"]);
     expect(blocks[0]?.value).toMatch(/research coverage only/i);
     expect(blocks[0]?.value).not.toMatch(/SONIC IDENTITY|POCKET ALIGNMENT|MARKET TELEMETRY|BREAKOUT|OPPORTUNITY OUTLOOK|A&R DECISION CONTEXT/i);
-    expect(blocks[1]?.value).toMatch(/PLAYLIST STRATEGY:[\s\S]*PRESS KIT \/ EPK:[\s\S]*VISUAL CAMPAIGN:[\s\S]*RELEASE ROLL-OUT:/i);
+     expect(blocks[1]?.value).toMatch(/NOT GENERATED/);
   });
 
-  it("provides concrete A&R workstreams rather than generic empty forecast panels", () => {
+  it("withholds A&R workstreams when no track-specific recommendations were supplied", () => {
     const blocks = buildPredictiveOutlookBlocks(fullAudioFixture as any);
     const recommendations = blocks[1]?.value ?? "";
     expect(recommendations).toContain("PLAYLIST");
