@@ -539,7 +539,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   assessment: T,
   sonicDna: Record<string, unknown> | null | undefined,
   evidence?: Record<string,unknown> | null,
-  tonalResolution?: Record<string,unknown> | null,
+  reviewedTonalResolution?: Record<string,unknown> | null,
 ): T {
   const reliableTempo = isReliableTempo(sonicDna as TempoEvidence);
   const classification = sonicDna?.genreClassification;
@@ -932,7 +932,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     return value;
   };
   result=normalizeLegacyTempoKeyCopy(result) as T;
-  const reviewedKey=tonalResolution?.humanReview;
+  const reviewedKey=reviewedTonalResolution?.humanReview;
   if(reviewedKey&&typeof reviewedKey==="object"&&!Array.isArray(reviewedKey)
     &&(reviewedKey as Record<string,unknown>).source==="operator_review"){
     const keyConflict=/(?:competing key readings|key (?:is|remains|could not|cannot|was) (?:unresolved|undetermined|provisional|uncertain)|tonal cent(?:re|er) remains provisional)/i;
