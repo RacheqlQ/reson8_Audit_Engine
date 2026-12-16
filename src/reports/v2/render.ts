@@ -2225,10 +2225,6 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
 
     }
    }else answer="No provisional macro arrangement blocks are available; complete a human listening review.";
-   const arc=intelligence.answers[1]?.answer??"";
-   if(arc&&!humanReviewedEnding){
-    answer=arc;
-   }
 
   }
   if(index===3){
@@ -2274,7 +2270,7 @@ function formatAssessmentAnswer(input:AuditReportInput,index:number,label:string
  if(index===7)answer=answer.replace(/^Next market decision:\s*/i,"");
  answer=normalizeTempoKeyCopy(answer,input);
  answer=sanitizeCampaignIdentityClaims(answer,input);
- if(index!==0)answer=answer
+ answer=answer
   .replace(/\b\d{2,3}(?:\.\d+)?\s*BPM\b/gi,"the measured pulse")
   .replace(/\b[A-G](?:#|b)?\s+(?:major|minor)\b/gi,"the tonal character")
   .replace(/-?\d+(?:\.\d+)?\s*(?:LUFS|dBFS|LU)\b/gi,"the measured level")
