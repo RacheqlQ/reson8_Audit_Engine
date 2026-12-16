@@ -12,7 +12,8 @@ describe("Human Nature executive-summary / identity-page consistency", () => {
 
     const summary = buildExecutiveSummary(input);
     expect(summary).not.toMatch(/fully identified|core release details.{0,80}reconcil|reconciled across|confirming.{0,50}album/i);
-    expect(summary).toMatch(/album details are pending independent source review/i);
+    expect(summary).toMatch(/album listed as Thriller/i);
+    expect(summary).not.toMatch(/album details are pending independent source review/i);
     expect(summary).toContain("Release date: 1982-11-30.");
 
     const nextAction = buildNextActionLine(input);
