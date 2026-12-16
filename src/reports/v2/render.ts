@@ -2470,7 +2470,21 @@ export function buildPlaylistArchetypesLine(input:AuditReportInput):string{
  const assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence));
  const promotion=rec(assessment.promotionPlan);
  const archetypes=arr(promotion.playlistCategories).map(value=>str(value,"").trim()).filter(Boolean).slice(0,3);
- return "Illustrative playlist archetypes to research: "+(archetypes.length?archetypes.join("; "):"no archetypes supplied")+". Research only; verify fit and eligibility.";
+ const prefix="Illustrative playlist research directions (not verified targets): ";
+ const fallback="genre- and mood-led discovery";
+ const selected:string[]=[];
+ for(const archetype of archetypes){
+  const candidate=[...selected,archetype].join("; ");
+  if(candidate.length<=200-prefix.length){selected.push(archetype);continue;}
+  if(!selected.length){
+   const budget=200-prefix.length;
+   const shortened=archetype.slice(0,budget).replace(/\\s+\\S*$/,"").trim();
+   selected.push(shortened||fallback.slice(0,budget));
+  }
+  break;
+ }
+ const categories=selected.length?selected.join("; "):fallback;
+ return prefix+categories;
 }
 export function buildCommercialStrategyLines(input: AuditReportInput): string[] {
  const plan=rec(input.marketPlacement),strategy=rec(plan.commercialStrategy);
