@@ -70,7 +70,12 @@ function verifiedCommercialEvidence(evidence: UnknownRecord): boolean {
 function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): ReleaseDateStatus {
   const date = text(evidence.releaseDate) ?? "";
   const provenance = record(evidence.fieldProvenance);
-  const rawSource = text(evidence.releaseDateSource) ?? text(provenance.releaseDate) ?? "";
+  const releaseDateProvenance = record(provenance.releaseDate);
+  const rawSource = text(evidence.releaseDateSource)
+    ?? text(provenance.releaseDate)
+    ?? text(releaseDateProvenance.source)
+    ?? text(releaseDateProvenance.provider)
+    ?? "";
   const attributed = Boolean(rawSource) && !/^(?:unknown|unavailable|unverified|not_supplied)$/i.test(rawSource);
   // DSP-specific release/availability dates can differ without changing recording identity.
   // Keep those source values in the evidence ledger; use a valid attributed date as context.
