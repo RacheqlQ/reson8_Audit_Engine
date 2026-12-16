@@ -416,4 +416,34 @@ describe("native PDF chart helpers", () => {
     });
   });
 
+  it("renders all four SWOT inference categories and their individual counts", async () => {
+    const pdf=await PDFDocument.create();
+    const font=await pdf.embedFont(StandardFonts.Helvetica);
+    const bold=await pdf.embedFont(StandardFonts.HelveticaBold);
+    const page=pdf.addPage([595.28,841.89]);
+    const renderedText:string[]=[];
+    const originalDrawText=page.drawText.bind(page);
+    page.drawText=((value:string,options?:Parameters<typeof page.drawText>[1])=>{
+      renderedText.push(value);
+      return originalDrawText(value,options);
+    }) as typeof page.drawText;
+    const rows:ChartRow[]=[
+      {label:"Strengths",value:3},
+      {label:"Weaknesses",value:2},
+      {label:"Opportunities",value:4},
+      {label:"Threats",value:1},
+    ];
+    drawChartPanel(page,{
+      title:"SWOT inference counts",kind:"swot",rows,
+      shows:"Evidence-backed findings across all four SWOT categories",
+      cantShow:"Relative severity or commercial outcomes",
+      evidenceClass:"assessment-derived",evidenceRefs:["assessment.strengths","assessment.risks","evidence.artistMarketContext.opportunities","evidence.artistMarketContext.threats"],
+    },font,bold);
+    const output=renderedText.join(" ");
+    for(const category of ["STRENGTHS","WEAKNESSES","OPPORTUNITIES","THREATS"])expect(output).toContain(category);
+    for(const count of ["3 findings","2 findings","4 findings","1 finding"])expect(output).toContain(count);
+    expect(chartPanelLayoutErrors("swot",rows)).toEqual([]);
+    expect(await pdf.save()).toBeInstanceOf(Uint8Array);
+  });
+
 });
