@@ -122,7 +122,7 @@ const philloSampleText=execFileSync("pdftotext",["-layout",philloSampleFile.path
 const philloSamplePages=philloSampleText.split("\f").filter(page=>page.trim().length>0);
 if(philloSamplePages.length!==6)throw new Error("Phillo Sample PDF expected 6 pages; got "+philloSamplePages.length);
 const samplePage1=philloSamplePages[0]??"",samplePage2=philloSamplePages[1]??"",samplePage3=philloSamplePages[2]??"",samplePage4=philloSamplePages[3]??"",samplePage5=philloSamplePages[4]??"",samplePage6=philloSamplePages[5]??"";
-if(!samplePage1.includes("Audit Date: 2026-11-29")||!samplePage1.includes("Release Date: Release date pending")||!samplePage1.includes("-11.4 LUFS"))throw new Error("Phillo Sample cover must show its audit date, pending release date and signed loudness measurement.");
+if(!samplePage1.includes("Audit Date: 2026-11-29")||!samplePage1.includes("Release Date: 2025-08-24")||!samplePage1.includes("-11.4 LUFS"))throw new Error("Phillo Sample cover must show its audit date, pending release date and signed loudness measurement.");
 if(!samplePage2.includes("MUSIC PLATFORM COVERAGE")||
    !samplePage2.includes("Sources checked: Apple Music")||
    !samplePage2.includes("Catalogue matches: Apple Music")||
