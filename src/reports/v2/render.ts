@@ -3548,7 +3548,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
       :[]),
     list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100))),
     list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),
-    paragraph("Regional fit hypothesis",buildRegionalFitHypothesisLine(input)),
+    paragraph("Regional fit",buildRegionalFitHypothesisLine(input)),
     paragraph("Pitch execution","Build a current named target list from the archetypes above; record playlist name, curator/source, fit rationale, submission route and eligibility. No named target or placement is verified in this report. Proposed owner: campaign lead (appointment pending)."),
     ...(buildPlaylistDiscoveryAvailabilityLine(input)
        ?[{label:"Playlist platform status",value:buildPlaylistDiscoveryAvailabilityLine(input)}]
