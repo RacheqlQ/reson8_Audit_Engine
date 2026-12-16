@@ -1646,7 +1646,7 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
  drawPublicText(page,normalizePdfText(subtitle),{x:x+15,y:top-33,size:5.2,font:fonts.bold,color:C.gold});
  drawWrapped(page,disclosure.slice(0,220),x+15,top-43,width-30,fonts.regular,5.0,C.muted,5.8);
  const mapX=x+12,mapY=bottom+34,mapW=width-24,mapH=height-90;
- const ocean=rgb(8/255,24/255,39/255),grid=rgb(24/255,53/255,68/255);
+ const ocean=rgb(8/255,24/255,39/255);
  // Raised, shaded globe with a dark atmospheric rim and dimensional shadow.
  const globeSize=Math.min(mapH,mapW),globeX=mapX+(mapW-globeSize)/2,globeY=mapY+(mapH-globeSize)/2;
  const cx=globeX+globeSize/2,cy=globeY+globeSize/2,r=globeSize*.485;
