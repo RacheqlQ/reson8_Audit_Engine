@@ -156,7 +156,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed|ranked market/i);
   });
 
-  it("maps Afro-soul to source-backed West African, South African and UK diaspora research contexts", () => {
+  it("withholds Afro-soul regional pins without independent artist identity or language support", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
       evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Afro Soul" },
@@ -263,10 +263,10 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(blocks[0]?.marketVisuals?.some(item => item.kind === "RESEARCH_COVERAGE")).toBe(false);
     expect(blocks[0]?.value).toContain("NOT GENERATED");
     expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed/i);
-    expect(blocks[1]?.value).toContain("No territory-specific fit is supported");
+    expect(blocks[1]?.value).toContain("REGIONAL FIT: NOT GENERATED");
   });
 
-  it("keeps the atlas visible for Pop while distinguishing North America, the United States and the UK", () => {
+  it("shows only source-backed cultural-fit markers for Pop when artist identity and language match", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence = { ...input.evidence, fixture: false, genre: "Pop", artist: "Michael Jackson", title: "Human Nature" };
     input.sonicDna = { ...input.sonicDna, genreContext: ["K-pop"], languages: ["English"] };
