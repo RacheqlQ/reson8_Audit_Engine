@@ -1177,9 +1177,11 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   const finalChorusCandidate=closingCandidates.find(candidate=>{
     const similarity=chorusCluster?.centroid.length
       ? sectionSimilarity(candidate.signature,chorusCluster.centroid) : 0;
-    const chorusLike=similarity>=.5||(
-      candidate.energy>=top!.energy-3&&candidate.activity>=top!.activity-.12
-    );
+    const candidateDuration=candidate.section.endSeconds-candidate.section.startSeconds;
+    const chorusLike=similarity>=.68
+      &&candidateDuration>=8
+      &&candidate.energy>=top!.energy-2.5
+      &&candidate.activity>=top!.activity-.10;
     const trailing=entries.filter(item=>item.index>candidate.index);
     const quietTail=trailing.length===0||trailing.every(item=>
       item.section.label==="Outro"||item.activity<=.1||item.energy<=candidate.energy-3
@@ -1210,13 +1212,6 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
     (next.energy-item.energy>=2||next.activity-item.activity>=.18)){
    item.section.label="Pre-Chorus";
   }
- }
- // The final repeated chorus is labelled Final Chorus only when it occupies the closing
- // structural slot and its measured section mean is at least the strongest earlier chorus.
- const chorusEntries=entries.filter(item=>/^Chorus(?:\s|$)/i.test(item.section.label));
- if(chorusEntries.length>=3){
-  const lastChorus=chorusEntries[chorusEntries.length-1]!,earlierMax=Math.max(...chorusEntries.slice(0,-1).map(item=>item.energy));
-  if(lastChorus.index>=entries.length-3&&lastChorus.energy>=earlierMax)lastChorus.section.label="Final Chorus";
  }
  // Persist the exact rule, evidence strength and abstention reason with every section.
  for(const item of entries){
