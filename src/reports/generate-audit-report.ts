@@ -240,6 +240,13 @@ export function coverVerdictLabel(input:AuditReportInput):string {
  return verdictLabel(val(safeAssessment.commercialRead?.marketability,"undetermined"));
 }
 function verdictRule(v:string):string{const m:Record<string,string>={high:"Ready to pitch requires documented commercial-performance evidence, a defined reporting period and a supportable release proposition.",moderate:"Develop applies when evidence supports a credible direction but important execution or positioning work remains.",low:"Needs work applies when supplied evidence identifies material gaps that should be addressed before pitching.",undetermined:"A proposed A&R/commercial thesis is provided from available audio and source-matched metadata; no historical performance, demand or partner interest is inferred."};return m[v.toLowerCase()]??m.undetermined;}
+function hasArtistDevelopmentEvidence(evidence:Record<string,unknown>):boolean{
+ const context=evidence.artistDevelopmentContext;
+ if(context&&typeof context==="object"&&!Array.isArray(context)&&Object.keys(context as Record<string,unknown>).length>0)return true;
+ return ["artistGoals","repertoire","creativePriorities","careerStage","teamContext","currentCampaignBrief"]
+  .some(key=>{const value=evidence[key];return Array.isArray(value)?value.length>0:typeof value==="string"?value.trim().length>0:value!==null&&value!==undefined;});
+}
+function isLyricRecommendation(value:unknown):boolean{return typeof value==="string"&&/\blyric(?:s|[- ]video|[- ]based)?\b/i.test(value);}
 function industryPractice(v:string):string{return "General industry guidance — "+v.replace(/^(?:INDUSTRY PRACTICE\s*[—:-]\s*)+/i,"").trim();}
 
 function drawSpotifyMark(page:PDFPage,x:number,y:number,size:number):void {
@@ -863,22 +870,28 @@ const curatorCampaignBody=[
   ...[a.productionArrangementGuidance,...a.listeningChecks].filter(value=>Boolean(String(value??"").trim())),
   ...(!a.productionArrangementGuidance?.trim()&&!a.listeningChecks.length?["NOT GENERATED — no track-specific production or arrangement guidance was returned."]:[])
  ]},
- {title:"Comparable lanes and listening references",accent:"violet",body:["Analytical hypotheses — comparisons have not been checked against external records",a.laneHypothesis,...a.referencesToVerify,a.verificationMethod]},
- {title:"Promotion plan",accent:"coral",body:[
-  ...[a.promotionPlan.preRelease,a.promotionPlan.releaseWindow,a.promotionPlan.postRelease].filter(value=>Boolean(String(value??"").trim())),
-  "Content concepts: "+(a.promotionPlan.contentIdeas.length?a.promotionPlan.contentIdeas.join(" • "):"NOT GENERATED — no track-specific content concepts were returned."),
-  "Pitch angles: "+(a.promotionPlan.pitchingAngles.length?a.promotionPlan.pitchingAngles.join(" • "):"NOT GENERATED — no track-specific pitching angles were returned.")
- ]},
+ {title:"Comparable lanes and listening references",accent:"violet",body:hasArtistDevelopmentEvidence(i.evidence)
+  ?["Analytical hypotheses — comparisons have not been checked against external records",a.laneHypothesis,...a.referencesToVerify,a.verificationMethod]
+  :["NOT GENERATED — no artist repertoire, goals or comparable-research brief was supplied; no artist-level comparisons are inferred."]},
+ {title:"Promotion plan",accent:"coral",body:!hasArtistDevelopmentEvidence(i.evidence)
+  ?["NOT GENERATED — no current artist campaign brief, audience evidence or confirmed resources were supplied. Generic campaign templates are intentionally withheld."]
+  :[
+   ...(!isPostReleaseCampaignReady(i)&&a.promotionPlan.preRelease?.trim()?[a.promotionPlan.preRelease]:[]),
+   ...(!isPostReleaseCampaignReady(i)&&a.promotionPlan.releaseWindow?.trim()?[a.promotionPlan.releaseWindow]:[]),
+   ...(isPostReleaseCampaignReady(i)&&a.promotionPlan.postRelease?.trim()?[a.promotionPlan.postRelease]:[]),
+   "Content concepts: "+(a.promotionPlan.contentIdeas.filter(value=>!isLyricRecommendation(value)).length?a.promotionPlan.contentIdeas.filter(value=>!isLyricRecommendation(value)).join(" • "):"NOT GENERATED — no permitted track-specific visual or content concepts were returned."),
+   "Pitch angles: "+(a.promotionPlan.pitchingAngles.filter(value=>!isLyricRecommendation(value)).length?a.promotionPlan.pitchingAngles.filter(value=>!isLyricRecommendation(value)).join(" • "):"NOT GENERATED — no track-specific pitch angles were returned.")
+  ]},
  {title:"Curator campaign and target review",accent:"coral",body:curatorCampaignBody},
- {title:"Label and partner fit",accent:"blue",body:[
+ {title:"Label and partner fit",accent:"blue",body:hasArtistDevelopmentEvidence(i.evidence)?[
   ...[a.labelPartnerFit.partnerProfile,...a.labelPartnerFit.criteriaToDemonstrate,a.labelPartnerFit.diligenceBeforeContact].filter(value=>Boolean(String(value??"").trim())),
   ...(!a.labelPartnerFit.partnerProfile?.trim()&&!a.labelPartnerFit.criteriaToDemonstrate.length&&!a.labelPartnerFit.diligenceBeforeContact?.trim()?["NOT GENERATED — no track-specific label or partner-fit assessment was returned."]:[])
- ]},
- {title:"30 / 60 / 90-day execution plan",accent:"violet",body:[
+ ]:["NOT GENERATED — no artist career-stage, goals, repertoire, team or audience evidence was supplied to support partner-fit recommendations."]},
+ {title:"30 / 60 / 90-day execution plan",accent:"violet",body:hasArtistDevelopmentEvidence(i.evidence)?[
   "DAYS 01–30 — "+(a.executionPlan.days30?.trim()||"NOT GENERATED — no track-specific milestone was returned."),
   "DAYS 31–60 — "+(a.executionPlan.days60?.trim()||"NOT GENERATED — no track-specific milestone was returned."),
   "DAYS 61–90 — "+(a.executionPlan.days90?.trim()||"NOT GENERATED — no track-specific milestone was returned.")
- ]},
+ ]:["NOT GENERATED — a dated artist campaign brief, objectives and accountable resources are required before assigning 30/60/90-day actions."]},
  ...(i.marketPlacement?[
  {title:"Executive market placement and DSP targeting",accent:"blue" as const,body:[
   ...(i.marketPlacement.playlistPresence.length?["EXISTING ISRC PRESENCE — not an outreach prospect",...i.marketPlacement.playlistPresence.map((target)=>target.provider+" — "+target.name+" — exact ISRC present — "+target.matchBasis.join("; ")+" — retrieved "+val(target.retrievedAt))]:[]),
