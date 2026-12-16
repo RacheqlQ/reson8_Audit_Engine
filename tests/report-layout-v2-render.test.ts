@@ -2855,6 +2855,17 @@ describe("Page 3 canonical vocal and transition metric line", () => {
 
 
 describe("cover lifecycle and identity consistency", () => {
+  it("shows a source-returned album title without presenting it as independently cross-checked", () => {
+    const input = {
+      evidence: { artist: "Michael Jackson", title: "Human Nature", album: "Thriller", releaseDate: "1982-11-30", fieldProvenance: { album: "reconciled_tracks", releaseDate: "tidal" }, sourceCombination: "master_and_dsp", reconciliation: { reconciledFields: ["artist", "title"], conflicts: [], releaseContextDifferences: [] } },
+      sonicDna: {}, assessment: {},
+    } as any;
+    const summary = reportV2Render.buildExecutiveSummary(input);
+    expect(summary).toMatch(/album listed as Thriller/i);
+    expect(summary).not.toMatch(/album details are pending/i);
+    expect(summary).not.toMatch(/from Thriller/i);
+  });
+
   it("keeps DSP-link lifecycle separate from an unresolved release date", () => {
     const input = {
       evidence: {
