@@ -2773,12 +2773,14 @@ export function buildPlaylistDiscoveryAvailabilityLine(input:AuditReportInput):s
  const outcomes=arr(discovery.outcomes).map(value=>rec(value));
  const unavailable=outcomes.filter(outcome=>/^(?:unavailable|failed|error)$/i.test(str(outcome.status,"")));
  const notConfigured=outcomes.filter(outcome=>/^not_configured$/i.test(str(outcome.status,"")));
- const details=[...unavailable,...notConfigured].map(outcome=>{
+ const limitedAccess=outcomes.filter(outcome=>/^limited_access$/i.test(str(outcome.status,"")));
+ const details=[...unavailable,...notConfigured,...limitedAccess].map(outcome=>{
   const provider=str(outcome.provider,"A playlist provider");
   const label=/^apple[_ -]?music$/i.test(provider)?"Apple Music":provider.toLowerCase()==="spotify"?"Spotify":provider.toLowerCase()==="musicbrainz"?"MusicBrainz":provider;
   const reason=str(outcome.reason,"No result was returned.");
   const httpStatus=reason.match(/HTTP\s*(\d{3})/i)?.[1];
-  const detail=notConfigured.includes(outcome)?"not configured"
+  const detail=notConfigured.includes(outcome)?"not connected; no lookup attempted"
+   :limitedAccess.includes(outcome)?"limited metadata access"
    :httpStatus==="403"?"access denied (HTTP 403)"
    :httpStatus==="503"?"service unavailable (HTTP 503)"
    :safeProviderReason(reason).replace(/\.\s+/g,"; ").replace(/\.$/,"");
