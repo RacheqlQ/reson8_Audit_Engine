@@ -1098,7 +1098,7 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   const occurrences=occurrenceRepresentatives(cluster);
   return occurrences.length>=2&&occurrences.length<inner.length*.8;
  });
- const clusterMetrics=(cluster:{items:typeof inner})=>{
+ const clusterMetrics=(cluster:{id:string;items:typeof inner;centroid:number[]})=>{
   const occurrences=occurrenceRepresentatives(cluster);
   return {
    energy:median(occurrences.map(item=>item.energy)),
@@ -1129,7 +1129,7 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   if(contrast)contrast.section.label="Bridge";
  }
 
- const numberRepeated=(cluster:{items:typeof inner},role:"chorus"|"verse"):typeof inner=>{
+ const numberRepeated=(cluster:{id:string;items:typeof inner;centroid:number[]},role:"chorus"|"verse"):typeof inner=>{
   const occurrences=occurrenceRepresentatives(cluster);
   const occurrenceIndexes=new Set(occurrences.map(item=>item.index));
   for(const item of cluster.items){
