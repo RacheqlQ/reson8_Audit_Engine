@@ -272,7 +272,7 @@ function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResul
   if (!result.marketMomentum.length) {
     const lines=[releaseLine,"MARKET MOMENTUM: NOT GENERATED — no attributable regional performance observations were supplied; audience size, growth, acceleration and territory concentration are not established."];
     if(hypotheses.length)lines.push("CONDITIONAL TERRITORY RESEARCH DIRECTIONS (PROPOSED; NOT A DEMAND RANKING):",...hypotheses);
-    return lines.join("\\n");
+    return lines.join("\n");
   }
   const lines = result.marketMomentum.slice(0, 5).map((item) => {
     if (item.status !== "OBSERVED" || item.growthRate === null || item.acceleration === null) {
@@ -404,7 +404,7 @@ function recommendationsBlock(
   const creativeIdentity=fixture?"":clean(assessment.creativeIdentity);
   const strengths=(fixture?[]:array(assessment.strengths)).map(clean)
     .filter(value=>value.length>=20&&!/fixture|synthetic test|not supplied|not provided/i.test(value)
-      &&!/\\b(?:metadata|catalog(?:ue)? identity|recording identity|ISRC|UPC|release date|provider records?)\\b/i.test(value)).slice(0,3);
+      &&!/\b(?:metadata|catalog(?:ue)? identity|recording identity|ISRC|UPC|release date|provider records?)\b/i.test(value)).slice(0,3);
   const risks=(fixture?[]:array(assessment.risks)).map(clean)
     .filter(value=>value.length>=20&&!/fixture|synthetic test|not supplied|not provided/i.test(value)).slice(0,3);
   const playlistCategories=array(promotion.playlistCategories).map(clean).filter(Boolean).slice(0,4);
