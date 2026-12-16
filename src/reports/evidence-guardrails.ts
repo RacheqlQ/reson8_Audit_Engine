@@ -479,6 +479,37 @@ function reconcileProvisionalTonalCopy<T>(value:T,statement:string):T{
   return value;
 }
 
+function hasTrackSpecificCampaignContext(evidence:Record<string,unknown>):boolean{
+ const meaningful=(value:unknown):boolean=>{
+  if(typeof value==="string")return value.trim().length>=12&&!/^(?:not supplied|not provided|not available|unknown|undetermined|pending)$/i.test(value.trim());
+  if(Array.isArray(value))return value.some(meaningful);
+  if(value&&typeof value==="object"&&!Array.isArray(value))return Object.entries(value as Record<string,unknown>)
+   .some(([key,item])=>!/(?:status|source|confidence|provenance)/i.test(key)&&meaningful(item));
+  return false;
+ };
+ const contextKeys=["artistMarketContext","artistDevelopmentContext","campaignBrief","artistGoals","repertoire","creativePriorities","careerStage","teamContext"];
+ if(contextKeys.some(key=>meaningful(evidence[key])))return true;
+ const research=evidence.externalResearch&&typeof evidence.externalResearch==="object"?evidence.externalResearch as Record<string,unknown>:{};
+ const items=Array.isArray(research.items)?research.items:[];
+ return items.some(item=>{
+  if(!item||typeof item!=="object"||Array.isArray(item))return false;
+  const row=item as Record<string,unknown>;
+  return ["primary","authoritative"].includes(String(row.sourceQuality??"").toLowerCase())
+   && row.use!=="context_only" && typeof row.sourceUrl==="string" && Boolean(row.sourceUrl.trim());
+ });
+}
+
+function deduplicateAssessmentFindings(value:unknown):unknown{
+ if(!Array.isArray(value))return value;
+ const seen=new Set<string>();
+ return value.filter(item=>{
+  if(typeof item!=="string")return false;
+  const normalized=item.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+  if(!normalized||seen.has(normalized))return false;
+  seen.add(normalized);return true;
+ });
+}
+
 export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   assessment: T,
   sonicDna: Record<string, unknown> | null | undefined,
@@ -516,6 +547,27 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   result = stripUnsupportedTechnicalClaims(result, suppressLoudnessOptimisation, suppressBrightTimbre, typeof sonicDna?.dynamicRangeDb === "number" ? sonicDna.dynamicRangeDb : undefined) as T;
   result = stripMismatchedMeasuredNumericClaims(result, sonicDna) as T;
   result = sanitizeUnreconciledIdentityClaims(result, evidence);
+  const mutableAssessment=result as Record<string,any>;
+  const campaignContextAvailable=hasTrackSpecificCampaignContext(sourceEvidence);
+  if(!campaignContextAvailable){
+    const promotion=mutableAssessment.promotionPlan&&typeof mutableAssessment.promotionPlan==="object"&&!Array.isArray(mutableAssessment.promotionPlan)
+      ?mutableAssessment.promotionPlan as Record<string,unknown>:{};
+    mutableAssessment.promotionPlan={
+      ...promotion,preRelease:"",releaseWindow:"",postRelease:"",
+      contentIdeas:[],pitchingAngles:[],playlistCategories:[],industryPractice:"",
+    };
+    mutableAssessment.executionPlan={days30:"",days60:"",days90:""};
+    const labelFit=mutableAssessment.labelPartnerFit&&typeof mutableAssessment.labelPartnerFit==="object"&&!Array.isArray(mutableAssessment.labelPartnerFit)
+      ?mutableAssessment.labelPartnerFit as Record<string,unknown>:{};
+    mutableAssessment.labelPartnerFit={
+      ...labelFit,partnerProfile:"",criteriaToDemonstrate:[],diligenceBeforeContact:"",industryPractice:"",
+    };
+    mutableAssessment.laneHypothesis="";
+    mutableAssessment.referencesToVerify=[];
+    mutableAssessment.verificationMethod="";
+  }
+  if(Array.isArray(mutableAssessment.strengths))mutableAssessment.strengths=deduplicateAssessmentFindings(mutableAssessment.strengths);
+  if(Array.isArray(mutableAssessment.risks))mutableAssessment.risks=deduplicateAssessmentFindings(mutableAssessment.risks);
   // Catalogue identity and provider reconciliation are metadata diligence,
   // not artistic or recording-performance strengths. Keep those facts in the
   // identity section; never let them inflate SWOT or Page 4 creative findings.
