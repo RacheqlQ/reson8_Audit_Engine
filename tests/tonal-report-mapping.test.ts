@@ -114,6 +114,7 @@ describe("tonal resolution payload-to-report mapping", () => {
     expect(diagnostics).not.toContain("Provisional song key: C major.");
     const rows = sonicDashboardRowsForReport(reportInput.sonicDna as Record<string, unknown>, true, reportInput.tonalResolution as Record<string, unknown>);
     expect(rows.find(row => row.label === "KEY / MODE")?.value).toBe("D major · human-reviewed");
+    expect(rows.find(row => row.label === "KEY / MODE")?.label).toBe("KEY / MODE · HUMAN-REVIEWED");
     expect(rows.find(row => row.label === "KEY / MODE CANDIDATES")?.value).toContain("Relative minor: B minor");
   });
 
