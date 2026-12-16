@@ -625,16 +625,16 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
     evidenceRefs:["assessment.strengths","assessment.risks","evidence.artistMarketContext.opportunities","evidence.artistMarketContext.threats"]}];
   }
  if(title==="Promotion plan"){
-  const intelligence=buildReconciledArIntelligence({evidence:i.evidence,sonicDna:i.sonicDna,assessment:a,tonalResolution:(i.tonalResolution&&typeof i.tonalResolution==="object"?i.tonalResolution as unknown as Record<string,unknown>:{}),tempoResolution:adaptReportV2(i).tempo as unknown as Record<string,unknown>,generatedAt:i.generatedAt});
-  const campaignReady=isPostReleaseCampaignReady(i);
-  return [{title:"Discovery pathway",kind:"chain",evidenceClass:"illustrative",rows:[
-   {label:"Content",value:campaignReady?"Human-reviewed excerpt, approved for use":"Select an excerpt after human listening review; no approved hook is asserted."},
-   {label:"Discovery",value:"Research proposed DSP playlist archetypes; no provider shortlist or placement is implied."},
-   {label:"Listener action",value:"Review attributable source-reported responses when reporting becomes available."},
-   {label:"3 short-form edits",value:campaignReady?"Up to 3 cutdowns after rights and asset approval.":"Up to 3 proposed cutdowns, only after hook, rights and asset approval."},
-   {label:"Clean instrumental",value:"One instrumental version if rights and production permit."},
-   {label:"Artwork & metadata pack",value:campaignReady?"Approved artwork and final artist, title, version, album and release details.":"Prepare a source-checklist; finalize artwork and release fields only after identity and rights checks."}
-  ],shows:"An illustrative content-to-discovery-to-response pathway and proposed post-release deliverables.",cantShow:"Conversion, playlist placement or audience growth.",evidenceRefs:["reportTemplates.discoveryPathway.v1"]}];
+  const rawPromotion=(i.assessment&&typeof i.assessment==="object"?((i.assessment as Record<string,unknown>).promotionPlan as Record<string,unknown>|undefined):undefined)??{};
+  const contentIdeas=Array.isArray(rawPromotion.contentIdeas)?rawPromotion.contentIdeas.map(value=>String(value).trim()).filter(Boolean):[];
+  const playlistCategories=Array.isArray(rawPromotion.playlistCategories)?rawPromotion.playlistCategories.map(value=>String(value).trim()).filter(Boolean):[];
+  const campaignObjective=typeof rawPromotion.postRelease==="string"?rawPromotion.postRelease.trim():"";
+  const missing="NOT GENERATED — no track-specific assessment result was returned.";
+  return [{title:"Assessment-derived campaign pathway",kind:"chain",evidenceClass:"assessment-derived",rows:[
+   {label:"Content concept",value:contentIdeas[0]??missing},
+   {label:"Discovery lane",value:playlistCategories[0]??missing},
+   {label:"Campaign objective",value:campaignObjective||missing}
+  ],shows:"Three campaign fields taken directly from the track-specific A&R assessment. Missing fields are shown as not generated; no generic recommendation is substituted.",cantShow:"Conversion, playlist placement or audience growth.",evidenceRefs:["assessment.promotionPlan.contentIdeas","assessment.promotionPlan.playlistCategories","assessment.promotionPlan.postRelease"]}];
  }
  if(title==="Promotion and campaign strategy"){
   const rawPromotion=(i.assessment&&typeof i.assessment==="object"?((i.assessment as Record<string,unknown>).promotionPlan as Record<string,unknown>|undefined):undefined)??{};
