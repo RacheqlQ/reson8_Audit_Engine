@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { buildPredictiveOutlookBlocks } from "../src/reports/v2/predictive-outlook.js";
-import { buildReportSectionTitles, generateAuditReportV2, PAGE4_REGIONAL_MAP_HEIGHT, projectAtlasCoordinate } from "../src/reports/v2/render.js";
+import { buildReportSectionTitles, generateAuditReportV2, PAGE4_REGIONAL_MAP_HEIGHT, projectAtlasCoordinate, regionalAtlasSubtitle } from "../src/reports/v2/render.js";
 import { PDFDocument } from "@cantoo/pdf-lib";
 
 describe("Page 4 A&R recommendations and regional map", () => {
@@ -471,6 +471,19 @@ describe("Page 4 A&R recommendations and regional map", () => {
   });
 });
 
+
+describe("regional atlas evidence legend", () => {
+  it("does not let broad research coverage hide source-backed hypotheses or observed activity", () => {
+    expect(regionalAtlasSubtitle({ coverage: 8, proposed: 1, observed: 0 }))
+      .toMatch(/SOURCE-BACKED CULTURAL-FIT HYPOTHESES.*GLOBAL RESEARCH COVERAGE.*NOT OBSERVED AUDIENCE ACTIVITY/i);
+    expect(regionalAtlasSubtitle({ coverage: 8, proposed: 0, observed: 0 }))
+      .toMatch(/NO TRACK-SPECIFIC TARGET MARKETS ESTABLISHED.*GLOBAL RESEARCH COVERAGE ONLY/i);
+    expect(regionalAtlasSubtitle({ coverage: 0, proposed: 0, observed: 2 }))
+      .toMatch(/OBSERVED MARKET RECORDS/i);
+    expect(regionalAtlasSubtitle({ coverage: 2, proposed: 1, observed: 2 }))
+      .toMatch(/SOURCE-BACKED CULTURAL FIT.*OBSERVED ACTIVITY SHOWN SEPARATELY.*RESEARCH COVERAGE/i);
+  });
+});
 
 describe("orthographic globe atlas projection", () => {
   it("centres the shaded globe and clips markets on the far hemisphere", () => {
