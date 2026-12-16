@@ -2447,23 +2447,14 @@ export function buildSwotSmartSections(input: AuditReportInput): SwotReviewerSec
 export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const intelligence=buildArIntelligence(input);
  const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence)));
- const strengths=creative.strengths.length
-  ?creative.strengths.map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input))
-  :["No track-specific creative strength is established in the supplied A&R evidence; complete a human listening review before presenting a strength as a finding."];
- const weaknesses=creative.risks.length?creative.risks:[
-  "Artist-development context is incomplete: review wider repertoire, live-performance evidence, career goals and team capacity before making artist-level readiness claims.",
-  "Confirm master and composition rights, release-version metadata and delivery credits before external partner outreach."
- ];
+ const strengths=creative.strengths.map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input));
+ const weaknesses=creative.risks;
  const existingOpportunities=intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items.filter(isReportableSwotItem)??[];
- const opportunities=existingOpportunities.length?existingOpportunities:intelligence.marketingContext.lifecycle==="POST_RELEASE"
-  ?["Proposed catalogue reactivation: refresh source-checked metadata and prepare approved press, visual and short-form assets; select the hook only after human listening and rights approval."]
-  :["Proposed release development: define the artist proposition, audience and creative assets before committing campaign spend."];
+ const opportunities=existingOpportunities;
  const existingThreats=intelligence.swot.find(group=>group.category.toLowerCase()==="threats")?.items
   .filter(isReportableSwotItem)
   .filter(item=>!/(audience|territory|marketability|commercial performance|telemetry|demand forecast)/i.test(item))??[];
- const threats=existingThreats.length?existingThreats:[
-  "Unresolved rights, recording-version or artist-credit discrepancies could delay licensing, playlist pitching and partner delivery."
- ];
+ const threats=existingThreats;
  const compact=(value:string)=>readerFacingCopy(completeCardCopy(value,145));
  const render=(label:string,prefix:string,items:string[])=>label+": "+(items.length?items.map((item,index)=>prefix+(index+1)+" — "+compact(item)).join(" "):"No evidence-supported item is available.");
  return [
