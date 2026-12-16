@@ -109,7 +109,7 @@ function constellationLabelRowHeights(rows:ChartRow[],width:number):number[]{
 export function chartPanelHeight(kind:ChartKind="bars",rows:ChartRow[]=[],width=CARD_W):number{
  if(kind==="constellation")return 218+constellationLabelRowHeights(rows.slice(0,5),width).reduce((sum,height)=>sum+height,0);
  if(kind==="radar")return 345;
- if(kind==="layers")return 180;if(kind==="tension")return 175;if(kind==="swot")return 160;
+ if(kind==="layers")return 180;if(kind==="tension")return 175;if(kind==="swot")return 176;
  if(kind==="sonic")return 340;
  if(kind==="spectrum")return 270;
  if(kind==="timeline")return 260;
@@ -500,13 +500,13 @@ function drawSwot(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typ
  for(let index=0;index<4;index++){
   const row=rows[index],accent=accents[index]!,y=startY-index*rowGap,count=counts[index]??0;
   const label=String(row?.label??labels[index]).toUpperCase();
-  text(p,label,labelX,y+2,b,7.4,C.ink);
-  text(p,String(count)+" "+(count===1?"inference":"inferences"),countX,y+2,b,7.2,accent);
+  text(p,label,labelX,y+2,b,8.8,C.ink);
+  text(p,String(count)+" "+(count===1?"inference":"inferences"),countX,y+2,b,8.3,accent);
   p.drawRectangle({x:barX,y:y+1,width:barW,height:8,color:C.line,opacity:.45});
   const fillWidth=count===0?0:Math.max(2,barW*count/maxCount);
   if(fillWidth>0)p.drawRectangle({x:barX,y:y+1,width:fillWidth,height:8,color:accent});
  }
- text(p,"Counts include only evidence-backed findings; proposed actions are excluded.",g.x+12,g.contentBottom+15,f,6.2,C.muted);
+ text(p,"Counts include only evidence-backed findings; proposed actions are excluded.",g.x+12,g.contentBottom+15,f,7.2,C.muted);
 }
 
 function drawSpectrum(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
