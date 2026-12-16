@@ -3,7 +3,7 @@ import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildCoverKeyLabel, buildKeyDiagnosticLines, buildRecordingOverviewKeyLabel } from "../src/reports/v2/render.js";
 import type { AuditReportInput } from "../src/reports/generate-audit-report.js";
 import { parseHumanKeyReview } from "../src/audio/tonal-resolution.js";
-import { sonicDashboardRowsForReport } from "../src/reports/generate-audit-report.js";
+import { chartsForSection, sonicDashboardRowsForReport } from "../src/reports/generate-audit-report.js";
 
 const candidate = {
   tonic: "C", pitchClass: 0, mode: "major" as const, score: 0.52,
@@ -114,7 +114,9 @@ describe("tonal resolution payload-to-report mapping", () => {
     expect(diagnostics).not.toContain("Provisional song key: C major.");
     const rows = sonicDashboardRowsForReport(reportInput.sonicDna as Record<string, unknown>, true, reportInput.tonalResolution as Record<string, unknown>);
     expect(rows.find(row => row.label === "KEY / MODE")?.value).toBe("D major · human-reviewed");
-    expect(rows.find(row => row.label === "KEY / MODE")?.label).toBe("KEY / MODE · HUMAN-REVIEWED");
+    expect(rows.find(row => row.label === "KEY / MODE")?.label).toBe("KEY / MODE");
+    const sonicPanel = chartsForSection(reportInput, "Sonic DNA and technical profile")[0];
+    expect(sonicPanel?.rows.find(row => row.label.startsWith("KEY / MODE"))?.label).toBe("KEY / MODE · HUMAN-REVIEWED");
     expect(rows.find(row => row.label === "KEY / MODE CANDIDATES")?.value).toContain("Relative minor: B minor");
   });
 
