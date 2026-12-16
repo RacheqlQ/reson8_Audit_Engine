@@ -1954,11 +1954,17 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
  const audio=rec(input.sonicDna),harmonic=rec(audio.harmonicFeatures);
  const canonical=adaptReportV2(input);
  const resolution=rec(canonical.tonalResolution??input.tonalResolution??harmonic.tonalResolution??audio.tonalResolution);
+ const review=rec(resolution.humanReview);
+ const humanReviewed=review.source==="operator_review"&&Boolean(str(review.tonic,""))&&(review.mode==="major"||review.mode==="minor");
  const tonic=str(resolution.tonic,""),mode=str(resolution.mode,"");
  const confirmedLabel=[tonic,mode].filter(Boolean).join(" ");
- const tuningLimitation=resolution.status!=="CONFIRMED"&&hasMultipleTuningWindows(audio)
+ const tuningLimitation=resolution.status!=="CONFIRMED"&&!humanReviewed&&hasMultipleTuningWindows(audio)
   ?["The tuning-offset estimate draws on multiple analysis windows; a single tuning reference is not established. Song-key confirmation is assessed separately."]
   :[];
+ if(humanReviewed){
+  const relativeMinor=str(review.relativeMinor,"");
+  return ["Human-reviewed song key: "+str(review.tonic,"")+" "+String(review.mode)+".",...(relativeMinor?["Relative minor: "+relativeMinor+" minor."]:[]),"The signal-only estimator remains provisional; the reviewed key is the report's human-approved reference, not a direct machine confirmation.","Use this key when reviewing melodic resolution and arrangement changes."];
+ }
  if(resolution.status==="CONFIRMED"&&confirmedLabel){
   const disagreement=harmonic.independentEstimatorDisagrees===true;
   return ["Confirmed song key: "+confirmedLabel+".",...(disagreement?["A secondary pitch-frequency reading differs; the confirmed key is retained from the window-consensus result."]:[]),...(hasMultipleTuningWindows(audio)?["The selected tuning reference supports this confirmed song key; the reading remains consistent across the available tuning checks."]:[]),"Use this key when reviewing melodic resolution and arrangement changes.",...tuningLimitation];
