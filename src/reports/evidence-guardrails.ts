@@ -766,6 +766,10 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   const zeroConfidence = typeof assessment.confidence === "number"
     && Number.isFinite(assessment.confidence)
     && assessment.confidence <= 0;
+  const lowConfidenceAandR = typeof assessment.confidence === "number"
+    && Number.isFinite(assessment.confidence)
+    && assessment.confidence > 0
+    && assessment.confidence < 0.5;
   const hasUploadedAudioMaster = sonicDna?.provenance === "uploaded_audio_master";
   if (!hasUploadedAudioMaster && Array.isArray(mutable.strengths)) {
     mutable.strengths = mutable.strengths.filter((strength: unknown) =>
@@ -851,6 +855,32 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     if (Array.isArray(mutable.listeningChecks)) mutable.listeningChecks = [];
   }
   // Empty provider fields remain empty: the report renderer marks them as not generated.
+  if (lowConfidenceAandR) {
+    mutable.executiveSummary = "";
+    mutable.creativeIdentity = "";
+    mutable.strengths = [];
+    mutable.risks = [];
+    mutable.aAndRPositioning = { ...(mutable.aAndRPositioning ?? {}), primaryLane: "", adjacentLanes: [], rationale: "" };
+    mutable.laneHypothesis = "";
+    mutable.releaseStrategy = { recommendation: "", priorities: [] };
+    mutable.promotionPlan = {
+      ...(mutable.promotionPlan ?? {}), preRelease: "", releaseWindow: "", postRelease: "",
+      contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "",
+    };
+    mutable.labelPartnerFit = {
+      ...(mutable.labelPartnerFit ?? {}), partnerProfile: "", criteriaToDemonstrate: [],
+      diligenceBeforeContact: "", industryPractice: "",
+    };
+    mutable.executionPlan = { days30: "", days60: "", days90: "" };
+    mutable.productionArrangementGuidance = "";
+    mutable.industryPractice = "";
+    mutable.listeningChecks = [];
+    mutable.humanListeningChecklist = [];
+    mutable.evidenceGaps = [];
+    mutable.limitations = [];
+    if (Array.isArray(mutable.evidenceLabels)) mutable.evidenceLabels = mutable.evidenceLabels.filter((entry: unknown) =>
+      Boolean(entry && typeof entry === "object" && !Array.isArray(entry) && (entry as Record<string,unknown>).label !== "INFERRED"));
+  }
   const tonalResolution=provisionalTonalResolution(sonicDna);
   if(tonalResolution?.status==="PROVISIONAL"){
     result=reconcileProvisionalTonalCopy(result,provisionalTonalSummary(tonalResolution)) as T;
