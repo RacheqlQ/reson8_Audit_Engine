@@ -441,7 +441,7 @@ describe("native PDF chart helpers", () => {
     },font,bold);
     const output=renderedText.join(" ");
     for(const category of ["STRENGTHS","WEAKNESSES","OPPORTUNITIES","THREATS"])expect(output).toContain(category);
-    for(const count of ["3 findings","2 findings","4 findings","1 finding"])expect(output).toContain(count);
+    for(const count of ["3 inferences","2 inferences","4 inferences","1 inference"])expect(output).toContain(count);
     expect(chartPanelLayoutErrors("swot",rows)).toEqual([]);
     expect(await pdf.save()).toBeInstanceOf(Uint8Array);
   });
