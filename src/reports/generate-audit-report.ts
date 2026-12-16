@@ -3,7 +3,7 @@ import type { ArAssessment } from "../providers/groq/client.js";
 import type { MarketObservation } from "../intelligence/predictive-trend-engine.js";
 import { loadReportFonts } from "./fonts.js";
 import { hasReportableKeyCandidates, isReliableKey, isReliableTempo, hasMultipleTuningWindows, sanitizeAssessmentForEvidence, isReportableSwotItem } from "./evidence-guardrails.js";
-import { buildStrengthRiskChartRows, chartPanelHeight, chartPanelLayoutErrors, countEvidenceLayers, drawChartPanel, type ChartPanelInput } from "./charts.js";
+import { buildStrengthRiskChartRows, chartPanelHeight, chartPanelLayoutErrors, countEvidenceLayers, drawChartPanel, type ChartPanelInput, type ChartRow } from "./charts.js";
 import { hasSubmittedMasterAudio } from "../audio/master-audio-evidence.js";
 import type { RealMasterAuditContract } from "../audio/real-master-contract.js";
 import type { MarketPlacementPlan } from "../strategy/market-placement.js";
@@ -515,6 +515,8 @@ export function signalDashboardRowsForReport(s:Record<string,unknown>|null,hasAu
  ];
 }
 
+const reportRecord=(value:unknown):Record<string,unknown>=>value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{};
+const reportArray=(value:unknown):unknown[]=>Array.isArray(value)?value:[];
 export function chartsForSection(i:AuditReportInput,title:string,assessmentOverride?:AuditReportInput["assessment"]):ChartPanelInput[]{
  const a=assessmentOverride??sanitizeAssessmentForEvidence(i.assessment,i.sonicDna,i.evidence),e=i.evidence,s=i.sonicDna,hasAudio=hasSubmittedMasterAudio(e,s),dspOnly=i.executionMode==="dsp_link"||e.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(e.auditType??"")),noAudioLabel=dspOnly?"Not measured":"Not analysed",counts=countEvidenceLayers(a.evidenceLabels);
 
@@ -582,14 +584,14 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    evidenceRefs:["assessment.strengths","assessment.risks","evidence.artistMarketContext.opportunities","evidence.artistMarketContext.threats"]}];
  }
  if(title==="Promotion and campaign strategy"){
-  const catalogMetadata=rec(e.catalogMetadata);
+  const catalogMetadata=reportRecord(e.catalogMetadata);
   const sourceGenre=String(e.genre??catalogMetadata.primaryGenreName??"").trim();
-  const market=rec(i.marketPlacement),commercialStrategy=rec(market.commercialStrategy);
-  const primaryMarketLane=rec(commercialStrategy.primaryLane);
+  const market=reportRecord(i.marketPlacement),commercialStrategy=reportRecord(market.commercialStrategy);
+  const primaryMarketLane=reportRecord(commercialStrategy.primaryLane);
   const marketAdjacent=Array.isArray(commercialStrategy.adjacentLanes)?commercialStrategy.adjacentLanes:[];
   const assessmentPosition=rec(a.aAndRPositioning);
-  const adjacentSource=marketAdjacent.length?marketAdjacent:arr(assessmentPosition.adjacentLanes);
-  const adjacentLanes=adjacentSource.map(value=>typeof value==="string"?value.trim():String(rec(value).label??"").trim()).filter(Boolean).slice(0,4);
+  const adjacentSource=marketAdjacent.length?marketAdjacent:reportArray(assessmentPosition.adjacentLanes);
+  const adjacentLanes=adjacentSource.map(value=>typeof value==="string"?value.trim():String(reportRecord(value).label??"").trim()).filter(Boolean).slice(0,4);
   if(sourceGenre||adjacentLanes.length){
    const primaryLane=String(primaryMarketLane.label??"").trim()||sourceGenre;
    const rows:ChartRow[]=[
