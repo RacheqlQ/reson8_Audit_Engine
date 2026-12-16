@@ -172,9 +172,9 @@ export function buildArNotesDecisionContext(input:AuditReportInput):ArNotesDecis
   .filter((item,index,items)=>items.indexOf(item)===index)
   .slice(0,1)
   .map((item)=>item.length>105?item.slice(0,102)+"...":item);
- const fullSummary=professionalEvidenceLanguage(val(safeAssessment.executiveSummary,"Further listening and source review are required."));
+ const fullSummary=professionalEvidenceLanguage(val(safeAssessment.executiveSummary,"NOT GENERATED — no track-specific executive summary was returned by the assessment."));
  const safeSummary=fullSummary.length>180?fullSummary.slice(0,177)+"...":fullSummary;
- const nextAction="Confirm identity, rights and the submitted master before pitching.";
+ const nextAction=val(safeAssessment.nextAction,"NOT GENERATED — no track-specific next action was returned by the assessment.");
  return {
   heading:"DECISION CONTEXT",
   verdict:coverVerdictLabel(input).toUpperCase(),
@@ -216,9 +216,9 @@ export function buildArNotesDecisionContextFull(input:AuditReportInput):ArNotesD
  };
  const selectedOpenItems=openItems.slice(0,2).map(item=>boundedSentences(item,140,"Further diligence detail is included in the evidence and action sections."));
  const openDiligence=selectedOpenItems.join(" ")+(openItems.length>selectedOpenItems.length?" "+(openItems.length-selectedOpenItems.length)+" additional diligence item(s) are detailed in the evidence and action sections.":"");
- const rawSummary=professionalEvidenceLanguage(val(safeAssessment.executiveSummary,"Further listening and source review are required."));
+ const rawSummary=professionalEvidenceLanguage(val(safeAssessment.executiveSummary,"NOT GENERATED — no track-specific executive summary was returned by the assessment."));
  const fullSummary=boundedSentences(rawSummary,480,"Full decision basis is detailed in the report's narrative assessment sections.");
- const nextAction="Verify identity, rights and the submitted master before pitching.";
+ const nextAction=val(safeAssessment.nextAction,"NOT GENERATED — no track-specific next action was returned by the assessment.");
  const sampleContext=buildArNotesDecisionContext(input);
  const summary=rawSummary.length>480
   ?sampleContext.summary.split("...").join("")+(selectedOpenItems[1]?" Additional diligence: "+selectedOpenItems[1]:"")+(openItems.length>2?" "+(openItems.length-2)+" further diligence item(s) are detailed in the evidence and action sections.":"")
