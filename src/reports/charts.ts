@@ -151,7 +151,7 @@ export function chartPanelLayoutRects(kind:ChartKind,rows:ChartRow[],x=CARD_X,to
   });
  }
  else if(kind==="swot"){
-  const rowGap=16,startY=contentTop-20,labelX=x+12,countX=x+112,barX=x+158,barW=width-178;
+  const rowGap=27,startY=contentTop-20,labelX=x+12,countX=x+126,barX=x+170,barW=width-190;
   for(let index=0;index<4;index++){
    const rowY=startY-index*rowGap;
    result.push({x:labelX,y:rowY,width:94,height:10,id:"label-swot-category-"+index});
