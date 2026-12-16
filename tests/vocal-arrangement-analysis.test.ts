@@ -761,7 +761,7 @@ it("collapses adjacent matching segments into one chorus occurrence even when th
   expect(sections[1]?.label).toBe("Chorus 1");
   expect(sections[2]?.label).toBe("Section 3");
   expect(sections[4]?.label).toBe("Final Chorus");
-  expect(sections.filter(section => /^Chorus(?: \\d+)?$|^Final Chorus$/i.test(section.label))).toHaveLength(2);
+  expect(sections.filter(section => /^Chorus(?: \d+)?$|^Final Chorus$/i.test(section.label))).toHaveLength(2);
 });ort { describe, expect, it, vi } from "vitest";
 import {
   analyzeVocalArrangement,
