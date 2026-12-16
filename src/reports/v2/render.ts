@@ -2935,19 +2935,18 @@ export function isPostReleaseCampaignReady(input:AuditReportInput):boolean{
   &&listeningReviewComplete;
 }
 
-export function buildDays130Plan(input:AuditReportInput):string{
- const marketing=buildArIntelligence(input).marketingContext;
- const reviewedEnding=hasHumanReviewedFinalChorusOutro(buildPage3ArrangementEvidence(input).sections,mergedVocalArrangementSource(input).humanArrangementReview);
- const endingAction=reviewedEnding
-  ?"The terminal Final Chorus → Outro roles reflect the supplied user listening review; this is editorial review, not a DSP result."
-  :"Complete and record a human listening review of the ending and any provisional section labels; no user review of the Final Chorus → Outro ending is established in this audit.";
- if(marketing.lifecycle==="PRE_RELEASE")
-  return "Foundation and release readiness: confirm the approved master, distributor release date, artist/title/version metadata, rights splits, credits and delivery requirements. "+endingAction+" Appoint an artist/manager approver and a rights/metadata owner (both appointments pending). Complete the human listening review of the hook and provisional arrangement. Deliverables: signed identity matrix, rights checklist, approved master/version and listening-review log. Exit when identity, rights and master approval are documented.";
- return "Identity and rights foundation: reconcile the Apple Music release record with audio-file tags, resolve the EP-versus-album version mapping, confirm master ownership and publishing splits, and complete the human listening review of the remaining provisional sections. "+endingAction+" Appoint a rights/metadata owner and campaign lead (appointments pending). Deliverables: source comparison sheet, rights checklist, approved master/version and listening-review log. Exit when identity, rights and master approval are documented.";
+export function assessmentExecutionPhase(input:AuditReportInput,phase:"days30"|"days60"|"days90"):string{
+ const assessment=rec(input.assessment);
+ const execution=rec(assessment.executionPlan);
+ const release=rec(assessment.releaseStrategy);
+ const value=str(execution[phase]??release[phase]??assessment[phase],"").trim();
+ return value||"NOT GENERATED — the assessment did not return a track-specific execution action for this phase.";
+}
+function buildDays130Plan(input:AuditReportInput):string{
+ return assessmentExecutionPhase(input,"days30");
 }
 export function buildDays3160Plan(input:AuditReportInput):string{
- const phase=buildArIntelligence(input).marketingContext.lifecycle==="POST_RELEASE"?"catalogue-reactivation":"release-launch";
- return "Asset development and discovery preparation for the "+phase+" plan: producer/mastering engineer (appointment pending) checks the approved master against delivery specifications; artist/manager (appointment pending) approves the artist biography, EPK, press images and visual brief; video editor/content producer (appointment pending) prepares an official video or visualizer and three platform-sized short-form edits. Campaign lead (appointment pending) builds a named playlist/press shortlist with source, contact, fit rationale, eligibility and submission deadline. Deliverables: approved asset pack, metadata/rights checklist and sourced outreach shortlist. Exit when all assets and the shortlist are approved; playlist archetypes remain research directions, not secured targets.";
+ return assessmentExecutionPhase(input,"days60");
 }
 
 export function buildReleaseFramingLine(input: AuditReportInput): string {
@@ -2962,11 +2961,8 @@ export function buildReleaseFramingLine(input: AuditReportInput): string {
   ? "POST-RELEASE PLAN — Release date: "+status.date+". "+marketing.nextGate
   : "POST-RELEASE REVIEW — Confirm the recording version and release date against the distributor and DSP catalogue before setting the campaign baseline and curator follow-up schedule.";
 }
-export function buildDays6190Plan(input: AuditReportInput): string {
- const marketing=buildArIntelligence(input).marketingContext;
- if(marketing.lifecycle==="PRE_RELEASE")
-  return "Conditional launch and measurement: after master, rights, metadata and asset approvals, the campaign lead (appointment pending) submits eligible DSP pitches, schedules approved artist content and coordinates press/creator outreach; the distributor owner confirms delivery receipts. Capture submission dates, response status, published asset links and platform-native reporting windows. Exit: documented delivery, outreach log and a source-attributed first review; no stream, reach or conversion target is assumed.";
- return "Post-release hold only while required gates remain open; once cleared, conditional catalogue reactivation and evidence capture: once recording identity, ISRC/UPC metadata, release-version mapping, rights, approved master, genre and human-listening gates close, Partner outreach is led by the campaign lead (appointment pending), who executes the named curator and press shortlist, coordinates creator/UGC outreach and schedules approved assets. The artist/manager approves every public asset; the content producer publishes the official video or visualizer and up to three approved short-form edits; the channel owner uses YouTube Studio for uploads and analytics, while YouTube for Artists provides artist resources and Official Artist Channel guidance. Deliverables: dated curator, press and creator outreach log; submission receipts and responses; approved published-asset links; and platform-native reporting windows. Exit: record a go/hold decision by day 90; the campaign lead (appointment pending) is decision owner and attaches source evidence, a source-attributed outcome review and remaining blockers by day 90. If any gate remains open, do not activate; record the blocker and next review date. Do not report campaign outcomes before approvals and attributable source evidence.";
+export function buildDays6190Plan(input:AuditReportInput):string{
+ return assessmentExecutionPhase(input,"days90");
 }
 export function mergedVocalArrangementSource(input:AuditReportInput):Record<string,unknown>{
  const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis),page=rec(input.vocalAndSectionPageData);
