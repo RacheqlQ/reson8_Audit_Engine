@@ -472,13 +472,18 @@ describe("Page 4 A&R recommendations and regional map", () => {
 });
 
 
-describe("flat geographic atlas projection", () => {
-  it("projects real longitude and latitude into a correctly oriented equirectangular atlas", () => {
-    expect(projectAtlasCoordinate(0, 0)).toEqual([0.5, 0.5]);
+describe("orthographic globe atlas projection", () => {
+  it("centres the shaded globe and clips markets on the far hemisphere", () => {
+    expect(projectAtlasCoordinate(10, 0)).toEqual([0.5, 0.5]);
     const [lagosX, lagosY] = projectAtlasCoordinate(3.3792, 6.5244);
-    expect(lagosX).toBeCloseTo(0.5093867, 5);
-    expect(lagosY).toBeCloseTo(0.4637533, 5);
-    expect(projectAtlasCoordinate(-74.006, 40.7128)[0]).toBeLessThan(0.5);
-    expect(projectAtlasCoordinate(151.2093, -33.8688)[0]).toBeGreaterThan(0.9);
+    expect(lagosX).toBeGreaterThan(0.35);
+    expect(lagosX).toBeLessThan(0.5);
+    expect(lagosY).toBeGreaterThan(0.35);
+    expect(lagosY).toBeLessThan(0.5);
+    const london = projectAtlasCoordinate(-0.1276, 51.5072);
+    expect(london.every(Number.isFinite)).toBe(true);
+    const tokyo = projectAtlasCoordinate(139.6917, 35.6895);
+    expect(tokyo.every(Number.isNaN)).toBe(true);
+    expect(() => projectAtlasCoordinate(181, 0)).toThrow(RangeError);
   });
 });
