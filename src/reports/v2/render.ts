@@ -2494,11 +2494,21 @@ function normalizePlatformPublishingLanguage(value:string):string{
   .replace(/assign a social-media manager/gi,"appoint a social-media manager (appointment pending)")
   .replace(/social-media manager to monitor engagement rates/gi,"social-media manager (appointment pending) to report attributable engagement");
 }
-export function buildReleasePrioritiesLine(_input:AuditReportInput):string{
- return "NOT GENERATED — the assessment did not return track-specific release priorities.";
+export function buildReleasePrioritiesLine(input:AuditReportInput):string{
+ const assessment=rec(input.assessment),strategy=rec(assessment.releaseStrategy),promotion=rec(assessment.promotionPlan);
+ const priorities=arr(assessment.releasePriorities??strategy.priorities??promotion.releasePriorities)
+  .map(value=>str(value,"").trim()).filter(value=>value&&!/^(?:not supplied|not provided|not available)$/i.test(value)).slice(0,5);
+ return priorities.length?priorities.join(" "):"NOT GENERATED — the assessment did not return track-specific release priorities.";
 }
-export function buildPublishingRolesLine(_input:AuditReportInput):string{
- return "NOT GENERATED — no track-specific publishing roles or confirmed campaign owners were supplied.";
+export function buildPublishingRolesLine(input:AuditReportInput):string{
+ const assessment=rec(input.assessment),strategy=rec(assessment.releaseStrategy);
+ const roles=arr(assessment.publishingRoles??strategy.publishingRoles)
+  .map(value=>{
+   if(typeof value==="string")return value.trim();
+   const item=rec(value);
+   return [str(item.role,""),str(item.owner,""),str(item.responsibility,"")].filter(Boolean).join(": ");
+  }).filter(Boolean).slice(0,5);
+ return roles.length?roles.join(" | "):"NOT GENERATED — no track-specific publishing roles or confirmed campaign owners were supplied.";
 }
 export function buildPlaylistArchetypesLine(input:AuditReportInput):string{
  const assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence));
