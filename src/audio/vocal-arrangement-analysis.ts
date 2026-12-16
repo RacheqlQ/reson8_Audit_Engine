@@ -1082,7 +1082,7 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
     // A second chorus/verse pass needs a real intervening musical section,
     // not a one-slice segmentation split or a short boundary fluctuation.
     const intervening=inner.filter(entry=>entry.index>previous.index&&entry.index<item.index);
-    const separationSeconds=intervening.reduce((sum,entry)=>sum+Math.max(0,entry.section.endSeconds-entry.section.startSeconds),0);
+    const separationSeconds=intervening.filter(entry=>entry.section.clusterId!==cluster.id).reduce((sum,entry)=>sum+Math.max(0,entry.section.endSeconds-entry.section.startSeconds),0);
     const distinctIntervening=intervening.some(entry=>
      entry.section.clusterId!==cluster.id&&entry.signature.length>0
      &&sectionSimilarity(entry.signature,cluster.centroid)<.82
