@@ -2436,7 +2436,7 @@ function uniqueFindingLines(items:string[]):string[]{
 export function buildSwotSmartSections(input: AuditReportInput): SwotReviewerSection[] {
  const intelligence=buildArIntelligence(input);
  const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence)));
- const strengths=creative.strengths.map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input));
+ const strengths=uniqueFindingLines(creative.strengths.map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input)));
  const weaknesses=uniqueFindingLines([...creative.risks,...buildEvidenceBackedIdentityRisks(input)]);
  const existingOpportunities=intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items.filter(isReportableSwotItem)??[];
  const opportunities=existingOpportunities;
@@ -2447,7 +2447,7 @@ export function buildSwotSmartSections(input: AuditReportInput): SwotReviewerSec
  const readable=(items:string[])=>items.map(item=>readerFacingCopy(sanitizePublicReportLine(item))).filter(Boolean);
  const countNonProposed=(items:string[])=>items.filter(item=>!/^\s*\[PROPOSED\]/i.test(item)).length;
  return [
-  {label:"STRENGTHS",items:readable(strengths),inferenceCount:creative.strengths.length},
+  {label:"STRENGTHS",items:readable(strengths),inferenceCount:strengths.length},
   {label:"WEAKNESSES",items:readable(weaknesses),inferenceCount:weaknesses.length},
   {label:"OPPORTUNITIES",items:readable(opportunities),inferenceCount:countNonProposed(existingOpportunities)},
   {label:"THREATS",items:readable(threats),inferenceCount:countNonProposed(existingThreats)}
@@ -2457,8 +2457,8 @@ export function buildSwotSmartSections(input: AuditReportInput): SwotReviewerSec
 export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const intelligence=buildArIntelligence(input);
  const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence)));
- const strengths=creative.strengths.map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input));
- const weaknesses=creative.risks;
+ const strengths=uniqueFindingLines(creative.strengths.map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input)));
+ const weaknesses=uniqueFindingLines(creative.risks);
  const existingOpportunities=intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items.filter(isReportableSwotItem)??[];
  const opportunities=existingOpportunities;
  const existingThreats=intelligence.swot.find(group=>group.category.toLowerCase()==="threats")?.items
