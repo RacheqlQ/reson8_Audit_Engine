@@ -151,11 +151,11 @@ export function chartPanelLayoutRects(kind:ChartKind,rows:ChartRow[],x=CARD_X,to
   });
  }
  else if(kind==="swot"){
-  const rowGap=16,startY=contentTop-20,labelX=x+12,countX=x+126,barX=x+170,barW=width-190;
+  const rowGap=16,startY=contentTop-20,labelX=x+12,countX=x+112,barX=x+174,barW=width-194;
   for(let index=0;index<4;index++){
    const rowY=startY-index*rowGap;
    result.push({x:labelX,y:rowY,width:94,height:10,id:"label-swot-category-"+index});
-   result.push({x:countX,y:rowY,width:34,height:10,id:"label-swot-count-"+index});
+   result.push({x:countX,y:rowY,width:52,height:10,id:"label-swot-count-"+index});
    result.push({x:barX,y:rowY+1,width:barW,height:7,id:"shape-swot-count-track-"+index});
   }
  } else if(kind==="spectrum"){
@@ -493,7 +493,7 @@ export function spectrumScaleForValue(label:string,value:ChartRow["value"]):Spec
 
 function drawSwot(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
  const accents=[C.teal,C.coral,C.gold,C.violet];
- const labelX=g.x+12,countX=g.x+126,barX=g.x+170,barW=g.width-190;
+ const labelX=g.x+12,countX=g.x+112,barX=g.x+174,barW=g.width-194;
  const startY=g.contentTop-20,rowGap=16;
  const counts=rows.slice(0,4).map(row=>validNumber(row.value)??0),maxCount=Math.max(1,...counts);
  const labels=["STRENGTHS","WEAKNESSES","OPPORTUNITIES","THREATS"];
@@ -501,7 +501,7 @@ function drawSwot(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typ
   const row=rows[index],accent=accents[index]!,y=startY-index*rowGap,count=counts[index]??0;
   const label=String(row?.label??labels[index]).toUpperCase();
   text(p,label,labelX,y+2,b,7.4,C.ink);
-  text(p,String(count)+" "+(count===1?"finding":"findings"),countX,y+2,b,7.2,accent);
+  text(p,String(count)+" "+(count===1?"inference":"inferences"),countX,y+2,b,7.2,accent);
   p.drawRectangle({x:barX,y:y+1,width:barW,height:8,color:C.line,opacity:.45});
   const fillWidth=count===0?0:Math.max(2,barW*count/maxCount);
   if(fillWidth>0)p.drawRectangle({x:barX,y:y+1,width:fillWidth,height:8,color:accent});
