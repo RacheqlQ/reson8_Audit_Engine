@@ -6,6 +6,7 @@ export type MarketingLifecycleContext = {
   dspLinkSupplied: boolean;
   matchedProviders: string[];
   nextGate: string;
+  releaseDateDetermined: boolean;
 };
 
 type UnknownRecord = Record<string, unknown>;
@@ -17,6 +18,30 @@ const hasHttpUrl = (value: unknown): boolean =>
   typeof value === "string"
     ? /^https?:\/\//i.test(value.trim())
     : Array.isArray(value) && value.some(item => typeof item === "string" && /^https?:\/\//i.test(item.trim()));
+
+/** A source-attributed, valid DSP/distributor date is usable as release context.
+ * DSP availability dates can legitimately differ by territory or ingestion delay.
+ * Those differences are retained as platform-specific context, not identity conflicts.
+ */
+export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): boolean {
+  const evidence = record(evidenceValue);
+  const identity = record(evidence.identity);
+  const date = text(evidence.releaseDate) ?? text(identity.releaseDate);
+  if (!date) return false;
+  const match = date.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T)/);
+  if (!match) return false;
+  const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) return false;
+
+  const provenance = record(evidence.fieldProvenance).releaseDate
+    ?? record(identity.fieldProvenance).releaseDate
+    ?? evidence.releaseDateSource;
+  const source = typeof provenance === "string"
+    ? text(provenance)
+    : text(record(provenance).source) ?? text(record(provenance).provider);
+  return Boolean(source && !/^(?:unknown|unavailable|unverified|not[_ -]?supplied|reconciled_tracks|catalogue|catalog|source_returned)$/i.test(source));
+}
 
 export function resolveMarketingLifecycle(input: {
   evidence?: UnknownRecord | null;
@@ -50,10 +75,6 @@ export function resolveMarketingLifecycle(input: {
     ? reconciliation.reconciledFields
     : [];
   const releaseDate = text(evidence.releaseDate);
-  const releaseDateProvenance = record(evidence.fieldProvenance).releaseDate;
-  const releaseDateSource = text(evidence.releaseDateSource)
-    ?? (typeof releaseDateProvenance === "string" ? text(releaseDateProvenance)
-      : text(record(releaseDateProvenance).source) ?? text(record(releaseDateProvenance).provider));
 
   // Validate ISO calendar dates before using them as lifecycle evidence.
   const isoCalendarDate = releaseDate?.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T)/);
@@ -70,16 +91,9 @@ export function resolveMarketingLifecycle(input: {
     ? Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(releaseDate) ? releaseDate + "T00:00:00.000Z" : releaseDate)
     : NaN;
   const reportDateMs = Date.parse(input.generatedAt ?? new Date().toISOString());
-  const releaseDateConflictRecords = [
-    ...(Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : []),
-    ...(Array.isArray(reconciliation.releaseContextDifferences) ? reconciliation.releaseContextDifferences : []),
-  ];
-  const releaseDateConflict = releaseDateConflictRecords
-    .some(value => text(record(value).field)?.replace(/[^a-z]/gi, "").toLowerCase() === "releasedate");
+  const releaseDateDetermined = isReleaseDateIndependentlyReconciled(evidence);
   const historicalReleaseDateReconciled = Boolean(
-    releaseDateSource
-    && reconciledFields.includes("releaseDate")
-    && !releaseDateConflict
+    releaseDateDetermined
     && Number.isFinite(releaseDateMs)
     && Number.isFinite(reportDateMs)
     && releaseDateMs < reportDateMs
@@ -96,6 +110,7 @@ export function resolveMarketingLifecycle(input: {
       dspLinkSupplied: false,
       matchedProviders: [],
       nextGate: "Prepare a pre-release campaign; confirm the recording identity, distributor delivery, rights and release date before scheduling. An unverified historical date alone does not establish a released track.",
+      releaseDateDetermined,
     };
   }
 
@@ -103,9 +118,9 @@ export function resolveMarketingLifecycle(input: {
   if (isrcMatched) {
     nextGate = "Use matched provider and ISRC evidence to guide post-release growth; verify each additional release field independently.";
   } else if (historicalReleaseDateReconciled && !dspLinkSupplied) {
-    nextGate = "A source-attributed historical release date was reconciled before this report; use the post-release strategy branch while confirming live DSP availability and the exact recording version.";
+    nextGate = "A source-attributed historical release date is available; use the post-release strategy branch while confirming live DSP availability and the exact recording version.";
   } else {
-    nextGate = "A DSP link was supplied, so use the post-release strategy branch; verify the exact ISRC, artist, title and release-version mapping before making catalogue-specific claims. Reconcile any conflicting release-date evidence independently.";
+    nextGate = "A DSP link was supplied, so use the post-release strategy branch; verify the exact ISRC, artist, title and release-version mapping before making catalogue-specific claims. Retain platform-specific release and availability dates; normal DSP delivery or ingestion differences do not imply a different recording.";
   }
 
   return {
@@ -114,5 +129,6 @@ export function resolveMarketingLifecycle(input: {
     dspLinkSupplied,
     matchedProviders,
     nextGate,
+    releaseDateDetermined,
   };
 }

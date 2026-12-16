@@ -36,9 +36,17 @@ describe("stored audit report input recovery", () => {
           reconciledFields: ["artist", "title", "album"],
         } },
         { event_type: "catalog_ingestion", status: "recognized", payload: { provider: "tidal", catalogId: "1781812" } },
-        { event_type: "catalog_ingestion", status: "unavailable", payload: { provider: "spotify" } },
+        { event_type: "catalog_ingestion", status: "unavailable", payload: { provider: "spotify", reason: "Spotify API returned HTTP 403 Forbidden" } },
+        { event_type: "catalog_ingestion", status: "unavailable", payload: { provider: "musicbrainz", reason: "MusicBrainz ISRC lookup failed with HTTP 503" } },
         { event_type: "recognition", status: "unmatched", payload: { evidenceClass: null } },
         { event_type: "report_generated", status: "completed", created_at: "2026-12-05T20:00:00.000Z", payload: { tier: "sample" } },
+        { event_type: "report_generated", status: "completed", created_at: "2026-12-05T20:01:00.000Z", payload: {
+          tier: "full",
+          reportInput: { evidence: {
+            externalResearch: { items: [{ source: "wikipedia", summary: "Artist background context.", use: "context_only" }], limitations: ["Last.fm track context unavailable: HTTP 403"] },
+            playlistDiscovery: { status: "unavailable", candidates: [], outcomes: [{ provider: "spotify", status: "unavailable", reason: "Spotify API returned HTTP 403 Forbidden" }] },
+          } },
+        } },
       ],
     });
 
@@ -52,8 +60,14 @@ describe("stored audit report input recovery", () => {
       releaseDateStatus: "DETERMINED",
       releaseContext: "POST_RELEASE",
       evidenceStatus: "verified",
-      metadataSourcesUnavailable: ["spotify"],
+      metadataSourcesUnavailable: ["spotify", "musicbrainz"],
+      providerOutcomes: expect.arrayContaining([
+        { provider: "spotify", status: "unavailable", reason: "Spotify API returned HTTP 403 Forbidden" },
+        { provider: "musicbrainz", status: "unavailable", reason: "MusicBrainz ISRC lookup failed with HTTP 503" },
+      ]),
       reportInputRecovery: "PERSISTED_AUDIT_REPLAY",
+      externalResearch: { limitations: ["Last.fm track context unavailable: HTTP 403"] },
+      playlistDiscovery: { status: "unavailable", outcomes: [{ provider: "spotify", status: "unavailable", reason: "Spotify API returned HTTP 403 Forbidden" }] },
     });
     expect(input?.sonicDna).toMatchObject({
       provenance: "uploaded_audio_master",
@@ -68,8 +82,50 @@ describe("stored audit report input recovery", () => {
         "This plan reconciles supplied track evidence and provider-returned catalogue metadata; it does not create audience, sales, revenue or campaign telemetry.",
       ]),
     });
+
+    expect(input?.marketPlacement.commercialStrategy.releaseDateVerdict).toBe("DETERMINED");
     expect(input?.vocalAndSectionPageData).toEqual({ sections: [] });
     expect((input?.assessment as unknown as Record<string, unknown>)?.humanVocalReview).toEqual(review);
+  });
+
+  it("uses source-attributed release dates for lifecycle without requiring exact DSP date consensus", () => {
+    const build = (reconciledFields: string[]) => buildStoredAuditReportInput({
+      job: {
+        id: "job-release-date",
+        source_type: "master_audio",
+        completed_at: "2026-12-05T20:00:00.000Z",
+        catalog_metadata: { releaseDate: "1982-11-30" },
+      },
+      sonicDna: { raw_features: {} },
+      assessment: { assessment: { executiveSummary: "Stored assessment." } },
+      events: [{
+        event_type: "evidence_reconciliation",
+        status: "reconciled",
+        payload: {
+          identity: {
+            releaseDate: "1982-11-30",
+            fieldProvenance: { releaseDate: "tidal" },
+          },
+          reconciledFields,
+          conflicts: [],
+          releaseContextDifferences: [],
+        },
+      }],
+    });
+
+    const dateOnly = build(["artist", "title", "album"]);
+    expect(dateOnly?.evidence).toMatchObject({
+      releaseDateStatus: "DETERMINED",
+      releaseContext: "POST_RELEASE",
+    });
+    expect(dateOnly?.marketPlacement.commercialStrategy.releaseDateVerdict).toBe("DETERMINED");
+
+    const independentlyReconciled = build(["artist", "title", "album", "releaseDate"]);
+    expect(independentlyReconciled?.evidence).toMatchObject({
+      releaseDateStatus: "DETERMINED",
+      releaseContext: "POST_RELEASE",
+    });
+    expect(independentlyReconciled?.marketPlacement.commercialStrategy.releaseDateVerdict).toBe("DETERMINED");
   });
 
   it("recovers top-level persisted vocal-arrangement analysis, including abstained sections and energy evidence", () => {

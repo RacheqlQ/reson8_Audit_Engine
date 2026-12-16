@@ -4,7 +4,7 @@ import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, b
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { WORLD_COUNTRY_OUTLINES } from "../src/reports/v2/world-map-data.js";
 import { calculateSwotPageLayout } from "../src/reports/v2/render.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines, buildSwotSmartSections, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines, buildSwotSmartSections, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine, buildRegionalFitHypothesisLine } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -637,7 +637,7 @@ describe("Page 8 dual energy contour model", () => {
     };
     const lines = buildAandRCreativeLines(input).join(" ");
     expect(lines).toContain("A&R disposition: Research hold");
-    expect(lines).toContain("resolve the conflicting release dates");
+    expect(lines).not.toContain("resolve the conflicting release dates");
     expect(lines).toContain("verify rights ownership");
   });
 
@@ -649,7 +649,7 @@ describe("Page 8 dual energy contour model", () => {
         { field: "releaseDate", values: ["1982-11-30", "1982-11-29"] },
       ],
     };
-    expect(buildCoverReleaseDateLabel(input)).toBe("Release date conflict");
+    expect(buildCoverReleaseDateLabel(input)).toBe("2025-08-24");
   });
 
   it("keeps signal-only vocal diagnostics out of creative SWOT while retaining them in cadence analysis", () => {
@@ -1907,15 +1907,18 @@ describe("v2 DSP playlist provider diagnostics", () => {
         { provider: "apple_music", status: "not_configured", reason: "Apple Music developer token is not configured." }
       ]
     };
-    const lines = reportV2Render.buildPlaylistProviderStatusLines(input).join(" ");
-    expect(lines).toBe("A music-platform search could not be completed. No playlist target is asserted from this result.");
-    expect(lines).not.toContain("Spotify");
-    expect(lines).not.toContain("Apple Music");
-    expect(lines).not.toContain("HTTP 403");
-    expect(lines).not.toContain("developer token");
+    const lines = reportV2Render.buildPlaylistProviderStatusLines(input);
+    expect(lines).toEqual(["Playlist search unavailable; no target is asserted."]);
+    const disclosure = lines.join(" ");
+    expect(disclosure).not.toContain("Spotify");
+    expect(disclosure).not.toContain("Apple Music");
+    expect(disclosure).not.toContain("HTTP 403");
+    expect(disclosure).not.toContain("developer token");
     const rendered = reportV2Render.buildPlaylistArchetypesDisclosureLine(input);
-    expect(rendered).toContain("A music-platform search could not be completed; no playlist target is asserted from this result.");
+    expect(rendered).toMatch(/^Illustrative playlist research directions \(not verified targets\):/i);
+    expect(rendered).not.toContain("A music-platform search could not be completed");
     expect(reportV2Render.completeCardCopy(rendered,200)).toBe(rendered);
+    expect(rendered.length).toBeLessThanOrEqual(200);
   });
 
   it("does not claim playlist discovery ran when no provider outcome was persisted", () => {
@@ -2429,8 +2432,8 @@ describe("v2 report structure and release framing regressions", () => {
   it("requires field-level release-date reconciliation even when a catalogue record is recognized", () => {
     const input = structuredClone(philloAuditInput) as any;
     const pending = reportV2Render.buildReleaseDateStatus(input);
-    expect(pending.verdict).toBe("UNVERIFIED");
-    expect(reportV2Render.buildCoverReleaseDateLabel(input)).toBe("Release date pending");
+    expect(pending.verdict).toBe("DETERMINED");
+    expect(reportV2Render.buildCoverReleaseDateLabel(input)).toBe("2025-08-24");
     input.evidence.reconciliation = {
       ...(input.evidence.reconciliation ?? {}),
       reconciledFields: ["releaseDate"],
@@ -2853,6 +2856,43 @@ describe("Page 3 canonical vocal and transition metric line", () => {
   });
 });
 
+
+describe("cover lifecycle and identity consistency", () => {
+  it("shows a source-returned album title without presenting it as independently cross-checked", () => {
+    const input = {
+      evidence: { artist: "Michael Jackson", title: "Human Nature", album: "Thriller", releaseDate: "1982-11-30", fieldProvenance: { album: "reconciled_tracks", releaseDate: "tidal" }, sourceCombination: "master_and_dsp", reconciliation: { reconciledFields: ["artist", "title"], conflicts: [], releaseContextDifferences: [] } },
+      sonicDna: {}, assessment: {},
+    } as any;
+    const summary = reportV2Render.buildExecutiveSummary(input);
+    expect(summary).toMatch(/album listed as Thriller/i);
+    expect(summary).not.toMatch(/album details are pending/i);
+    expect(summary).not.toMatch(/from Thriller/i);
+  });
+
+  it("keeps DSP-link lifecycle separate from an unresolved release date", () => {
+    const input = {
+      evidence: {
+        artist: "Michael Jackson",
+        title: "Human Nature",
+        album: "Thriller",
+        releaseDate: "1982-11-30",
+        fieldProvenance: { releaseDate: "tidal" },
+        sourceCombination: "master_and_dsp",
+        reconciliation: {
+          reconciledFields: ["artist", "title", "album"],
+          conflicts: [],
+          releaseContextDifferences: [{ field: "releaseDate", values: ["1982-11-30", "1982-11-29"] }],
+        },
+      },
+      sonicDna: {},
+      assessment: { executiveSummary: "The recording has fully reconciled release metadata and a confirmed release date." },
+    } as any;
+    const summary = reportV2Render.buildExecutiveSummary(input);
+    expect(summary).toContain("Release context: post-release.");
+    expect(summary).toMatch(/confirm the recording version and identifiers before approving metadata or campaign copy/i);
+    expect(summary).not.toMatch(/fully reconciled|confirmed release date/i);
+  });
+});
 
 describe("campaign identity reconciliation guard", () => {
   it("removes unsupported reconciled release-detail claims and retains campaign actions", () => {
@@ -3415,6 +3455,72 @@ describe("full-report cross-page consistency regressions", () => {
     expect(buildMusicBrainzLookupNote(input)).toMatch(/not attempted because no valid recording code \(ISRC\)/i);
   });
 
+  it("surfaces MusicBrainz provider failures instead of hiding them because the lookup was attempted", () => {
+    const input = {
+      evidence: {
+        isrc: "USSM19902992",
+        metadataSourcesChecked: ["apple_music", "musicbrainz"],
+        providerOutcomes: [{
+          provider: "musicbrainz",
+          status: "unavailable",
+          reason: "MusicBrainz ISRC lookup failed with HTTP 503",
+        }],
+      },
+      sonicDna: {},
+    } as any;
+    expect(buildMusicBrainzLookupNote(input)).toBe("MusicBrainz lookup was attempted but the request failed (HTTP 503).");
+  });
+
+  it("surfaces Spotify HTTP failures from stored catalogue-provider outcomes", () => {
+    const input = {
+      evidence: {
+        providerOutcomes: [{
+          provider: "spotify",
+          status: "unavailable",
+          reason: "Spotify API returned HTTP 403 Forbidden",
+        }],
+      },
+    } as any;
+    expect(reportV2Render.buildSpotifyCatalogLookupNote(input)).toMatch(/Spotify track lookup was attempted/i);
+    expect(reportV2Render.buildSpotifyCatalogLookupNote(input)).toMatch(/HTTP 403/i);
+  });
+
+  it("explains why no named playlist shortlist was returned", () => {
+    const input = {
+      evidence: {
+        playlistDiscovery: {
+          status: "unavailable",
+          candidates: [],
+          outcomes: [
+            { provider: "spotify", status: "unavailable", reason: "Spotify API returned HTTP 403 Forbidden" },
+            { provider: "apple_music", status: "not_configured", reason: "Apple Music developer token is not configured." },
+          ],
+        },
+      },
+    } as any;
+    const note = reportV2Render.buildPlaylistDiscoveryAvailabilityLine(input);
+    expect(note).toMatch(/No named playlist shortlist/i);
+    expect(note).toMatch(/spotify/i);
+    expect(note).toMatch(/HTTP 403/i);
+    expect(note).toMatch(/Apple Music: not connected; no lookup attempted/i);
+  });
+
+  it("replaces pre-release and stale anniversary instructions in a post-release execution plan", () => {
+    const fallback = "Run the approved post-release campaign and review dated reporting against the baseline.";
+    expect(reportV2Render.sanitizeCampaignPhaseCopy(
+      "Develop a targeted pre-release activation plan and launch on the anniversary week.",
+      "POST_RELEASE",
+      fallback,
+      false,
+    )).toBe(fallback);
+    expect(reportV2Render.sanitizeCampaignPhaseCopy(
+      "Monitor the post-release catalogue campaign and report outcomes.",
+      "POST_RELEASE",
+      fallback,
+      false,
+    )).toBe("Monitor the post-release catalogue campaign and report outcomes.");
+  });
+
   it("reports actual Last.fm tags only when a qualitative result is present", () => {
     const withTags = buildDiscoveryContextLine({
       evidence: {
@@ -3807,8 +3913,17 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     expect(marketLines).toMatch(/audience hypotheses/i);
     expect(lines).toMatch(/audience hypotheses/i);
     expect(lines).toMatch(/Afro Soul/i);
-    expect(lines).toMatch(/not supplied|not provided/i);
+    expect(lines).toMatch(/regional fit hypothesis|regional context/i);
+    expect(lines).toMatch(/not yet been supplied|not supplied|not provided/i);
     expect(lines).not.toMatch(/established audience|confirmed audience segment/i);
+  });
+
+  it("exposes a compact, source-grounded regional-fit hypothesis for the campaign page", () => {
+    const line = buildRegionalFitHypothesisLine(philloAuditInput);
+    expect(line).toContain("Regional fit hypothesis:");
+    expect(line).toMatch(/West African soul scenes/i);
+    expect(line).toMatch(/not audience-demand evidence/i);
+    expect(line.length).toBeLessThanOrEqual(200);
   });
 
   it("keeps SWOT items evidence-linked and removes unsupported Apple Music/ID3 match claims", () => {
@@ -4006,8 +4121,11 @@ it("keeps Phillo positioning strategic, evidence-bounded and deliverable-led", (
   const lines = reportV2Render.buildMandatoryArAnswerLines(philloAuditInput).join(" ");
   expect(lines).toMatch(/starting point for track discovery/i);
   expect(lines).toMatch(/Audience hypotheses, not analytics/i);
-  expect(lines).toMatch(/West and Southern African/i);
-  expect(lines).toMatch(/global Afro-fusion/i);
+  expect(lines).toMatch(/regional fit hypothesis|regional context/i);
+  expect(lines).not.toMatch(/West and Southern African/i);
+  expect(lines).toMatch(/Regional fit hypothesis: the Afro Soul\/Afro-R&B cue makes contemporary West African soul scenes/i);
+  expect(lines).toMatch(/not audience-demand evidence/i);
+  expect(lines).not.toMatch(/global Afro-fusion/i);
   expect(lines).toMatch(/one-page EPK/i);
   expect(lines).toMatch(/up to three short-form edits/i);
   expect(lines).toMatch(/album\/version, rights, final master/i);

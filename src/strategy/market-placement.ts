@@ -391,13 +391,15 @@ function commercialStrategy(
   const marketingContext = resolveMarketingLifecycle({ evidence, executionMode });
   const dspLinkSupplied = marketingContext.dspLinkSupplied;
   const lifecycle: CommercialStrategy["releaseLifecycle"] = marketingContext.lifecycle;
-  const releaseDateConflict = Boolean([...arrayValue(record(evidence.reconciliation).conflicts), ...arrayValue(record(evidence.reconciliation).releaseContextDifferences)].some(item => clean(record(item).field) === "releaseDate"));
-  const releaseDate = releaseDateConflict ? "" : clean(evidence.releaseDate) || clean(record(evidence.identity).releaseDate);
+  // Platform release/availability dates are retained per source; differences do not
+  // suppress the selected source-attributed release date used for campaign lifecycle.
+  const releaseDate = clean(evidence.releaseDate) || clean(record(evidence.identity).releaseDate);
   const releaseDateSource = clean(record(evidence.fieldProvenance).releaseDate)
     || clean(record(record(evidence.identity).fieldProvenance).releaseDate)
     || (metadataRecords(evidence).some(item => Boolean(clean(item.releaseDate) && clean(item.retrievedAt))) ? "catalogue_record" : "");
-  const releaseTime = releaseDate && releaseDateSource && Number.isFinite(Date.parse(releaseDate)) ? Date.parse(releaseDate) : null;
-  const releaseDateVerdict = releaseTime === null ? "UNDETERMINED" : "DETERMINED";
+  const releaseTime = releaseDate && Number.isFinite(Date.parse(releaseDate)) ? Date.parse(releaseDate) : null;
+  const releaseDateVerdict = releaseTime !== null && releaseDateSource && marketingContext.releaseDateDetermined
+    ? "DETERMINED" : "UNDETERMINED";
   const genre = record(evidence.genreClassification);
   const primary = clean(genre.primaryGenre) || clean(evidence.genre) || "Unclassified sonic lane";
   const adjacent = Array.isArray(genre.adjacentLanes) ? genre.adjacentLanes.filter((v): v is string => typeof v === "string" && v.trim().length > 0).slice(0,3) : [];

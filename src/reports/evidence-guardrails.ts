@@ -1,6 +1,7 @@
 import { adjacentGenresFor, findGenre, GENRE_TAXONOMY } from "../genre/taxonomy.js";
 import { MIN_RELIABLE_KEY_CONFIDENCE, MIN_KEY_SEGMENT_AGREEMENT } from "../audio/key-estimation.js";
 import { MIN_RELIABLE_TEMPO_CONFIDENCE } from "../audio/sonic-dna.js";
+import { isReleaseDateIndependentlyReconciled } from "../strategy/release-lifecycle.js";
 export { MIN_RELIABLE_KEY_CONFIDENCE, MIN_RELIABLE_TEMPO_CONFIDENCE };
 
 const SWOT_OUT_OF_SCOPE = /(?:\bBPM\b|tempo reading|musical key|key reading|tonal centre|LUFS|loudness|RMS|dBFS|true peak|sample rate|spectral|vocal-band|vocal-range activity|vocal feature detection|vocal presence|vocal-like activity|voice identity|singer count|stream(?:s|ing)? count|listener count|revenue|commercial metrics|\bISRC\b|\bUPC\b|territory audience|audience data|marketability(?:\s+(?:score|cannot be scored))?)/i;
@@ -377,22 +378,53 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
     ? evidence.reconciliation as Record<string, unknown> : {};
   const reconciled = Array.isArray(reconciliation.reconciledFields)
     ? reconciliation.reconciledFields.filter((field): field is string => typeof field === "string") : [];
-  const conflicts = Array.isArray(reconciliation.conflicts)
-    ? reconciliation.conflicts.filter((item): item is Record<string, unknown> => !!item && typeof item === "object") : [];
+  const conflicts = [
+    ...(Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : []),
+    ...(Array.isArray(reconciliation.releaseContextDifferences) ? reconciliation.releaseContextDifferences : []),
+  ].filter((item): item is Record<string, unknown> => !!item && typeof item === "object");
+  const hasConflict = (field: string) => conflicts.some(item =>
+    String(item.field ?? "").replace(/[^a-z]/gi, "").toLowerCase() === field.toLowerCase()
+  );
   const required = ["album", "releaseDate", "isrc", "upc", "label"];
   const fullyReconciled = required.every(field => reconciled.includes(field)
       && typeof evidence?.[field] === "string" && (evidence[field] as string).trim().length > 0)
-    && !conflicts.some(item => required.includes(String(item.field ?? "")));
-  const genreValue = typeof evidence?.genre === "string" ? evidence.genre.trim()
-    : Array.isArray(evidence?.genres) ? evidence.genres.filter((item): item is string => typeof item === "string").join(" ").trim() : "";
-  const genreReconciled = Boolean(genreValue) && reconciled.includes("genre")
-    && !conflicts.some(item => String(item.field ?? "") === "genre");
+    && !required.some(hasConflict);
+  const releaseDateReconciled = isReleaseDateIndependentlyReconciled(evidence);
+  const recordingIdentityReconciled = ["artist", "title", "album"].every(field => reconciled.includes(field))
+    && !["artist", "title", "album"].some(hasConflict);
+  const identityDisclosure = recordingIdentityReconciled
+    ? "Artist, title and album fields match across the available records; release date and identifiers remain subject to independent source review."
+    : "Recording identity and release details remain subject to independent source review.";
   const rewrite = (item: unknown): unknown => {
     if (typeof item === "string") {
-      let result = fullyReconciled ? item : item.replace(
-        /[^.!?]*\b(?:RECONCILED|reconciled)\s+(?:release|catalog(?:ue)?)\s+(?:details|identity|metadata)[^.!?]*[.!?]?/g,
-        "Release details remain subject to independent source reconciliation.",
-      );
+      let result = item;
+      if (!fullyReconciled) {
+        result = result.replace(
+          /[^.!?]*\b(?:fully|completely|all)\s+(?:reconciled|matched|confirmed)\s+(?:release\s+)?(?:metadata|catalog(?:ue)?\s+(?:identity|details?))[^.!?]*[.!?]?/gi,
+          "Release details remain subject to independent source reconciliation.",
+        );
+        result = result.replace(
+          /[^.!?]*\b(?:track|recording|release)\s+(?:is\s+)?(?:fully\s+)?reconciled\s+(?:from|across|by)\s+[^.!?]*[.!?]?/gi,
+          identityDisclosure,
+        );
+        result = result.replace(
+          /[^.!?]*\b(?:RECONCILED|reconciled)\s+(?:release|catalog(?:ue)?)\s+(?:details|identity|metadata)[^.!?]*[.!?]?/g,
+          "Release details remain subject to independent source reconciliation.",
+        );
+      }
+      if (!releaseDateReconciled) {
+        result = result.replace(
+          /[^.!?]*\b(?:confirmed|verified|established|reconciled)\s+(?:historical\s+)?release date\b[^.!?]*[.!?]?/gi,
+          "Release date remains subject to independent source review.",
+        );
+        result = result.replace(
+          /[^.!?]*\brelease date\s+(?:is\s+)?(?:confirmed|verified|established|reconciled)\b[^.!?]*[.!?]?/gi,
+          "Release date remains subject to independent source review.",
+        );
+      }
+      const genreValue = typeof evidence?.genre === "string" ? evidence.genre.trim()
+        : Array.isArray(evidence?.genres) ? evidence.genres.filter((entry): entry is string => typeof entry === "string").join(" ").trim() : "";
+      const genreReconciled = Boolean(genreValue) && reconciled.includes("genre") && !hasConflict("genre");
       if (!genreReconciled) {
         result = result
           .replace(/First,\s*confirm that both providers independently assign[^.!?]*primary genre[^.!?]*[.!?]?/gi,
@@ -410,7 +442,6 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
   };
   return rewrite(value) as T;
 }
-
 
 function provisionalTonalResolution(sonicDna:Record<string,unknown>|null|undefined):Record<string,unknown>|null{
   if(!sonicDna)return null;

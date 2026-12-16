@@ -2,7 +2,7 @@ import { isReliableKey, isReliableTempo } from "../evidence-guardrails.js";
 import { resolveMarketingLifecycle } from "../../strategy/release-lifecycle.js";
 export type ReleaseDateStatus = {
   verdict: "DETERMINED" | "UNVERIFIED";
-  context: "POST-RELEASE" | "UPCOMING" | "RELEASE DATE NOT RECONCILED";
+  context: "POST-RELEASE" | "UPCOMING" | "SOURCE-REPORTED RELEASE DATE" | "RELEASE DATE NOT RECONCILED";
   date: string;
   source: string;
 };
@@ -68,24 +68,46 @@ function verifiedCommercialEvidence(evidence: UnknownRecord): boolean {
   return false;
 }
 function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): ReleaseDateStatus {
-  const date = text(evidence.releaseDate) ?? "";
   const provenance = record(evidence.fieldProvenance);
-  const reconciliation = record(evidence.reconciliation);
-  const reconciledFields = Array.isArray(reconciliation.reconciledFields) ? reconciliation.reconciledFields : [];
-  const rawSource = text(evidence.releaseDateSource) ?? text(provenance.releaseDate) ?? "";
-  const attributed = Boolean(rawSource) && !/^(?:unknown|unavailable|unverified|not_supplied)$/i.test(rawSource);
-  const releaseDateConflictRecords = [
-    ...(Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : []),
-    ...(Array.isArray(reconciliation.releaseContextDifferences) ? reconciliation.releaseContextDifferences : []),
-  ];
-  const releaseDateConflict = releaseDateConflictRecords
-    .some(value => text(record(value).field)?.replace(/[^a-z]/gi, "").toLowerCase() === "releasedate");
-  const independentlyReconciled = reconciledFields.includes("releaseDate") && !releaseDateConflict;
-  const source = rawSource.toLowerCase() === "apple_music" ? "Apple Music"
+  const releaseDateProvenance = record(provenance.releaseDate);
+  const rawSource = text(evidence.releaseDateSource)
+    ?? text(provenance.releaseDate)
+    ?? text(releaseDateProvenance.source)
+    ?? text(releaseDateProvenance.provider)
+    ?? "";
+  const directAttribution = Boolean(rawSource)
+    && !/^(?:unknown|unavailable|unverified|not_supplied|reconciled_tracks|catalogue|catalog|source_returned)$/i.test(rawSource);
+  const sourceRecords = [...(Array.isArray(evidence.metadataSources) ? evidence.metadataSources : []),
+    ...(Array.isArray(evidence.catalogSources) ? evidence.catalogSources : [])].map(record);
+  const dateClaims = sourceRecords.flatMap(item => {
+    const provider = text(item.platform) ?? text(item.provider) ?? text(item.source);
+    const date = (text(item.releaseDate) ?? text(record(item.metadata).releaseDate)
+      ?? text(record(item.catalogMetadata).releaseDate) ?? "").slice(0, 10);
+    return provider && validCalendarDate(date)
+      && !/^(?:reconciled_tracks|catalogue|catalog|source_returned|unknown|unavailable)$/i.test(provider)
+      ? [{ provider, date, day: Date.parse(date + "T00:00:00.000Z") / 86_400_000 }]
+      : [];
+  });
+  const dateSpreadDays = dateClaims.length > 1
+    ? (Math.max(...dateClaims.map(item => item.day)) - Math.min(...dateClaims.map(item => item.day)))
+    : 0;
+  // DSP release/availability dates can differ by up to two calendar days because
+  // territory delivery and ingestion are not simultaneous. Keep each claim visible,
+  // but do not turn that small difference into an identity/version conflict.
+  const sourceClaimsUsable = dateClaims.length > 0 && dateSpreadDays <= 2;
+  const evidenceDate = text(evidence.releaseDate) && validCalendarDate(text(evidence.releaseDate)!) ? text(evidence.releaseDate)! : "";
+  const date = evidenceDate || dateClaims[0]?.date || "";
+  const evidenceDateDay = evidenceDate ? Date.parse(evidenceDate + "T00:00:00.000Z") / 86_400_000 : null;
+  const evidenceDateAligned = evidenceDateDay === null || !sourceClaimsUsable
+    || dateClaims.some(item => Math.abs(item.day - evidenceDateDay) <= 2);
+  const attributed = directAttribution || (sourceClaimsUsable && evidenceDateAligned);
+  const source = sourceClaimsUsable
+    ? [...new Set(dateClaims.map(item => item.provider))].join(" + ")
+    : rawSource.toLowerCase() === "apple_music" ? "Apple Music"
     : rawSource.toLowerCase() === "musicbrainz" ? "MusicBrainz"
     : rawSource.toLowerCase() === "id3" ? "ID3"
     : rawSource.replace(/[_-]+/g, " ").replace(/(^|[ _-])([a-z])/g, (_match, prefix, letter) => prefix + letter.toUpperCase());
-  if (!validCalendarDate(date) || !attributed || !independentlyReconciled) {
+  if (!validCalendarDate(date) || !attributed || (dateClaims.length > 1 && dateSpreadDays > 2)) {
     return { verdict: "UNVERIFIED", context: "RELEASE DATE NOT RECONCILED", date: "Date not reconciled", source: "Source not reconciled" };
   }
   const auditDate = typeof generatedAt === "string" ? generatedAt.slice(0, 10) : "";
@@ -323,7 +345,7 @@ export function buildReconciledArIntelligence(input: {
   sonicDna?: Record<string, unknown> | null;
   assessment?: Record<string, unknown>;
   tonalResolution?: unknown;
-  tempoResolution?: { value?: unknown } | null;
+  tempoResolution?: Record<string, unknown> | null;
   generatedAt?: string;
 }): ReconciledArIntelligence {
   const evidence = record(input.evidence), audio = record(input.sonicDna), assessment = record(input.assessment);
@@ -374,9 +396,55 @@ export function buildReconciledArIntelligence(input: {
   const tempoReading = hasCanonicalTempoResolution ? canonicalTempoBpm : finite(audio.bpm) ? Number(audio.bpm) : null;
   const keyConfirmed = canonicalKeyConfirmed || (!hasCanonicalTonalResolution && isReliableKey(audio));
   const keyReading = canonicalKeyConfirmed ? canonicalKey : hasCanonicalTonalResolution ? null : [text(audio.key), text(audio.mode)].filter(Boolean).join(" ");
+  const tonalCandidates = Array.isArray(tonalResolution.candidates)
+    ? tonalResolution.candidates.map(value => record(value)).filter(item => text(item.tonic) && (item.mode === "major" || item.mode === "minor")).slice(0, 3)
+    : [];
+  const tonalDetail = canonicalKeyConfirmed
+    ? "Tonal centre " + canonicalKey + " is confirmed across " + (finite(tonalResolution.validWindowCount) ? tonalResolution.validWindowCount + " analysis windows" : "the analyzed windows")
+      + (finite(tonalResolution.windowAgreement) ? " with " + Math.round(tonalResolution.windowAgreement * 100) + "% window agreement" : "")
+      + (tonalCandidates.length > 1 ? "; the nearest competing colour is " + text(tonalCandidates[1]!.tonic) + " " + text(tonalCandidates[1]!.mode) + ", so arrangement and melody should be judged against the confirmed centre rather than assuming every section is harmonically static." : ".")
+    : tonalCandidates.length
+      ? "The leading tonal candidate is " + text(tonalCandidates[0]!.tonic) + " " + text(tonalCandidates[0]!.mode) + ", but it remains provisional; " + list(tonalResolution.reasonCodes).join(", ").replace(/_/g, " ").toLowerCase() + ". Do not use it as a confirmed pitch reference."
+      : "No reliable tonal centre is available; avoid key-dependent transposition or harmony claims.";
+  const tempoAlternatives = Array.isArray(input.tempoResolution?.octaveAlternatives)
+    ? input.tempoResolution!.octaveAlternatives.filter(finite).filter(value => value !== tempoReading)
+    : Array.isArray(audio.tempoOctaveAlternatives) ? (audio.tempoOctaveAlternatives as unknown[]).filter(finite) : [];
+  const tempoDetail = tempoConfirmed && tempoReading !== null
+    ? "The working pulse is " + tempoReading + " BPM" + (tempoAlternatives.length ? " with supported half/double-time readings at " + tempoAlternatives.join(" and ") + " BPM" : "")
+      + (finite(input.tempoResolution?.windowAgreement) ? "; window agreement is " + Math.round(Number(input.tempoResolution!.windowAgreement) * 100) + "%" : "")
+      + ". Use the pulse as a creative and programming descriptor, not a proxy for energy, danceability or audience demand."
+    : "Tempo is not sufficiently stable to set a definitive groove or programming brief.";
+  const arrangementModel = record(record(audio.vocalArrangementAnalysis).arrangementAnalysis);
+  const arrangementSections = Array.isArray(arrangementModel.sections) ? arrangementModel.sections.map(value => record(value)) : [];
+  const arrangementTransitions = Array.isArray(arrangementModel.transitions) ? arrangementModel.transitions.map(value => record(value)) : [];
+  const validArrangementSections = arrangementSections.filter(item => finite(item.startSeconds ?? item.startSec) && finite(item.endSeconds ?? item.endSec) && Number(item.endSeconds ?? item.endSec) > Number(item.startSeconds ?? item.startSec));
+  const energyValues = validArrangementSections.map(item => item.relativeEnergy).filter(finite);
+  const energyArc = energyValues.length >= 2
+    ? (energyValues[energyValues.length - 1]! > energyValues[0]! + 0.08 ? "builds toward the later sections"
+      : energyValues[energyValues.length - 1]! < energyValues[0]! - 0.08 ? "settles toward the ending"
+      : "maintains a broadly level opening-to-ending energy")
+    : null;
+  const regionalContext = record(evidence.artistMarketContext);
+  const regionalOrigins = [text(regionalContext.artistOrigin), text(regionalContext.baseCity), text(regionalContext.homeTerritory)].filter((value): value is string => Boolean(value));
+  const regionalLanguages = list(regionalContext.languages ?? regionalContext.language);
+  const regionalCultures = list(regionalContext.culturalContext ?? regionalContext.culturalReferences);
+  const regionalScenes = list(regionalContext.sceneAffiliations ?? regionalContext.localScenes);
+  const genreEvidencePresent = Boolean(text(evidence.genre) || providerGenre);
+  const afroSoulCue = genreEvidencePresent && /afro[ -]?(?:soul|r&b|rb|fusion)|afrobeats/i.test(genre);
+  const regionalFit = regionalOrigins.length || regionalLanguages.length || regionalCultures.length || regionalScenes.length
+    ? "Regional fit hypothesis: " + [
+      regionalOrigins.length ? "artist-origin context (" + regionalOrigins.join(", ") + ")" : null,
+      regionalLanguages.length ? "language context (" + regionalLanguages.join(", ") + ")" : null,
+      regionalCultures.length ? "cultural context (" + regionalCultures.join(", ") + ")" : null,
+      regionalScenes.length ? "scene affiliation (" + regionalScenes.join(", ") + ")" : null,
+      "test the recording's sonic lane against those scenes through local tastemakers, comparable releases, radio/media and live-community research; this is cultural/scene relevance, not proof of audience size or demand"
+    ].filter(Boolean).join("; ") + "."
+    : afroSoulCue
+      ? "Regional fit hypothesis: the Afro Soul/Afro-R&B cue makes contemporary West African soul scenes and diaspora-facing African-soul programming useful first research contexts. Validate against local releases and tastemakers; this is repertoire fit, not audience-demand evidence."
+      : "Regional fit hypothesis cannot yet be assigned responsibly: artist origin, language, cultural references and scene affiliations are not present in the supplied evidence. Keep territory selection open rather than guessing from the master or genre tag.";
   const answers = [
-    { question: "1. What is the sonic and groove identity?", answer: [tempoConfirmed ? "Confirmed tempo: " + (tempoReading ?? "not available") + " BPM." : "Tempo is not confirmed.", keyConfirmed ? "Confirmed key: " + (keyReading ?? "not available") + "." : "Key is not confirmed.", signal.vocalPresencePct !== null ? "Signal-derived vocal-band activity: " + signal.vocalPresencePct.toFixed(1) + "%." : "Vocal-band activity not analysed.", signal.vocalMedianF0Hz !== null ? "F0 candidate median: " + signal.vocalMedianF0Hz.toFixed(1) + " Hz." : "No reliable F0 candidate.", signal.findings[0]].filter(Boolean).join(" ") },
-    { question: "2. What is the hook and arrangement arc?", answer: signal.inferredSections.length ? "Provisional sections: " + signal.inferredSections.slice(0, 3).map(item => item.label + " " + formatSeconds(item.startSeconds)).join("; ") + (signal.detectedTransitions.length ? ". " + signal.detectedTransitions.slice(0, 2).map(item => item.id + " " + formatSeconds(item.timestampSeconds) + " " + item.reason).join("; ") : "") + ". Confirm labels by listening." : structure.length ? "Supplied structure markers: " + structure.join("; ") + ". Confirm hook recall and section impact by human listening." : hookEvidence ? "Timestamped moments were supplied; verify hook recall and arrangement arc by listening to those moments. No unprovided section labels are inferred." : "No validated structure or hook timestamps were supplied; hook recall and arrangement arc require human listening." },
+    { question: "1. What is the sonic and groove identity?", answer: [tempoConfirmed ? "Confirmed tempo: " + (tempoReading ?? "not available") + " BPM." : "Tempo is not confirmed.", keyConfirmed ? "Confirmed key: " + (keyReading ?? "not available") + "." : "Key is not confirmed.", tempoDetail, tonalDetail, signal.vocalPresencePct !== null ? "Signal-derived vocal-band activity: " + signal.vocalPresencePct.toFixed(1) + "%." : "Vocal-band activity not analysed.", signal.vocalMedianF0Hz !== null ? "F0 candidate median: " + signal.vocalMedianF0Hz.toFixed(1) + " Hz." : "No reliable F0 candidate.", signal.findings[0]].filter(Boolean).join(" ") },
+    { question: "2. What is the hook and arrangement arc?", answer: validArrangementSections.length ? "The master yields " + validArrangementSections.length + " provisional sections across " + (finite(arrangementModel.durationSec) ? Math.round(arrangementModel.durationSec) + " seconds" : "the recording") + (energyArc ? "; the measured energy contour " + energyArc : "") + (arrangementTransitions.length ? "; " + arrangementTransitions.length + " detected transition(s), including " + arrangementTransitions.slice(0, 2).map(item => formatSeconds(Number(item.timestampSeconds ?? item.timeSec ?? 0)) + " " + (text(item.reason) ?? text(item.evidenceSummary) ?? "a measured section change")).join("; ") : "") + ". This describes master-level development; section roles remain provisional and the master alone does not establish conventional song-form labels. Human listening must identify the memorable hook or motif and judge whether the transitions create a satisfying payoff." : signal.inferredSections.length ? "Provisional sections: " + signal.inferredSections.slice(0, 3).map(item => item.label + " " + formatSeconds(item.startSeconds)).join("; ") + (signal.detectedTransitions.length ? ". " + signal.detectedTransitions.slice(0, 2).map(item => item.id + " " + formatSeconds(item.timestampSeconds) + " " + item.reason).join("; ") : "") + ". Confirm labels and hook impact by listening." : structure.length ? "Supplied structure markers: " + structure.join("; ") + ". Confirm hook recall and section impact by human listening." : hookEvidence ? "Timestamped moments were supplied; verify hook recall and arrangement arc by listening to those moments. No unprovided section labels are inferred." : "No validated structure or hook timestamps were supplied; hook recall and arrangement arc require human listening." },
     { question: "3. Is the mix/master release-ready?", answer: "Technical descriptors can describe the submitted signal, but they do not certify mastering quality. Check clipping, translation, balance, distortion and destination delivery specifications with a human engineer; rights and approved-master gates remain separate." },
     { question: "4. Which musical genre descriptors should be tested?", answer: genreMatched
       ? "PROPOSED lane to test: " + genre + ". The supplied genre field is cross-checked; confirm the musical fit against the recording and verified references before pitching."
@@ -386,7 +454,8 @@ export function buildReconciledArIntelligence(input: {
           ? "A music-platform source returned the genre tag: " + providerGenre + ". It is not corroborated across platform records, so use it only as a research cue; do not present it as a confirmed primary lane or audience classification."
           : "No source-backed primary genre is available. Keep lane selection open until provider records and listening review support a working direction." },
     { question: "5. Who is the intended audience and where is the market opportunity?", answer: [
-      marketingContext.lifecycle.replace("_", "-") + " market opportunity: ",
+      "Regional fit hypothesis; audience hypotheses, not analytics. " + marketingContext.lifecycle.replace("_", "-") + " market opportunity: ",
+      regionalFit,
       artistPosition ? "Artist positioning: " + artistPosition : "Artist positioning has not yet been supplied; develop it from the artist's story, repertoire, point of view, goals and competitive context.",
       audienceSegments.length ? "Audience segments: " + audienceSegments.join("; ") + "." : "Audience segments are not yet defined. Research fan communities and use artist-owned or platform-native analytics to distinguish observed listeners from hypotheses.",
       differentiators.length ? "Differentiators: " + differentiators.join("; ") + "." : "Differentiation needs to be articulated against researched comparable artists; do not infer it from BPM, key or spectral descriptors.",

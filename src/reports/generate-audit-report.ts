@@ -615,7 +615,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    return [{title:"Strengths versus risks",kind:"tension",evidenceClass:"assessment-derived",rows:buildStrengthRiskChartRows(swot.strengths,swot.risks,10),shows:strengthRiskChartDisclosure(),cantShow:"Relative severity, weighting, probability of success or commercial outcomes.",evidenceRefs:["assessment.strengths","assessment.risks","catalogue.identity","catalogue.rights"]}];
   }
  if(title==="Promotion plan"){
-  const intelligence=buildReconciledArIntelligence({evidence:i.evidence,sonicDna:i.sonicDna,assessment:a,tonalResolution:i.tonalResolution,tempoResolution:adaptReportV2(i).tempo,generatedAt:i.generatedAt});
+  const intelligence=buildReconciledArIntelligence({evidence:i.evidence,sonicDna:i.sonicDna,assessment:a,tonalResolution:(i.tonalResolution&&typeof i.tonalResolution==="object"?i.tonalResolution as unknown as Record<string,unknown>:{}),tempoResolution:adaptReportV2(i).tempo as unknown as Record<string,unknown>,generatedAt:i.generatedAt});
   const campaignReady=isPostReleaseCampaignReady(i);
   return [{title:"Discovery pathway",kind:"chain",evidenceClass:"illustrative",rows:[
    {label:"Content",value:campaignReady?"Human-reviewed excerpt, approved for use":"Select an excerpt after human listening review; no approved hook is asserted."},
@@ -638,7 +638,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
  if(title==="30 / 60 / 90-day execution plan"){
   // This is a proposed execution template, not a record of completed KPIs.
   // Keep its campaign milestone language aligned with the same evidence gates as the narrative plan.
-  const intelligence=buildReconciledArIntelligence({evidence:i.evidence,sonicDna:i.sonicDna,assessment:a,tonalResolution:i.tonalResolution,tempoResolution:adaptReportV2(i).tempo,generatedAt:i.generatedAt});
+  const intelligence=buildReconciledArIntelligence({evidence:i.evidence,sonicDna:i.sonicDna,assessment:a,tonalResolution:(i.tonalResolution&&typeof i.tonalResolution==="object"?i.tonalResolution as unknown as Record<string,unknown>:{}),tempoResolution:adaptReportV2(i).tempo as unknown as Record<string,unknown>,generatedAt:i.generatedAt});
   const campaignReady=Boolean(intelligence.smartActions[2]?.specific.startsWith("Select the strongest human-reviewed hook"));
   return [{title:"30 / 60 / 90-day execution plan",kind:"timeline",evidenceClass:"illustrative",chartState:"PROPOSED",unavailable:false,rows:[
    {label:"Days 1–30",value:"Resolve album/version identity, rights, master approval and remaining listening review; appoint owners."},

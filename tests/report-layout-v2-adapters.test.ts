@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { adaptReportV2, buildDecisionDimensions } from "../src/reports/v2/adapters.js";
 import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
 import { metadataOnlyFixture, fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
-import { buildCoverKeyLabel, buildRecordingOverviewKeyLabel } from "../src/reports/v2/render.js";
+import { buildCoverKeyLabel, buildIdentityReconciliationRows, buildRecordingOverviewKeyLabel } from "../src/reports/v2/render.js";
 
 describe("v2 read-only evidence adapters", () => {
   it("uses the canonical confirmed tonal resolver over a stale legacy key string", () => {
@@ -256,7 +256,7 @@ describe("v2 read-only evidence adapters", () => {
     ]);
   });
 
-  it("keeps release-date variants visible in the overall identity decision", () => {
+  it("keeps DSP release-date variants as context rather than recording identity conflicts", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.reconciliation = {
       reconciledFields: ["artist", "title", "isrc"],
@@ -267,7 +267,28 @@ describe("v2 read-only evidence adapters", () => {
       }],
     };
     const identity = buildDecisionDimensions(input).find(item => item.name === "Identity");
-    expect(identity?.status).toBe("CONFLICTS OPEN");
-    expect(identity?.basis).toMatch(/release-variant difference/i);
+    expect(identity?.status).toBe("CROSS-CHECKED");
+    expect(identity?.basis).toMatch(/reconciled fields: artist, title, isrc/i);
+    expect(identity?.basis).not.toMatch(/release-date difference|release-variant difference/i);
+  });
+
+  it("prints each DSP release date beside its originating platform", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.releaseDate = "1982-11-30";
+    input.evidence.releaseDateSource = "Apple Music";
+    input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), releaseDate: "Apple Music" };
+    input.evidence.metadataSources = [
+      { provider: "apple_music", releaseDate: "1982-11-30", status: "recognized" },
+      { provider: "tidal", releaseDate: "1982-11-29", status: "recognized" },
+    ];
+    input.evidence.reconciliation = {
+      reconciledFields: ["artist", "title", "isrc"],
+      conflicts: [{ field: "releaseDate", values: ["1982-11-30", "1982-11-29"] }],
+      releaseContextDifferences: [{ field: "releaseDate", values: ["1982-11-30", "1982-11-29"] }],
+    };
+    const row = buildIdentityReconciliationRows(input).find(item => item.field === "Release date");
+    expect(row?.status).toBe("DETERMINED");
+    expect(row?.value).toContain("Apple Music: 1982-11-30");
+    expect(row?.value).toContain("Tidal: 1982-11-29");
   });
 

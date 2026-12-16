@@ -11,16 +11,21 @@ describe("Human Nature executive-summary / identity-page consistency", () => {
     expect(critical.some(row => !["Cross-checked", "DETERMINED"].includes(row.status))).toBe(true);
 
     const summary = buildExecutiveSummary(input);
-    expect(summary).not.toMatch(/fully identified|core release details.{0,80}reconcil|reconciled across|confirming.{0,50}(?:album|release date)|release date\s*[:=]?\s*1982-11-30/i);
-    expect(summary).toMatch(/album and release date are pending independent source review/i);
+    expect(summary).not.toMatch(/fully identified|core release details.{0,80}reconcil|reconciled across|confirming.{0,50}album/i);
+    expect(summary).toMatch(/album listed as Thriller/i);
+    expect(summary).not.toMatch(/album details are pending independent source review/i);
+    expect(summary).toContain("Some identity fields still need independent source review.");
+    expect(summary).not.toContain("Recording identifiers are pending source review.");
+    expect(summary).toContain("Release date: 1982-11-30.");
 
     const nextAction = buildNextActionLine(input);
-    expect(nextAction).not.toMatch(/fully identified|core release details.{0,80}reconcil|reconciled across|confirming.{0,50}(?:album|release date)|release date\\s*[:=]?\\s*1982-11-30/i);
+    expect(nextAction).not.toMatch(/fully identified|core release details.{0,80}reconcil|reconciled across|confirming.{0,50}(?:album|release date)/i);
     expect(nextAction).toMatch(/recording identity|confirm the recording identifier|rights and master-clearance/i);
 
-    const unsafeClaims = "The album is confirmed. The ISRC is reconciled. The UPC is confirmed. The release date is determined.";
+    const unsafeClaims = "The album is confirmed. The ISRC is reconciled. The UPC is confirmed. The release date is determined. Given the fully matched metadata, start the catalogue campaign.";
     const safeClaims = sanitizeExecutiveSummaryIdentityClaims(unsafeClaims, input);
-    expect(safeClaims).not.toMatch(/\balbum\s+(?:is|was|has been)\s+confirmed|\bISRC\s+(?:is|was|has been)\s+reconciled|\bUPC\s+(?:is|was|has been)\s+confirmed|\brelease date\s+(?:is|was|has been)\s+determined/i);
+    expect(safeClaims).not.toMatch(/\balbum\s+(?:is|was|has been)\s+confirmed|\bISRC\s+(?:is|was|has been)\s+reconciled|\bUPC\s+(?:is|was|has been)\s+confirmed|fully matched metadata/i);
+    expect(safeClaims).toContain("The release date is determined.");
     expect(safeClaims).toMatch(/recording identity needs a final check/i);
   });
 });

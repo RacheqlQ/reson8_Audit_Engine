@@ -101,7 +101,7 @@ describe("persisted full-report recovery", () => {
     expect(reportInput).toMatchObject({
       auditId: "job-replay",
       executionMode: "combined",
-      evidence: { reportInputRecovery: "PERSISTED_AUDIT_REPLAY", releaseDateStatus: "DETERMINED" },
+      evidence: { reportInputRecovery: "PERSISTED_AUDIT_REPLAY", releaseDateStatus: "UNVERIFIED" },
       assessment: { humanVocalReview: review },
       tonalResolution: { status: "PROVISIONAL", tonic: "B", mode: "minor" },
     });

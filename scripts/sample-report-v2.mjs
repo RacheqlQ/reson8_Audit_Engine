@@ -36,8 +36,32 @@ function attachFixtureEvidence(input){
  return input;
 }
 const phillo=attachFixtureEvidence(structuredClone(philloAuditInput));
+phillo.evidence={
+ ...phillo.evidence,
+ playlistDiscovery:{
+  status:"unavailable",candidates:[],
+  outcomes:[
+   {provider:"apple_music",status:"limited_access",reason:"Apple Music connection is active; deeper catalogue metadata is unavailable without the required subscription."},
+   {provider:"spotify",status:"not_configured",reason:"Spotify was not connected for this audit; no lookup was attempted."}
+  ]
+ }
+};
 if(phillo.vocalAndSectionPageData.energyOverTimeMethod!=="SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS"||phillo.vocalAndSectionPageData.energyOverTime?.length!==379)throw new Error("Phillo fixture did not preserve the stored 379-point master-energy series.");
 const humanNature=structuredClone(humanNaturePage8ContractInput);
+humanNature.evidence={
+ ...humanNature.evidence,
+ providerOutcomes:[
+  {provider:"musicbrainz",status:"unavailable",reason:"MusicBrainz ISRC lookup failed with HTTP 503"},
+ ],
+ playlistDiscovery:{
+  status:"unavailable",candidates:[],
+  outcomes:[
+   {provider:"apple_music",status:"limited_access",reason:"Apple Music connection is active; deeper catalogue metadata is unavailable without the required subscription."},
+    {provider:"spotify",status:"not_configured",reason:"Spotify was not connected for this audit; no lookup was attempted."}
+  ]
+ },
+ externalResearch:{items:[],limitations:["Last.fm track context unavailable: HTTP 403"]}
+};
 const page8Model=buildPage8EnergyContourModel(humanNature);
 const page8Mesh=projectEnergySurface(page8Model.original.points,{
  originX:100,originY:200,scaleX:420,scaleY:128,depthX:-68,depthY:40,samples:200,depthRows:8,ribbonDepth:.4
@@ -107,7 +131,7 @@ const philloSampleText=execFileSync("pdftotext",["-layout",philloSampleFile.path
 const philloSamplePages=philloSampleText.split("\f").filter(page=>page.trim().length>0);
 if(philloSamplePages.length!==6)throw new Error("Phillo Sample PDF expected 6 pages; got "+philloSamplePages.length);
 const samplePage1=philloSamplePages[0]??"",samplePage2=philloSamplePages[1]??"",samplePage3=philloSamplePages[2]??"",samplePage4=philloSamplePages[3]??"",samplePage5=philloSamplePages[4]??"",samplePage6=philloSamplePages[5]??"";
-if(!samplePage1.includes("Audit Date: 2026-11-29")||!samplePage1.includes("Release Date: Release date pending")||!samplePage1.includes("-11.4 LUFS"))throw new Error("Phillo Sample cover must show its audit date, pending release date and signed loudness measurement.");
+if(!samplePage1.includes("Audit Date: 2026-11-29")||!samplePage1.includes("Release Date: 2025-08-24")||!samplePage1.includes("-11.4 LUFS"))throw new Error("Phillo Sample cover must show its audit date, pending release date and signed loudness measurement.");
 if(!samplePage2.includes("MUSIC PLATFORM COVERAGE")||
    !samplePage2.includes("Sources checked: Apple Music")||
    !samplePage2.includes("Catalogue matches: Apple Music")||
@@ -162,6 +186,7 @@ if(humanNatureFullPage5Lower.includes("confirm tempo:")||humanNatureFullPage5Low
 if(humanNatureFullPage5.includes("confirmed tempo")||humanNatureFullPage5.includes("confirmed key")||humanNatureFullPage5.includes("LUFS")||humanNatureFullPage5.includes("RMS"))throw new Error("Page 5 must not contain signal measurements or technical listening actions.");
 
 if(!humanNatureFullPage2.includes("Genre")||!humanNatureFullPage2.includes("Pop")||!humanNatureFullPage2.includes("Apple Music")||!humanNatureFullPage2.includes("Catalogue records"))throw new Error("Page 2 must show source-returned catalogue fields and the provider-attributed genre without claiming a cross-check.");
+if(!humanNatureFullPage2.includes("MusicBrainz lookup was attempted")||!humanNatureFullPage2.includes("HTTP 503"))throw new Error("Page 2 must disclose a failed MusicBrainz lookup rather than hiding it because it was attempted.");
 if(humanNatureFullPage5.includes("1982-11-29")||humanNatureFullPage5.includes("1982-11-30"))throw new Error("Page 5 must not repeat conflicting release-date claims while Page 2 leaves the date pending.");
 if(humanNatureFullPage5.includes("E minor.;")||humanNatureFullPage5.includes("upc.")||humanNatureFullPage5.includes("audience demand")||humanNatureFullPage5.includes("commercial performance")||!humanNatureFullPage6.includes("Marketability and campaign performance are not scored without attributable telemetry"))throw new Error("A&R page 5 must exclude business claims; commercial evidence limits belong in the business strategy page.");
 if(/Days 1-14|Days 15-30|Days 31-60|Days 61-90/i.test(humanNatureFullPage5)||!humanNatureFullPage11.includes("30 / 60 / 90-DAY EXECUTION PLAN"))throw new Error("Page 5 must stay focused on SWOT and immediate priorities; the detailed execution timeline belongs on page 11.");
@@ -172,7 +197,7 @@ if(humanNatureFullPage9.includes("Quincy Jones")||humanNatureFullPage9.includes(
 if(!humanNatureFullPage9.includes("Last.fm community tags")||!humanNatureFullPage9.includes("qualitative discovery context"))throw new Error("Page 9 must retain Last.fm only as qualified qualitative context, not commercial performance evidence.");
 const normalizedHumanNatureFullPage9=humanNatureFullPage9.replace(/\s+/g," ");
 const normalizedHumanNatureFullPage9Raw=execFileSync("pdftotext",["-f","9","-l","9","-raw",humanNatureFullFile.pathname,"-"],{encoding:"utf8"}).replace(/\s+/g," ");
-if(!normalizedHumanNatureFullPage9.includes("Last.fm community tags may be reviewed as qualitative discovery context only")||!normalizedHumanNatureFullPage9.includes("not evidence of streams, listeners or commercial performance")||!normalizedHumanNatureFullPage9Raw.includes("Build a current named target list from the archetypes above; record playlist name, curator/source, fit rationale, submission route and eligibility."))throw new Error("Page 9 must preserve the complete qualified Last.fm disclosure and the current named-target-list execution instruction; identity, rights and human-review gates are asserted separately.");
+if(!/Spotify was not connected; no lookup attempted(?:;|\.)/.test(normalizedHumanNatureFullPage9)||!normalizedHumanNatureFullPage9.includes("Apple Music: limited metadata access.")||!normalizedHumanNatureFullPage9.includes("Illustrative playlist research directions (not source-backed targets): Classic Pop Hits; Retro Soul and R and B; Eighties Masterpieces")||!normalizedHumanNatureFullPage9.includes("Last.fm community tags may be reviewed as qualitative discovery context only")||!normalizedHumanNatureFullPage9.includes("not evidence of streams, listeners or commercial performance")||!normalizedHumanNatureFullPage9Raw.includes("Build a current named target list from the archetypes above; record playlist name, curator/source, fit rationale, submission route and eligibility.")||!normalizedHumanNatureFullPage9.toLowerCase().includes("playlist platform status")||!normalizedHumanNatureFullPage9.includes("Spotify")||!normalizedHumanNatureFullPage9.includes("Spotify was not connected")||!normalizedHumanNatureFullPage9.includes("Apple Music: limited metadata access"))throw new Error("Page 9 must preserve the qualified Last.fm disclosure, the complete named-target-list instruction and explicit Spotify / Apple Music playlist-provider outcomes.");
 const energyContinuityValues=[...humanNatureFullPage8.matchAll(/([0-9]+[.][0-9]{2})[ ]+(?:STRONG|LOW|MID)/g)].map(match=>Number(match[1]));
 if(!energyContinuityValues.length||energyContinuityValues.some(value=>value>1))throw new Error("Page 8 energy-continuity values must remain within the 0.00–1.00 range.");
 const normalizedHumanNatureFullPage10Text=humanNatureFullPage10.toLowerCase();
@@ -186,7 +211,7 @@ const normalizedHumanNatureFullPage7=humanNatureFullPage7.replace(/\s+/g," ");
 if(!normalizedHumanNatureFullPage7.includes("Vocal-range activity was measured in the full mix")||!normalizedHumanNatureFullPage7.includes("section labels and transition timings remain listening guides")||!normalizedHumanNatureFullPage7.includes("performer identity and singer count are not assessed"))throw new Error("Page 7 must explicitly qualify arrangement and vocal-band estimates as inferred and provisional.");
 if(!humanNatureFullPage7.includes("Vocal-band energy")||!humanNatureFullPage7.includes("Not determined"))throw new Error("Page 7 must not invent a dBFS energy value when only vocal-band activity coverage is available.");
 const normalizedHumanNatureFullPage1=humanNatureFullPage1.replace(/\s+/g," ");
-if(!normalizedHumanNatureFullPage1.includes("Album and release date are pending independent source review.")||normalizedHumanNatureFullPage1.includes("release-date release details"))throw new Error("Page 1 identity disclosure must remain readable and consistent with Page 2.");
+if(!normalizedHumanNatureFullPage1.includes("album listed as Thriller")||normalizedHumanNatureFullPage1.includes("Album details are pending independent source review.")||!normalizedHumanNatureFullPage1.includes("Release date: 1982-11-30.")||normalizedHumanNatureFullPage1.includes("Release date is pending independent source review.")||normalizedHumanNatureFullPage1.includes("release-date release details"))throw new Error("Page 1 must show the source-returned Thriller album without calling it independently cross-checked, and retain the source-backed release date.");
 if(!humanNatureFullPage3.includes("VOCAL-RANGE ACTIVITY DETECTED")||humanNatureFullPage3.includes("HUMAN VOCALS DETECTED · REVIEW CONFIRMED")||!humanNatureFullPage3.includes("Vocal-range activity detected; confirm by listening")||humanNatureFullPage3.includes("No clear vocal activity detected")||!humanNatureFullPage3.includes("Transition cues 8 mapped")||!humanNatureFullPage3.includes("Coverage ")||!humanNatureFullPage3.includes("Median register")||!humanNatureFullPage3.includes("section-clipped spans"))throw new Error("Page 3 must show canonical provisional vocal coverage, register, active intervals and transition count without claiming human review.");
 const normalizedHumanNatureFullPage3=humanNatureFullPage3.replace(/\s+/g," ");
 if(!normalizedHumanNatureFullPage3.includes("Sections: 9 blocks.")||!/Vocal band: 78\.4% in 70[–-]500 Hz; register estimate 220\.5 Hz is candidate/.test(normalizedHumanNatureFullPage3)||!normalizedHumanNatureFullPage3.includes("REGISTER ESTIMATE"))throw new Error("Page 3 must preserve compact two-line section, vocal-band and register evidence disclosures.");
@@ -214,7 +239,7 @@ const samplePages=philloFullPages;const page1=samplePages[0]??"",page2=samplePag
 if(!page3.includes("Final Chorus")||!page3.includes("Outro")||/Final Chorus\s*(?:→|->|to)\s*Verse 3/i.test(page3)||/Final Chorus\s*(?:→|->|to)\s*Verse 3/i.test(page4+page7+page8+page10))throw new Error("Phillo Full report must carry the reviewed Final Chorus → Outro ending across all dependent pages.");
 if(!page3.includes("HUMAN REVIEWED")||!page7.toLowerCase().includes("user listening review")||!(page10.includes("Final Chorus → Outro")||/Final Chorus\s*(?:->|to)\s*Outro/i.test(page10)))throw new Error("Phillo Full report must preserve explicit human-review provenance in the section guide and listening notes (page3="+page3.includes("HUMAN REVIEWED")+", page7="+page7.toLowerCase().includes("user listening review")+", page10="+(page10.includes("Final Chorus → Outro")||/Final Chorus\s*(?:->|to)\s*Outro/i.test(page10))+").");
 if(!page8.includes("PROPOSED ENERGY ARC")||page8.includes("PROPOSED ARC · NOT DRAWN")||page8.includes("ENERGY CONTOUR · NOT PLOTTED")||!/01\s+MEASURED MASTER ENERGY/.test(page8)||!/02\s+PROPOSED EDITORIAL ARC/.test(page8))throw new Error("Phillo Full Page 8 must draw both the measured master-energy contour and the proposed editorial arc.");
-const missingCoverFields=[["Audit Date",page1.includes("Audit Date: 2026-11-29")],["Release Date",page1.includes("Release Date: Release date pending")],["negative LUFS",/-\s*11\.4 LUFS/.test(page1)],["RMS",page1.includes("RMS -13.2 dBFS")],["provisional key",page1.includes("F# major")]].filter(([,present])=>!present).map(([label])=>label);
+const missingCoverFields=[["Audit Date",page1.includes("Audit Date: 2026-11-29")],["Release Date",page1.includes("Release Date: 2025-08-24")],["negative LUFS",/-\s*11\.4 LUFS/.test(page1)],["RMS",page1.includes("RMS -13.2 dBFS")],["provisional key",page1.includes("F# major")]].filter(([,present])=>!present).map(([label])=>label);
 if(missingCoverFields.length)throw new Error("Page 1 missing cover fields: "+missingCoverFields.join(", ")+"; extracted: "+page1.slice(0,900));
 if(!page2.includes("MUSIC PLATFORM COVERAGE")||!page2.includes("Catalogue matches: Apple Music")||!page2.includes("broader platform coverage was not assessed")||!page2.includes("Availability on other platforms was not assessed"))throw new Error("Page 2 must distinguish source-returned catalogue matches from unassessed platform coverage.");
 if(/\?/.test(philloFullText)||/\w\.\.\.\w/.test(philloFullText))throw new Error("Phillo Full Report contains an unsupported-glyph fallback or mid-word ellipsis.");
@@ -271,10 +296,11 @@ if(!page7.includes("MASTER SIGNAL & DELIVERY HEADROOM"))throw new Error("Page 7 
 if(!page8.includes("ARRANGEMENT ENERGY PROPOSAL · TARGET ARC")||!page8.includes("SECTION FLOW · EDITORIAL ENERGY TARGET"))throw new Error("Phillo Page 8 must show its measured-master and proposed editorial contours because the fixture contains timestamped master-energy data.");
 for(const metric of ["-11.4 LUFS","+0.8 dBFS","-13.2 dBFS","5.0 LU","-20.1 dBFS"])if(!page7.includes(metric))throw new Error("Page 7 is missing the measured signal headroom value: "+metric);
 if(!page9.includes("POST-RELEASE")||!page9.includes("PLAYLIST ARCHETYPES TO INVESTIGATE"))throw new Error("Page 9 is missing its post-release strategy heading or playlist archetype research section.");
+if(!page9.includes("No named playlist shortlist: Spotify was not connected; no lookup attempted; Apple Music: limited metadata access.")||!page9.includes("Regional fit working direction:"))throw new Error("Page 9 must disclose Spotify and Apple Music availability and include the qualified Afro Soul regional-fit hypothesis.");
 if(!["Late Night R and B Essentials","Global African Soundscapes"].every(category=>page9.includes(category)))throw new Error("Page 9 playlist matrix is missing an assessment-derived archetype.");
 if(!page11.includes("30 / 60 / 90-DAY EXECUTION PLAN")||!page11.includes("Partner outreach"))throw new Error("Page 11 is missing the execution and verification gates table.");
 if(!normalizedPhilloText.includes("DAYS 61")||normalizedPhilloText.includes("DAYS 61-90 NOT SUPPLIED")||!normalizedPhilloText.includes("CURATOR")||!normalizedPhilloText.includes("CREATOR")||!normalizedPhilloText.includes("ISRC")||!normalizedPhilloText.includes("DO NOT REPORT CAMPAIGN OUTCOMES BEFORE APPROVAL"))throw new Error("Phillo full fixture must preserve its Days 61-90 identity/rights gates and prohibit unsupported campaign-outcome reporting before approval.");
-if(normalizedPhilloText.includes("RELEASE DATE DETERMINED")||!normalizedPhilloText.includes("RELEASE DATE: RELEASE DATE PENDING")||!normalizedPhilloText.includes("POST-RELEASE GROWTH")||!normalizedPhilloText.includes("IDENTITY REVIEW REQUIRED")||!normalizedPhilloText.includes("DAYS 31")||!normalizedPhilloText.includes("DAYS 61"))throw new Error("Phillo fixture must distinguish post-release context from an unreconciled release date and keep growth activation gated by identity review.");
+if(!normalizedPhilloText.includes("RELEASE DATE: 2025-08-24")||!normalizedPhilloText.includes("POST-RELEASE GROWTH")||!normalizedPhilloText.includes("IDENTITY REVIEW REQUIRED")||!normalizedPhilloText.includes("DAYS 31")||!normalizedPhilloText.includes("DAYS 61"))throw new Error("Phillo fixture must distinguish post-release context from an unreconciled release date and keep growth activation gated by identity review.");
 if(normalizedPhilloText.includes("LOW- AUDIO EVIDENCE")||normalizedPhilloText.includes("HISTORICAL; ALREADY PASSED) (HISTORICAL")||normalizedPhilloText.includes("AUDIT-RELATIVE) · POST-RELEASE")||normalizedPhilloText.includes("KEEP LANE POSITIONING UNCONFIRMED"))throw new Error("Phillo fixture contains duplicated labels, dead-end lane wording or garbled confidence text");
 process.stdout.write("v2-phillo-stunixx-full: "+philloFullPdf.getPageCount()+" pages; post-release execution and A&R Notes page omission verified.\n");
 

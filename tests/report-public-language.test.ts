@@ -72,6 +72,10 @@ describe("public report language", () => {
     expect(sanitizePublicReportLine(raw)).toBe("A music-platform search could not be completed.");
   });
 
+  it("retains a provider HTTP status in an attempted-lookup disclosure without exposing raw diagnostics", () => {
+    const raw = "MusicBrainz lookup was attempted but did not return a recording match. MusicBrainz ISRC lookup failed with HTTP 503";
+    expect(sanitizePublicReportLine(raw)).toBe("MusicBrainz lookup was attempted but the request failed (HTTP 503).");
+  });
   it("never prints any confidence wording in public report text", () => {
     expect(sanitizePublicReportLine("High confidence · Confidence: 0.91 · confidence-qualified key"))
       .not.toMatch(/confidence/i);
