@@ -2470,7 +2470,7 @@ export function buildPlaylistArchetypesLine(input:AuditReportInput):string{
  const assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence));
  const promotion=rec(assessment.promotionPlan);
  const archetypes=arr(promotion.playlistCategories).map(value=>str(value,"").trim()).filter(Boolean).slice(0,3);
- return "Illustrative playlist archetypes to research: "+(archetypes.length?archetypes.join("; "):"no archetypes supplied")+". These are research directions, not verified named playlists or confirmed targets. Before pitching, build a current shortlist with playlist name, curator/source, fit rationale, submission route, eligibility and deadline; owner: campaign lead (appointment pending).";
+ return "Illustrative playlist archetypes to research: "+(archetypes.length?archetypes.join("; "):"no archetypes supplied")+". Research directions only; verify fit and eligibility before pitching.";
 }
 export function buildCommercialStrategyLines(input: AuditReportInput): string[] {
  const plan=rec(input.marketPlacement),strategy=rec(plan.commercialStrategy);
