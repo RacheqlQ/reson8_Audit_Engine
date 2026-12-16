@@ -450,7 +450,7 @@ export function buildReconciledArIntelligence(input: {
           ? "A music-platform source returned the genre tag: " + providerGenre + ". It is not corroborated across platform records, so use it only as a research cue; do not present it as a confirmed primary lane or audience classification."
           : "No source-backed primary genre is available. Keep lane selection open until provider records and listening review support a working direction." },
     { question: "5. Who is the intended audience and where is the market opportunity?", answer: [
-      "Audience hypotheses, not analytics. " + marketingContext.lifecycle.replace("_", "-") + " market opportunity: ",
+      "Regional fit hypothesis; audience hypotheses, not analytics. " + marketingContext.lifecycle.replace("_", "-") + " market opportunity: ",
       regionalFit,
       artistPosition ? "Artist positioning: " + artistPosition : "Artist positioning has not yet been supplied; develop it from the artist's story, repertoire, point of view, goals and competitive context.",
       audienceSegments.length ? "Audience segments: " + audienceSegments.join("; ") + "." : "Audience segments are not yet defined. Research fan communities and use artist-owned or platform-native analytics to distinguish observed listeners from hypotheses.",
