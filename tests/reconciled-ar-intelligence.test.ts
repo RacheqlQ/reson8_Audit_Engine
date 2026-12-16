@@ -375,6 +375,6 @@ describe("audio-led A&R interpretation without commercial telemetry", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.artistMarketContext = {};
     const answer = buildReconciledArIntelligence(input).answers[4].answer;
-    expect(answer).toMatch(/regional fit cannot yet be assigned|region cannot yet be assigned/i);
+    expect(answer).toMatch(/regional fit hypothesis cannot yet be assigned|region cannot yet be assigned/i);
   });
 });
