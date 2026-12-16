@@ -10,6 +10,10 @@ function candidateNames(value: string): string[] {
 
 export function sanitizePublicReportLine(value: string): string {
   const line = value.trim();
+  // Playlist availability is deliberately expressed as a short, normalized
+  // reader-facing status. Preserve this strict allow-list before the generic
+  // internal-language filter so provider outcomes cannot disappear on Page 9.
+  if (/^No named playlist shortlist: (?:Spotify was not connected; no lookup attempted; Apple Music: limited metadata access|Apple Music: limited metadata access; Spotify was not connected; no lookup attempted)\\.$/i.test(line)) return line;
   if (/^(?:INVALIDATED|FAILED|FAILURE|ERROR|REJECTED|ABORTED|TIMEOUT)\b/i.test(line) || /^\[[A-Z][A-Z0-9_:-]{2,}\]$/.test(line)) return "";
   if (/^(?:vocal analysis:\s*not performed\b|vocal presence\/absence is unknown\b|no vocal conclusion is available\b|learned audio model:\s*disabled\b|detection model status:\s*disabled\b)/i.test(line)) return "";
   // Translate internal catalogue-matching shorthand before the generic confidence
