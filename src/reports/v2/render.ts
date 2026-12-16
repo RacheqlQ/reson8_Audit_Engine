@@ -2226,7 +2226,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
     }
    }else answer="No provisional macro arrangement blocks are available; complete a human listening review.";
    const arc=intelligence.answers[1]?.answer??"";
-   if(arc){
+   if(arc&&!humanReviewedEnding){
     answer=arc;
    }
 
