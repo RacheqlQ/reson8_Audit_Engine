@@ -451,11 +451,11 @@ export function buildReconciledArIntelligence(input: {
           : "No source-backed primary genre is available. Keep lane selection open until provider records and listening review support a working direction." },
     { question: "5. Who is the intended audience and where is the market opportunity?", answer: [
       "Audience hypotheses, not analytics. " + marketingContext.lifecycle.replace("_", "-") + " market opportunity: ",
+      regionalFit,
       artistPosition ? "Artist positioning: " + artistPosition : "Artist positioning has not yet been supplied; develop it from the artist's story, repertoire, point of view, goals and competitive context.",
       audienceSegments.length ? "Audience segments: " + audienceSegments.join("; ") + "." : "Audience segments are not yet defined. Research fan communities and use artist-owned or platform-native analytics to distinguish observed listeners from hypotheses.",
       differentiators.length ? "Differentiators: " + differentiators.join("; ") + "." : "Differentiation needs to be articulated against researched comparable artists; do not infer it from BPM, key or spectral descriptors.",
-      territoryResearch.length ? "Territory research: " + territoryResearch.join("; ") + "." : "Territory priorities remain a research question until comparable listener, ticketing, sales or community evidence is available.",
-      regionalFit
+      territoryResearch.length ? "Territory research: " + territoryResearch.join("; ") + "." : "Territory priorities remain a research question until comparable listener, ticketing, sales or community evidence is available."
     ].join(" ") },
     { question: "6. What is the catalogue and release status?", answer: "Marketing lifecycle: " + marketingContext.lifecycle + " (DSP link " + (marketingContext.dspLinkSupplied ? "supplied" : "not supplied") + "; identity " + marketingContext.identityConfidence + "). Release date: " + release.verdict + " — " + release.date + " (" + release.context + "). " + (gaps.length ? "Open catalogue fields: " + gaps.join(", ") + "." : "No missing core catalogue fields were identified in the supplied record; verify all values against distributor records.") + (conflictText.length ? " Conflicts: " + conflictText.join("; ") + "." : "") },
     { question: "7. What is the positioning-led marketing plan?", answer: [
