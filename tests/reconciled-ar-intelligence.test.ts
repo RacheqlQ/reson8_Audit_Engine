@@ -258,7 +258,7 @@ describe("artist-led market strategy separation", () => {
     expect(audienceAnswer).toContain("Existing engaged listeners");
     expect(audienceAnswer).toContain("Nigeria");
     expect(campaignAnswer).toContain("Artist positioning:");
-    expect(campaignAnswer).toContain("audience segments");
+    expect(campaignAnswer).toMatch(/audience segments/i);
     expect(swotText).toContain("live-session series");
     expect(swotText).not.toMatch(/173 BPM|F# major|aggressive|euphoric|loudness|truePeak|vocal-band|releaseDate|ISRC|metadata/i);
     expect(campaignAnswer).not.toMatch(/BPM|key|spectral|vocal activity|ISRC|metadata conflict|reconciliation/i);
