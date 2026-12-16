@@ -2240,7 +2240,8 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    // Keep both the regional-fit boundary and the audience-evidence boundary
    // in the compact first sentence; card copy intentionally drops later prose.
    const sourceAnswer=intelligence.answers[4]?.answer??answer;
-   const regionalFit=sourceAnswer.match(/Regional fit hypothesis:[\s\S]*?\./)?.[0]
+   const regionalFitMatches=[...sourceAnswer.matchAll(/Regional fit hypothesis[^.]*\./g)];
+   const regionalFit=regionalFitMatches[regionalFitMatches.length-1]?.[0]
     ??sourceAnswer.match(/Regional fit cannot yet be assigned responsibly:[\s\S]*?\./)?.[0];
    answer=regionalFit
     ?regionalFit.replace(/\.$/,"")+"; audience hypotheses, not analytics."
