@@ -2478,7 +2478,7 @@ export function buildPlaylistArchetypesLine(input:AuditReportInput):string{
   if(candidate.length<=200-prefix.length){selected.push(archetype);continue;}
   if(!selected.length){
    const budget=200-prefix.length;
-   const shortened=archetype.slice(0,budget).replace(/\\s+\\S*$/,"").trim();
+   const shortened=archetype.slice(0,budget).replace(/\s+\S*$/,"").trim();
    selected.push(shortened||fallback.slice(0,budget));
   }
   break;
