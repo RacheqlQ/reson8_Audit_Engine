@@ -107,7 +107,7 @@ describe("Phillo evidence guardrails", () => {
       genreClassification: { primaryGenre: null, abstained: true },
     }, {});
     expect(result.promotionPlan.playlistCategories).toEqual(categories);
-    expect(result.aAndRPositioning.primaryLane).toContain("Unconfirmed");
+    expect(result.aAndRPositioning.primaryLane).toBe("");
   });
 
   it("rejects zero-confidence tempo even when a BPM value is present", () => {
@@ -335,6 +335,10 @@ describe("Phillo evidence guardrails", () => {
     };
     const result = sanitizeAssessmentForEvidence(assessment, {
       genreClassification: { primaryGenre: "Pop", abstained: false, genres: [{ label: "Pop" }] },
+    }, {
+      genre: "Pop",
+      fieldProvenance: { genre: "apple_music" },
+      catalogSources: [{ platform: "apple_music", status: "recognized" }],
     });
     expect(result.aAndRPositioning.primaryLane).toBe("Pop");
     expect(result.aAndRPositioning.adjacentLanes).toEqual(["R&B", "Hip-Hop", "House"]);
@@ -419,10 +423,10 @@ describe("Phillo evidence guardrails", () => {
       vocalFeatures: { status: "not_analyzed" },
       genreClassification: { primaryGenre: null, abstained: true },
     });
-    expect(result.releaseStrategy.recommendation).toContain("No track-specific release recommendation is issued");
-    expect(result.labelPartnerFit.partnerProfile).toContain("No label or partner fit can be established");
-    expect(result.executionPlan.days30).toContain("Verify artist, title and release identity");
-    expect(result.productionArrangementGuidance).toContain("No track-specific production changes are recommended");
+    expect(result.releaseStrategy.recommendation).toBe("");
+    expect(result.labelPartnerFit.partnerProfile).toBe("");
+    expect(result.executionPlan.days30).toBe("");
+    expect(result.productionArrangementGuidance).toBe("");
   });
   it("withholds creative positioning and inferred evidence when overall confidence is zero even if individual signals are reliable", () => {
     const assessment = {
@@ -439,7 +443,7 @@ describe("Phillo evidence guardrails", () => {
       rhythmFeatures: { status: "measured" },
       genreClassification: { primaryGenre: "Afrobeats", abstained: false },
     });
-    expect(result.creativeIdentity).toContain("Creative identity is unconfirmed");
+    expect(result.creativeIdentity).toBe("");
     expect(result.strengths.join(" ")).not.toMatch(/Afrobeats|strong audience lane/i);
     expect(JSON.stringify(result.evidenceLabels)).not.toContain("This track is Afrobeats");
     expect(result.aAndRPositioning.primaryLane).toContain("Unconfirmed");
