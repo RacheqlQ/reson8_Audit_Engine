@@ -2391,6 +2391,47 @@ describe("Gemini concise-field acceptance across assessment groups", () => {
   });
 });
 
+it("accepts empty track-specific narrative, production, promotion and timeline fields without fallback padding", async () => {
+  const attempts: Array<Record<string, unknown>> = [];
+  const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body));
+    const payload = JSON.parse(body.messages[1].content);
+    const value = p(payload.sectionGroup) as any;
+    if (payload.sectionGroup === "narrative") {
+      value.executiveSummary = "";
+      value.creativeIdentity = "";
+      value.strengths = [];
+      value.risks = [];
+    }
+    if (payload.sectionGroup === "production") {
+      value.productionArrangementGuidance = "";
+      value.industryPractice = "";
+      value.listeningChecks = [];
+    }
+    if (payload.sectionGroup === "promotion") {
+      value.promotionPlan = {
+        preRelease: "", releaseWindow: "", postRelease: "",
+        contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "",
+      };
+    }
+    if (payload.sectionGroup === "timeline") {
+      value.executionPlan = { days30: "", days60: "", days90: "" };
+    }
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(value) } }] }), { status: 200 });
+  });
+  const result = await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+    .assess({ evidence: {}, sonicDna: null, recordProviderAttempt: async attempt => { attempts.push(attempt as unknown as Record<string, unknown>); } });
+  expect(result.executiveSummary).toBe("");
+  expect(result.creativeIdentity).toBe("");
+  expect(result.strengths).toEqual([]);
+  expect(result.risks).toEqual([]);
+  expect(result.productionArrangementGuidance).toBe("");
+  expect(result.promotionPlan.contentIdeas).toEqual([]);
+  expect(result.promotionPlan.playlistCategories).toEqual([]);
+  expect(result.executionPlan).toEqual({ days30: "", days60: "", days90: "" });
+  expect(attempts.filter(attempt => attempt.failureKind === "threshold_violation")).toEqual([]);
+});
+
 describe("Groq daily-cap retry reset", () => {
   it("uses a finite provider Retry-After as the daily-cap expiry instead of blocking Groq until UTC midnight", async () => {
     vi.useFakeTimers();
