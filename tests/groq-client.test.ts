@@ -1335,7 +1335,6 @@ describe("positioning abstention and provider recovery regressions", () => {
 
 describe("repeated structured-output validation recovery", () => {
   it.each([
-    { group: "positioning", field: "commercialRead.rationale", minimum: 40, short: "Commercial rationale remains limited by the absence of verified performance evidence and requires further independent validation before marketability can be assessed." },
     { group: "evidence-score", field: "scorecard.tempoLaneFit.rationale", minimum: 20, short: "Tempo evidence is unavailable and no score can be supported from the supplied material." },
   ])("switches output mode and recovers repeated $field violations", async ({ group, field, minimum, short }) => {
     let groupCalls = 0;
@@ -1373,32 +1372,24 @@ describe("repeated structured-output validation recovery", () => {
 });
 
 
-describe("complete local A&R provider contract", () => {
-  it.each([
-    ["narrative", "executiveSummary>=45 words", "SWOT: aim for 4–8 distinct strengths and risks only when supported"],
-    ["positioning", "aAndRPositioning.rationale>=40 words", "commercialRead.rationale>=40 words"],
-    ["release", "releaseStrategy.recommendation>=40 words", "releaseStrategy.priorities>=3 items, each>=8 words"],
-    ["evidence-score", "scorecard.tempoLaneFit.rationale>=20 words", "scorecard.tonalConsensus.rationale>=20 words if present"],
-    ["production", "productionArrangementGuidance>=40 words", "listeningChecks>=4 items, each>=5 words"],
-    ["comparables", "laneHypothesis>=20 words", "referencesToVerify>=3 items, each>=8 words"],
-    ["promotion", "promotionPlan.preRelease>=20 words", "promotionPlan.playlistCategories>=3 items, each>=3 words"],
-    ["label-fit", "labelPartnerFit.partnerProfile>=25 words", "labelPartnerFit.criteriaToDemonstrate>=4 items, each>=5 words"],
-    ["timeline", "executionPlan.days30>=20 words", "executionPlan.days90>=20 words"],
-  ])("states every locally enforced threshold for the %s section", async (group, firstRule, secondRule) => {
-    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
-      const body = JSON.parse(String(init?.body));
-      const payload = JSON.parse(body.messages[1].content);
-      return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(p(payload.sectionGroup)) } }] }), { status: 200 });
-    });
-    await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
-      .assess({ evidence: {}, sonicDna: null });
-    const request = mock.mock.calls.map(call => JSON.parse(String(call[1]?.body)))
-      .find(body => JSON.parse(body.messages[1].content).sectionGroup === group);
-    expect(request).toBeDefined();
-    expect(request.messages[0].content).toContain("Preferred depth targets (flexible guidance, not rigid word-count cutoffs)");
-    expect(request.messages[0].content).toContain(firstRule);
-    expect(request.messages[0].content).toContain(secondRule);
-    expect(request.messages[0].content).toContain("Compacted local schema bounds (all mandatory)");
+describe("evidence-first local A&R provider contract", () => {
+  it.each(["narrative","positioning","release","production","comparables","promotion","label-fit","timeline"])(
+    "allows evidence-based abstention in the %s section instead of enforcing filler minimums",
+    async (group) => {
+      const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body));
+        const payload = JSON.parse(body.messages[1].content);
+        return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(p(payload.sectionGroup)) } }] }), { status: 200 });
+      });
+      await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+        .assess({ evidence: {}, sonicDna: null });
+      const request = mock.mock.calls.map(call => JSON.parse(String(call[1]?.body)))
+        .find(body => JSON.parse(body.messages[1].content).sectionGroup === group);
+      expect(request).toBeDefined();
+      expect(request.messages[0].content).toContain("Use empty strings and empty arrays when the supplied evidence cannot support a track-specific answer");
+      expect(request.messages[0].content).toContain("Never fabricate a section, arrangement role, instrument, mix fault, key, date, anniversary");
+      expect(request.messages[0].content).toContain("Do not create a generic campaign template to fill report fields");
+    },
   });
 
   it("retries rejected network fetches with bounded backoff instead of immediately abandoning the section", async () => {
