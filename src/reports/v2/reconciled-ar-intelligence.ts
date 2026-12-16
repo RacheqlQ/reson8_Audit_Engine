@@ -351,8 +351,13 @@ export function buildReconciledArIntelligence(input: {
   const evidence = record(input.evidence), audio = record(input.sonicDna), assessment = record(input.assessment);
   const tonalResolution = record(input.tonalResolution ?? record(audio.harmonicFeatures).tonalResolution ?? audio.tonalResolution);
   const hasCanonicalTonalResolution = Object.keys(tonalResolution).length > 0;
+  const humanKeyReview = record(tonalResolution.humanReview);
+  const humanKeyReviewed = humanKeyReview.source === "operator_review"
+    && Boolean(text(humanKeyReview.tonic) && (humanKeyReview.mode === "major" || humanKeyReview.mode === "minor"));
   const canonicalKeyConfirmed = tonalResolution.status === "CONFIRMED" && Boolean(text(tonalResolution.tonic) && text(tonalResolution.mode));
-  const canonicalKey = [text(tonalResolution.tonic), text(tonalResolution.mode)].filter(Boolean).join(" ");
+  const canonicalKey = humanKeyReviewed
+    ? [text(humanKeyReview.tonic), text(humanKeyReview.mode)].filter(Boolean).join(" ")
+    : [text(tonalResolution.tonic), text(tonalResolution.mode)].filter(Boolean).join(" ");
   const release = releaseDateStatus(evidence, input.generatedAt);
   const marketingContext = classifyMarketingContext(evidence, input.generatedAt);
   const commercial = verifiedCommercialEvidence(evidence);
@@ -395,17 +400,23 @@ export function buildReconciledArIntelligence(input: {
   const tempoConfirmed = hasCanonicalTempoResolution ? canonicalTempoBpm !== null : isReliableTempo(audio as Parameters<typeof isReliableTempo>[0]);
   const tempoReading = hasCanonicalTempoResolution ? canonicalTempoBpm : finite(audio.bpm) ? Number(audio.bpm) : null;
   const keyConfirmed = canonicalKeyConfirmed || (!hasCanonicalTonalResolution && isReliableKey(audio));
-  const keyReading = canonicalKeyConfirmed ? canonicalKey : hasCanonicalTonalResolution ? null : [text(audio.key), text(audio.mode)].filter(Boolean).join(" ");
+  const keyReading = humanKeyReviewed ? canonicalKey : canonicalKeyConfirmed ? canonicalKey : hasCanonicalTonalResolution ? null : [text(audio.key), text(audio.mode)].filter(Boolean).join(" ");
+  const relativeMinor = text(humanKeyReview.relativeMinor);
   const tonalCandidates = Array.isArray(tonalResolution.candidates)
     ? tonalResolution.candidates.map(value => record(value)).filter(item => text(item.tonic) && (item.mode === "major" || item.mode === "minor")).slice(0, 3)
     : [];
-  const tonalDetail = canonicalKeyConfirmed
-    ? "Tonal centre " + canonicalKey + " is confirmed across " + (finite(tonalResolution.validWindowCount) ? tonalResolution.validWindowCount + " analysis windows" : "the analyzed windows")
-      + (finite(tonalResolution.windowAgreement) ? " with " + Math.round(tonalResolution.windowAgreement * 100) + "% window agreement" : "")
-      + (tonalCandidates.length > 1 ? "; the nearest competing colour is " + text(tonalCandidates[1]!.tonic) + " " + text(tonalCandidates[1]!.mode) + ", so arrangement and melody should be judged against the confirmed centre rather than assuming every section is harmonically static." : ".")
-    : tonalCandidates.length
-      ? "The leading tonal candidate is " + text(tonalCandidates[0]!.tonic) + " " + text(tonalCandidates[0]!.mode) + ", but it remains provisional; " + list(tonalResolution.reasonCodes).join(", ").replace(/_/g, " ").toLowerCase() + ". Do not use it as a confirmed pitch reference."
-      : "No reliable tonal centre is available; avoid key-dependent transposition or harmony claims.";
+  const tonalDetail = humanKeyReviewed
+    ? "Human-reviewed song key: " + canonicalKey + (relativeMinor ? "; relative minor " + relativeMinor + " minor" : "") + ". The signal-only tonal estimator remains provisional; the reviewed key is the report's human-approved reference, not a direct machine confirmation."
+    : canonicalKeyConfirmed
+      ? "Tonal centre " + canonicalKey + " is confirmed across " + (finite(tonalResolution.validWindowCount) ? tonalResolution.validWindowCount + " analysis windows" : "the analyzed windows")
+        + (finite(tonalResolution.windowAgreement) ? " with " + Math.round(tonalResolution.windowAgreement * 100) + "% window agreement" : "")
+        + (tonalCandidates.length > 1 ? "; the nearest competing colour is " + text(tonalCandidates[1]!.tonic) + " " + text(tonalCandidates[1]!.mode) + ", so arrangement and melody should be judged against the confirmed centre rather than assuming every section is harmonically static." : ".")
+      : tonalCandidates.length
+        ? "The leading tonal candidate is " + text(tonalCandidates[0]!.tonic) + " " + text(tonalCandidates[0]!.mode) + ", but it remains provisional; " + list(tonalResolution.reasonCodes).join(", ").replace(/_/g, " ").toLowerCase() + ". Do not use it as a confirmed pitch reference."
+        : "No reliable tonal centre is available; avoid key-dependent transposition or harmony claims.";
+  const keyAnswer = humanKeyReviewed
+    ? "Human-reviewed key: " + canonicalKey + (relativeMinor ? "; relative minor " + relativeMinor + " minor." : ".")
+    : keyConfirmed ? "Confirmed key: " + (keyReading ?? "not available") + "." : "Key is not confirmed.";
   const tempoAlternatives = Array.isArray(input.tempoResolution?.octaveAlternatives)
     ? input.tempoResolution!.octaveAlternatives.filter(finite).filter(value => value !== tempoReading)
     : Array.isArray(audio.tempoOctaveAlternatives) ? (audio.tempoOctaveAlternatives as unknown[]).filter(finite) : [];
@@ -443,7 +454,7 @@ export function buildReconciledArIntelligence(input: {
       ? "Regional fit hypothesis: the Afro Soul/Afro-R&B cue makes contemporary West African soul scenes and diaspora-facing African-soul programming useful first research contexts. Validate against local releases and tastemakers; this is repertoire fit, not audience-demand evidence."
       : "Regional fit hypothesis cannot yet be assigned responsibly: artist origin, language, cultural references and scene affiliations are not present in the supplied evidence. Keep territory selection open rather than guessing from the master or genre tag.";
   const answers = [
-    { question: "1. What is the sonic and groove identity?", answer: [tempoConfirmed ? "Confirmed tempo: " + (tempoReading ?? "not available") + " BPM." : "Tempo is not confirmed.", keyConfirmed ? "Confirmed key: " + (keyReading ?? "not available") + "." : "Key is not confirmed.", tempoDetail, tonalDetail, signal.vocalPresencePct !== null ? "Signal-derived vocal-band activity: " + signal.vocalPresencePct.toFixed(1) + "%." : "Vocal-band activity not analysed.", signal.vocalMedianF0Hz !== null ? "F0 candidate median: " + signal.vocalMedianF0Hz.toFixed(1) + " Hz." : "No reliable F0 candidate.", signal.findings[0]].filter(Boolean).join(" ") },
+    { question: "1. What is the sonic and groove identity?", answer: [tempoConfirmed ? "Confirmed tempo: " + (tempoReading ?? "not available") + " BPM." : "Tempo is not confirmed.", keyAnswer, tempoDetail, tonalDetail, signal.vocalPresencePct !== null ? "Signal-derived vocal-band activity: " + signal.vocalPresencePct.toFixed(1) + "%." : "Vocal-band activity not analysed.", signal.vocalMedianF0Hz !== null ? "F0 candidate median: " + signal.vocalMedianF0Hz.toFixed(1) + " Hz." : "No reliable F0 candidate.", signal.findings[0]].filter(Boolean).join(" ") },
     { question: "2. What is the hook and arrangement arc?", answer: validArrangementSections.length ? "The master yields " + validArrangementSections.length + " provisional sections across " + (finite(arrangementModel.durationSec) ? Math.round(arrangementModel.durationSec) + " seconds" : "the recording") + (energyArc ? "; the measured energy contour " + energyArc : "") + (arrangementTransitions.length ? "; " + arrangementTransitions.length + " detected transition(s), including " + arrangementTransitions.slice(0, 2).map(item => formatSeconds(Number(item.timestampSeconds ?? item.timeSec ?? 0)) + " " + (text(item.reason) ?? text(item.evidenceSummary) ?? "a measured section change")).join("; ") : "") + ". This describes master-level development; section roles remain provisional and the master alone does not establish conventional song-form labels. Human listening must identify the memorable hook or motif and judge whether the transitions create a satisfying payoff." : signal.inferredSections.length ? "Provisional sections: " + signal.inferredSections.slice(0, 3).map(item => item.label + " " + formatSeconds(item.startSeconds)).join("; ") + (signal.detectedTransitions.length ? ". " + signal.detectedTransitions.slice(0, 2).map(item => item.id + " " + formatSeconds(item.timestampSeconds) + " " + item.reason).join("; ") : "") + ". Confirm labels and hook impact by listening." : structure.length ? "Supplied structure markers: " + structure.join("; ") + ". Confirm hook recall and section impact by human listening." : hookEvidence ? "Timestamped moments were supplied; verify hook recall and arrangement arc by listening to those moments. No unprovided section labels are inferred." : "No validated structure or hook timestamps were supplied; hook recall and arrangement arc require human listening." },
     { question: "3. Is the mix/master release-ready?", answer: "Technical descriptors can describe the submitted signal, but they do not certify mastering quality. Check clipping, translation, balance, distortion and destination delivery specifications with a human engineer; rights and approved-master gates remain separate." },
     { question: "4. Which musical genre descriptors should be tested?", answer: genreMatched
