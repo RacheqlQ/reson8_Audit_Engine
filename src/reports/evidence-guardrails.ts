@@ -801,109 +801,60 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     };
   }
   if (zeroConfidence) {
-    if (typeof mutable.executiveSummary === "string") {
-      mutable.executiveSummary = "The supplied evidence is insufficient; track-specific conclusions are withheld pending source reconciliation and human review.";
-    }
-    if (typeof mutable.creativeIdentity === "string") {
-      mutable.creativeIdentity = "Creative identity is unconfirmed because the supplied evidence is insufficient. Do not assign a genre, mood, vocal identity or audience position until source reconciliation and a human listening review are complete.";
-    }
+    mutable.executiveSummary = "";
+    mutable.creativeIdentity = "";
     mutable.strengths = [];
-    if (Array.isArray(mutable.risks)) {
-      mutable.risks = [...mutable.risks, "The supplied evidence is insufficient; track-specific creative strengths, positioning and commercial conclusions are withheld."];
-    }
-    if (Array.isArray(mutable.referencesToVerify)) {
-      mutable.referencesToVerify = ["No comparable recording is selected. After identity and musical lane are verified, choose references and document the exact musical dimension being compared."];
-    }
+    mutable.risks = Array.isArray(mutable.risks) ? mutable.risks : [];
+    if (Array.isArray(mutable.referencesToVerify)) mutable.referencesToVerify = [];
+    if (Array.isArray(mutable.humanListeningChecklist)) mutable.humanListeningChecklist = [];
     const dimensionAbstentionRationale = (dimension: string): string => {
       switch (dimension) {
         case "tempoLaneFit":
-          return "Not scored: the tempo cannot yet be confirmed, and no source-backed genre lane is available for a defensible tempo comparison."
+          return "Not scored: the tempo cannot yet be confirmed, and no source-backed genre lane is available for a defensible tempo comparison.";
         case "rhythmicConsistency":
-          return "Not scored: beat timing cannot yet be confirmed across the recording, so no numeric rhythm rating is issued."
+          return "Not scored: beat timing cannot yet be confirmed across the recording, so no numeric rhythm rating is issued.";
         case "dynamicRangeLoudness":
-          return "Not scored: RMS-envelope spread and signal level describe the recording but do not establish mastering readiness. No destination-specific loudness or peak targets were supplied for this release."
+          return "Not scored: RMS-envelope spread and signal level describe the recording but do not establish mastering readiness. No destination-specific loudness or peak targets were supplied for this release.";
         case "metadataCompleteness":
-          return "Not scored: identity fields and source conflicts are shown in the reconciliation section; the source records need review before a metadata-completeness rating can be issued."
+          return "Not scored: identity fields and source conflicts are shown in the reconciliation section; the source records need review before a metadata-completeness rating can be issued.";
         case "releaseReadiness":
-          return "Not scored: a release-readiness rating requires verified rights, delivery, release status and master approval."
+          return "Not scored: a release-readiness rating requires verified rights, delivery, release status and master approval.";
         default:
-          return "Not scored: the available evidence cannot support a numeric rating for this dimension; complete the listed evidence and human-review steps before assigning a score.";
+          return "Not scored: the available evidence cannot support a numeric rating for this dimension.";
       }
     };
-    if (!mutable.scorecard || typeof mutable.scorecard !== "object" || Array.isArray(mutable.scorecard)) {
-      mutable.scorecard = {};
-    }
+    if (!mutable.scorecard || typeof mutable.scorecard !== "object" || Array.isArray(mutable.scorecard)) mutable.scorecard = {};
     for (const [dimension, value] of Object.entries(mutable.scorecard as Record<string, unknown>)) {
-      const existing = value && typeof value === "object" && !Array.isArray(value)
-        ? value as Record<string, unknown>
-        : {};
-      mutable.scorecard[dimension] = {
-        ...existing,
-        score: null,
-        rationale: dimensionAbstentionRationale(dimension),
-      };
+      const existing = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+      mutable.scorecard[dimension] = { ...existing, score: null, rationale: dimensionAbstentionRationale(dimension) };
     }
     for (const dimension of ["tempoLaneFit", "rhythmicConsistency", "dynamicRangeLoudness", "metadataCompleteness", "releaseReadiness"]) {
       const existing = mutable.scorecard[dimension] && typeof mutable.scorecard[dimension] === "object"
-        ? mutable.scorecard[dimension] as Record<string, unknown>
-        : {};
-      mutable.scorecard[dimension] = {
-        ...existing,
-        score: null,
-        rationale: dimensionAbstentionRationale(dimension),
-      };
+        ? mutable.scorecard[dimension] as Record<string, unknown> : {};
+      mutable.scorecard[dimension] = { ...existing, score: null, rationale: dimensionAbstentionRationale(dimension) };
     }
-    if (mutable.commercialRead) {
-      mutable.commercialRead = {
-        marketability: "undetermined",
-        rationale: hasVerifiedCommercialMetrics(evidence)
-          ? "Verified commercial metrics are present, but the available evidence does not support a track-specific commercial verdict."
-          : "ISRC-linked catalogue evidence may support recording identity and release context, but no source-attributed DSP performance data was supplied. No source-attributed reporting was supplied for streams, listeners, saves, sales, revenue, playlist conversion or campaign outcomes; no commercial verdict can be issued.",
-      };
-    }
+    if (mutable.commercialRead) mutable.commercialRead = {
+      marketability: "undetermined",
+      rationale: "No source-attributed commercial performance evidence supports a marketability verdict.",
+    };
     if (mutable.aAndRPositioning) {
-      mutable.aAndRPositioning.primaryLane = "Unconfirmed — supporting evidence is incomplete";
+      mutable.aAndRPositioning.primaryLane = "";
       mutable.aAndRPositioning.adjacentLanes = [];
-      mutable.aAndRPositioning.rationale = "No track-specific genre or lane verdict is issued because supporting evidence is incomplete. Complete source reconciliation and a human listening review before assigning positioning.";
+      mutable.aAndRPositioning.rationale = "";
     }
-    if (typeof mutable.laneHypothesis === "string") {
-      mutable.laneHypothesis = "No comparable-lane hypothesis is issued because supporting evidence is incomplete. Verify identity and complete a human listening review before selecting references.";
-    }
-    if (mutable.releaseStrategy) {
-      mutable.releaseStrategy.recommendation = "No track-specific release recommendation is issued because supporting evidence is incomplete. Verify the recording identity, complete a human listening review, and obtain source-attributed release and audience evidence before selecting a release lane or campaign.";
-      mutable.releaseStrategy.priorities = [
-        "Verify artist, title, release version and ISRC against an authoritative DSP or distributor source.",
-        "Complete a human listening review covering hook recall, arrangement, vocal presence, mix translation and creative differentiation.",
-        "Confirm rights ownership, release status, master approval and distributor delivery with the rights holder.",
-        "Collect source-attributed audience and campaign baselines with a defined reporting period before recommending spend."
-      ];
-    }
-    if (mutable.promotionPlan) {
-      mutable.promotionPlan.preRelease = "No track-specific pre-release campaign is recommended until identity, genre, vocal status and release readiness have been verified.";
-      mutable.promotionPlan.releaseWindow = "No release window is recommended from the current evidence. Confirm the release date, distributor lead time, rights clearance and campaign capacity first.";
-      mutable.promotionPlan.postRelease = "No track-specific post-release sequence is recommended until the release is live and source-attributed performance data can establish a baseline.";
-      mutable.promotionPlan.pitchingAngles = ["No track-specific pitching angle is approved until a human listening review and verified identity record are available."];
-      mutable.promotionPlan.playlistCategories = ["Use only DSP playlist candidates returned from verified genre and adjacent-lane searches."];
-      mutable.promotionPlan.contentIdeas = ["Prepare a visual asset only after the artist confirms the creative identity and intended audience."];
-    }
-    if (mutable.labelPartnerFit) {
-      mutable.labelPartnerFit.partnerProfile = "No label or partner fit can be established from the current evidence. Verify the artist, release identity, genre and vocal profile before shortlisting any company or curator.";
-      mutable.labelPartnerFit.criteriaToDemonstrate = [
-        "A verified artist and release identity supported by an authoritative source.",
-        "A human-reviewed genre and vocal profile supported by the submitted master.",
-        "Documented rights ownership, release status and approved distribution materials.",
-        "Source-attributed audience and campaign performance with a defined reporting period."
-      ];
-      mutable.labelPartnerFit.diligenceBeforeContact = "Do not contact a label or curator on the basis of this assessment. First reconcile identity metadata, complete the listening review, confirm rights and delivery, and research current submission requirements from each target's official source.";
-    }
-    if (mutable.executionPlan) {
-      mutable.executionPlan.days30 = "Verify artist, title and release identity against authoritative DSP and distributor records. Complete a human listening review covering hook recall, arrangement, vocal presence, production choices and lane clarity. Confirm rights ownership, master approval and delivery status before making release recommendations.";
-      mutable.executionPlan.days60 = "Repeat the audio assessment, document its method and limitations, and reconcile metadata across independent providers. Build a shortlist of labels and curators only after the musical lane and submission eligibility are supported by evidence.";
-      mutable.executionPlan.days90 = "Create a release and promotion plan from verified release dates, confirmed partner requirements and source-attributed audience baselines. Record outreach, responses and campaign outcomes; do not assume placements, demand or commercial conversion.";
-    }
-    if (typeof mutable.productionArrangementGuidance === "string") {
-      mutable.productionArrangementGuidance = "No track-specific production changes are recommended because supporting evidence is incomplete. A qualified listener or mix engineer should review the full recording, identify audible arrangement or mix issues, and document time-coded observations before proposing edits. Measured signal values alone do not establish musical quality or justify changing the arrangement or loudness.";
-    }
+    mutable.laneHypothesis = "";
+    if (mutable.releaseStrategy) mutable.releaseStrategy = { recommendation: "", priorities: [] };
+    if (mutable.promotionPlan) mutable.promotionPlan = {
+      ...mutable.promotionPlan, preRelease: "", releaseWindow: "", postRelease: "",
+      contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "",
+    };
+    if (mutable.labelPartnerFit) mutable.labelPartnerFit = {
+      ...mutable.labelPartnerFit, partnerProfile: "", criteriaToDemonstrate: [],
+      diligenceBeforeContact: "", industryPractice: "",
+    };
+    if (mutable.executionPlan) mutable.executionPlan = { days30: "", days60: "", days90: "" };
+    if (typeof mutable.productionArrangementGuidance === "string") mutable.productionArrangementGuidance = "";
+    if (Array.isArray(mutable.listeningChecks)) mutable.listeningChecks = [];
   }
   // Provider-level validation runs before this evidence sanitizer. Re-apply the
   // positioning contract after every deterministic rewrite so genre, numeric-
