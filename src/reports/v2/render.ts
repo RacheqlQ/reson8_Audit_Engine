@@ -2243,10 +2243,10 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    const regionalFitMatches=[...sourceAnswer.matchAll(/Regional fit hypothesis[^.]*\./g)];
    const regionalFit=regionalFitMatches[regionalFitMatches.length-1]?.[0]
     ??sourceAnswer.match(/Regional fit cannot yet be assigned responsibly:[\s\S]*?\./)?.[0];
-   answer=regionalFit
-    ?"Audience data has not yet been supplied; proposed groups are research hypotheses, not observed listener groups. "+regionalFit
-    :"Audience hypotheses, not analytics. "+sourceAnswer;
-  }
+    const regionalFitCopy=regionalFit
+     ?"regional fit hypothesis: "+regionalFit.replace(/^Regional fit hypothesis:\s*/i,"").replace(/[.]$/,"")
+     :"regional fit remains a hypothesis to validate against artist context and attributable market evidence";
+    answer="Audience hypotheses, not analytics; audience data has not yet been supplied; proposed groups are research hypotheses, not observed listener groups; "+regionalFitCopy+".";
   if(index===6){
    answer="Campaign preparation: assemble a one-page EPK, artist-approved bio and artwork, a credits/rights sheet, a visualizer or performance brief, and up to three short-form edits after a human listener approves hook timestamps; appoint a campaign lead before outreach.";
   }
@@ -2534,7 +2534,7 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
  const lines=[
   "Commercial plan: "+str(strategy.marketVerdict,"PROPOSED")+" · "+lifecycle+" · release date "+releaseDateStatus+" · marketability and campaign performance are not scored without attributable telemetry.",
   commercialLaneSummary,
-  "Artist proposition ("+positioningLabel+"): "+positioningStatement+" Audience: "+audienceLabel+".",
+   "Audience: "+audienceLabel+". Artist proposition ("+positioningLabel+"): "+positioningStatement,
   territoryLine+" "+playlistLine,
   partnerLine+" Measurement plan: "+(kpis.join("; ")||"establish provider, metric definition, territory and reporting period before setting performance targets")+". No stream, listener, revenue or conversion result is assumed.",
  ];
@@ -2736,7 +2736,7 @@ export function buildMusicBrainzLookupNote(input:AuditReportInput):string{
  const evidence=rec(input.evidence);
  const checked=arr(evidence.metadataSourcesChecked).some(value=>/music\s*brainz/i.test(String(value)));
  const outcomes=[...arr(evidence.metadataSources),...arr(evidence.catalogSources),...arr(evidence.providerOutcomes)].map(value=>rec(value))
-  .filter(source=>/music\s*brainz/i.test(str(source.platform,"")||str(source.provider,"")||str(source.source,"")));
+   .filter(source=>/music\s*brainz/i.test([source.platform,source.provider,source.source,source.service,source.name].map(value=>str(value,"")).join(" ")));
  const failedOutcome=[...outcomes].reverse().find(source=>/^(?:unavailable|failed|error)$/i.test(str(source.status,"")));
  if(failedOutcome){
   const reason=str(failedOutcome.reason,str(failedOutcome.error,str(failedOutcome.message,"The provider did not return a recording match.")));
