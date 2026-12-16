@@ -1593,7 +1593,7 @@ function card(page:PDFPage,x:number,top:number,width:number,title:string,body:st
  for(const line of provenance){drawPublicText(page,line,{x:x+pad,y:cy,size:provenanceFont,font:fonts.italic,color:C.muted});cy-=provenanceLine;}
  return height;
 }
-function drawCulturalArc(page:PDFPage, from:[number,number], to:[number,number], mapX:number, mapY:number, mapW:number, mapH:number, index:number):void {
+function drawCulturalArc(page:PDFPage, from:[number,number], to:[number,number], mapX:number, mapY:number, mapW:number, mapH:number, index:number, clipCenter?:[number,number], clipRadius?:number):void {
  const sx=mapX+mapW*from[0],sy=mapY+mapH*(1-from[1]);
  const ex=mapX+mapW*to[0],ey=mapY+mapH*(1-to[1]);
  const dx=ex-sx,dy=ey-sy;
@@ -1609,10 +1609,13 @@ function drawCulturalArc(page:PDFPage, from:[number,number], to:[number,number],
  let previous=point(0);
  for(let step=1;step<=22;step++){
   const next=point(step/22);
-  page.drawLine({start:{x:previous[0],y:previous[1]},end:{x:next[0],y:next[1]},color:rgb(58/255,207/255,221/255),thickness:2.2,opacity:.11});
-  page.drawLine({start:{x:previous[0],y:previous[1]},end:{x:next[0],y:next[1]},color:rgb(75/255,215/255,225/255),thickness:.95,opacity:.32});
-  page.drawLine({start:{x:previous[0],y:previous[1]},end:{x:next[0],y:next[1]},color:rgb(160/255,245/255,244/255),thickness:.42,opacity:.78});
-  if(step%6===0)page.drawCircle({x:next[0],y:next[1],size:.8,color:rgb(198/255,248/255,231/255),opacity:.7});
+  const inside=(value:[number,number])=>!clipCenter||!clipRadius||((value[0]-clipCenter[0])**2+(value[1]-clipCenter[1])**2<=clipRadius**2);
+  if(inside(previous)&&inside(next)){
+   page.drawLine({start:{x:previous[0],y:previous[1]},end:{x:next[0],y:next[1]},color:rgb(58/255,207/255,221/255),thickness:2.2,opacity:.11});
+   page.drawLine({start:{x:previous[0],y:previous[1]},end:{x:next[0],y:next[1]},color:rgb(75/255,215/255,225/255),thickness:.95,opacity:.32});
+   page.drawLine({start:{x:previous[0],y:previous[1]},end:{x:next[0],y:next[1]},color:rgb(160/255,245/255,244/255),thickness:.42,opacity:.78});
+   if(step%6===0)page.drawCircle({x:next[0],y:next[1],size:.8,color:rgb(198/255,248/255,231/255),opacity:.7});
+  }
   previous=next;
  }
 }
@@ -1655,14 +1658,26 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
   const scale=layer/8;
   page.drawEllipse({x:cx-r*.12,y:cy+r*.10,xScale:r*scale,yScale:r*scale,color:rgb((12+layer*1.2)/255,(57+layer*2)/255,(82+layer*2.2)/255),opacity:.12});
  }
- // Curved latitude/longitude graticule reinforces the spherical atlas rather than a flat map.
- for(const lat of [-60,-30,0,30,60]){
-  const latR=lat*Math.PI/180,rx=r*Math.cos(latR),ry=Math.max(1.5,r*.18*Math.cos(latR));
-  page.drawEllipse({x:cx-rx,y:cy-r*Math.sin(latR)-ry*.5,xScale:rx,yScale:ry,color:rgb(96/255,157/255,178/255),borderColor:grid,borderWidth:.28,opacity:.30});
+ // Curved latitude/longitude graticule is sampled onto the visible hemisphere.
+ const drawGraticule=(coordinates:Array<[number,number]>)=>{
+  let previous:{x:number;y:number}|null=null;
+  for(const [longitude,latitude] of coordinates){
+   const projected=projectAtlasCoordinate(longitude,latitude);
+   if(!Number.isFinite(projected[0])||!Number.isFinite(projected[1])){previous=null;continue;}
+   const current={x:globeX+projected[0]*globeSize,y:cy+(0.5-projected[1])*globeSize};
+   if(previous)page.drawLine({start:previous,end:current,color:rgb(108/255,171/255,192/255),thickness:.38,opacity:.34});
+   previous=current;
+  }
+ };
+ for(const latitude of [-60,-30,0,30,60]){
+  const coordinates:Array<[number,number]>=[];
+  for(let longitude=-180;longitude<=180;longitude+=4)coordinates.push([longitude,latitude]);
+  drawGraticule(coordinates);
  }
- for(const lon of [-60,-30,0,30,60]){
-  const factor=Math.cos(lon*Math.PI/180);
-  page.drawEllipse({x:cx-r*factor,y:cy-r,xScale:r*factor,yScale:r,color:rgb(96/255,157/255,178/255),borderColor:grid,borderWidth:.24,opacity:.24});
+ for(const longitude of [-80,-60,-40,-20,0,20,40,60,80,100]){
+  const coordinates:Array<[number,number]>=[];
+  for(let latitude=-88;latitude<=88;latitude+=4)coordinates.push([longitude,latitude]);
+  drawGraticule(coordinates);
  }
  // Natural Earth country boundaries are projected onto the visible hemisphere.
  const countryBoundary=rgb(158/255,194/255,195/255),highlightBoundary=rgb(255/255,216/255,132/255);
@@ -1727,9 +1742,9 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
  const proposed=mapped.filter(entry=>entry.item.kind==="PREDICTED_CULTURAL_FIT");
  if(proposed.length>1){
   const root=proposed[0]!;
-  proposed.slice(1).forEach((entry,index)=>drawCulturalArc(page,root.point,entry.point,globeX,globeY,globeSize,globeSize,index));
+  proposed.slice(1).forEach((entry,index)=>drawCulturalArc(page,root.point,entry.point,globeX,globeY,globeSize,globeSize,index,[cx,cy],r));
   if(proposed.length>2)proposed.slice(1,-1).forEach((entry,index)=>{
-   if(index%2===0)drawCulturalArc(page,entry.point,proposed[index+2]!.point,globeX,globeY,globeSize,globeSize,index+1);
+   if(index%2===0)drawCulturalArc(page,entry.point,proposed[index+2]!.point,globeX,globeY,globeSize,globeSize,index+1,[cx,cy],r);
   });
  }
  // Place labels with collision checks; compact fallbacks preserve clean typography at print size.
