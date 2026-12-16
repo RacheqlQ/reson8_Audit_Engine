@@ -2459,11 +2459,11 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution)));
  const strengths=uniqueFindingLines(creative.strengths.map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input)));
  const weaknesses=uniqueFindingLines(creative.risks);
- const existingOpportunities=intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items.filter(isReportableSwotItem)??[];
+ const existingOpportunities=uniqueFindingLines(intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items.filter(isReportableSwotItem)??[]);
  const opportunities=existingOpportunities;
- const existingThreats=intelligence.swot.find(group=>group.category.toLowerCase()==="threats")?.items
+ const existingThreats=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="threats")?.items??[])
   .filter(isReportableSwotItem)
-  .filter(item=>!/(audience|territory|marketability|commercial performance|telemetry|demand forecast)/i.test(item))??[];
+  .filter(item=>!/(audience|territory|marketability|commercial performance|telemetry|demand forecast)/i.test(item)));
  const threats=existingThreats;
  const compact=(value:string)=>readerFacingCopy(completeCardCopy(value,145));
  const render=(label:string,prefix:string,items:string[])=>label+": "+(items.length?items.map((item,index)=>prefix+(index+1)+" — "+compact(item)).join(" "):"NOT GENERATED — no track-specific finding was returned for this category.");
