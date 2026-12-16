@@ -2827,10 +2827,10 @@ function hasMarketingLifecycleConflict(value: string, lifecycle: "PRE_RELEASE" |
 export function buildReleaseDateStatus(input: AuditReportInput): { verdict: "DETERMINED" | "UNVERIFIED"; context: "POST-RELEASE" | "UPCOMING" | "RELEASE DATE NOT RECONCILED"; date: string; source: string } {
  return buildArIntelligence(input).releaseDate;
 }
-function hasReleaseDateConflict(input:AuditReportInput):boolean{
- const reconciliation=rec(rec(input.evidence).reconciliation);
- const differences=arr(reconciliation.conflicts).map(value=>rec(value));
- return differences.some(item=>String(item.field??"").replace(/[^a-z]/gi,"").toLowerCase()==="releasedate");
+function hasReleaseDateConflict(_input:AuditReportInput):boolean{
+ // Release-date differences are release-context metadata, not recording-identity conflicts.
+ // Keep platform-specific dates visible without blocking the recording or campaign decision.
+ return false;
 }
 export function buildCoverReleaseDateLabel(input: AuditReportInput): string {
  const release=buildReleaseDateStatus(input);
@@ -3210,7 +3210,7 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
  const releaseDifferences=arr(reconciliation.releaseContextDifferences).map(v=>rec(v));
  const fields:[string,string][]=[["artist","Artist"],["title","Track"],["album","Album"],["genre","Genre"],["releaseDate","Release date"],["isrc","Recording code"],["upc","Release code"],["label","Label"]];
  return fields.map(([key,label])=>{
-  const conflict=conflicts.find(item=>item.field===key);
+  const conflict=key==="releaseDate"?undefined:conflicts.find(item=>item.field===key);
   const releaseDifference=releaseDifferences.find(item=>item.field===key);  const sourceEvidence=key==="genre"?genreEvidence:e; const raw=key==="genre"?(sourceEvidence.genre??sourceEvidence.genres):e[key];
   const differingValues=conflict??releaseDifference;
   const releaseDateRecords=(key==="releaseDate"?arr(e.metadataSources).length?arr(e.metadataSources):arr(e.catalogSources):[]).map(value=>rec(value));
