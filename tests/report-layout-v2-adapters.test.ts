@@ -283,7 +283,7 @@ describe("v2 read-only evidence adapters", () => {
     ];
     input.evidence.reconciliation = {
       reconciledFields: ["artist", "title", "isrc"],
-      conflicts: [],
+      conflicts: [{ field: "releaseDate", values: ["1982-11-30", "1982-11-29"] }],
       releaseContextDifferences: [{ field: "releaseDate", values: ["1982-11-30", "1982-11-29"] }],
     };
     const row = buildIdentityReconciliationRows(input).find(item => item.field === "Release date");
