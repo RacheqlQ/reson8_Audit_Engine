@@ -325,7 +325,7 @@ function breakoutBlock(result: ReturnType<typeof buildPredictiveTrendResult>): s
       " · " + item.pocketName + " · observed " + item.metric + " growth " + formatMetric(item.growthRate * 100, "%")
     ).join("; ") + ".");
   } else {
-    lines.push("No territory can be ranked for demand without comparable market observations. Offer a conditional research direction only where artist-approved language or identity context and credible local sources support it; audio alone is insufficient. Global research coverage is not a demand ranking.");
+    lines.push("No evidence-supported regional opportunity was generated from comparable market observations; no territory is ranked.");
   }
   if (result.crossBorderOpportunities.length) {
     lines.push("Cross-border research: " + result.crossBorderOpportunities.map((item) =>
@@ -520,13 +520,13 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     {
       label: "REGIONAL MARKET MAP",
       value: mapDisclosure,
-      provenance: "GLOBAL RESEARCH COVERAGE · source-backed cultural-fit matches require language or artist-identity support",
+      provenance: visuals.length ? "SOURCE-ATTRIBUTED MARKET OBSERVATIONS / CULTURAL CONTEXT" : "NOT GENERATED",
       marketVisuals: visuals,
     },
     {
       label: "A&R RECOMMENDATIONS",
       value: recommendationsBlock(regionalReferences, input, result.marketMomentum.some(item => item.status === "OBSERVED")),
-      provenance: "PROPOSED ACTION PLAN · grounded in supplied assessment, source-returned identity and conditional research context",
+      provenance: "ASSESSMENT OUTPUT · track-specific findings and explicit missing-result states",
     },
   ];
 }
