@@ -810,7 +810,7 @@ describe("executive report specificity guardrails", () => {
         audienceSegments: [{ label: "Existing independent soul listeners", status: "hypothesis" }],
         goals: ["Build a live audience in the artist's confirmed home market."],
       },
-    });
+    }) as any;
     expect(result.promotionPlan.contentIdeas.length).toBeGreaterThan(0);
     expect(result.executionPlan.days30).toContain("instrumental campaign");
   });
