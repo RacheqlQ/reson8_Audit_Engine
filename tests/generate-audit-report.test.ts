@@ -365,7 +365,7 @@ describe("A4 report layout and fixture coverage",()=>{
   expect(rows.find(row=>row.label==="KEY / MODE")?.value).toBeNull();
   expect(report).not.toMatch(/Tempo confidence score|Key confidence estimator score|Tempo: Detected|Key \/ mode: C major/);
   expect(report).toContain("album: Sample Release - EP vs Sample Release");
-  expect(report).toContain("Unconfirmed — insufficient provider-backed genre evidence");
+  expect(report).not.toContain("Unconfirmed — insufficient provider-backed genre evidence");
   expect(report).toContain("Verdict: PROPOSED A&R THESIS");
   expect(report).toContain("Tempo and lane fit — NOT SCORED");
   expect(report).toContain("Rhythmic consistency — NOT SCORED");
@@ -419,7 +419,7 @@ describe("A4 report layout and fixture coverage",()=>{
   expect(sonicDashboardRowsForReport(input.sonicDna,true).find(row=>row.label==="TEMPO BPM")?.value).toBeNull();
   expect(report).not.toContain("Tempo confidence score");
   expect(report).not.toMatch(/128\s*BPM|high-energy/);
-  expect(report).toContain("Unconfirmed — insufficient provider-backed genre evidence");
+  expect(report).not.toContain("Unconfirmed — insufficient provider-backed genre evidence");
   expect(report).toContain("Tempo and lane fit — NOT SCORED");
   expect(report).toContain("Rhythmic consistency — NOT SCORED");
  });
@@ -475,7 +475,12 @@ describe("report evidence integrity",()=>{
    regionTags:[],sceneTags:[],unmappedTags:[],model:{status:"disabled",predictions:[]},
   };
   input.sonicDna={...input.sonicDna,provenance:"uploaded_audio_master",bpm:165,tempoConfidence:0.08,key:"C",mode:"major",keyConfidence:0.12,keySegmentAgreement:0.5,vocalFeatures:{status:"not_analyzed",reason:"Vocal analysis is temporarily disabled to keep the audit worker within its memory limit."},genreClassification};
-  input.evidence={...input.evidence,genreClassification};
+  input.evidence={
+    ...input.evidence,genre:"Pop",
+    fieldProvenance:{...input.evidence.fieldProvenance,genre:"apple_music"},
+    catalogSources:[{platform:"apple_music",status:"recognized"}],
+    genreClassification,
+   };
   const report=planAuditReportPages(input,"full").flatMap(page=>page.text).join(" ");
   expect(report).toContain("Primary lane: Pop");
   expect(report).toContain("Adjacent lanes: R&B, Hip-Hop, House");
