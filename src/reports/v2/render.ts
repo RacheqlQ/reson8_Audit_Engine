@@ -1553,7 +1553,7 @@ export function calculateSwotPageLayout(
  chartHeight=175,
  actionHeight=44
 ): { cards:SwotPageRect[]; actions:SwotPageRect; chart:SwotPageRect; fits:boolean } {
- const width=W-2*M,gutter=12,columnWidth=(width-gutter)/2,top=H-92,rowGap=18,actionGap=16,chartGap=40;
+ const width=W-2*M,gutter=12,columnWidth=(width-gutter)/2,top=H-92,rowGap=14,actionGap=12,chartGap=24;
  const firstRowHeight=Math.max(cardHeights[0],cardHeights[1]);
  const secondRowTop=top-firstRowHeight-rowGap;
  const secondRowHeight=Math.max(cardHeights[2],cardHeights[3]);
@@ -1571,14 +1571,14 @@ export function calculateSwotPageLayout(
 }
 
 function cardHeightFor(width:number,body:string[],fonts:Fonts,opts:{compact?:boolean;bodyFontSize?:number;bodyLineHeight?:number;bodyGap?:number;provenance?:string}={}):number{
- const compact=opts.compact===true,pad=compact?6:12,titleH=compact?9:14,bodyFont=opts.bodyFontSize??(compact?5.8:8.4),bodyLine=opts.bodyLineHeight??(compact?6.8:11),bodyGap=opts.bodyGap??(compact?1.2:5),provenanceFont=compact?5.4:7,provenanceLine=compact?6.2:9;
+ const compact=opts.compact===true,pad=compact?6:12,titleH=compact?9:14,bodyFont=opts.bodyFontSize??(compact?5.8:8.4),bodyLine=opts.bodyLineHeight??(compact?6.8:11),bodyGap=opts.bodyGap??(compact?1.2:5),provenanceFont=compact?6.0:7,provenanceLine=compact?6.2:9;
  const bodyW=width-pad*2,chunks=body.map(t=>wrap(readerFacingCopy(t),fonts.regular,bodyFont,bodyW));
  const bodyHeight=chunks.reduce((n,lines)=>n+lines.length*bodyLine+bodyGap,0);
  const provenance=opts.provenance?wrap(readerFacingCopy(opts.provenance),fonts.italic,provenanceFont,bodyW):[];
  return pad+titleH+bodyHeight+(provenance.length?provenance.length*provenanceLine+4:0)+pad;
 }
 function card(page:PDFPage,x:number,top:number,width:number,title:string,body:string[],fonts:Fonts,opts:{accent?:typeof C.teal;height?:number;provenance?:string;compact?:boolean;bodyFontSize?:number;bodyLineHeight?:number;bodyGap?:number}={}):number{
- const compact=opts.compact===true,pad=compact?6:12,titleH=compact?9:14,bodyFont=opts.bodyFontSize??(compact?5.8:8.4),bodyLine=opts.bodyLineHeight??(compact?6.8:11),bodyGap=opts.bodyGap??(compact?1.2:5),provenanceFont=compact?5.4:7,provenanceLine=compact?6.2:9,titleFont=compact?5.8:7;
+ const compact=opts.compact===true,pad=compact?6:12,titleH=compact?9:14,bodyFont=opts.bodyFontSize??(compact?5.8:8.4),bodyLine=opts.bodyLineHeight??(compact?6.8:11),bodyGap=opts.bodyGap??(compact?1.2:5),provenanceFont=compact?5.4:7,provenanceLine=compact?6.2:9,titleFont=compact?6.5:7;
  const bodyW=width-pad*2;
  const chunks=body.map(t=>wrap(readerFacingCopy(t),fonts.regular,bodyFont,bodyW));
  const bodyHeight=chunks.reduce((n,lines)=>n+lines.length*bodyLine+bodyGap,0);
@@ -2409,8 +2409,8 @@ function sanitizeSingleSourceGenreClaim(value:string,input:AuditReportInput):str
  }).join(" ").trim();
  return changed?safe:value;
 }
-export type SwotReviewerSection = { label: "STRENGTHS" | "WEAKNESSES" | "OPPORTUNITIES" | "THREATS"; items: string[] };
-
+export type SwotReviewerSection = { label: "STRENGTHS" | "WEAKNESSES" | "OPPORTUNITIES" | "THREATS"; items: string[]; inferenceCount: number };
+ 
 export function buildSwotSmartSections(input: AuditReportInput): SwotReviewerSection[] {
  const intelligence=buildArIntelligence(input);
  const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence)));
@@ -2432,11 +2432,12 @@ export function buildSwotSmartSections(input: AuditReportInput): SwotReviewerSec
   "Unresolved rights, recording-version or artist-credit discrepancies could delay licensing, playlist pitching and partner delivery."
  ];
  const readable=(items:string[])=>items.map(item=>readerFacingCopy(sanitizePublicReportLine(item))).filter(Boolean);
+ const countNonProposed=(items:string[])=>items.filter(item=>!/^\\s*\\[PROPOSED\\]/i.test(item)).length;
  return [
-  {label:"STRENGTHS",items:readable(strengths)},
-  {label:"WEAKNESSES",items:readable(weaknesses)},
-  {label:"OPPORTUNITIES",items:readable(opportunities)},
-  {label:"THREATS",items:readable(threats)}
+  {label:"STRENGTHS",items:readable(strengths),inferenceCount:creative.strengths.length},
+  {label:"WEAKNESSES",items:readable(weaknesses),inferenceCount:creative.risks.length},
+  {label:"OPPORTUNITIES",items:readable(opportunities),inferenceCount:countNonProposed(existingOpportunities)},
+  {label:"THREATS",items:readable(threats),inferenceCount:countNonProposed(existingThreats)}
  ];
 }
 
@@ -4571,11 +4572,11 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
   }else if(spec.title==="Strengths, risks and actions"){
    const sections=spec.blocks.slice(0,4),width=(W-2*M-12)/2;
    if(sections.length!==4)throw new Error("The reviewer-facing SWOT page requires four distinct categories.");
-   const compactOptions={compact:true,bodyFontSize:6.35,bodyLineHeight:8.1,bodyGap:2.2};
+   const compactOptions={compact:true,bodyFontSize:7.1,bodyLineHeight:9.0,bodyGap:2.4};
    const bodies=sections.map(block=>block.value.split(/\s*\|\|\|\s*/g).filter(Boolean));
    const heights=sections.map((block,index)=>cardHeightFor(width,bodies[index]!,fonts,compactOptions));
    const actionBody=(spec.lines??[]).filter(Boolean);
-   const actionHeight=cardHeightFor(W-2*M,actionBody,fonts,{compact:true,bodyFontSize:6.1,bodyLineHeight:7.8,bodyGap:2});
+   const actionHeight=cardHeightFor(W-2*M,actionBody,fonts,{compact:true,bodyFontSize:6.6,bodyLineHeight:8.5,bodyGap:2.2});
    const panel=chartsForSection(input,"Strengths and creative leverage",safeAssessment as AuditReportInput["assessment"])[0];
    const panelHeight=chartPanelHeight(panel?.kind??"tension",panel?.rows??[],W-2*M);
    const layout=calculateSwotPageLayout(heights as [number,number,number,number],panelHeight,actionHeight);
