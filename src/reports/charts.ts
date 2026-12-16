@@ -161,6 +161,7 @@ export function chartPanelLayoutRects(kind:ChartKind,rows:ChartRow[],x=CARD_X,to
    result.push({x:cx+9,y:cardTop-15,width:colW-18,height:12,id:"label-swot-title-"+index});
    result.push({x:cx+9,y:cardTop-35,width:colW-18,height:12,id:"label-swot-count-"+index});
    result.push({x:cx+9,y:cardTop-51,width:colW-18,height:8,id:"shape-swot-count-bar-"+index});
+   result.push({x:cx+9,y:cardBottom+7,width:colW-18,height:8,id:"label-swot-note-"+index});
   }
  }else if(kind==="spectrum"){
   const trackX=x+170,trackW=240;
