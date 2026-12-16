@@ -2225,6 +2225,10 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
 
     }
    }else answer="No provisional macro arrangement blocks are available; complete a human listening review.";
+   const arc=intelligence.answers[1]?.answer??"";
+   if(arc&&validAandRArrangementInsight(arc)){
+    answer=arc;
+   }
 
   }
   if(index===3){
@@ -2237,13 +2241,9 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    answer="Working track position: "+lane+" is "+sourceCue+"; test "+(adjacent.join(" / ")||"adjacent lanes not yet established")+" as repertoire neighbours; use this as a starting point for track discovery, not an established artist identity or cross-platform genre match; validate against artist-approved positioning, vocal delivery, groove and arrangement before final pitch copy.";
   }
   if(index===4){
-   const positioning=rec(rec(input.assessment).aAndRPositioning);
-   const adjacent=arr(positioning.adjacentLanes).map(value=>str(value,"").trim()).filter(Boolean).slice(0,3);
-   const genre=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre");
-   const lane=genre&&!/^(?:unavailable|not supplied|not provided)$/i.test(genre.value)?genre.value:str(positioning.primaryLane,"the proposed creative lane");
-   const artistContext=rec(rec(input.assessment).artistMarketPositioning);
-   const suppliedSegments=arr(artistContext.audienceSegments).map(value=>str(value,"")).filter(Boolean).slice(0,3);
-   answer="Audience hypotheses, not analytics: listeners exploring contemporary "+lane+(adjacent.length?" and adjacent "+adjacent.join(" / "):" repertoire")+"; test West and Southern African repertoire communities alongside global Afro-fusion and diaspora discovery contexts; "+(suppliedSegments.length?"consider the supplied audience context (not analytics): "+suppliedSegments.join(", ")+"; ":"audience segments and territory analytics were not supplied; ")+"validate with artist-owned insights and qualitative community research; no listener counts or territory performance are established.";
+   // Preserve the evidence-derived regional fit assessment. Never hard-code
+   // African or diaspora markets when the artist's origin and scene are unknown.
+   answer=intelligence.answers[4]?.answer??answer;
   }
   if(index===6){
    answer="Campaign preparation: assemble a one-page EPK, artist-approved bio and artwork, a credits/rights sheet, a visualizer or performance brief, and up to three short-form edits after a human listener approves hook timestamps; appoint a campaign lead before outreach.";
@@ -2274,7 +2274,7 @@ function formatAssessmentAnswer(input:AuditReportInput,index:number,label:string
  if(index===7)answer=answer.replace(/^Next market decision:\s*/i,"");
  answer=normalizeTempoKeyCopy(answer,input);
  answer=sanitizeCampaignIdentityClaims(answer,input);
- answer=answer
+ if(index!==0)answer=answer
   .replace(/\b\d{2,3}(?:\.\d+)?\s*BPM\b/gi,"the measured pulse")
   .replace(/\b[A-G](?:#|b)?\s+(?:major|minor)\b/gi,"the tonal character")
   .replace(/-?\d+(?:\.\d+)?\s*(?:LUFS|dBFS|LU)\b/gi,"the measured level")
