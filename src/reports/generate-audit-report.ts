@@ -589,7 +589,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
   const market=reportRecord(i.marketPlacement),commercialStrategy=reportRecord(market.commercialStrategy);
   const primaryMarketLane=reportRecord(commercialStrategy.primaryLane);
   const marketAdjacent=Array.isArray(commercialStrategy.adjacentLanes)?commercialStrategy.adjacentLanes:[];
-  const assessmentPosition=rec(a.aAndRPositioning);
+  const assessmentPosition=reportRecord(a.aAndRPositioning);
   const adjacentSource=marketAdjacent.length?marketAdjacent:reportArray(assessmentPosition.adjacentLanes);
   const adjacentLanes=adjacentSource.map(value=>typeof value==="string"?value.trim():String(reportRecord(value).label??"").trim()).filter(Boolean).slice(0,4);
   if(sourceGenre||adjacentLanes.length){
