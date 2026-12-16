@@ -3884,7 +3884,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  // T1..Tn are placed above the segmented lane; collision rows are deterministic
  // and every canonical transition is retained.
  const markerXs=transitions.map(item=>left+Math.max(0,Math.min(duration,Number(item.timestampSeconds)))/duration*barWidth);
- const markerIds=transitions.map((_item,index)=>"T"+(index+1)),markerWidths=markerIds.map(id=>fonts.bold.widthOfTextAtSize(id,4.0));
+ const markerIds=transitions.map((_item,index)=>"T"+(index+1)),markerWidths=markerIds.map(id=>fonts.bold.widthOfTextAtSize(id,4.8));
  const markerCenters=distributeTimelineLabelCenters(markerXs,markerWidths,left,right,2);
  const markerBase=sectionY+sectionH+4;
  // Similarity evidence is printed in the section guide, not drawn as arcs
@@ -3894,20 +3894,20 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawLine({start:{x:tx,y:sectionY+sectionH-1},end:{x:tx,y:markerBase-2},color,thickness:.65});
   if(Math.abs(labelCenter-tx)>1)page.drawLine({start:{x:tx,y:markerBase-2},end:{x:labelCenter,y:markerBase-2},color,thickness:.45});
   const id=markerIds[index]!,tw=markerWidths[index]!;
-  drawPublicText(page,id,{x:labelCenter-tw/2,y:markerBase,size:4.6,font:fonts.bold,color:C.ink});
+  drawPublicText(page,id,{x:labelCenter-tw/2,y:markerBase,size:5.0,font:fonts.bold,color:C.ink});
  });
  // Every boundary time is printed in chronological order below the segmented lane.
  const boundaryLabels=transitions.map(item=>formatArrangementTimelineTime(Number(item.timestampSeconds)));
- const boundaryWidths=boundaryLabels.map(label=>fonts.regular.widthOfTextAtSize(label,4.0));
+ const boundaryWidths=boundaryLabels.map(label=>fonts.regular.widthOfTextAtSize(label,4.8));
  const boundaryCenters=distributeTimelineLabelCenters(markerXs,boundaryWidths,left+18,right-18,2);
  transitions.forEach((item,index)=>{
   const tx=markerXs[index]!,labelCenter=boundaryCenters[index]??tx,label=boundaryLabels[index]!,tw=boundaryWidths[index]!;
   page.drawLine({start:{x:tx,y:sectionY},end:{x:tx,y:sectionY-2},color:C.muted,thickness:.45});
-  drawPublicText(page,label,{x:labelCenter-tw/2,y:sectionY-7,size:4.6,font:fonts.regular,color:C.muted});
+  drawPublicText(page,label,{x:labelCenter-tw/2,y:sectionY-7,size:5.0,font:fonts.regular,color:C.muted});
  });
  drawPublicText(page,"0:00",{x:left,y:sectionY-7,size:4.6,font:fonts.regular,color:C.muted});
  const endLabel=formatArrangementTimelineTime(duration),endWidth=fonts.regular.widthOfTextAtSize(endLabel,3.6);
- drawPublicText(page,endLabel,{x:right-endWidth,y:sectionY-7,size:4.3,font:fonts.regular,color:C.muted});
+ drawPublicText(page,endLabel,{x:right-endWidth,y:sectionY-7,size:4.8,font:fonts.regular,color:C.muted});
  // No timestamped series: omit the waveform and its redundant note; no placeholder is rendered.
  // One compact, fixed-order legend row; only section types present in this track are shown.
  const legendTypes=[
@@ -3922,14 +3922,14 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   if(!presentTypes.has(SECTION_PALETTE[item.type]))continue;
   const swatch=C[SECTION_PALETTE[item.type]],labelWidth=fonts.regular.widthOfTextAtSize(item.label,5.0);
   page.drawRectangle({x:legendX,y:sectionY-20,width:5,height:5,color:swatch});
-  drawPublicText(page,item.label,{x:legendX+7,y:sectionY-19,size:5.3,font:fonts.regular,color:C.muted});
+  drawPublicText(page,item.label,{x:legendX+7,y:sectionY-19,size:5.8,font:fonts.regular,color:C.muted});
   legendX+=12+labelWidth;
  }
  const guideY=top-132,guideCols=2,guideRows=Math.ceil(sections.length/guideCols),guideRowHeight=calculatePage3GuideRowHeight(sections.length),guideColWidth=barWidth/guideCols;
  drawPublicText(page,"SECTION GUIDE",{x:left,y:guideY,size:6.2,font:fonts.bold,color:C.label});
  for(let col=0;col<guideCols;col++){
   const gx=left+col*guideColWidth,hy=guideY-12;
-  const headerSize=Math.max(4.0,Math.min(6.2,guideRowHeight*.72));
+  const headerSize=Math.max(5.0,Math.min(6.2,guideRowHeight*.72));
   drawPublicText(page,"SECTION",{x:gx+9,y:hy,size:headerSize,font:fonts.bold,color:C.muted});
   drawPublicText(page,"START–END",{x:gx+112,y:hy,size:headerSize,font:fonts.bold,color:C.muted});
   drawPublicText(page,"DURATION",{x:gx+194,y:hy,size:headerSize,font:fonts.bold,color:C.muted});
@@ -3943,7 +3943,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   const guideLabelSize=Math.max(4.5,Math.min(7.0,98/Math.max(1,fonts.bold.widthOfTextAtSize(guideLabel,7.0))*7.0));
   drawPublicText(page,guideLabel,{x:gx+9,y:gy,size:guideLabelSize,font:fonts.bold,color:C.ink});
 
-  const timeSize=Math.max(4.2,Math.min(6.2,guideRowHeight*.72));
+  const timeSize=Math.max(5.0,Math.min(6.2,guideRowHeight*.72));
   drawPublicText(page,formatArrangementTimelineTime(start)+"–"+formatArrangementTimelineTime(end),{x:gx+112,y:gy,size:timeSize,font:fonts.regular,color:C.muted});
   drawPublicText(page,durationLabel,{x:gx+194,y:gy,size:timeSize,font:fonts.regular,color:C.muted});
  });
@@ -4036,7 +4036,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   :stemAssistedConfirmed
    ?"HUMAN VOCALS DETECTED · CONFIRMED. Timing and register remain estimates; review phrase placement against the recording."
    :"Vocal-range activity is measured from the full mix and may include instruments; confirm human-vocal identity by listening before assigning a vocal role.",
-  {x:left,y:laneY-16,size:4.6,font:fonts.italic,color:C.muted});
+  {x:left,y:laneY-16,size:5.0,font:fonts.italic,color:C.muted});
  const legendY=laneY-26;
  const canonicalLegend:Array<[string,keyof typeof C]>=[
   ["Intro",SECTION_PALETTE.intro],["Verse",SECTION_PALETTE.verse],["Pre-Chorus",SECTION_PALETTE.preChorus],
@@ -4118,8 +4118,8 @@ export function snapshotPage3LayoutContract():{
  return {pageNumber:3,metricHeight,keyMapHeight,vocalModuleHeight,overviewHeight,vocalTop,vocalBottom,overviewTop,overviewBottom,bottomMargin:overviewBottom};
 }
 export function reportNarrativeLayout(title:string):{bodyFontSize:number;bodyLineHeight:number;bodyGap:number;chartGap:number}{
- if(title==="Strengths, risks and actions")return {bodyFontSize:6.5,bodyLineHeight:7.6,bodyGap:1.5,chartGap:23};
- return {bodyFontSize:6.3,bodyLineHeight:7.4,bodyGap:1.5,chartGap:14};
+ if(title==="Strengths, risks and actions")return {bodyFontSize:7,bodyLineHeight:8.2,bodyGap:1.5,chartGap:23};
+ return {bodyFontSize:6.7,bodyLineHeight:7.9,bodyGap:1.5,chartGap:14};
 }
 export function reportChartStartTop(pageNumber:number):number{
  return H-(pageNumber===5?398:380);
