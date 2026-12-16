@@ -2,6 +2,14 @@ export const CIRCLE_OF_FIFTHS = ["C", "G", "D", "A", "E", "B", "F#", "C#", "G#",
 export const PITCH_CLASSES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"] as const;
 export type TonalMode = "major" | "minor";
 export type TonalStatus = "CONFIRMED" | "PROVISIONAL" | "UNAVAILABLE";
+export interface HumanKeyReview {
+  tonic: string;
+  mode: TonalMode;
+  relativeMajor: string | null;
+  relativeMinor: string | null;
+  source: "operator_review";
+  reviewedAt: string | null;
+}
 export type TonalReasonCode =
   | "INSUFFICIENT_TONAL_EVIDENCE"
   | "LOW_WINDOW_CONSENSUS"
@@ -44,6 +52,7 @@ export interface TonalResolution {
   cadenceWeightedWindowCount: number;
   meanSalience: number;
   method: "circle_of_fifths_audio_first_v1";
+  humanReview?: HumanKeyReview;
   thresholds: {
     minWindows: number;
     minMeanSalience: number;
@@ -90,6 +99,32 @@ export function relativeMinorOfMajor(major: string): string | null {
   return position === undefined ? null : CIRCLE_OF_FIFTHS[(position + 3) % 12] === undefined
     ? null : noteName(NOTE_TO_PITCH[CIRCLE_OF_FIFTHS[(position + 3) % 12]!]!);
 }
+ 
+export function relativeMajorOfMinor(minor: string): string | null {
+  const pitch = pitchIndex(minor);
+  return pitch < 0 ? null : noteName((pitch + 3) % 12);
+}
+
+export function parseHumanKeyReview(value: unknown): HumanKeyReview | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const item = value as Record<string, unknown>;
+  const tonicInput = typeof item.tonic === "string" ? item.tonic.trim() : "";
+  const mode = item.mode === "major" || item.mode === "minor" ? item.mode : null;
+  const pitch = pitchIndex(tonicInput);
+  if (!tonicInput || pitch < 0 || !mode) return null;
+  const tonic = noteName(pitch);
+  const reviewedAt = typeof item.reviewedAt === "string" && Number.isFinite(Date.parse(item.reviewedAt))
+    ? item.reviewedAt : null;
+  return {
+    tonic,
+    mode,
+    relativeMajor: mode === "minor" ? relativeMajorOfMinor(tonic) : null,
+    relativeMinor: mode === "major" ? relativeMinorOfMajor(tonic) : null,
+    source: "operator_review",
+    reviewedAt,
+  };
+}
+
 export function relativeMajorOfMinor(minor: string): string | null {
   const pitch = pitchIndex(minor), position = FIFTHS_INDEX.get(pitch);
   return position === undefined ? null : noteName(NOTE_TO_PITCH[CIRCLE_OF_FIFTHS[(position + 9) % 12]!]!);
