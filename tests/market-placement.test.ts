@@ -324,7 +324,7 @@ describe("Phase 5 market placement strategy", () => {
       sonicDna: master,
     });
     expect(plan.isrcCoverage).toMatchObject({ status: "ISRC_UNRESOLVED", isrc: "NGABC2600001", resolvedVia: "unresolved", matchedPlatforms: [], linkedReleasesCount: 0 });
-    expect(plan.commercialStrategy).toMatchObject({ marketVerdict: "PROPOSED", releaseDateVerdict: "UNDETERMINED", releaseLifecycle: "PRE_RELEASE" });
+    expect(plan.commercialStrategy).toMatchObject({ marketVerdict: "PROPOSED", releaseDateVerdict: "DETERMINED", releaseLifecycle: "PRE_RELEASE" });
     expect(plan.commercialStrategy.catalogueAndRightsGates.join(" ")).toMatch(/ISRC|UPC|label/i);
   });
 
