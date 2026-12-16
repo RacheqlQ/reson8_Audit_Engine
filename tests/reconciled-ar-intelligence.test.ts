@@ -13,7 +13,7 @@ describe("zero-cost reconciled A&R intelligence", () => {
     expect(result.answers.find(item => /market|territor/i.test(item.question))?.answer).toMatch(/PRE-RELEASE|POST-RELEASE/);
   });
 
-  it("provides an evidence-safe working A&R direction when artist positioning is absent", () => {
+  it("withholds a next-market recommendation when artist positioning and market evidence are absent", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.artistMarketContext = {};
     input.assessment.artistPositioning = null;
@@ -257,7 +257,7 @@ describe("artist-led market strategy separation", () => {
     expect(audienceAnswer).toContain("Independent Port Harcourt alté-soul artist");
     expect(audienceAnswer).toContain("Existing engaged listeners");
     expect(audienceAnswer).toContain("Nigeria");
-    expect(campaignAnswer).toContain("artist proposition");
+    expect(campaignAnswer).toContain("Artist positioning:");
     expect(campaignAnswer).toContain("audience segments");
     expect(swotText).toContain("live-session series");
     expect(swotText).not.toMatch(/173 BPM|F# major|aggressive|euphoric|loudness|truePeak|vocal-band|releaseDate|ISRC|metadata/i);
@@ -371,7 +371,7 @@ describe("audio-led A&R interpretation without commercial telemetry", () => {
     expect(answer).not.toMatch(/market leader|high demand|strong streaming audience/i);
   });
 
-  it("uses a source-returned Afro Soul cue only to propose research contexts, not audience demand", () => {
+  it("does not infer regional fit from an Afro Soul genre cue alone", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.artistMarketContext = {};
     input.evidence.genre = "Afro Soul";
