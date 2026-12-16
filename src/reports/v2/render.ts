@@ -1332,7 +1332,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   page.drawLine({start:left,end:right,color:C.line,thickness:.42,opacity:contourStyle.gridOpacity});
   const axis=project(0,tick,0);
   page.drawLine({start:{x:axis.x-3,y:axis.y},end:{x:axis.x,y:axis.y},color:C.muted,thickness:.45});
-  drawPublicText(page,String(tick),{x:axis.x-13,y:axis.y-2,size:5.3,font:fonts.regular,color:C.muted});
+  drawPublicText(page,String(tick),{x:axis.x-13,y:axis.y-2,size:5.7,font:fonts.regular,color:C.muted});
  }
  for(let tick=0;tick<=10;tick++){
   const progress=tick/10,a=project(progress,0,0),b=project(progress,0,1.05);
@@ -1345,15 +1345,15 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  page.drawLine({start:fl,end:flTop,color:C.muted,thickness:.7});
  page.drawLine({start:fl,end:fr,color:C.muted,thickness:.7});
  page.drawLine({start:fl,end:bl,color:C.muted,thickness:.7});
- drawPublicText(page,"RELATIVE RMS ENERGY (0–5)",{x:x+7,y:originY+scaleY/2-42,size:5.4,font:fonts.bold,color:C.muted,rotate:degrees(90)});
- drawPublicText(page,"TRACK TIME (mm:ss)",{x:originX+scaleX/2-31,y:originY-27,size:5.5,font:fonts.bold,color:C.muted});
+ drawPublicText(page,"RELATIVE RMS ENERGY (0–5)",{x:x+7,y:originY+scaleY/2-42,size:6.2,font:fonts.bold,color:C.muted,rotate:degrees(90)});
+ drawPublicText(page,"TRACK TIME (mm:ss)",{x:originX+scaleX/2-31,y:originY-27,size:5.9,font:fonts.bold,color:C.muted});
  // Section names are already printed along the categorical depth axis. Omitting a rotated axis caption avoids collisions with those labels.
  const duration=model.durationSeconds;
  for(let tick=0;tick<=4;tick++){
   const progress=tick/4,point=project(progress,0,0);
   page.drawLine({start:{x:point.x,y:point.y-2},end:{x:point.x,y:point.y+2},color:C.muted,thickness:.45});
   const label=timeLabel(duration*progress),labelWidth=fonts.regular.widthOfTextAtSize(label,5.2);
-  drawPublicText(page,label,{x:Math.max(originX-2,Math.min(originX+scaleX-labelWidth+2,point.x-labelWidth/2)),y:point.y-10,size:5.2,font:fonts.regular,color:C.muted});
+  drawPublicText(page,label,{x:Math.max(originX-2,Math.min(originX+scaleX-labelWidth+2,point.x-labelWidth/2)),y:point.y-10,size:5.6,font:fonts.regular,color:C.muted});
  }
  const drawSurface=(points:Array<{progress:number;energy:number}>,depthOffset:number,ribbonDepth:number,fill:ReturnType<typeof rgb>,opacity:number,suggested:boolean)=>{
    const mesh=projectEnergySurface(points,{originX,originY,scaleX,scaleY,depthX,depthY,samples:contourStyle.meshSamples,depthRows:contourStyle.depthRows,depthOffset,ribbonDepth,terrainProfile:"valley"});
@@ -1406,13 +1406,13 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const originalTag={x:originX+scaleX-82,y:originY+scaleY*.30};
  page.drawRectangle({x:originalTag.x-4,y:originalTag.y-2,width:82,height:10,color:C.white,opacity:.96,borderColor:C.page8Measured,borderWidth:.55});
  page.drawRectangle({x:originalTag.x,y:originalTag.y+1,width:3.5,height:3.5,color:C.page8Measured});
- drawPublicText(page,"01 MEASURED MASTER ENERGY",{x:originalTag.x+7,y:originalTag.y,size:4.5,font:fonts.bold,color:C.page8Measured});
+ drawPublicText(page,"01 MEASURED MASTER ENERGY",{x:originalTag.x+7,y:originalTag.y,size:5.9,font:fonts.bold,color:C.page8Measured});
  page.drawLine({start:{x:originalTag.x+54,y:originalTag.y-1},end:project(.88,model.original.points.find(point=>point.progress>=.88)?.energy??1,.05),color:C.muted,thickness:.55,opacity:.78});
  if(hasProposed){
   const suggestedTag={x:originX+scaleX-82,y:originY+scaleY*.72};
   page.drawRectangle({x:suggestedTag.x-4,y:suggestedTag.y-2,width:82,height:10,color:C.white,opacity:.97,borderColor:C.page8Proposed,borderWidth:.55});
   page.drawRectangle({x:suggestedTag.x,y:suggestedTag.y+1,width:3.5,height:3.5,color:C.page8Proposed});
-  drawPublicText(page,"02 EDITORIAL TARGET",{x:suggestedTag.x+7,y:suggestedTag.y,size:4.9,font:fonts.bold,color:C.page8Proposed});
+  drawPublicText(page,"02 EDITORIAL TARGET",{x:suggestedTag.x+7,y:suggestedTag.y,size:6.2,font:fonts.bold,color:C.page8Proposed});
   page.drawLine({start:{x:suggestedTag.x+54,y:suggestedTag.y-1},end:project(.88,model.suggested.points.find(point=>point.progress>=.88)?.energy??2,.3),color:C.page8Proposed,thickness:.65,opacity:.9});
  }
  // Winning transitions are marked on the measured time axis and connected as one retained-energy path.
@@ -1457,15 +1457,15 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  });
  const legendY=originY-42;
  page.drawRectangle({x,y:legendY,width:8,height:5,color:C.page8Measured});
- drawPublicText(page,"01  UPLOADED MASTER",{x:x+12,y:legendY+1,size:5.3,font:fonts.bold,color:C.page8Measured});
+ drawPublicText(page,"01  UPLOADED MASTER",{x:x+12,y:legendY+1,size:5.7,font:fonts.bold,color:C.page8Measured});
  page.drawRectangle({x:x+155,y:legendY,width:8,height:5,color:C.page8Proposed,opacity:hasProposed ? 0.96 : 0.28,borderColor:C.page8Proposed,borderWidth:.5});
- drawPublicText(page,hasProposed?"02  PROPOSED EDITORIAL ARC":"02  PROPOSED ARC · NOT DRAWN",{x:x+167,y:legendY+1,size:5.1,font:fonts.bold,color:hasProposed?C.page8Proposed:C.muted});
+ drawPublicText(page,hasProposed?"02  PROPOSED EDITORIAL ARC":"02  PROPOSED ARC · NOT DRAWN",{x:x+167,y:legendY+1,size:5.9,font:fonts.bold,color:hasProposed?C.page8Proposed:C.muted});
  page.drawCircle({x:x+324,y:legendY+2.5,size:2.7,color:C.gold});
- drawPublicText(page,"03  ENERGY CONTINUITY",{x:x+333,y:legendY+1,size:5.3,font:fonts.bold,color:C.gold});
+ drawPublicText(page,"03  ENERGY CONTINUITY",{x:x+333,y:legendY+1,size:5.7,font:fonts.bold,color:C.gold});
  const provenanceText=normalizePdfText(model.provenance)+(sections.length>10?" · Selected section labels shown; complete guide on page 3.":"");
  const provenanceLines=wrap(provenanceText,fonts.italic,4.8,width);
  const provenanceY=legendY-9,provenanceLineGap=6;
- provenanceLines.forEach((line,index)=>drawPublicText(page,line,{x,y:provenanceY-index*provenanceLineGap,size:4.8,font:fonts.italic,color:C.muted}));
+ provenanceLines.forEach((line,index)=>drawPublicText(page,line,{x,y:provenanceY-index*provenanceLineGap,size:5.7,font:fonts.italic,color:C.muted}));
  const measuredPeak=model.original.points.reduce((best,point)=>point.energy>best.energy?point:best,model.original.points[0]!);
  const targetExplanation=model.suggested.available
   ?"02 Violet terrain is a role-aware editorial energy target interpolated from measured section means and role-level priors; it is not measured audio or a new audio render."
@@ -1475,7 +1475,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const explainerY=provenanceY-provenanceLines.length*provenanceLineGap-8,explainerLineGap=7.1,explainerHeight=explainerLines.length*explainerLineGap+7;
  page.drawRectangle({x,y:explainerY-(explainerLines.length-1)*explainerLineGap-4,width,height:explainerHeight,color:rgb(239/255,244/255,242/255),borderColor:C.line,borderWidth:.35});
  page.drawRectangle({x,y:explainerY-(explainerLines.length-1)*explainerLineGap-4,width:2.2,height:explainerHeight,color:C.teal});
- explainerLines.forEach((line,index)=>drawPublicText(page,line,{x:x+8,y:explainerY-index*explainerLineGap,size:5.8,font:fonts.regular,color:C.ink}));
+ explainerLines.forEach((line,index)=>drawPublicText(page,line,{x:x+8,y:explainerY-index*explainerLineGap,size:6.2,font:fonts.regular,color:C.ink}));
  const tableTitleY=explainerY-explainerLines.length*explainerLineGap-12;
  drawPublicText(page,normalizePdfText("TRANSITION ENERGY CONTINUITY · STRONG ≥ 0.90 · LOW < 0.75"+(model.transitions.transitions.length>10?" · FIRST 10 OF "+model.transitions.transitions.length:"")),{x,y:tableTitleY,size:6.2,font:fonts.bold,color:C.ink});
  const headers=[["TRANSITION / SECTIONS",0],["TIME",230],["ENERGY CHANGE",282],["CARRY",350]];
@@ -1500,11 +1500,11 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const footerY=tableLayout.footerY;
  const footerLines=wrap(endText+" "+pathText,fonts.italic,4.7,width);
  const footerLineGap=6;
- footerLines.forEach((line,index)=>drawPublicText(page,line,{x,y:footerY-index*footerLineGap,size:4.7,font:fonts.italic,color:C.muted}));
+ footerLines.forEach((line,index)=>drawPublicText(page,line,{x,y:footerY-index*footerLineGap,size:5.6,font:fonts.italic,color:C.muted}));
  const vocalReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
  const vocalFootnote=vocalReviewConfirmed?"Human-vocal presence is confirmed by listening review; interval boundaries and register are estimates. Transition values use the measured master series.":"Vocal-range activity is signal-based; confirm human-vocal identity by listening. Transition values use the measured master series.";
  const vocalFootnoteY=footerY-footerLines.length*footerLineGap-2;
- drawPublicText(page,normalizePdfText(vocalFootnote),{x,y:vocalFootnoteY,size:4.4,font:fonts.italic,color:C.muted});
+ drawPublicText(page,normalizePdfText(vocalFootnote),{x,y:vocalFootnoteY,size:5.0,font:fonts.italic,color:C.muted});
  return Math.max(260,top-(vocalFootnoteY-14));
 }
 
