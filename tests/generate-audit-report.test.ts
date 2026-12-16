@@ -110,18 +110,14 @@ describe("A4 report layout and fixture coverage",()=>{
  it("reserves enough wrapped rows for long lane constellation labels",()=>{
   expect(constellationLabelLineCount({label:"Adjacent lane",value:"Alternative Contemporary Rhythm and Blues"},499)).toBeGreaterThan(1);
  });
- it("collapses repeated industry-practice prefixes to one heading",()=>{
+ it("withholds generic industry-practice copy when track-specific context is absent",()=>{
   const input=structuredClone(fullAudioFixture) as any;
   input.assessment.industryPractice="INDUSTRY PRACTICE — INDUSTRY PRACTICE — General guidance for release planning.";
-  input.evidence.artistMarketContext={
-   positioningStatement:"Artist-led alternative soul project built around original repertoire and live performance.",
-   audienceSegments:["Existing independent soul listeners"],
-   goals:["Build the artist's live audience in the confirmed home market."],
-  };
   const report=planAuditReportPages(input,"full").flatMap(page=>page.text).join(" ");
   expect(report).not.toContain("INDUSTRY PRACTICE — INDUSTRY PRACTICE");
-  expect(report).toContain("General industry guidance — General guidance for release planning.");
+  expect(report).not.toContain("General guidance for release planning");
  });
+
  it("checks chart-caption separation for every chart in all four fixtures",()=>{
   for(const input of allFixtures)expect(chartLayoutIssuesForReport(input)).toEqual([]);
  });
