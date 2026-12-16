@@ -620,3 +620,26 @@ describe("Phase 1 real-master report contract",()=>{
   expect(report).not.toContain("SOURCE SHA-256:");
  });
 });
+
+
+it("renders four SWOT category counts from the same category items shown in the report", () => {
+  const input = structuredClone(fullAudioFixture) as any;
+  input.assessment = {
+    ...input.assessment, confidence: 0.8,
+    strengths: ["A distinctive melodic motif is documented in the recording."],
+    risks: ["Publishing splits remain undocumented and require rights-holder confirmation."],
+  };
+  input.evidence = {
+    ...input.evidence,
+    artistMarketContext: {
+      ...(input.evidence.artistMarketContext ?? {}),
+      opportunities: ["A source-backed catalogue reactivation opportunity is documented."],
+      threats: ["A documented competing release window creates an external timing threat."],
+    },
+  };
+  const panel = chartsForSection(input, "Strengths and creative leverage")[0];
+  expect(panel?.kind).toBe("swot");
+  expect(panel?.rows.slice(0, 4).map(row => [row.label, row.value])).toEqual([
+    ["Strengths", 1], ["Weaknesses", 1], ["Opportunities", 1], ["Threats", 1],
+  ]);
+});
