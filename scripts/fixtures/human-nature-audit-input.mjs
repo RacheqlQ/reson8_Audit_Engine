@@ -55,10 +55,17 @@ export const humanNatureAuditInput = {
       }
     ],
     "catalogMetadata": {
-       "reason": "Spotify integration is not connected; lookup was not attempted",
+      "reason": "Spotify integration is not connected; lookup was not attempted",
       "lookupType": "isrc",
       "providerStatus": "not_configured"
     },
+    "providerOutcomes": [
+      {
+        "provider": "musicbrainz",
+        "status": "unavailable",
+        "reason": "MusicBrainz ISRC lookup failed with HTTP 503"
+      }
+    ],
     "catalogPlatform": null,
     "fieldProvenance": {
       "upc": "not_supplied",
