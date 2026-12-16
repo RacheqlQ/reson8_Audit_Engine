@@ -19,7 +19,7 @@ describe("Human Nature executive-summary / identity-page consistency", () => {
     expect(nextAction).not.toMatch(/fully identified|core release details.{0,80}reconcil|reconciled across|confirming.{0,50}(?:album|release date)/i);
     expect(nextAction).toMatch(/recording identity|confirm the recording identifier|rights and master-clearance/i);
 
-    const unsafeClaims = "The album is confirmed. The ISRC is reconciled. The UPC is confirmed. The release date is determined.";
+    const unsafeClaims = "The album is confirmed. The ISRC is reconciled. The UPC is confirmed. The release date is determined. Given the fully matched metadata, start the catalogue campaign.";
     const safeClaims = sanitizeExecutiveSummaryIdentityClaims(unsafeClaims, input);
     expect(safeClaims).not.toMatch(/\balbum\s+(?:is|was|has been)\s+confirmed|\bISRC\s+(?:is|was|has been)\s+reconciled|\bUPC\s+(?:is|was|has been)\s+confirmed/i);
     expect(safeClaims).toContain("The release date is determined.");
