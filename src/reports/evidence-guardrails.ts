@@ -856,20 +856,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     if (typeof mutable.productionArrangementGuidance === "string") mutable.productionArrangementGuidance = "";
     if (Array.isArray(mutable.listeningChecks)) mutable.listeningChecks = [];
   }
-  // Provider-level validation runs before this evidence sanitizer. Re-apply the
-  // positioning contract after every deterministic rewrite so genre, numeric-
-  // claim, and zero-confidence fallbacks cannot silently shorten either field.
-  const wordCount = (value: unknown): number => typeof value === "string" ? value.trim().split(/\s+/).filter(Boolean).length : 0;
-  if (mutable.aAndRPositioning && wordCount(mutable.aAndRPositioning.rationale) < 40) {
-    mutable.aAndRPositioning.rationale = hasSourceReturnedGenre
-      ? "The primary lane remains a source-returned genre cue; it is not a confirmed audience position and does not establish listener alignment or demand. Keep the primary lane and adjacent lanes provisional: adjacent lanes are creative, repertoire and listening-research hypotheses only, not evidence of audience demand or commercial performance. Reconcile recording identity, named provider records and human listening before making a definitive track-specific positioning decision."
-      : "The available evidence does not justify a definitive track-specific lane verdict. Keep the primary lane and adjacent lanes provisional, and make no stronger positioning claim until identity, genre sources and the uploaded recording have been reconciled and reviewed by a human listener against explicit audible evidence.";
-  }
-  if (mutable.commercialRead && wordCount(mutable.commercialRead.rationale) < 40) {
-    mutable.commercialRead.rationale = hasVerifiedCommercialMetrics(evidence)
-      ? "The available source-attributed commercial measurements should be interpreted only within their stated source, reporting period and method. They do not by themselves establish broader listener demand, revenue, playlist conversion or campaign effectiveness; no marketability claim should extend beyond the verified observations without independent corroboration."
-      : "No verified commercial-performance source was included in this assessment. The supplied metadata and Sonic DNA do not establish listener demand, streams, sales, revenue, playlist conversion, demographic reach or campaign outcomes. Marketability remains undetermined until source-attributed audience or campaign measurements with a defined reporting period and method are provided.";
-  }
+  // Empty provider fields remain empty: the report renderer marks them as not generated.
   const tonalResolution=provisionalTonalResolution(sonicDna);
   if(tonalResolution?.status==="PROVISIONAL"){
     result=reconcileProvisionalTonalCopy(result,provisionalTonalSummary(tonalResolution)) as T;
