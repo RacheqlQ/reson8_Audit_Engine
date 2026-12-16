@@ -3454,8 +3454,7 @@ describe("full-report cross-page consistency regressions", () => {
       },
       sonicDna: {},
     } as any;
-    expect(buildMusicBrainzLookupNote(input)).toMatch(/MusicBrainz lookup was attempted/i);
-    expect(buildMusicBrainzLookupNote(input)).toMatch(/HTTP 503/i);
+    expect(buildMusicBrainzLookupNote(input)).toBe("MusicBrainz lookup was attempted but the request failed (HTTP 503).");
   });
 
   it("surfaces Spotify HTTP failures from stored catalogue-provider outcomes", () => {
