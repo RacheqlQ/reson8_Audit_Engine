@@ -11,6 +11,22 @@ const array = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 const string = (value: unknown): string => typeof value === "string" ? value : "";
 const unique = (values: string[]): string[] => [...new Set(values.filter(Boolean))];
 
+/**
+ * The audit_events replay snapshot only needs fields that cannot be rebuilt
+ * from audit_jobs, sonic_dna, audit_assessments and the event stream itself.
+ * Keep bulky signal diagnostics in sonic_dna; do not duplicate them in a
+ * multi-megabyte report_generated event payload.
+ */
+export function compactStoredReportReplayInput(input: AuditReportInput): { evidence: JsonRecord } {
+  const evidence = record(input.evidence);
+  const replayEvidence: JsonRecord = {};
+  for (const key of ["externalResearch", "playlistDiscovery", "providerOutcomes"] as const) {
+    const value = evidence[key];
+    if (value !== undefined && value !== null) replayEvidence[key] = value;
+  }
+  return { evidence: replayEvidence };
+}
+
 export function buildStoredAuditReportInput(input: {
   job: JsonRecord | null | undefined;
   sonicDna: JsonRecord | null | undefined;
