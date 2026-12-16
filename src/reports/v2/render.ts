@@ -2432,7 +2432,7 @@ export function buildSwotSmartSections(input: AuditReportInput): SwotReviewerSec
   "Unresolved rights, recording-version or artist-credit discrepancies could delay licensing, playlist pitching and partner delivery."
  ];
  const readable=(items:string[])=>items.map(item=>readerFacingCopy(sanitizePublicReportLine(item))).filter(Boolean);
- const countNonProposed=(items:string[])=>items.filter(item=>!/^\\s*\\[PROPOSED\\]/i.test(item)).length;
+ const countNonProposed=(items:string[])=>items.filter(item=>!/^\s*\[PROPOSED\]/i.test(item)).length;
  return [
   {label:"STRENGTHS",items:readable(strengths),inferenceCount:creative.strengths.length},
   {label:"WEAKNESSES",items:readable(weaknesses),inferenceCount:creative.risks.length},
