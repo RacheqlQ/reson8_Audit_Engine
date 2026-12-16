@@ -573,6 +573,14 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    {label:"Vocal-band energy",value:vocalBandEnergy,rationale:"Signal-derived proxy; not proof of human vocals"}
   ],shows:"Direct master-signal measurements and a signal-derived vocal-band proxy where an uploaded master is present.",cantShow:"Mastering quality, delivery compliance, vocal identity or audience response.",evidenceRefs:["sonicDna"]}];
  }
+ if(title==="Strengths, risks and actions"){
+  const swot=buildSwotSmartSections(i);
+  const rows=swot.map(section=>({label:section.label,value:section.inferenceCount}));
+  return [{title:"SWOT inference counts",kind:"swot",evidenceClass:"assessment-derived",rows,
+   shows:"Evidence-backed inference counts across Strengths, Weaknesses, Opportunities and Threats. Missing findings remain zero; proposed actions are excluded.",
+   cantShow:"Relative severity, priority, probability of success or commercial outcomes.",
+   evidenceRefs:["assessment.strengths","assessment.risks","evidence.artistMarketContext.opportunities","evidence.artistMarketContext.threats"]}];
+ }
  if(title==="Promotion and campaign strategy"){
   const rawPromotion=rec(a.promotionPlan);
   const categories=Array.isArray(rawPromotion.playlistCategories)?rawPromotion.playlistCategories.map(value=>String(value??"").trim()).filter(Boolean).slice(0,3):[];
