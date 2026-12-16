@@ -445,7 +445,7 @@ function recommendationsBlock(
   lines.push(rightsGates.length?"RIGHTS / DELIVERY FINDINGS: "+rightsGates.join(" "):"RIGHTS / DELIVERY: NOT GENERATED — no track-specific rights or delivery finding was returned.");
   lines.push("DEAL READINESS: NOT ASSESSED FROM THIS RECORDING ALONE; representative catalogue, artist goals, rights position and execution capacity are required.");
   lines.push(partnerCriteria.length?"PARTNER READINESS CRITERIA: "+partnerCriteria.join(" "):"PARTNER READINESS: NOT GENERATED — no track-specific partner-fit criteria were returned.");
-  return lines.join("\\n");
+  return lines.join("\n");
 }
 
 /** Guarantees Page 4 has both required content blocks and rebuilds missing blocks from the report's evidence. */
