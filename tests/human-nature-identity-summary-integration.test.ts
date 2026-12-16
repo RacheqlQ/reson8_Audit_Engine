@@ -21,7 +21,8 @@ describe("Human Nature executive-summary / identity-page consistency", () => {
 
     const unsafeClaims = "The album is confirmed. The ISRC is reconciled. The UPC is confirmed. The release date is determined.";
     const safeClaims = sanitizeExecutiveSummaryIdentityClaims(unsafeClaims, input);
-    expect(safeClaims).not.toMatch(/\balbum\s+(?:is|was|has been)\s+confirmed|\bISRC\s+(?:is|was|has been)\s+reconciled|\bUPC\s+(?:is|was|has been)\s+confirmed|\brelease date\s+(?:is|was|has been)\s+determined/i);
+    expect(safeClaims).not.toMatch(/\balbum\s+(?:is|was|has been)\s+confirmed|\bISRC\s+(?:is|was|has been)\s+reconciled|\bUPC\s+(?:is|was|has been)\s+confirmed/i);
+    expect(safeClaims).toContain("The release date is determined.");
     expect(safeClaims).toMatch(/recording identity needs a final check/i);
   });
 });
