@@ -4,7 +4,7 @@ import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, b
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { WORLD_COUNTRY_OUTLINES } from "../src/reports/v2/world-map-data.js";
 import { calculateSwotPageLayout } from "../src/reports/v2/render.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines, buildSwotSmartSections, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines, buildSwotSmartSections, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine, buildRegionalFitHypothesisLine } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -3916,6 +3916,14 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     expect(lines).toMatch(/regional fit hypothesis|regional context/i);
     expect(lines).toMatch(/not yet been supplied|not supplied|not provided/i);
     expect(lines).not.toMatch(/established audience|confirmed audience segment/i);
+  });
+
+  it("exposes a compact, source-grounded regional-fit hypothesis for the campaign page", () => {
+    const line = buildRegionalFitHypothesisLine(philloAuditInput);
+    expect(line).toContain("Regional fit hypothesis:");
+    expect(line).toMatch(/West African soul scenes/i);
+    expect(line).toMatch(/not audience-demand evidence/i);
+    expect(line.length).toBeLessThanOrEqual(200);
   });
 
   it("keeps SWOT items evidence-linked and removes unsupported Apple Music/ID3 match claims", () => {
