@@ -481,7 +481,7 @@ function reconcileProvisionalTonalCopy<T>(value:T,statement:string):T{
 
 function hasTrackSpecificCampaignContext(evidence:Record<string,unknown>):boolean{
  const meaningful=(value:unknown):boolean=>{
-  if(typeof value==="string")return value.trim().length>=12&&!/^(?:not supplied|not provided|not available|unknown|undetermined|pending)$/i.test(value.trim());
+  if(typeof value==="string")return value.trim().length>=12&&!/(?:not supplied|not provided|not available|unknown|undetermined|pending|no .{0,30} supplied|not yet supplied|hypothesis pending)/i.test(value.trim());
   if(Array.isArray(value))return value.some(meaningful);
   if(value&&typeof value==="object"&&!Array.isArray(value))return Object.entries(value as Record<string,unknown>)
    .some(([key,item])=>!/(?:status|source|confidence|provenance)/i.test(key)&&meaningful(item));
