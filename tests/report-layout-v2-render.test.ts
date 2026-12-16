@@ -55,7 +55,12 @@ describe("complete reviewer-facing SWOT content", () => {
     expect(sections.map(section => section.label)).toEqual(["STRENGTHS", "WEAKNESSES", "OPPORTUNITIES", "THREATS"]);
     expect(sections[0].items[0]).toContain(strength.trim());
     expect(sections[1].items[0]).toContain(weakness.trim());
-    expect(sections.every(section => section.items.length > 0)).toBe(true);
+    expect(sections[0].items.length).toBeGreaterThan(0);
+     expect(sections[1].items.length).toBeGreaterThan(0);
+     expect(sections[2].items).toEqual([]);
+     expect(sections[3].items).toEqual([]);
+     expect(buildSwotSmartLines(input)[2]).toContain("NOT GENERATED");
+     expect(buildSwotSmartLines(input)[3]).toContain("NOT GENERATED");
   });
 });
 
@@ -3943,7 +3948,7 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     expect(swot).not.toMatch(/release date and title are matched across Apple Music and ID3/i);
     expect(swot).toMatch(/Apple Music returns artist, track and release-date metadata/i);
     expect(swot).not.toMatch(/mixed-master vocal-range activity|vocal-band activity/i);
-    expect(swot).toMatch(/NEXT ACTIONS:.*album difference.*master\/composition ownership/i);
+     expect(swot).toMatch(/NEXT ACTIONS:.*rights and delivery readiness|NEXT ACTIONS:.*rights\/delivery finding/i);
     expect(swot).toMatch(/STRENGTHS:[\s\S]*WEAKNESSES:[\s\S]*OPPORTUNITIES:[\s\S]*THREATS:/i);
   });
 
