@@ -554,10 +554,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     const status = String(row.status ?? "").trim().toLowerCase();
     return provider === genreProvider && (evidenceClass === "RECOGNIZED" || status === "recognized" || status === "matched" || status === "cross_checked");
   }));
-  const hasProviderGenre = Boolean(
-    (genre && typeof genre.primaryGenre === "string" && genre.primaryGenre.trim() && genre.abstained !== true)
-      || hasSourceReturnedGenre,
-  );
+  const hasProviderGenre = hasSourceReturnedGenre;
   let result = stripUnsupportedClaims(assessment, !reliableTempo, !hasProviderGenre, !hasVerifiedCommercialMetrics(evidence), !hasVocalAnalysis(sonicDna), !isReliableKey(sonicDna)) as T;
   const measuredLoudness = sonicDna?.loudnessLufs;
   const suppressLoudnessOptimisation = typeof measuredLoudness === "number" && Number.isFinite(measuredLoudness) && Math.abs(measuredLoudness + 11) <= 0.6;
@@ -756,9 +753,9 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     mutable.risks = mutable.risks.filter((risk: unknown) => typeof risk !== "string" || !/key(?: and mode)? .*?(?:unverified|unknown|not determined|confidence)/i.test(risk));
   }
   if (!hasProviderGenre && result.aAndRPositioning) {
-    result.aAndRPositioning.primaryLane = "Unconfirmed — insufficient provider-backed genre evidence";
+    result.aAndRPositioning.primaryLane = "";
     result.aAndRPositioning.adjacentLanes = [];
-    result.aAndRPositioning.rationale = GENRE_UNCONFIRMED_RATIONALE;
+    result.aAndRPositioning.rationale = "";
   }
   const dynamicRangeDimension = mutable.scorecard?.dynamicRangeLoudness;
   if (dynamicRangeDimension && typeof dynamicRangeDimension === "object") {
@@ -792,7 +789,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     });
   }
   if (!hasProviderGenre && typeof mutable.laneHypothesis === "string") {
-    mutable.laneHypothesis = GENRE_UNCONFIRMED_RATIONALE;
+    mutable.laneHypothesis = "";
   }
   if (!hasVerifiedCommercialMetrics(evidence) && mutable.commercialRead) {
     mutable.commercialRead = {
