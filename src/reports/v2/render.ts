@@ -2737,7 +2737,7 @@ export function buildMusicBrainzLookupNote(input:AuditReportInput):string{
   .filter(source=>/music\s*brainz/i.test(str(source.platform,"")||str(source.provider,"")||str(source.source,"")));
  const failedOutcome=[...outcomes].reverse().find(source=>/^(?:unavailable|failed|error)$/i.test(str(source.status,"")));
  if(failedOutcome){
-  const reason=str(failedOutcome.reason,"The provider did not return a recording match.");
+  const reason=str(failedOutcome.reason,str(failedOutcome.error,str(failedOutcome.message,"The provider did not return a recording match.")));
   return "MusicBrainz lookup was attempted but did not return a recording match. "+safeProviderReason(reason);
  }
  const successfulOutcome=outcomes.find(source=>/^(?:recognized|matched|cross_checked)$/i.test(str(source.status,"")));
