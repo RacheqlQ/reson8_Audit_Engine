@@ -532,7 +532,7 @@ export function signalDashboardRowsForReport(s:Record<string,unknown>|null,hasAu
 const reportRecord=(value:unknown):Record<string,unknown>=>value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{};
 const reportArray=(value:unknown):unknown[]=>Array.isArray(value)?value:[];
 export function chartsForSection(i:AuditReportInput,title:string,assessmentOverride?:AuditReportInput["assessment"]):ChartPanelInput[]{
- const a=assessmentOverride??sanitizeAssessmentForEvidence(i.assessment,i.sonicDna,i.evidence,i.tonalResolution as unknown as Record<string,unknown>),e=i.evidence,s=i.sonicDna,hasAudio=hasSubmittedMasterAudio(e,s),dspOnly=i.executionMode==="dsp_link"||e.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(e.auditType??"")),noAudioLabel=dspOnly?"Not measured":"Not analysed",counts=countEvidenceLayers(a.evidenceLabels);
+ const rawAssessment=reportRecord(assessmentOverride??i.assessment),a=assessmentOverride??sanitizeAssessmentForEvidence(i.assessment,i.sonicDna,i.evidence,i.tonalResolution as unknown as Record<string,unknown>),e=i.evidence,s=i.sonicDna,hasAudio=hasSubmittedMasterAudio(e,s),dspOnly=i.executionMode==="dsp_link"||e.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(e.auditType??"")),noAudioLabel=dspOnly?"Not measured":"Not analysed",counts=countEvidenceLayers(a.evidenceLabels);
 
  if(title==="Evidence ledger and provenance")return [{title:"Evidence layers",kind:"layers",evidenceClass:"assessment-derived",rows:[{label:"Measured",value:counts.OBSERVED},{label:"Source matches",value:counts.RECOGNIZED},{label:"Matched",value:counts.RECONCILED},{label:"Hypotheses",value:counts.INFERRED}],shows:"Counts of claims carrying each evidence label in this assessment.",cantShow:"Whether a claim is true, complete or commercially meaningful.",evidenceRefs:["assessment.evidenceLabels"]}];
  if(title==="Recording identity and source details"){
@@ -603,7 +603,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
   const market=reportRecord(i.marketPlacement),commercialStrategy=reportRecord(market.commercialStrategy);
   const primaryMarketLane=reportRecord(commercialStrategy.primaryLane);
   const marketAdjacent=Array.isArray(commercialStrategy.adjacentLanes)?commercialStrategy.adjacentLanes:[];
-  const assessmentPosition=reportRecord(a.aAndRPositioning);
+  const assessmentPosition=reportRecord(rawAssessment.aAndRPositioning);
   const adjacentSource=marketAdjacent.length?marketAdjacent:reportArray(assessmentPosition.adjacentLanes);
   const adjacentLanes=adjacentSource.map(value=>typeof value==="string"?value.trim():String(reportRecord(value).label??"").trim()).filter(Boolean).slice(0,4);
   if(sourceGenre||adjacentLanes.length){
@@ -885,7 +885,7 @@ const curatorCampaignBody=[
   :[
    ...(!hasPostReleaseSourceContext(i)&&a.promotionPlan.preRelease?.trim()?[a.promotionPlan.preRelease]:[]),
    ...(!hasPostReleaseSourceContext(i)&&a.promotionPlan.releaseWindow?.trim()?[a.promotionPlan.releaseWindow]:[]),
-   ...(isPostReleaseCampaignReady(i)&&a.promotionPlan.postRelease?.trim()?[a.promotionPlan.postRelease]:[]),
+   ...(hasPostReleaseSourceContext(i)&&a.promotionPlan.postRelease?.trim()?[a.promotionPlan.postRelease]:[]),
    "Content concepts: "+(a.promotionPlan.contentIdeas.filter(value=>!isLyricRecommendation(value)).length?a.promotionPlan.contentIdeas.filter(value=>!isLyricRecommendation(value)).join(" • "):"NOT GENERATED — no permitted track-specific visual or content concepts were returned."),
    "Pitch angles: "+(a.promotionPlan.pitchingAngles.filter(value=>!isLyricRecommendation(value)).length?a.promotionPlan.pitchingAngles.filter(value=>!isLyricRecommendation(value)).join(" • "):"NOT GENERATED — no track-specific pitch angles were returned.")
   ]},
