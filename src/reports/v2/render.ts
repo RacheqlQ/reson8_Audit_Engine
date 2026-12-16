@@ -649,7 +649,7 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
   const escaped=escapeRegex(phrase);
   const candidateSentence="The measured "+phrase+" remains provisional because transient prominence is below threshold and half-time/double-time interpretations remain supported.";
   result=result.replace(/(?:tempo(?: and (?:confidence|reliability))? metrics?|tempo)\s+(?:is\s+)?(?:not confirmed|unconfirmed|could not be fully determined|could not be determined(?: definitively)?|unavailable)[^.]*\.?/gi,candidateSentence);
-  result=result.replace(new RegExp(escaped+"\\s+remains possible","gi"),phrase+" remains provisional");
+  result=result.replace(new RegExp(escaped+"\s+remains possible","gi"),phrase+" remains provisional");
   result=result.replace(/without confirmed tempo markers/gi,"with the measured "+phrase);
   result=result.replace(/rhythm-based curation parameters temporarily unverified/gi,"rhythm-based curation should treat "+phrase+" as provisional");
   result=result.replace(/unstable provisional tempos|provisional tempo ambiguities/gi,phrase);
@@ -677,7 +677,7 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
   const escapedKey=escapeRegex(keyName);
   const phrase="provisional "+keyName+" tonal centre"+agreement;
   const keySentence="The "+phrase+" remains a candidate, not a confirmed key.";
-  result=result.replace(new RegExp("(?:possible|provisional)\\s+"+escapedKey+"(?:\\s+tonal cent(?:er|re))?(?:\\s*\\(\\d+% window agreement\\))?","gi"),phrase);
+  result=result.replace(new RegExp("(?:possible|provisional)\s+"+escapedKey+"(?:\s+tonal cent(?:er|re))?(?:\s*\\(\\d+% window agreement\\))?","gi"),phrase);
   result=result.replace(/possible tonal cent(?:er|re) ambiguities/gi,phrase);
   result=result.replace(/(?:song )?key\s+(?:is\s+)?(?:not confirmed|unconfirmed|unavailable|could not be determined)[^.]*\.?/gi,keySentence);
   result=result.replace(/(?:the\s+)?tonal cent(?:er|re)\s+(?:is\s+)?(?:not confirmed|unconfirmed|unavailable|remains provisional)[^.]*\.?/gi,keySentence);
@@ -2240,10 +2240,10 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    // Keep both the regional-fit boundary and the audience-evidence boundary
    // in the compact first sentence; card copy intentionally drops later prose.
    const sourceAnswer=intelligence.answers[4]?.answer??answer;
-   const regionalFit=sourceAnswer.match(/Regional fit hypothesis:[\\s\\S]*?\\./)?.[0]
-    ??sourceAnswer.match(/Regional fit cannot yet be assigned responsibly:[\\s\\S]*?\\./)?.[0];
+   const regionalFit=sourceAnswer.match(/Regional fit hypothesis:[\s\S]*?\./)?.[0]
+    ??sourceAnswer.match(/Regional fit cannot yet be assigned responsibly:[\s\S]*?\./)?.[0];
    answer=regionalFit
-    ?regionalFit.replace(/\\.$/,"")+"; audience hypotheses, not analytics."
+    ?regionalFit.replace(/\.$/,"")+"; audience hypotheses, not analytics."
     :"Audience hypotheses, not analytics. "+sourceAnswer;
   }
   if(index===6){
@@ -4454,7 +4454,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    const metricTop=H-(data.headlineScore!==null?420:320),width=(W-2*M-16)/3;
    const metricHeight=Math.max(...spec.blocks.map((block,i)=>drawMetricCard(page,M+i*(width+8),metricTop,width,block,fonts)));
    const summary="Executive summary: "+buildExecutiveSummary(input,data);
-    const summaryWithoutLabel=summary.replace(/^Executive summary:\\s*/,"");
+    const summaryWithoutLabel=summary.replace(/^Executive summary:\s*/,"");
     const coverSummary=completeSummaryCopy(summaryWithoutLabel,520);
     const next=buildNextActionLine(input);
     const coverNext=completeCardCopy(next.replace(/^Recommended next step:\s*/,""),160);
