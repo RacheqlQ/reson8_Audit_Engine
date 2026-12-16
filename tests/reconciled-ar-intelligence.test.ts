@@ -151,6 +151,8 @@ describe("zero-cost reconciled A&R intelligence", () => {
     input.evidence.reconciliation = { reconciledFields: [] };
     expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("UNVERIFIED");
     input.evidence.reconciliation.reconciledFields = ["releaseDate"];
+    expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("UNVERIFIED");
+    input.evidence.fieldProvenance.releaseDate = "apple_music";
     expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("DETERMINED");
   });
 
