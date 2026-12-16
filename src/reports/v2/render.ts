@@ -3517,7 +3517,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),
     paragraph("Pitch execution","Build a current named target list from the archetypes above; record playlist name, curator/source, fit rationale, submission route and eligibility. No named target or placement is verified in this report. Proposed owner: campaign lead (appointment pending)."),
     ...(buildPlaylistDiscoveryAvailabilityLine(input)
-       ?[{label:"Playlist provider status",value:buildPlaylistDiscoveryAvailabilityLine(input)}]
+       ?[{label:"Playlist platform status",value:buildPlaylistDiscoveryAvailabilityLine(input)}]
        :[]),
     paragraph("DSP playlist archetypes to investigate",buildPlaylistArchetypesDisclosureLine(input)),
     paragraph("Catalogue identity coverage",buildRecordingIdentityCoverageLine(input)
