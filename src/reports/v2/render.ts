@@ -572,6 +572,9 @@ function isResolvedKeyLabel(value:unknown):boolean{
 }
 export function buildRecordingOverviewKeyLabel(data:ReportV2Data):string{
  const resolution=rec(data.tonalResolution);
+ const review=rec(resolution.humanReview);
+ if(review.source==="operator_review"&&review.tonic&&(review.mode==="major"||review.mode==="minor"))
+  return String(review.tonic)+" "+String(review.mode)+" · human-reviewed"+(review.relativeMinor?" · relative minor "+String(review.relativeMinor)+" minor":"");
  if(resolution.status==="CONFIRMED"&&resolution.tonic&&resolution.mode)
   return String(resolution.tonic)+" "+String(resolution.mode);
  if(resolution.status==="PROVISIONAL")
@@ -587,6 +590,9 @@ export function buildCoverKeyLabel(input:AuditReportInput,data:ReportV2Data):str
  if(!hasSubmittedMasterAudio(evidence,audio))return dspOnly?"Not measured":"Not analysed";
  const harmonic=rec(audio.harmonicFeatures);
  const resolution=rec(data.tonalResolution??input.tonalResolution??harmonic.tonalResolution??audio.tonalResolution);
+ const review=rec(resolution.humanReview);
+ if(review.source==="operator_review"&&str(review.tonic,"")&&(review.mode==="major"||review.mode==="minor"))
+  return str(review.tonic,"")+" "+String(review.mode)+" · human-reviewed";
  const tonic=str(resolution.tonic,""),mode=str(resolution.mode,"");
  if(resolution.status==="CONFIRMED"&&tonic&&mode)return tonic+" "+mode;
  if(resolution.status==="PROVISIONAL")return tonic&&mode?tonic+" "+mode+" · provisional":"Key pending";
