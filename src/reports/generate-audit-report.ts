@@ -214,10 +214,10 @@ export function buildArNotesDecisionContextFull(input:AuditReportInput):ArNotesD
   }
   return result||fallback;
  };
- const selectedOpenItems=openItems.slice(0,2).map(item=>boundedSentences(item,140,"Further diligence detail is included in the evidence and action sections."));
+ const selectedOpenItems=openItems.slice(0,2).map(item=>boundedSentences(item,140,"NOT GENERATED — no track-specific diligence statement was returned."));
  const openDiligence=selectedOpenItems.join(" ")+(openItems.length>selectedOpenItems.length?" "+(openItems.length-selectedOpenItems.length)+" additional diligence item(s) are detailed in the evidence and action sections.":"");
  const rawSummary=professionalEvidenceLanguage(val(safeAssessment.executiveSummary,"NOT GENERATED — no track-specific executive summary was returned by the assessment."));
- const fullSummary=boundedSentences(rawSummary,480,"Full decision basis is detailed in the report's narrative assessment sections.");
+ const fullSummary=boundedSentences(rawSummary,480,"NOT GENERATED — no track-specific executive summary was returned by the assessment.");
  const nextAction=val(safeAssessment.nextAction,"NOT GENERATED — no track-specific next action was returned by the assessment.");
  const sampleContext=buildArNotesDecisionContext(input);
  const summary=rawSummary.length>480
