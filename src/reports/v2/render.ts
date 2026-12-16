@@ -2247,7 +2247,8 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
      ?"regional fit hypothesis: "+regionalFit.replace(/^Regional fit hypothesis:\s*/i,"").replace(/[.]$/,"")
      :"regional fit remains a hypothesis to validate against artist context and attributable market evidence";
     answer="Audience hypotheses, not analytics; audience data has not yet been supplied; proposed groups are research hypotheses, not observed listener groups; "+regionalFitCopy+".";
-  if(index===6){
+   }
+   if(index===6){
    answer="Campaign preparation: assemble a one-page EPK, artist-approved bio and artwork, a credits/rights sheet, a visualizer or performance brief, and up to three short-form edits after a human listener approves hook timestamps; appoint a campaign lead before outreach.";
   }
   if(index===7){
