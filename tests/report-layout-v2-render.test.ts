@@ -1918,6 +1918,7 @@ describe("v2 DSP playlist provider diagnostics", () => {
     expect(rendered).toMatch(/^Illustrative playlist archetypes to research:/i);
     expect(rendered).not.toContain("A music-platform search could not be completed");
     expect(reportV2Render.completeCardCopy(rendered,200)).toBe(rendered);
+    expect(rendered.length).toBeLessThanOrEqual(200);
   });
 
   it("does not claim playlist discovery ran when no provider outcome was persisted", () => {
