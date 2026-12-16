@@ -2792,7 +2792,7 @@ export function buildPlaylistDiscoveryAvailabilityLine(input:AuditReportInput):s
    :httpStatus==="403"?"access denied (HTTP 403)"
    :httpStatus==="503"?"service unavailable (HTTP 503)"
    :safeProviderReason(reason).replace(/\.\s+/g,"; ").replace(/\.$/,"");
-  return label+": "+detail;
+  return label==="Spotify"&&notConfigured.includes(outcome)?"Spotify was not connected; no lookup attempted":label+": "+detail;
  });
  if(details.length)return "No named playlist shortlist: "+details.join("; ")+".";
  return "No named playlist shortlist was returned for this audit; no playlist placement is claimed.";
