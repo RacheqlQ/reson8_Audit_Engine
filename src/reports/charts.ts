@@ -151,7 +151,7 @@ export function chartPanelLayoutRects(kind:ChartKind,rows:ChartRow[],x=CARD_X,to
   });
  }
  else if(kind==="swot"){
-  const rowGap=27,startY=contentTop-20,labelX=x+12,countX=x+126,barX=x+170,barW=width-190;
+  const rowGap=16,startY=contentTop-20,labelX=x+12,countX=x+126,barX=x+170,barW=width-190;
   for(let index=0;index<4;index++){
    const rowY=startY-index*rowGap;
    result.push({x:labelX,y:rowY,width:94,height:10,id:"label-swot-category-"+index});
@@ -494,7 +494,7 @@ export function spectrumScaleForValue(label:string,value:ChartRow["value"]):Spec
 function drawSwot(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
  const accents=[C.teal,C.coral,C.gold,C.violet];
  const labelX=g.x+12,countX=g.x+126,barX=g.x+170,barW=g.width-190;
- const startY=g.contentTop-20,rowGap=27;
+ const startY=g.contentTop-20,rowGap=16;
  const counts=rows.slice(0,4).map(row=>validNumber(row.value)??0),maxCount=Math.max(1,...counts);
  const labels=["STRENGTHS","WEAKNESSES","OPPORTUNITIES","THREATS"];
  for(let index=0;index<4;index++){
