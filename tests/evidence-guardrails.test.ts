@@ -792,7 +792,7 @@ describe("executive report specificity guardrails", () => {
       fieldProvenance: { genre: "apple_music" },
       catalogSources: [{ platform: "apple_music", status: "recognized" }],
       externalResearch: { items: [{ sourceQuality: "secondary", use: "context_only", sourceUrl: "https://example.invalid" }] },
-    });
+    }) as any;
     expect(result.promotionPlan).toMatchObject({
       preRelease: "", releaseWindow: "", postRelease: "",
       contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "",
