@@ -1033,7 +1033,7 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
  const first=entries[0]!,second=entries[1]!,last=entries[entries.length-1]!,penultimate=entries[entries.length-2]!;
  const firstVocalOnset=windows.find(window=>window.vocalActivity)?.startSeconds??null;
  if(first.group.length>=3&&first.section.endSeconds-first.section.startSeconds>=3&&first.activity<=.1&&first.energy<=second.energy-3&&
-   (firstVocalOnset===null||firstVocalOnset>=first.section.endSeconds-.5))first.section.label="Intro";
+   firstVocalOnset!==null&&firstVocalOnset>=first.section.endSeconds-.5)first.section.label="Intro";
  if(firstVocalOnset!==null&&last.group.length>=3&&last.activity<=.1&&last.energy<=penultimate.energy-3)last.section.label="Outro";
 
  const inner=entries.filter(item=>item.section.label!=="Intro"&&item.section.label!=="Outro");
@@ -1089,12 +1089,15 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   const occurrences=occurrenceRepresentatives(cluster);
   return occurrences.length>=2&&occurrences.length<inner.length*.8;
  });
- const clusterMetrics=(cluster:{items:typeof inner})=>({
-  energy:median(cluster.items.map(item=>item.energy)),
-  activity:median(cluster.items.map(item=>item.activity)),
-  score:median(cluster.items.map(item=>item.energy))*.06+
-        median(cluster.items.map(item=>item.activity))*.8,
- });
+ const clusterMetrics=(cluster:{items:typeof inner})=>{
+  const occurrences=occurrenceRepresentatives(cluster);
+  return {
+   energy:median(occurrences.map(item=>item.energy)),
+   activity:median(occurrences.map(item=>item.activity)),
+   score:median(occurrences.map(item=>item.energy))*.06+
+         median(occurrences.map(item=>item.activity))*.8,
+  };
+ };
  const ranked=[...repeated].map(cluster=>({cluster,...clusterMetrics(cluster)}))
   .sort((a,b)=>b.score-a.score);
  const top=ranked[0],runner=ranked[1];
@@ -1159,7 +1162,8 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   const closingCandidates=entries.filter(item=>
     item.index> (finalItem?.index??-1) &&
     item.index>=Math.max(0,closingIndex-3) &&
-    item.section.label==="Section "+(item.index+1)
+    item.section.label==="Section "+(item.index+1)&&
+    item.section.clusterId!==chorusCluster.id
   ).sort((a,b)=>b.index-a.index);
   const finalChorusCandidate=closingCandidates.find(candidate=>{
     const similarity=chorusCluster?.centroid.length
@@ -1178,6 +1182,7 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
  }
 
  for(const item of inner){
+  if(item.section.ruleFired==="ADJACENT_SUBDIVISION_NOT_COUNTED_AS_RECURRENCE")continue;
   if(item.section.label!=="Section "+(item.index+1)||item.group.length===0)continue;
   const previous=entries[item.index-1],next=entries[item.index+1];
   const prevDistance=previous?.signature.length&&item.signature.length?1-sectionSimilarity(item.signature,previous.signature):0;
