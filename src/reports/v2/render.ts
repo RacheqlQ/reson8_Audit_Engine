@@ -1635,6 +1635,13 @@ function addPdfUriLink(doc:PDFDocument,page:PDFPage,rect:{x:number;y:number;widt
  const annotation=doc.context.obj({Type:"Annot",Subtype:"Link",Rect:[rect.x,rect.y,rect.x+rect.width,rect.y+rect.height],Border:[0,0,0],A:{Type:"Action",S:"URI",URI:PDFString.of(url)}});
  page.node.addAnnot(doc.context.register(annotation));
 }
+export function regionalAtlasSubtitle(counts: { coverage: number; proposed: number; observed: number }): string {
+ const {coverage,proposed,observed}=counts;
+ if(proposed>0&&observed>0)return coverage>0?"SOURCE-BACKED CULTURAL FIT · OBSERVED ACTIVITY SHOWN SEPARATELY · RESEARCH COVERAGE":"SOURCE-BACKED CULTURAL FIT · OBSERVED ACTIVITY SHOWN SEPARATELY";
+ if(proposed>0)return coverage>0?"SOURCE-BACKED CULTURAL-FIT HYPOTHESES + GLOBAL RESEARCH COVERAGE · NOT OBSERVED AUDIENCE ACTIVITY":"SOURCE-BACKED CULTURAL-FIT HYPOTHESES · NOT OBSERVED AUDIENCE ACTIVITY";
+ if(observed>0)return "OBSERVED MARKET RECORDS · SCHEMATIC GEOGRAPHY";
+ return "NO TRACK-SPECIFIC TARGET MARKETS ESTABLISHED · GLOBAL RESEARCH COVERAGE ONLY";
+}
 function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalMarketVisual[], disclosure:string, x:number, top:number, width:number, height:number, fonts:Fonts):void {
  const bottom=top-height;
  const predicted=visuals.filter(v=>v.kind==="PREDICTED_CULTURAL_FIT");
@@ -1642,7 +1649,7 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
  const coverage=visuals.filter(v=>v.kind==="RESEARCH_COVERAGE");
  page.drawRectangle({x,y:bottom,width,height,color:C.charcoal,borderColor:C.gold,borderWidth:.7});
  drawPublicText(page,"GLOBAL CULTURAL & REGIONAL ATLAS",{x:x+15,y:top-19,size:9.2,font:fonts.bold,color:C.white});
- const subtitle=coverage.length?"RESEARCH COVERAGE ONLY · NOT A TRACK-SPECIFIC CULTURAL MATCH":predicted.length&&observed.some(v=>v.status==="OBSERVED")?"SOURCE-BACKED CULTURAL FIT · OBSERVED ACTIVITY SHOWN SEPARATELY":predicted.length?"SOURCE-BACKED CULTURAL-FIT HYPOTHESES · NOT OBSERVED AUDIENCE ACTIVITY":"OBSERVED MARKET RECORDS · SCHEMATIC GEOGRAPHY";
+ const subtitle=regionalAtlasSubtitle({coverage:coverage.length,proposed:predicted.length,observed:observed.filter(v=>v.status==="OBSERVED").length});
  drawPublicText(page,normalizePdfText(subtitle),{x:x+15,y:top-33,size:5.2,font:fonts.bold,color:C.gold});
  const disclosureText=disclosure.replace(/\s+/g," ").trim();
  const disclosureLimit=180;
@@ -1775,9 +1782,9 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
    page.drawCircle({x:pxv,y:pyv,size:isCityAnchor?2.7:3.15,color:rgb(72/255,218/255,223/255),borderColor:C.white,borderWidth:.55});
    page.drawCircle({x:pxv,y:pyv,size:1.15,color:rgb(255/255,227/255,157/255)});
   }else if(isCoverage){
-   page.drawCircle({x:pxv,y:pyv,size:8.5,color:C.gold,opacity:.10});
-   page.drawCircle({x:pxv,y:pyv,size:4.2,color:C.gold,borderColor:C.white,borderWidth:.55});
-   page.drawCircle({x:pxv,y:pyv,size:1.25,color:C.white});
+   page.drawCircle({x:pxv,y:pyv,size:7.2,color:rgb(143/255,160/255,174/255),opacity:.07});
+   page.drawCircle({x:pxv,y:pyv,size:3.4,color:rgb(143/255,160/255,174/255),borderColor:rgb(207/255,217/255,224/255),borderWidth:.45,opacity:.78});
+   page.drawCircle({x:pxv,y:pyv,size:1.0,color:rgb(224/255,231/255,235/255)});
   }else{
    page.drawCircle({x:pxv,y:pyv,size:7.5,color:C.teal,opacity:.12});
    page.drawRectangle({x:pxv-2.5,y:pyv-2.5,width:5,height:5,color:C.teal,borderColor:C.white,borderWidth:.6});
@@ -1794,7 +1801,7 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
   if(!chosen)continue;
   occupied.push(chosen);
   page.drawRectangle({x:chosen.x,y:chosen.y,width:chosen.w,height:chosen.h,color:ocean,opacity:.88});
-  drawPublicText(page,label,{x:chosen.x+2.5,y:chosen.y+2.05,size:4.35,font:fonts.bold,color:isPrediction?rgb(185/255,244/255,241/255):isCoverage?rgb(244/255,211/255,148/255):rgb(156/255,232/255,197/255)});
+  drawPublicText(page,label,{x:chosen.x+2.5,y:chosen.y+2.05,size:4.35,font:fonts.bold,color:isPrediction?rgb(185/255,244/255,241/255):isCoverage?rgb(190/255,202/255,211/255):rgb(156/255,232/255,197/255)});
   if(item.sourceUrl)addPdfUriLink(doc,page,{x:chosen.x,y:chosen.y,width:chosen.w,height:chosen.h},item.sourceUrl);
  }
  if(mapped.length){
@@ -1807,8 +1814,8 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
    drawPublicText(page,"Observed activity",{x:x+185,y:bottom+15,size:5.2,font:fonts.regular,color:C.white});
   }
   if(coverage.length){
-   page.drawCircle({x:x+330,y:bottom+17,size:3.1,color:C.gold});
-   drawPublicText(page,"Research coverage only",{x:x+337,y:bottom+15,size:5.2,font:fonts.regular,color:C.white});
+   page.drawCircle({x:x+330,y:bottom+17,size:3.1,color:rgb(143/255,160/255,174/255)});
+   drawPublicText(page,"Research coverage only",{x:x+337,y:bottom+15,size:5.2,font:fonts.regular,color:rgb(190/255,202/255,211/255)});
   }
   drawPublicText(page,String(predicted.length)+" proposed  ·  "+String(observed.filter(v=>v.status==="OBSERVED").length)+" observed  ·  "+String(coverage.length)+" coverage-only  ·  Natural Earth country boundaries",{x:x+12,y:bottom+5,size:4.4,font:fonts.italic,color:rgb(.72,.81,.84)});
  }else{
