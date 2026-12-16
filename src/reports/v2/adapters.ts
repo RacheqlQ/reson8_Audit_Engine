@@ -230,7 +230,9 @@ export function buildDecisionDimensions(input: AuditReportInput): DecisionDimens
   const conflicts = Array.isArray(reconciliation?.conflicts) ? reconciliation.conflicts : [];
   // Album/UPC/label/release-date variants describe release editions and DSP availability;
   // they are displayed as source-specific context, not recording-identity blockers.
-  const blockingIdentityDifferences = conflicts;
+  const blockingIdentityDifferences = conflicts.filter(value =>
+    String(record(value)?.field ?? "").replace(/[^a-z]/gi, "").toLowerCase() !== "releasedate"
+  );
   const reconciledFields = Array.isArray(reconciliation?.reconciledRecordingFields)
     ? reconciliation.reconciledRecordingFields
     : Array.isArray(reconciliation?.reconciledFields)
