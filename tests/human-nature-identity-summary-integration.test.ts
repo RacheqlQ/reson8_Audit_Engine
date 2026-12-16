@@ -11,7 +11,7 @@ describe("Human Nature executive-summary / identity-page consistency", () => {
     expect(critical.some(row => !["Cross-checked", "DETERMINED"].includes(row.status))).toBe(true);
 
     const summary = buildExecutiveSummary(input);
-    expect(summary).not.toMatch(/fully identified|core release details.{0,80}reconcil|reconciled across|confirming.{0,50}(?:album|release date)|release date\s*[:=]?\s*1982-11-30/i);
+    expect(summary).not.toMatch(/fully identified|core release details.{0,80}reconcil|reconciled across|confirming.{0,50}album/i);
     expect(summary).toMatch(/album details are pending independent source review/i);
     expect(summary).toContain("Release date: 1982-11-30.");
 
