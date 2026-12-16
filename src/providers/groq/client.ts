@@ -313,8 +313,9 @@ function restoreGuardrailStrippedFields(
 }
 
 function flexibleWordFloor(targetWords: number): number {
-  // Word counts are a depth guide, not a proxy for completeness. Allow a
-  // 20% tolerance (at least one word) so concise, complete sentences pass.
+  // A zero floor is an explicit abstention allowance, not a one-word minimum.
+  // Positive targets remain depth guidance with a 20% tolerance.
+  if (targetWords <= 0) return 0;
   return Math.max(1, targetWords - Math.max(1, Math.floor(targetWords * 0.2)));
 }
 
