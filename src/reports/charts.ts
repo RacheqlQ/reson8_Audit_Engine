@@ -109,7 +109,7 @@ function constellationLabelRowHeights(rows:ChartRow[],width:number):number[]{
 export function chartPanelHeight(kind:ChartKind="bars",rows:ChartRow[]=[],width=CARD_W):number{
  if(kind==="constellation")return 218+constellationLabelRowHeights(rows.slice(0,5),width).reduce((sum,height)=>sum+height,0);
  if(kind==="radar")return 345;
- if(kind==="layers")return 180;if(kind==="tension")return 175;if(kind==="swot")return 145;
+ if(kind==="layers")return 180;if(kind==="tension")return 175;if(kind==="swot")return 160;
  if(kind==="sonic")return 340;
  if(kind==="spectrum")return 270;
  if(kind==="timeline")return 260;
