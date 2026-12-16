@@ -333,7 +333,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(recommendations).toContain("restrained opening leaves clear space");
     expect(recommendations).toContain("central refrain needs a human memorability check");
     expect(recommendations).toContain("Alternative R&B discovery");
-    expect(recommendations).toContain("PRESS KIT / EPK:");
+    expect(recommendations).toContain("PITCH ANGLE: Lead with the contrast");
     expect(recommendations).toContain("CONTENT CONCEPTS: NOT GENERATED");
     expect(recommendations).not.toContain("RELEASE ROLL-OUT:");
     expect(recommendations).toContain("RIGHTS / DELIVERY: NOT GENERATED");
@@ -388,7 +388,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     const { ensurePredictiveOutlookBlocks } = await import("../src/reports/v2/predictive-outlook.js");
     const blocks = ensurePredictiveOutlookBlocks([]);
     expect(blocks.map(block => block.label)).toEqual(["REGIONAL MARKET MAP", "A&R RECOMMENDATIONS"]);
-    expect(blocks[0]?.value).toMatch(/research coverage only/i);
+    expect(blocks[0]?.value).toMatch(/NOT GENERATED/);
     expect(blocks[1]?.value).toMatch(/NOT GENERATED/);
     expect(blocks[1]?.provenance).toBe("NOT GENERATED");
   });
