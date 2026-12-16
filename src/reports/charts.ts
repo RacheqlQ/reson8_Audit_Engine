@@ -616,7 +616,6 @@ function drawSignal(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<t
 }
 function drawChain(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
  const names=["CONTENT & HOOK CUTDOWN","DISCOVERY RESEARCH","LISTENER ACTION"];
- const fallback=["Prepare a rights-approved short-form excerpt.","Research relevant playlist categories and record source links.","Review attributable saves, visits and completion when platform reporting is available."];
  const y=g.contentBottom+128,nodes=[g.x+82,g.x+g.width/2,g.x+g.width-82];
  // Draw the horizontal path behind the three circles; each segment terminates
  // at the circle edge so neither labels nor nodes are struck by the connector.
@@ -627,7 +626,10 @@ function drawChain(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<ty
   const titleLines=wrap(name,b,5.1,118).slice(0,2);
   titleLines.forEach((part,j)=>text(p,part,x-b.widthOfTextAtSize(part,5.1)/2,y+35-j*7,b,5.1,C.ink));
   const step=String(i+1);text(p,step,x-b.widthOfTextAtSize(step,10)/2,y-3,b,10,C.white);
-  const value=shown(rows[i]?.value),copy=!value||/not available|not determined|not supplied/i.test(value)?fallback[i]!:value;
+  const value=shown(rows[i]?.value);
+  const copy=!value||/^(?:not available|not determined|not supplied|unavailable)$/i.test(value)
+   ?"No track-specific result is available from the supplied analysis."
+   :value;
   wrap(copy,f,5.4,118).slice(0,3).forEach((line,j)=>text(p,line,x-58,y-39-j*7,f,5.4,C.ink));
  });
  const tableTop=g.contentBottom+46;
