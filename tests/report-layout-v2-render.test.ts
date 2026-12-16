@@ -1914,7 +1914,8 @@ describe("v2 DSP playlist provider diagnostics", () => {
     expect(lines).not.toContain("HTTP 403");
     expect(lines).not.toContain("developer token");
     const rendered = reportV2Render.buildPlaylistArchetypesDisclosureLine(input);
-    expect(rendered).toContain("A music-platform search could not be completed; no playlist target is asserted from this result.");
+    expect(rendered).toMatch(/^Illustrative playlist archetypes to research:/i);
+    expect(rendered).not.toContain("A music-platform search could not be completed");
     expect(reportV2Render.completeCardCopy(rendered,200)).toBe(rendered);
   });
 
@@ -4112,7 +4113,8 @@ it("keeps Phillo positioning strategic, evidence-bounded and deliverable-led", (
   expect(lines).toMatch(/Audience hypotheses, not analytics/i);
   expect(lines).toMatch(/regional fit hypothesis|regional context/i);
   expect(lines).not.toMatch(/West and Southern African/i);
-  expect(lines).toMatch(/Regional fit hypothesis cannot yet be assigned responsibly/i);
+  expect(lines).toMatch(/Regional fit hypothesis: the Afro Soul\/Afro-R&B cue makes contemporary West African soul scenes/i);
+  expect(lines).toMatch(/not audience-demand evidence/i);
   expect(lines).not.toMatch(/global Afro-fusion/i);
   expect(lines).toMatch(/one-page EPK/i);
   expect(lines).toMatch(/up to three short-form edits/i);
