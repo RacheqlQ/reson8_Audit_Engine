@@ -314,3 +314,67 @@ describe("canonical tonal resolution in A&R intelligence", () => {
     expect(result.answers[0]?.answer).not.toContain("Confirmed key: A minor");
   });
 });
+
+
+describe("audio-led A&R interpretation without commercial telemetry", () => {
+  it("turns confirmed key, tempo and canonical arrangement evidence into useful musical direction", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.tonalResolution = {
+      status: "CONFIRMED", tonic: "F#", mode: "major",
+      candidates: [
+        { tonic: "F#", mode: "major", score: 0.82, bootstrapShare: 0.91, windowAgreement: 0.88, margin: 0.12 },
+        { tonic: "D#", mode: "minor", score: 0.75, bootstrapShare: 0.72, windowAgreement: 0.7, margin: 0.04 },
+      ],
+      bootstrapShare: 0.91, windowAgreement: 0.88, runnerUpMargin: 0.12,
+      validWindowCount: 12, reasonCodes: [],
+    };
+    input.tempoResolution = { value: 100, confirmationStatus: "CONFIRMED", octaveAlternatives: [50, 200], windowAgreement: 0.9 };
+    input.sonicDna.vocalArrangementAnalysis = {
+      arrangementAnalysis: {
+        status: "INFERRED_PROVISIONAL", durationSec: 210, dynamicRangeDb: 8,
+        sections: [
+          { id: "S1", displayLabel: "Intro", startSeconds: 0, endSeconds: 16, relativeEnergy: 0.25, energySlope: 0.01, recurrenceCluster: 0 },
+          { id: "S2", displayLabel: "Section 2", startSeconds: 16, endSeconds: 64, relativeEnergy: 0.55, energySlope: 0.02, recurrenceCluster: 1 },
+          { id: "S3", displayLabel: "Section 3", startSeconds: 64, endSeconds: 112, relativeEnergy: 0.82, energySlope: -0.01, recurrenceCluster: 1 },
+          { id: "S4", displayLabel: "Section 4", startSeconds: 112, endSeconds: 160, relativeEnergy: 0.58, energySlope: 0, recurrenceCluster: 1 },
+          { id: "S5", displayLabel: "Outro", startSeconds: 160, endSeconds: 210, relativeEnergy: 0.2, energySlope: -0.02, recurrenceCluster: 2 },
+        ],
+        transitions: [{ id: "T1", timestampSeconds: 64, fromLabel: "Section 2", toLabel: "Section 3", reason: "Energy rises with a spectral novelty change", energyDeltaDb: 2.4, noveltyScore: 0.7 }],
+        vocalSummary: { coverageRatio: 0.6, intervals: [], provenanceNote: "Mixed-master proxy." },
+      }
+    };
+    const result = buildReconciledArIntelligence(input);
+    const sonic = result.answers[0].answer;
+    const arrangement = result.answers[1].answer;
+    expect(sonic).toContain("F# major");
+    expect(sonic).toContain("100 BPM");
+    expect(sonic).toMatch(/relative|harmonic|tonal|groove/i);
+    expect(arrangement).toMatch(/5 sections|five sections|energy|development/i);
+    expect(arrangement).not.toMatch(/confirmed chorus|confirmed verse/i);
+    expect(result.marketVerdict).toBe("PROPOSED");
+  });
+
+  it("reports regional scene fit as a qualified hypothesis from artist context, not as proven demand", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.artistMarketContext = {
+      artistOrigin: "Port Harcourt, Nigeria",
+      languages: ["English", "Nigerian Pidgin"],
+      culturalContext: ["Nigerian contemporary urban music"],
+      sceneAffiliations: ["Port Harcourt alternative R&B"],
+      territoryResearch: [{ territory: "Nigeria", basis: "artist origin and scene affiliation", status: "hypothesis" }],
+    };
+    const answer = buildReconciledArIntelligence(input).answers[4].answer;
+    expect(answer).toMatch(/regional fit|scene fit/i);
+    expect(answer).toContain("Port Harcourt");
+    expect(answer).toContain("Nigeria");
+    expect(answer).toMatch(/hypothesis|not evidence of demand/i);
+    expect(answer).not.toMatch(/market leader|high demand|strong streaming audience/i);
+  });
+
+  it("does not invent a geographic market when artist origin, language and scene context are absent", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.artistMarketContext = {};
+    const answer = buildReconciledArIntelligence(input).answers[4].answer;
+    expect(answer).toMatch(/regional fit cannot yet be assigned|region cannot yet be assigned/i);
+  });
+});
