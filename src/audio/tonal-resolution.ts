@@ -100,11 +100,6 @@ export function relativeMinorOfMajor(major: string): string | null {
     ? null : noteName(NOTE_TO_PITCH[CIRCLE_OF_FIFTHS[(position + 3) % 12]!]!);
 }
  
-export function relativeMajorOfMinor(minor: string): string | null {
-  const pitch = pitchIndex(minor);
-  return pitch < 0 ? null : noteName((pitch + 3) % 12);
-}
-
 export function parseHumanKeyReview(value: unknown): HumanKeyReview | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const item = value as Record<string, unknown>;
