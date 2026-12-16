@@ -55,9 +55,9 @@ export const humanNatureAuditInput = {
       }
     ],
     "catalogMetadata": {
-      "reason": "Spotify API returned HTTP 403 Forbidden for https://api.spotify.com/v1/search?q=isrc%3AUSSM19902992&type=track&market=US&limit=1. Spotify message: unknown Spotify API error. If the Spotify app is in Development Mode, verify that the Spotify",
+       "reason": "Spotify integration is not connected; lookup was not attempted",
       "lookupType": "isrc",
-      "providerStatus": "unavailable"
+      "providerStatus": "not_configured"
     },
     "catalogPlatform": "spotify",
     "fieldProvenance": {
@@ -73,12 +73,12 @@ export const humanNatureAuditInput = {
     "metadataSourcesChecked": [
       "Apple Music",
       "TIDAL",
-      "Spotify"
+      "Spotify (not connected)"
     ],
     "providerResponses": [
       "Apple Music: recognized",
       "TIDAL: recognized",
-      "Spotify: unavailable"
+      "Spotify: not connected; lookup not attempted"
     ]
   },
   "sonicDna": {
