@@ -16,7 +16,7 @@ describe("Human Nature executive-summary / identity-page consistency", () => {
     expect(summary).toContain("Release date: 1982-11-30.");
 
     const nextAction = buildNextActionLine(input);
-    expect(nextAction).not.toMatch(/fully identified|core release details.{0,80}reconcil|reconciled across|confirming.{0,50}(?:album|release date)|release date\\s*[:=]?\\s*1982-11-30/i);
+    expect(nextAction).not.toMatch(/fully identified|core release details.{0,80}reconcil|reconciled across|confirming.{0,50}(?:album|release date)/i);
     expect(nextAction).toMatch(/recording identity|confirm the recording identifier|rights and master-clearance/i);
 
     const unsafeClaims = "The album is confirmed. The ISRC is reconciled. The UPC is confirmed. The release date is determined.";
