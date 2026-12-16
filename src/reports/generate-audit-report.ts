@@ -12,7 +12,7 @@ import type { VocalArrangementAnalysis } from "../audio/vocal-arrangement-analys
 import { sanitizePublicReportLine, sanitizePublicReportText } from "./v2/public-language.js";
 import { buildReconciledArIntelligence } from "./v2/reconciled-ar-intelligence.js";
 import { adaptReportV2 } from "./v2/adapters.js";
-import { buildStrengthRiskSummary, buildSwotSmartSections, isPostReleaseCampaignReady } from "./v2/render.js";
+import { buildStrengthRiskSummary, buildSwotSmartSections } from "./v2/render.js";
 
 export function strengthRiskChartDisclosure():string{
  return "Counts evidence-backed inferences across Strengths, Weaknesses, Opportunities and Threats. Proposed opportunities and generic fallback statements are not counted; the category counts are not a severity score or target number.";
@@ -240,6 +240,10 @@ export function coverVerdictLabel(input:AuditReportInput):string {
  return verdictLabel(val(safeAssessment.commercialRead?.marketability,"undetermined"));
 }
 function verdictRule(v:string):string{const m:Record<string,string>={high:"Ready to pitch requires documented commercial-performance evidence, a defined reporting period and a supportable release proposition.",moderate:"Develop applies when evidence supports a credible direction but important execution or positioning work remains.",low:"Needs work applies when supplied evidence identifies material gaps that should be addressed before pitching.",undetermined:"A proposed A&R/commercial thesis is provided from available audio and source-matched metadata; no historical performance, demand or partner interest is inferred."};return m[v.toLowerCase()]??m.undetermined;}
+function hasPostReleaseSourceContext(input:AuditReportInput):boolean{
+ const combination=String(input.evidence.sourceCombination??"").toLowerCase();
+ return input.executionMode==="combined"||input.executionMode==="dsp_link"||combination==="master_and_dsp"||combination==="dsp_only";
+}
 function hasArtistDevelopmentEvidence(evidence:Record<string,unknown>):boolean{
  const context=evidence.artistDevelopmentContext;
  if(context&&typeof context==="object"&&!Array.isArray(context)&&Object.keys(context as Record<string,unknown>).length>0)return true;
@@ -879,8 +883,8 @@ const curatorCampaignBody=[
  {title:"Promotion plan",accent:"coral",body:!hasArtistDevelopmentEvidence(i.evidence)
   ?["NOT GENERATED — no current artist campaign brief, audience evidence or confirmed resources were supplied. Generic campaign templates are intentionally withheld."]
   :[
-   ...(!isPostReleaseCampaignReady(i)&&a.promotionPlan.preRelease?.trim()?[a.promotionPlan.preRelease]:[]),
-   ...(!isPostReleaseCampaignReady(i)&&a.promotionPlan.releaseWindow?.trim()?[a.promotionPlan.releaseWindow]:[]),
+   ...(!hasPostReleaseSourceContext(i)&&a.promotionPlan.preRelease?.trim()?[a.promotionPlan.preRelease]:[]),
+   ...(!hasPostReleaseSourceContext(i)&&a.promotionPlan.releaseWindow?.trim()?[a.promotionPlan.releaseWindow]:[]),
    ...(isPostReleaseCampaignReady(i)&&a.promotionPlan.postRelease?.trim()?[a.promotionPlan.postRelease]:[]),
    "Content concepts: "+(a.promotionPlan.contentIdeas.filter(value=>!isLyricRecommendation(value)).length?a.promotionPlan.contentIdeas.filter(value=>!isLyricRecommendation(value)).join(" • "):"NOT GENERATED — no permitted track-specific visual or content concepts were returned."),
    "Pitch angles: "+(a.promotionPlan.pitchingAngles.filter(value=>!isLyricRecommendation(value)).length?a.promotionPlan.pitchingAngles.filter(value=>!isLyricRecommendation(value)).join(" • "):"NOT GENERATED — no track-specific pitch angles were returned.")
