@@ -2740,6 +2740,11 @@ export function buildMusicBrainzLookupNote(input:AuditReportInput):string{
  const failedOutcome=[...outcomes].reverse().find(source=>/^(?:unavailable|failed|error)$/i.test(str(source.status,"")));
  if(failedOutcome){
   const reason=str(failedOutcome.reason,str(failedOutcome.error,str(failedOutcome.message,"The provider did not return a recording match.")));
+  const status=reason.match(/\\bHTTP\\s*(\\d{3})\\b/i)?.[1];
+  // Keep provider identity, attempted status and HTTP result in one public sentence.
+  // Splitting the old multi-sentence diagnostic during PDF sanitisation detached
+  // the HTTP code from the provider name and erased the actionable disclosure.
+  if(status)return "MusicBrainz lookup was attempted but the request failed (HTTP "+status+").";
   return "MusicBrainz lookup was attempted but did not return a recording match. "+safeProviderReason(reason);
  }
  const successfulOutcome=outcomes.find(source=>/^(?:recognized|matched|cross_checked)$/i.test(str(source.status,"")));
