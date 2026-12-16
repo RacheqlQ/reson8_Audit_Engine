@@ -1644,7 +1644,11 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
  drawPublicText(page,"GLOBAL CULTURAL & REGIONAL ATLAS",{x:x+15,y:top-19,size:9.2,font:fonts.bold,color:C.white});
  const subtitle=coverage.length?"RESEARCH COVERAGE ONLY · NOT A TRACK-SPECIFIC CULTURAL MATCH":predicted.length&&observed.some(v=>v.status==="OBSERVED")?"SOURCE-BACKED CULTURAL FIT · OBSERVED ACTIVITY SHOWN SEPARATELY":predicted.length?"SOURCE-BACKED CULTURAL-FIT HYPOTHESES · NOT OBSERVED AUDIENCE ACTIVITY":"OBSERVED MARKET RECORDS · SCHEMATIC GEOGRAPHY";
  drawPublicText(page,normalizePdfText(subtitle),{x:x+15,y:top-33,size:5.2,font:fonts.bold,color:C.gold});
- drawWrapped(page,disclosure.slice(0,220),x+15,top-43,width-30,fonts.regular,5.0,C.muted,5.8);
+ const disclosureText=disclosure.replace(/\s+/g," ").trim();
+ const disclosureLimit=180;
+ const disclosureEnd=disclosureText.length>disclosureLimit?disclosureText.lastIndexOf(" ",disclosureLimit):disclosureText.length;
+ const disclosureCopy=disclosureText.length>disclosureLimit?disclosureText.slice(0,Math.max(1,disclosureEnd)).trimEnd()+"…":disclosureText;
+ drawWrapped(page,disclosureCopy,x+15,top-43,width-30,fonts.regular,5.0,C.muted,5.8);
  const mapX=x+12,mapY=bottom+34,mapW=width-24,mapH=height-90;
  const ocean=rgb(8/255,24/255,39/255);
  // Raised, shaded globe with a dark atmospheric rim and dimensional shadow.
