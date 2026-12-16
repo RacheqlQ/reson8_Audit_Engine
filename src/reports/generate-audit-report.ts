@@ -419,9 +419,11 @@ function windowConsensusSummary(value:unknown,_independent?:unknown):string|null
 export function sonicDashboardRowsForReport(s:Record<string,unknown>|null,hasAudio:boolean,canonicalTonalResolution?:Record<string,unknown>|null):Array<{label:string;value:string|null}> {
  const harmonicSource=s?.harmonicFeatures&&typeof s.harmonicFeatures==="object"?s.harmonicFeatures as Record<string,unknown>:{};
  const tonalResolution=canonicalTonalResolution??(harmonicSource.tonalResolution&&typeof harmonicSource.tonalResolution==="object"?harmonicSource.tonalResolution as Record<string,unknown>:s?.tonalResolution&&typeof s.tonalResolution==="object"?s.tonalResolution as Record<string,unknown>:{});
- const canonicalAudio=s?{...s,tonalResolution,harmonicFeatures:{...harmonicSource,tonalResolution},...(tonalResolution.status==="CONFIRMED"?{key:tonalResolution.tonic,mode:tonalResolution.mode}:{})}:s;
+ const humanKeyReview=tonalResolution.humanReview&&typeof tonalResolution.humanReview==="object"?tonalResolution.humanReview as Record<string,unknown>:{};
+ const humanKeyReviewed=humanKeyReview.source==="operator_review"&&typeof humanKeyReview.tonic==="string"&&(humanKeyReview.mode==="major"||humanKeyReview.mode==="minor");
+ const canonicalAudio=s?{...s,tonalResolution,harmonicFeatures:{...harmonicSource,tonalResolution},...(humanKeyReviewed?{key:humanKeyReview.tonic,mode:humanKeyReview.mode}:tonalResolution.status==="CONFIRMED"?{key:tonalResolution.tonic,mode:tonalResolution.mode}:{})}:s;
  const tempoReliable=hasAudio&&isReliableTempo(canonicalAudio as unknown as Parameters<typeof isReliableTempo>[0]);
- const keyReliable=hasAudio&&isReliableKey(canonicalAudio as unknown as Parameters<typeof isReliableKey>[0]);
+ const keyReliable=hasAudio&&(humanKeyReviewed||isReliableKey(canonicalAudio as unknown as Parameters<typeof isReliableKey>[0]));
  const tuningOffsetReportable=hasAudio&&hasMultipleTuningWindows(s)&&typeof s?.keySegmentAgreement==="number"&&Number.isFinite(s.keySegmentAgreement)&&s.keySegmentAgreement<=0.2;
  const rhythm=s?.rhythmFeatures&&typeof s.rhythmFeatures==="object"?s.rhythmFeatures as Record<string,unknown>:{};
  const tempoVerdict=rhythm.tempoVerdict&&typeof rhythm.tempoVerdict==="object"?rhythm.tempoVerdict as Record<string,unknown>:{};
@@ -442,7 +444,9 @@ export function sonicDashboardRowsForReport(s:Record<string,unknown>|null,hasAud
  const harmonic=s?.harmonicFeatures&&typeof s.harmonicFeatures==="object"?s.harmonicFeatures as Record<string,unknown>:{};
  const tonalCandidates=Array.isArray(tonalResolution.candidates)?tonalResolution.candidates.filter((item):item is Record<string,unknown>=>Boolean(item&&typeof item==="object")):[];
  const legacyCandidates=Array.isArray(harmonic.topCandidates)?harmonic.topCandidates.filter((item):item is Record<string,unknown>=>Boolean(item&&typeof item==="object")):[];
- const keyCandidates=hasReportableKeyCandidates(canonicalAudio)?(tonalCandidates.length?tonalCandidates.slice(0,3).map(item=>[text(item.tonic),text(item.mode)].filter(Boolean).join(" ")):legacyCandidates.slice(0,3).map(item=>[text(item.key),text(item.mode)].filter(Boolean).join(" "))).join("; "):"";
+ const keyCandidates=humanKeyReviewed
+  ? [String(humanKeyReview.tonic)+" "+String(humanKeyReview.mode)+" (human-reviewed)",humanKeyReview.relativeMinor?"Relative minor: "+String(humanKeyReview.relativeMinor)+" minor":null].filter(Boolean).join("; ")
+  : hasReportableKeyCandidates(canonicalAudio)?(tonalCandidates.length?tonalCandidates.slice(0,3).map(item=>[text(item.tonic),text(item.mode)].filter(Boolean).join(" ")):legacyCandidates.slice(0,3).map(item=>[text(item.key),text(item.mode)].filter(Boolean).join(" "))).join("; "):"";
  const tonalReasonCodes=Array.isArray(tonalResolution.reasonCodes)?tonalResolution.reasonCodes.filter((item):item is string=>typeof item==="string"):[];
  const tonalReasonText=tonalReasonCodes.map(code=>({
   RELATIVE_MAJOR_MINOR_AMBIGUITY:"Relative major/minor readings remain close.",
@@ -460,11 +464,11 @@ export function sonicDashboardRowsForReport(s:Record<string,unknown>|null,hasAud
   {label:"TEMPO DETECTION REASON",value:hasAudio&&!tempoReliable?"A single tempo could not be confirmed from the supplied recording.":null},
   {label:"TEMPO READINGS ACROSS SECTIONS",value:hasAudio?windowConsensusSummary(rhythm.windowConsensus):null},
   {label:"BEAT TIMING",value:!hasAudio?null:beatTimes.length?"A tentative beat guide is available; confirm by listening.":"Not established"},
-  {label:"KEY / MODE",value:keyReliable?[text(canonicalAudio?.key),text(canonicalAudio?.mode)].filter(Boolean).join(" ")||null:null},
+  {label:"KEY / MODE",value:keyReliable?[text(canonicalAudio?.key),text(canonicalAudio?.mode)].filter(Boolean).join(" ")+(humanKeyReviewed?" · human-reviewed":"")||null:null},
   {label:"KEY / MODE CANDIDATES",value:hasAudio&&keyCandidates?keyCandidates:null},
-  {label:"TONAL RESOLUTION STATE",value:hasAudio&&typeof tonalResolution.status==="string"?tonalResolution.status:null},
-  {label:"CIRCLE OF FIFTHS TONIC",value:hasAudio&&tonalResolution.status!=="UNAVAILABLE"&&typeof tonalResolution.tonic==="string"?text(tonalResolution.tonic)+" "+text(tonalResolution.mode)+" ("+text(tonalResolution.status).toLowerCase()+")":null},
-  {label:"TONAL RESOLUTION DIAGNOSTICS",value:hasAudio&&tonalReasonText?tonalReasonText:null},
+  {label:"TONAL RESOLUTION STATE",value:hasAudio&&humanKeyReviewed?"PROVISIONAL · human-reviewed key displayed":hasAudio&&typeof tonalResolution.status==="string"?tonalResolution.status:null},
+  {label:"CIRCLE OF FIFTHS TONIC",value:hasAudio&&humanKeyReviewed?String(humanKeyReview.tonic)+" "+String(humanKeyReview.mode)+" (human-reviewed)":hasAudio&&tonalResolution.status!=="UNAVAILABLE"&&typeof tonalResolution.tonic==="string"?text(tonalResolution.tonic)+" "+text(tonalResolution.mode)+" ("+text(tonalResolution.status).toLowerCase()+")":null},
+  {label:"TONAL RESOLUTION DIAGNOSTICS",value:hasAudio&&humanKeyReviewed?"The signal-only estimator remains provisional; the displayed key follows an operator listening review.":hasAudio&&tonalReasonText?tonalReasonText:null},
   {label:"TONAL WINDOW CONSENSUS",value:hasAudio&&typeof tonalResolution.windowAgreement==="number"?"Window agreement "+(tonalResolution.windowAgreement*100).toFixed(0)+"%; bootstrap share "+(typeof tonalResolution.bootstrapShare==="number"?(tonalResolution.bootstrapShare*100).toFixed(0)+"%":"not available"):null},
   {label:"KEY WINDOW CONSENSUS",value:hasAudio?windowConsensusSummary(harmonic.windowConsensus,harmonic.independentEstimator):null},
   {label:"SELECTED TUNING REFERENCE",value:hasAudio&&tonalResolution.status==="CONFIRMED"?"The selected tuning reference supports this confirmed song key; additional analysis windows do not reduce key confidence.":null},
