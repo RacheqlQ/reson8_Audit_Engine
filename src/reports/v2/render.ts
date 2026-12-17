@@ -3484,7 +3484,9 @@ export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverri
  const clean=(value:unknown)=>arr(value).map(item=>sanitizePublicReportLine(str(item,"")).replace(/\b(a|an|the)\s+\1\b/gi,"$1")).filter(Boolean);
  const business=buildBusinessStrengthRiskItems(input);
  const unsupportedIdentityStrength=/release date[^.]*title[^.]*matched across Apple Music and ID3|catalogue identity:\s*artist,?\s*track[^.]*matched to source records/i;
- const sourceBackedStrengths=clean(assessment.strengths).filter(item=>!unsupportedIdentityStrength.test(item));
+ const sourceBackedStrengths=clean(assessment.strengths).filter(item=>
+  !unsupportedIdentityStrength.test(item)
+  && !(/\b(?:measured|median|mean|ratio|percentile|confidence score|RMS|LUFS|spectral centroid|spectral rolloff|zero[- ]crossing rate|dynamic range|crest factor|BPM|Hz|kHz|dB)\b/i.test(item)&&/\d/.test(item)));
  const unsupportedVocalRisk=/vocal activity is undetermined due to signal-diagnostic limitations|mixed-master vocal-range activity|vocal (?:feature detection|presence|band activity)|human vocal|singer/i;
  const sourceBackedRisks=clean(assessment.risks).filter(item=>!unsupportedVocalRisk.test(item)&&!/vocal (?:feature detection|presence|band activity)|human vocal|singer/i.test(item));
  const strengths=[...new Set([...reconciledAssessmentItems(sourceBackedStrengths).filter(isReportableSwotItem),...business.strengths])].slice(0,10);
