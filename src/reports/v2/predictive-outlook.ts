@@ -437,8 +437,10 @@ function recommendationsBlock(
     .filter(value=>value.length>=20&&trackSpecificCopy(value)&&!/fixture|synthetic test|not supplied|not provided/i.test(value)).slice(0,3);
   const playlistCategories=array(promotion.playlistCategories).map(clean).filter(trackSpecificCopy).slice(0,4);
   const pitchingAngles=array(promotion.pitchingAngles).map(clean).filter(value=>trackSpecificCopy(value)&&!/fixture|synthetic test/i.test(value)).slice(0,2);
-  const visualBrief=record(evidence.artistVisualIdentity??evidence.visualIdentity??evidence.visualReferences??evidence.campaignBrief);
-  const hasApprovedVisualContext=Object.values(visualBrief).some(value=>typeof value==="string"?value.trim().length>=12:Array.isArray(value)?value.length>0:Boolean(value));
+  const campaignBrief=record(evidence.campaignBrief??assessment.campaignBrief);
+  const visualContextValues=[evidence.artistVisualIdentity,evidence.visualIdentity,evidence.visualReferences,evidence.approvedVisualAssets,
+    evidence.visualDirection,campaignBrief.visualDirection,campaignBrief.visualReferences,campaignBrief.approvedAssets];
+  const hasApprovedVisualContext=visualContextValues.some(value=>typeof value==="string"?value.trim().length>=12:Array.isArray(value)?value.length>0:Boolean(value&&typeof value==="object"&&Object.keys(value as Record<string,unknown>).length>0));
   const contentIdeas=hasApprovedVisualContext?array(promotion.contentIdeas).map(clean).filter(value=>trackSpecificCopy(value)&&!/fixture|synthetic test/i.test(value)).slice(0,3):[];
   const career=fixture?{}:record(evidence.artistDevelopmentContext??assessment.artistDevelopmentContext);
   const artistGoals=array(career.artistGoals??career.goals??evidence.artistGoals).map(clean).filter(Boolean).slice(0,3);

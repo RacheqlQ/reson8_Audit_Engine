@@ -1285,8 +1285,9 @@ describe("nine-section report-readiness integration", () => {
     const assessment = await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
       .assess({ evidence: { artist: "Zero Confidence Fixture", artistDevelopmentContext:{careerStage:"Independent developing artist",artistGoals:["Develop a distinctive original repertoire and build live performance capability."],repertoire:["Original R&B recordings and live vocal performances."]},artistMarketContext:{positioningStatement:"Independent R&B artist developing an original live-led repertoire.",audienceSegments:[{label:"Independent R&B listeners",status:"hypothesis"}]} }, sonicDna: null });
     expect(assessment.confidence).toBe(0);
-    expect(assessment.aAndRPositioning.rationale.trim().split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(40);
-    expect(assessment.commercialRead.rationale.trim().split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(40);
+    expect(assessment.aAndRPositioning.rationale).toBe("");
+    expect(assessment.aAndRPositioning.primaryLane).toBe("");
+    expect(assessment.commercialRead.marketability).toBe("undetermined");
   });
 });
 

@@ -584,14 +584,33 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   if(!campaignContextAvailable){
     const promotion=mutableAssessment.promotionPlan&&typeof mutableAssessment.promotionPlan==="object"&&!Array.isArray(mutableAssessment.promotionPlan)
       ?mutableAssessment.promotionPlan as Record<string,unknown>:{};
-    mutableAssessment.promotionPlan={...promotion,preRelease:"",releaseWindow:"",postRelease:"",contentIdeas:[],pitchingAngles:[],playlistCategories:[],industryPractice:""};
-    mutableAssessment.executionPlan={days30:"",days60:"",days90:""};
+    mutableAssessment.promotionPlan={
+      ...promotion,
+      preRelease:retainEvidenceBackedGapCopy(promotion.preRelease),
+      releaseWindow:retainEvidenceBackedGapCopy(promotion.releaseWindow),
+      postRelease:retainEvidenceBackedGapCopy(promotion.postRelease),
+      contentIdeas:[],pitchingAngles:[],playlistCategories:[],
+      industryPractice:retainEvidenceBackedGapCopy(promotion.industryPractice),
+    };
+    const execution=mutableAssessment.executionPlan&&typeof mutableAssessment.executionPlan==="object"&&!Array.isArray(mutableAssessment.executionPlan)
+      ?mutableAssessment.executionPlan as Record<string,unknown>:{};
+    mutableAssessment.executionPlan={
+      days30:retainEvidenceBackedGapCopy(execution.days30),
+      days60:retainEvidenceBackedGapCopy(execution.days60),
+      days90:retainEvidenceBackedGapCopy(execution.days90),
+    };
+    const release=mutableAssessment.releaseStrategy&&typeof mutableAssessment.releaseStrategy==="object"&&!Array.isArray(mutableAssessment.releaseStrategy)
+      ?mutableAssessment.releaseStrategy as Record<string,unknown>:{};
+    mutableAssessment.releaseStrategy={
+      recommendation:retainEvidenceBackedGapCopy(release.recommendation),
+      priorities:Array.isArray(release.priorities)?release.priorities.filter(isEvidenceBackedGapText):[],
+    };
     const labelFit=mutableAssessment.labelPartnerFit&&typeof mutableAssessment.labelPartnerFit==="object"&&!Array.isArray(mutableAssessment.labelPartnerFit)
       ?mutableAssessment.labelPartnerFit as Record<string,unknown>:{};
     mutableAssessment.labelPartnerFit={...labelFit,partnerProfile:"",criteriaToDemonstrate:[],diligenceBeforeContact:"",industryPractice:""};
-    mutableAssessment.laneHypothesis="";
-    mutableAssessment.referencesToVerify=[];
-    mutableAssessment.verificationMethod="";
+    mutableAssessment.laneHypothesis=retainEvidenceBackedGapCopy(mutableAssessment.laneHypothesis);
+    mutableAssessment.referencesToVerify=Array.isArray(mutableAssessment.referencesToVerify)?mutableAssessment.referencesToVerify.filter(isEvidenceBackedGapText):[];
+    mutableAssessment.verificationMethod=retainEvidenceBackedGapCopy(mutableAssessment.verificationMethod);
   }
   if(Array.isArray(mutableAssessment.strengths))mutableAssessment.strengths=deduplicateAssessmentFindings(mutableAssessment.strengths);
   if(Array.isArray(mutableAssessment.risks))mutableAssessment.risks=deduplicateAssessmentFindings(mutableAssessment.risks);
