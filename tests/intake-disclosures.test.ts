@@ -14,6 +14,10 @@ describe("intake result disclosures", () => {
     expect(review).toContain('id="saveListeningReview"');
   });
 
+  it("exposes full-song navigation, range capture, speed, looping and edit history", () => {
+    for (const id of ["reviewBackLarge","reviewBack","reviewForward","reviewForwardLarge","reviewPreviousMarker","reviewNextMarker","reviewPlaybackRate","reviewLoopToggle","reviewRangeStart","reviewRangeEnd","setRangeStart","setRangeEnd","reviewUndo","reviewRedo","reviewClearRange"]) expect(review).toContain(`id="${id}"`);
+  });
+
   it("keeps technical diagnostics inside a closed disclosure without changing its render target", () => {
     expect(html).toMatch(/<details[^>]*class="[^"]*diagnostics-disclosure[^"]*"[^>]*>[\s\S]*?<summary[^>]*>[\s\S]*?<\/summary>[\s\S]*?<div class="assessment-diagnostics hidden" id="assessmentDiagnostics"/);
     expect(html).not.toMatch(/<details[^>]*class="[^"]*diagnostics-disclosure[^"]*"[^>]*open/);
