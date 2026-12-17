@@ -565,9 +565,13 @@ function deriveVocalEvidenceDecision(input: {
   // F0/formant resemblance is not articulation by itself. A syllabic cue can
   // stand alone only when strong; weaker syllabic motion needs formant support.
   const counterEvidence = c.instrumentCounterEvidence ?? 0;
-  const independentFormantSupport = (c.formant ?? 0) >= .45 && counterEvidence < .18;
+  const independentFormantSupport = (c.formant ?? 0) >= .45 &&
+    (c.syllabic ?? 0) >= .35 && counterEvidence < .18;
   const strongSyllabicSupport = (c.syllabic ?? 0) >= .5;
   const consonantSupport = (c.consonant ?? 0) >= .45;
+  // Formant movement alone can come from an instrument's harmonic envelope.
+  // It corroborates F0 only with at least a modest independent syllabic cue;
+  // strong syllabic modulation or consonant evidence can support voice directly.
   const articulationSupport = independentFormantSupport || strongSyllabicSupport || consonantSupport;
   const stemPlusIndependentCue = (c.stem ?? 0) >= .6 && active >= 1;
   const pitchFormantOnlyWithoutArticulation = (c.f0 ?? 0) >= .3 &&
@@ -1828,7 +1832,12 @@ export function analyzeVocalArrangement(
   }
   for(let index=0;index<windows.length;index++)windows[index]!.vocalActivity=scored[index]!.verdict==="vocal_like"||scored[index]!.verdict==="voice_like";
   
-  const pitchTrack=[...pitchByIndex.entries()].filter(([index])=>scored[index]?.verdict==="vocal_like").map(([index,hz])=>({index,start:index*hopSize,hz}));
+  // Keep provisional F0 candidates for voice-like windows as well as confirmed
+  // vocal windows; the candidate range is useful evidence even when the
+  // instrument/voice decision correctly remains unconfirmed.
+  const pitchTrack=[...pitchByIndex.entries()].filter(([index])=>
+    scored[index]?.verdict==="vocal_like"||scored[index]?.verdict==="voice_like"
+  ).map(([index,hz])=>({index,start:index*hopSize,hz}));
   const stablePitchTrack=pitchTrack.filter(item=>pitchTrack.some(other=>other.index!==item.index&&Math.abs(other.index-item.index)<=48&&Math.abs(other.hz-item.hz)<=80));
   if(stablePitchTrack.length>=2)for(const item of stablePitchTrack)pitchStarts.push(item.start);
   // Observation-only: the phrase observer reports funnel counts; it cannot
