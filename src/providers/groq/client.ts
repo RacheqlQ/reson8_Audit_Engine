@@ -156,12 +156,6 @@ const A_AND_R_DEVELOPMENT_CONTEXT = [
 ].join(" ");
 const A_AND_R_DEVELOPMENT_SUMMARY = "A&R DEVELOPMENT: assess repertoire and songwriting, artistic identity, live/performance capability, career stage, team and rights only where evidence is supplied. Separate development potential from commercial/deal readiness; mark missing facts as missing rather than filling them with generic tasks.";
 const RELEASE_DEVELOPMENT_CONTEXT = "RELEASE DEVELOPMENT — Give track-specific A&R strategy only where the supplied artist context, recording analysis or dated research supports it. Follow the actual PRE_RELEASE / POST_RELEASE lifecycle. Do not create a generic campaign template to fill report fields. Do not invent dates, anniversary windows, historical campaign timing, content concepts, press hooks, playlist categories, partner targets, KPIs, owners, budgets, clearances or audience outcomes. Do not recycle historical release dates as future campaign dates. When artist goals, audience evidence, research or rights information are absent, leave the corresponding strategy field empty and report the actual gap; do not convert missing information into an invented action plan. Do not duplicate recommendations across fields. No lyric-based concepts or lyric-video suggestions.";
-function releaseLifecyclePromptContext(evidence:Record<string,unknown>):string{
- const combination=String(evidence.sourceCombination??"").toLowerCase();
- return combination==="master_and_dsp"||combination==="dsp_only"
-  ?"POST_RELEASE"
-  :"PRE_RELEASE";
-}
 function hasMeaningfulArtistContext(value:unknown):boolean{
  if(typeof value==="string")return value.trim().length>=8;
  if(Array.isArray(value))return value.some(hasMeaningfulArtistContext);
@@ -550,7 +544,7 @@ function compactEvidenceForGroq(evidence: Record<string, unknown>, group: string
     // while audio diagnostics and duplicate provider payloads stay out of strategy.
     const releaseKeys = [
       "auditType", "artist", "title", "album", "releaseDate", "label", "isrc", "upc",
-      "genres", "sourceProviders", "fieldProvenance", "identity", "reconciliation", "genreClassification",
+      "genres", "sourceProviders", "fieldProvenance", "identity", "reconciliation", "genreClassification", "sourceCombination",
       "artistDevelopmentContext", "artistGoals", "repertoire", "creativePriorities",
       "careerStage", "teamContext", "resources", "rightsStatus", "deliveryStatus",
       "releaseStatus", "masterApproved", "artistMarketContext", "marketResearch",
@@ -1303,7 +1297,6 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         content: JSON.stringify({
           promptVersion: GROQ_PROMPT_VERSION,
           sectionGroup: groupName,
-          ...(groupName === "release" ? { releaseDevelopmentContext: releaseLifecyclePromptContext(input.evidence) } : {}),
           evidence: compactPromptValue(compactEvidenceForGroq(input.evidence, groupName)),
           sonicDna: sonicDnaForGroup,
           catalogMetadata: compactCatalogMetadataForGroup(input.catalogMetadata, groupName, input.evidence),
