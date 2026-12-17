@@ -2303,7 +2303,7 @@ export function buildRegionalFitHypothesisLine(input:AuditReportInput):string{
   return "Regional fit hypothesis: test "+anchors.join(" / ")+" through local tastemakers and comparable releases; scene relevance, not evidence of demand.";
  }
  if(sourceLine&&sourceLine.length<=200)return sourceLine;
- return "NOT GENERATED — no track-specific regional-fit inference was returned from the supplied artist and market context.";
+ return "REGIONAL FIT: NOT GENERATED — no track-specific regional-fit inference was returned from the supplied artist and market context.";
 }
 
 function formatAssessmentAnswer(input:AuditReportInput,index:number,label:string,max=170):string|null{
