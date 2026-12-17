@@ -24,10 +24,9 @@ describe("zero-cost reconciled A&R intelligence", () => {
     input.assessment.artistPositioning = null;
     input.assessment.aAndRPositioning = null;
     const answer = buildReconciledArIntelligence(input).answers[7].answer;
-    expect(answer).toMatch(/Working A&R direction/i);
-    expect(answer).toMatch(/source-returned genre/i);
-    expect(answer).toMatch(/human-approved hook/i);
-    expect(answer).toMatch(/audience and territory/i);
+    expect(answer).toMatch(/NOT GENERATED/i);
+    expect(answer).toMatch(/no artist positioning, audience evidence or source-backed market context/i);
+    expect(answer).not.toMatch(/Working A&R direction/i);
   });
 
   it("does not promote low-confidence tempo or key fields into confirmed A&R findings", () => {
@@ -249,6 +248,11 @@ describe("DSP-aware marketing lifecycle decision tree", () => {
 describe("artist-led market strategy separation", () => {
   it("builds audience, territory and campaign recommendations from artist-market context, not Sonic DNA or reconciliation", () => {
     const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.currentCampaignBrief = {
+      objective: "Increase attendance at the artist's Port Harcourt live-session launch.",
+      targetAudience: "Existing engaged listeners and Port Harcourt alté-soul communities.",
+      resources: "One live band, two approved video assets and the artist's existing social channels."
+    };
     input.evidence.artistMarketContext = {
       positioningStatement: "Independent Port Harcourt alté-soul artist making reflective songs for young urban listeners.",
       audienceSegments: [{ label: "Existing engaged listeners", status: "observed" }, { label: "Alté-soul discovery communities", status: "hypothesis" }],
