@@ -873,7 +873,7 @@ it("abstains from conventional verse/chorus labels on an unfamiliar non-repeatin
   }));
  });
  assignSectionLabels(sections,windows);
- expect(sections.every(section=>/^Section \\d+$/.test(section.label))).toBe(true);
+ expect(sections.every(section=>/^Section \d+$/.test(section.label))).toBe(true);
  expect(sections.every(section=>section.status==="ABSTAINED")).toBe(true);
  expect(sections.some(section=>/^(?:Verse|Chorus|Final Chorus|Bridge|Intro|Outro)/i.test(section.label))).toBe(false);
 });
