@@ -4,7 +4,7 @@ import {
   type SonicFeatureVector,
 } from "../../intelligence/predictive-trend-engine.js";
 import { CURATED_REGIONAL_CONTEXT_REFERENCES, INITIAL_REGIONAL_POCKET_COVERAGE } from "../../intelligence/regional-pocket-profiles.js";
-import { isReliableTempo } from "../evidence-guardrails.js";
+import { isReliableTempo, sanitizeAssessmentForEvidence } from "../evidence-guardrails.js";
 
 type RecordValue = Record<string, unknown>;
 export type RegionalMarketVisual = { territory: string; city?: string; cityPoint?: readonly [number, number]; metric: string; status: string; kind?: "OBSERVED" | "PREDICTED_CULTURAL_FIT" | "RESEARCH_COVERAGE"; growthRate: number | null; acceleration: number | null; concentrationShare: number | null; observationCount: number; basis?: string[]; sourceTitle?: string; sourceUrl?: string };
@@ -428,7 +428,8 @@ function recommendationsBlock(
   input: { evidence?: unknown; assessment?: unknown; sonicDna?: unknown; vocalAndSectionPageData?: unknown },
   marketEvidenceAvailable: boolean,
 ): string {
-  const evidence=record(input.evidence),assessment=record(input.assessment),audio=record(input.sonicDna);
+  const evidence=record(input.evidence),rawAssessment=record(input.assessment),audio=record(input.sonicDna);
+  const assessment=sanitizeAssessmentForEvidence(rawAssessment,audio,evidence);
   const fixture=evidence.fixture===true;
   const promotion=fixture?{}:record(assessment.promotionPlan??assessment.releaseStrategy);
   const suppliedGenre=clean(evidence.genre);
@@ -441,7 +442,7 @@ function recommendationsBlock(
     .filter(value=>value.length>=20&&trackSpecificCopy(value)&&!/fixture|synthetic test|not supplied|not provided/i.test(value)).slice(0,3);
   const playlistCategories=array(promotion.playlistCategories).map(clean).filter(trackSpecificCopy).slice(0,4);
   const pitchingAngles=array(promotion.pitchingAngles).map(clean).filter(value=>trackSpecificCopy(value)&&!/fixture|synthetic test/i.test(value)).slice(0,2);
-  const campaignBrief=record(evidence.campaignBrief??assessment.campaignBrief);
+  const campaignBrief=record(evidence.currentCampaignBrief??evidence.campaignBrief??assessment.campaignBrief);
   const visualContextValues=[evidence.artistVisualIdentity,evidence.visualIdentity,evidence.visualReferences,evidence.approvedVisualAssets,
     evidence.visualDirection,campaignBrief.visualDirection,campaignBrief.visualReferences,campaignBrief.approvedAssets];
   const hasApprovedVisualContext=visualContextValues.some(value=>typeof value==="string"?value.trim().length>=12:Array.isArray(value)?value.length>0:Boolean(value&&typeof value==="object"&&Object.keys(value as Record<string,unknown>).length>0));
@@ -473,11 +474,13 @@ function recommendationsBlock(
       "VISUAL DIRECTION: NOT GENERATED — no approved artist visual identity or reference assets were supplied.",
       "RIGHTS / DELIVERY: NOT GENERATED — ownership, sample clearance and delivery approvals were not supplied.",
       "ROLL-OUT: NOT GENERATED — no approved campaign brief, asset schedule or release-team responsibilities were supplied.",
+      "COMMERCIAL EVIDENCE BOUNDARY: No attributable commercial-performance, audience or territory telemetry was supplied; demand and campaign outcomes are not inferred.",
     ].join("\n");
   }
   if(creativeIdentity)lines.push("A&R CREATIVE READ: "+creativeIdentity);
   if(recordingOpportunity)lines.push(recordingOpportunity);
   if(marketEvidenceAvailable)lines.push("COMMERCIAL EVIDENCE BOUNDARY: Source-attributed market observations are reported separately; recording-led recommendations do not establish demand or forecast outcomes.");
+  else lines.push("COMMERCIAL EVIDENCE BOUNDARY: No attributable commercial-performance, audience or territory telemetry was supplied; demand and campaign outcomes are not inferred.");
   if(suppliedGenre)lines.push("RECORDING LANE: Supplied genre cue: "+suppliedGenre+"; this is a recording descriptor, not a confirmed artist lane or audience-demand result.");
   else if(audioGenre)lines.push("RECORDING LANE: Audio-derived genre candidate: "+audioGenre+"; provisional classification only, not a source-confirmed artist lane or audience-demand result.");
   if(strengths.length)lines.push("RECORDING STRENGTHS: "+strengths.join(" "));
