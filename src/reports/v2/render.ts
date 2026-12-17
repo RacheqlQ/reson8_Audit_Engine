@@ -3946,7 +3946,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  if(sections.length){
   for(let col=0;col<guideCols;col++){
    const gx=left+col*guideColWidth,hy=guideY-12;
-   const headerSize=Math.max(5.0,Math.min(6.2,guideRowHeight*.72));
+   const headerSize=Math.max(6.0,Math.min(7.0,guideRowHeight*.82));
    drawPublicText(page,"SECTION",{x:gx+9,y:hy,size:headerSize,font:fonts.bold,color:C.muted});
    drawPublicText(page,"START–END",{x:gx+112,y:hy,size:headerSize,font:fonts.bold,color:C.muted});
    drawPublicText(page,"DURATION",{x:gx+194,y:hy,size:headerSize,font:fonts.bold,color:C.muted});
@@ -3957,9 +3957,9 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    const confidence=buildArrangementSectionStatusLabel(section);
    page.drawRectangle({x:gx,y:gy-1,width:6,height:6,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
    const guideLabel=String(section.label??"Section "+(index+1))+" · "+confidence+(section.boundaryReviewRequired?" · BOUNDARY":"");
-   const guideLabelSize=Math.max(4.5,Math.min(7.0,98/Math.max(1,fonts.bold.widthOfTextAtSize(guideLabel,7.0))*7.0));
+   const guideLabelSize=Math.max(5.8,Math.min(8.0,98/Math.max(1,fonts.bold.widthOfTextAtSize(8.0))*8.0));
    drawPublicText(page,guideLabel,{x:gx+9,y:gy,size:guideLabelSize,font:fonts.bold,color:C.ink});
-   const timeSize=Math.max(5.0,Math.min(6.2,guideRowHeight*.72));
+   const timeSize=Math.max(5.8,Math.min(7.0,guideRowHeight*.82));
    drawPublicText(page,formatArrangementTimelineTime(start)+"–"+formatArrangementTimelineTime(end),{x:gx+112,y:gy,size:timeSize,font:fonts.regular,color:C.muted});
    drawPublicText(page,durationLabel,{x:gx+194,y:gy,size:timeSize,font:fonts.regular,color:C.muted});
   });
@@ -4078,24 +4078,24 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections,mergedVocalArrangementSource(input).humanArrangementReview);
  const humanReviewedCount=sections.filter(section=>String(section.status??"").toUpperCase()==="HUMAN_REVIEWED").length;
  const chartNoteOne=(sections.length
-  ? "Sections: "+sections.length+" blocks."+(humanReviewedCount?" Terminal roles human-reviewed: "+humanReviewedCount+"; remaining labels provisional.":"")
-  : "Sections: no song-form sequence cleared the evidence threshold; confirm by listening.")+
+  ? "Sections: "+sections.length+" candidate blocks."+(humanReviewedCount?" "+humanReviewedCount+" terminal roles human-reviewed; remaining labels provisional.":"")
+  : "Sections: no reportable song-form sequence; no roles assigned.")+
   "  "+(energyPoints.length>=2
    ? "Energy: relative whole-master RMS, not LUFS."
-   : "Energy: no timestamped master RMS; contour omitted.");
+   : "Energy contour: not generated; no timestamped master RMS.");
  const chartNoteTwo=(presence!==null
   ? "Vocal band: "+presence.toFixed(1)+"% in 70–500 Hz;"
-  : "Vocal band: no reportable 70–500 Hz coverage;")+
+  : "Vocal band: no reliable 70–500 Hz coverage;")+
   (pitch!==null
    ? " register estimate "+pitch.toFixed(1)+" Hz is provisional."
-   : " register estimate unavailable.");
+   : " register: not generated.");
  const notesLayout=snapshotPage3ChartNotesLayout(legendY,bottom);
- drawPublicText(page,"CHART NOTES",{x:left,y:notesLayout.headingY,size:5.3,font:fonts.bold,color:C.label});
+ drawPublicText(page,"CHART NOTES",{x:left,y:notesLayout.headingY,size:6.3,font:fonts.bold,color:C.label});
  const noteWidthAtOne=Math.max(
   fonts.regular.widthOfTextAtSize(chartNoteOne,1),
   fonts.regular.widthOfTextAtSize(chartNoteTwo,1)
  );
- const noteSize=Math.min(4.6,barWidth/Math.max(1,noteWidthAtOne));
+ const noteSize=Math.min(5.8,barWidth/Math.max(1,noteWidthAtOne));
  drawPublicText(page,chartNoteOne,{x:left,y:notesLayout.firstNoteY,size:noteSize,font:fonts.regular,color:C.muted});
  drawPublicText(page,chartNoteTwo,{x:left,y:notesLayout.secondNoteY,size:noteSize,font:fonts.regular,color:C.muted});
  // Draw a register scale only when a supported estimate exists.
