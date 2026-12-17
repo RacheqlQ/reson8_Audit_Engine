@@ -810,6 +810,22 @@ describe("executive report specificity guardrails", () => {
     expect(result.laneHypothesis).toBe("");
   });
 
+  it("does not let model-generated artist context authenticate its own campaign template", () => {
+    const assessment = {
+      ...structuredClone(baseAssessment),
+      artistMarketContext: {
+        positioningStatement: "An artist-led alternative soul project with a distinctive live performance identity.",
+        audienceSegments: [{ label: "Independent soul listeners", status: "hypothesis" }],
+      },
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, null, {}) as any;
+    expect(result.promotionPlan.contentIdeas).toEqual([]);
+    expect(result.promotionPlan.pitchingAngles).toEqual([]);
+    expect(result.executionPlan).toEqual({ days30: "", days60: "", days90: "" });
+    expect(result.releaseStrategy).toEqual({ recommendation: "", priorities: [] });
+    expect(result.labelPartnerFit.partnerProfile).toBe("");
+  });
+
   it("preserves campaign strategy when artist goals and audience context are actually supplied", () => {
     const assessment = {
       ...structuredClone(baseAssessment),
