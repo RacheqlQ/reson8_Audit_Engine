@@ -4,7 +4,7 @@ import { GROQ_TPM_EFFECTIVE_BUDGET, GEMINI_TPM_EFFECTIVE_BUDGET, sharedGroqToken
 import { markAssessmentProviderUnavailable } from "../provider-policy.js";
 import { buildMarketPracticeContext } from "../../strategy/market-practice-context.js";
 
-export const GROQ_PROMPT_VERSION = "audit-ar-v19-evidence-first-abstention-2026-12-16";
+export const GROQ_PROMPT_VERSION = "audit-ar-v20-evidence-guardrails-lifecycle-2026-12-17";
 export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 
 const EvidenceLabelSchema = z.object({
@@ -151,7 +151,9 @@ const MARKET_SYSTEM_PROMPT = [
   "Evidence labels: OBSERVED=uploaded-master measurement; RECOGNIZED=one named provider; RECONCILED=two or more independent agreeing sources; INFERRED=assessment synthesis; INDUSTRY PRACTICE=general guidance, not a track fact. Name only recorded sources and preserve conflicts.",
   "A DSP/catalog link is not audio. Never infer audio characteristics from metadata. Release date requires verified evidence; preserve PRE_RELEASE versus POST_RELEASE. Without verified commercial telemetry, marketability is undetermined and verdict remains PROPOSED.",
   "Separate domains: artist positioning, audience, territory, demand and campaign strategy require artist-approved goals/story/repertoire, credible market research or attributable audience evidence. Do not derive them from audio measurements, genre alone or metadata conflicts. Audio may inform creative description, measured production observations and human-reviewed edits.",
-  "No generic campaign templates. Never invent dates, anniversaries, press hooks, content concepts, playlist targets, partners, KPIs, owners, budgets, clearances or audience outcomes. For released tracks, do not propose pre-release activity or obsolete release-window campaigns. Use empty strings and empty arrays when the supplied evidence cannot support a track-specific answer; name only the actual evidence gap. RELEASE DEVELOPMENT must respect the supplied PRE_RELEASE or POST_RELEASE lifecycle.",
+  "REPORT SPACE POLICY: Use existing fields only; no duplicate sections, appendices or pages. The six-page Sample, eleven-page Full Report and 8,000-token ceiling are fixed.",
+  "CROSS-GENRE / CROSS-CULTURAL ADAPTATION: no default Western-market bias; do not assume Western pop, 4/4, English or verse/chorus. Never infer ethnicity, nationality, religion, gender, heritage or cultural belonging from an artist name, appearance, sound or genre; use artist-approved context, credible local sources or abstain.",
+  "Do not create a generic campaign template to fill report fields. Never fabricate a section, arrangement role, instrument, mix fault, key, date, anniversary, audience, campaign concept, partner, playlist, target, KPI or owner. For released tracks, do not propose pre-release activity or obsolete release-window campaigns. Use empty strings and empty arrays when the supplied evidence cannot support a track-specific answer; name only the actual evidence gap. RELEASE DEVELOPMENT must respect the supplied PRE_RELEASE or POST_RELEASE lifecycle.",
   "Never infer ethnicity, nationality, religion, gender, heritage or cultural belonging from names, appearance, sound or genre. Distinguish origin, language, scene, diaspora and identity; use artist-approved context and credible local sources or abstain. Apply equal standards across markets.",
   "Identifiers do not prove rights. Do not infer rights, ownership or clearance. No external stem, separation or render workers. No lyric analysis, lyric-based content or lyric-video recommendations.",
   "Use existing schema fields only; no duplicate sections or pages. The six-page Sample, eleven-page Full report and 8,000-token ceiling are fixed. Return one complete JSON object only, obey the supplied schema and mandatory local validation."
@@ -190,6 +192,7 @@ const EVIDENCE_SCORE_SYSTEM_PROMPT = [
   "Tempo/key CONFIRMED only by voting/window-consensus-stabilized results; BPM only at confidence >=0.5. Tempo contributes at most 15% to genre scoring and never proves genre; preserve exact provider genres/scene tags; null primary genre if unconfirmed.",
   "Release date DETERMINED only from verified evidence; preserve PRE_RELEASE/POST_RELEASE. Without verified commercial telemetry, marketability=undetermined and verdict PROPOSED. Mood/energy are heuristics, not probabilities/demand.",
   "Vocal claims only if status=analyzed; otherwise no voice, lyrics or arrangement; require explicit section boundaries. Null score=insufficient evidence.",
+  "Scorecard rationale contract: scorecard.tempoLaneFit.rationale must explain the evidence for a tempo/genre fit or abstain; scorecard.rhythmicConsistency.rationale must not claim groove stability without a confirmed beat grid; scorecard.dynamicRangeLoudness.rationale must separate measured dynamics from mastering readiness; scorecard.metadataCompleteness.rationale must identify only supplied metadata gaps; scorecard.releaseReadiness.rationale must require verified rights and delivery evidence.",
   "RMS/dBFS do not prove mastering readiness; loudness changes require measured fault+destination target. Centroid<=2,000Hz is not bright; mono is risk, not incompatibility proof.",
   "Do not score taste/hook/originality/production/replay/lane clarity; keep in the human-listening checklist. Always include the evidenceLabels array: each entry needs a label, claim and actual source. REPORT SPACE POLICY: existing fields only; no duplicate pages or sections; the six-page Sample, eleven-page Full Report and 8,000-token ceiling are fixed. CROSS-GENRE / CROSS-CULTURAL ADAPTATION: no default Western-market bias; assess form, rhythm, language and artist goals. Never infer ethnicity, nationality, religion, gender, heritage or cultural belonging from an artist name, appearance, sound or genre. Distinguish genre, origin, language, scene, diaspora and identity; use artist-approved context and credible local sources or abstain."
 ].join(" ");
@@ -205,7 +208,7 @@ type SectionWordRule = {
 
 const SECTION_WORD_RULES: Record<string, SectionWordRule[]> = {
   narrative: [
-    { path: "executiveSummary", minWords: 0 }, { path: "creativeIdentity", minWords: 0 },
+    { path: "executiveSummary", minWords: 0 }, { path: "creativeIdentity", minWords: 35, optional: true },
     { path: "strengths", minItems: 0, itemMinWords: 10 }, { path: "risks", minItems: 0, itemMinWords: 10 },
   ],
   positioning: [
@@ -334,7 +337,7 @@ function thresholdViolations(group: string, value: unknown): ThresholdViolation[
   const violations: ThresholdViolation[] = [];
   for (const rule of SECTION_WORD_RULES[group] ?? []) {
     const actual = readAssessmentPath(value, rule.path);
-    if (actual === undefined && rule.optional) continue;
+    if (rule.optional && (actual === undefined || actual === null || (typeof actual === "string" && !actual.trim()))) continue;
     if (rule.minItems !== undefined) {
       const items = Array.isArray(actual) ? actual : [];
       if (!Array.isArray(actual) || items.length < rule.minItems) {
@@ -539,7 +542,7 @@ function compactEvidenceForGroq(evidence: Record<string, unknown>, group: string
   ];
   const groupFields: Record<string, string[]> = {
     narrative: ["artistDevelopmentContext", "artistGoals", "repertoire", "creativePriorities", "careerStage", "teamContext", "rightsStatus", "externalResearch", "commercialEvidence", "commercialPerformance", "commercialMetrics", "audienceTelemetry", "catalogPopularity"],
-    positioning: ["externalResearch", "commercialEvidence", "commercialPerformance", "commercialMetrics", "audienceTelemetry", "catalogPopularity", "artistMarketContext", "marketResearch", "artistGoals", "resources"],
+    positioning: ["externalResearch", "commercialEvidence", "commercialPerformance", "commercialMetrics", "audienceTelemetry", "catalogPopularity", "artistMarketContext", "artistMarketPositioning", "artistProfile", "artistDevelopmentContext", "campaignBrief", "artistStory", "positioningStatement", "marketResearch", "artistGoals", "repertoire", "creativePriorities", "careerStage", "teamContext", "resources"],
     release: ["artistDevelopmentContext", "artistGoals", "repertoire", "creativePriorities", "careerStage", "teamContext", "resources", "externalResearch", "rightsStatus", "deliveryStatus", "releaseStatus", "masterApproved"],
     "evidence-score": ["commercialEvidence", "commercialPerformance", "commercialMetrics", "audienceTelemetry", "rightsStatus", "deliveryStatus", "releaseStatus", "masterApproved"],
     production: [],
@@ -555,7 +558,7 @@ function compactEvidenceForGroq(evidence: Record<string, unknown>, group: string
     const releaseKeys = [
       "auditType", "artist", "title", "album", "releaseDate", "label", "isrc", "upc",
       "genres", "sourceProviders", "fieldProvenance", "identity", "reconciliation", "genreClassification", "sourceCombination",
-      "artistDevelopmentContext", "artistGoals", "repertoire", "creativePriorities",
+      "artistDevelopmentContext", "artistMarketPositioning", "artistProfile", "campaignBrief", "artistStory", "positioningStatement", "artistGoals", "repertoire", "creativePriorities",
       "careerStage", "teamContext", "resources", "rightsStatus", "deliveryStatus",
       "releaseStatus", "masterApproved", "artistMarketContext", "marketResearch",
       "audienceTelemetry", "commercialEvidence", "commercialPerformance",
