@@ -1,10 +1,9 @@
 import { humanNatureAuditInput } from "./human-nature-audit-input.mjs";
-import { parseHumanKeyReview } from "../../src/audio/tonal-resolution.js";
 
 // Sanitized, synthetic report-contract fixture. It contains metadata and generated measurements only;
 // no copyrighted audio bytes, stems, lyrics or copied recording content are committed.
 const input=structuredClone(humanNatureAuditInput);
-const humanReviewedKey=parseHumanKeyReview({tonic:"D",mode:"major",source:"operator_review",reviewedAt:"2026-12-16T22:00:00.000Z"});
+const humanReviewedKey={tonic:"D",mode:"major",relativeMajor:null,relativeMinor:"B",source:"operator_review",reviewedAt:"2026-12-16T22:00:00.000Z"};
 const durationSeconds=247.6;
 const inferredSections=[
  {index:1,label:"Intro",startSeconds:0,endSeconds:8,clusterId:null,similarityScore:null,ruleFired:"INTRO_BEFORE_FIRST_VOCAL_ONSET",confidence:.72,status:"PROVISIONAL",reason:"Quiet opening before first vocal-like onset."},
