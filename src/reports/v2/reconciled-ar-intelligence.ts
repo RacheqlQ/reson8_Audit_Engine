@@ -258,6 +258,21 @@ function releaseGaps(evidence: UnknownRecord): string[] {
   const labels:Record<string,string>={isrc:"ISRC",upc:"UPC",label:"label",album:"album",releaseDate:"release date",artist:"artist",title:"track title",genre:"genre"};
   return [...new Set([...gaps, ...conflictFields])].map(field=>labels[field]??field);
 }
+function isTrackSpecificCampaignCopy(value: string): boolean {
+  const generic = [
+    /^create an approved performance excerpt\b/i,
+    /^prepare a verified artist-story clip\b/i,
+    /^develop a rights-cleared production breakdown\b/i,
+    /^test an approved visual motif\b/i,
+    /^lead with the verified musical feature that distinguishes the approved recording\b/i,
+    /^connect the artist story to a specific and source-checked release reason\b/i,
+    /^frame the track for a relevant lane category without implying acceptance\b/i,
+    /^lane-specific .+ discovery$/i,
+    /^alternative .+ programming$/i,
+    /^mood-led .+ discovery$/i,
+  ];
+  return value.trim().length > 0 && !generic.some(pattern => pattern.test(value.trim()));
+}
 function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord): SwotItem[] {
   const technicalOrIdentity = /(?:\bBPM\b|tempo|tonal centre|key reading|spectral|loudness|RMS|vocal-band|signal-derived|ISRC|UPC|metadata parity|reconciliation|release date conflict)/i;
   const strengths = [...new Set(list(assessment.strengths).filter(cleanPlaceholder).filter(value => !technicalOrIdentity.test(value)))].slice(0, 10);
@@ -321,38 +336,38 @@ function buildSmartActions(
         + (audienceSegments.length ? " Validate these audience segments and their evidence status: " + audienceSegments.join("; ") + "." : "")
         + (differentiators.length ? " Test these proposed differentiators against researched peers: " + differentiators.join("; ") + "." : "")
         + (goals.length ? " Align the proposition to these stated goals: " + goals.join("; ") + "." : ""),
-      measurable: "Produce one approved positioning statement, 2–3 audience segments labelled observed or hypothesis, 3–5 researched comparables with a reason for each comparison, and one measurable campaign objective.",
+      measurable: "By day 14, approve a positioning statement and baseline plan tied to the objective (" + objective + ") and audience (" + intendedAudience + "); record the metric source and evidence status for each audience claim.",
       achievable: resources,
-      relevant: "Creates the strategic foundation for channel, content, press, DSP and partnership choices instead of deriving a market position from audio measurements or catalogue fields.",
-      timeBound: "Complete the positioning and research brief within the first 14 days."
+      relevant: "Advances the supplied objective (" + objective + ") for the intended audience (" + intendedAudience + ") without deriving demand or positioning from audio measurements.",
+      timeBound: "Complete the objective-linked positioning and research brief within 14 days."
     },
     {
       window: "Days 15–30",
       specific: "Translate the approved positioning into a channel plan for the objective (" + objective + ") and stated audience (" + intendedAudience + "); prepare only the assets and channels listed in the campaign brief (" + campaignResources + "). Confirm rights and approvals before external use.",
-      measurable: "Prepare an approved EPK and visual brief, 3 repeatable content pillars, a researched and individually qualified partner/media/creator shortlist, platform-specific pitch copy and a KPI baseline plan.",
+      measurable: "By day 30, deliver only the approved assets and channel materials required for (" + objective + ") with a documented baseline for (" + intendedAudience + ").",
       achievable: resources,
-      relevant: "Connects the artist's differentiators to the audiences and channels most likely to understand the proposition; campaign scale must match confirmed capacity.",
-      timeBound: "Complete the campaign toolkit and activation decision by day 30, aligned to " + releaseAnchor + "."
+      relevant: "Keeps asset production and channel selection aligned to the supplied objective, audience and confirmed resources.",
+      timeBound: "Complete the briefed campaign toolkit and activation decision by day 30, aligned to " + releaseAnchor + "."
     },
     {
       window: "Days 31–60",
       specific: postRelease
         ? "Test the supplied campaign objective (" + objective + ") with the stated audience (" + intendedAudience + ") using only approved assets and channels in the brief. Before pitching or cutdown approval, complete recording identity, release-version, genre-lane and human-listening reviews."
         : "Execute only the briefed pre-release and release-window actions for " + intendedAudience + " against the objective: " + objective + "; do not add unbudgeted channels or assets.",
-      measurable: "Log each activation, audience segment, channel, asset, cost if supplied, partner response and attributable outcome. Compare observed engagement with the dated baseline; do not report reach or placement as conversion." + (postRelease && marketing.identityConfidence !== "MATCHED" ? " Keep pitches and cutdown approvals on hold until recording identity, release version, genre lane and human listening review are complete." : ""),
+      measurable: "Log each activation and attributable response against (" + objective + ") for (" + intendedAudience + "); compare with the supplied baseline and do not equate reach or placement with conversion." + (postRelease && marketing.identityConfidence !== "MATCHED" ? " Keep pitches and cutdown approvals on hold until recording identity, release version, genre lane and human listening review are complete." : ""),
       achievable: resources,
-      relevant: "Tests whether the positioning and campaign message connect with the intended audience, rather than treating signal measurements or metadata matches as evidence of demand.",
-      timeBound: "Complete the first campaign learning review by day 60."
+      relevant: "Tests whether the approved campaign actions advance the supplied objective with the intended audience; it does not infer demand from audio or metadata.",
+      timeBound: "Complete the objective and audience learning review by day 60."
     },
     {
       window: "Days 61–90",
       specific: postRelease && marketing.identityConfidence !== "MATCHED"
         ? "Hold external pitching, cutdowns and partner outreach for the objective " + objective + " until recording identity, release version, genre lane and human-listening reviews are complete; use only the briefed resources for evidence gathering."
         : "Review results against the stated objective (" + objective + ") and intended audience (" + intendedAudience + "); retain only the channels, assets and partner opportunities supported by measured responses.",
-      measurable: "Deliver a post-campaign review covering audience growth and engagement by source, content performance, partner responses, territory evidence, rights/asset status and the next-cycle decisions. Record a final go / hold decision before expanding any external activity; keep missing metrics unavailable.",
+      measurable: "By day 90, compare source-attributed outcomes with (" + objective + ") and response from (" + intendedAudience + "); document evidence gaps and a go/hold decision before scaling.",
       achievable: resources,
-      relevant: "Turns campaign learning into a repeatable artist-development and market-entry plan, with decisions tied to observed audience behaviour and the artist's goals.",
-      timeBound: "Document the next-cycle strategy, owners and evidence gaps by day 90."
+      relevant: "Makes the next-cycle decision accountable to the stated objective, intended audience and observed results rather than assumed commercial outcomes.",
+      timeBound: "Document the objective-led next-cycle decision, owners and evidence gaps by day 90."
     }
   ];
 }
@@ -493,9 +508,9 @@ export function buildReconciledArIntelligence(input: {
       differentiators.length ? "Track-specific differentiators: " + differentiators.join("; ") + "." : "",
       audienceSegments.length ? "Audience segments: " + audienceSegments.join("; ") + "." : "",
       territoryResearch.length ? "Territory research: " + territoryResearch.join("; ") + "." : "",
-      list(record(assessment.promotionPlan).playlistCategories).length ? "Playlist categories: " + list(record(assessment.promotionPlan).playlistCategories).join("; ") + "." : "",
-      list(record(assessment.promotionPlan).pitchingAngles).length ? "Pitching angles: " + list(record(assessment.promotionPlan).pitchingAngles).join("; ") + "." : "",
-      list(record(assessment.promotionPlan).contentIdeas).length ? "Content concepts: " + list(record(assessment.promotionPlan).contentIdeas).join("; ") + "." : ""
+      list(record(assessment.promotionPlan).playlistCategories).filter(isTrackSpecificCampaignCopy).length ? "Playlist categories: " + list(record(assessment.promotionPlan).playlistCategories).filter(isTrackSpecificCampaignCopy).join("; ") + "." : "",
+      list(record(assessment.promotionPlan).pitchingAngles).filter(isTrackSpecificCampaignCopy).length ? "Pitching angles: " + list(record(assessment.promotionPlan).pitchingAngles).filter(isTrackSpecificCampaignCopy).join("; ") + "." : "",
+      list(record(assessment.promotionPlan).contentIdeas).filter(isTrackSpecificCampaignCopy).length ? "Content concepts: " + list(record(assessment.promotionPlan).contentIdeas).filter(isTrackSpecificCampaignCopy).join("; ") + "." : ""
     ].filter(Boolean).join(" ") || "NOT GENERATED — no track-specific positioning-led marketing plan was returned." },
      { question: "8. What is the next market-strategy decision?", answer:
        text(assessment.nextAction) || text(record(assessment.releaseStrategy).recommendation) ||
