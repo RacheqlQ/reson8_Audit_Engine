@@ -112,7 +112,7 @@ describe("zero-cost reconciled A&R intelligence", () => {
     expect(result.swot.map(item => item.category)).toEqual(["Strengths", "Weaknesses", "Opportunities", "Threats"]);
     expect(result.swot.find(item => item.category === "Opportunities")?.items.every(item => item.startsWith("[PROPOSED"))).toBe(true);
     expect(result.smartActions.map(item => item.window)).toEqual(["Days 1–14", "Days 15–30", "Days 31–60", "Days 61–90"]);
-    expect(result.smartActions[2].specific).toMatch(/keep pitches and cutdown approvals on hold/i);
+    expect(result.smartActions[2].specific).toMatch(/distributor delivery and DSP-pitch submission on hold/i);
     expect(result.smartActions[3].specific).toMatch(/do not activate or scale/i);
     expect(JSON.stringify(result.smartActions)).not.toMatch(/EPK|press release|playlist pitch targets|campaign asset production/i);
   });
