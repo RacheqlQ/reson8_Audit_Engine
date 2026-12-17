@@ -791,7 +791,8 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
   const pitchFormantOnlyWithoutArticulation=item.cueContributions.f0>=.3&&
    item.cueContributions.formant>=.45&&item.cueContributions.syllabic<.5&&
    item.cueContributions.consonant<.45&&item.cueContributions.stem<.6;
-  const instrumentFormantOverlap=pitchFormantOnlyWithoutArticulation;
+  const instrumentFormantOverlap=pitchFormantOnlyWithoutArticulation&&
+    item.cueContributions.instrumentCounterEvidence>=.18;
   const multiCueVoice=active>=2&&item.score>=.6&&!pitchFormantOnlyWithoutArticulation;
   const singleCueVoiceLike=item.verdict==="voice_like"&&item.activeCueFamilies.length>=1&&item.score>=.4&&!instrumentFormantOverlap;
   const ambiguousEvidence=item.verdict==="ambiguous_instrument"||item.instrumentOverlapRisk||instrumentFormantOverlap;
@@ -824,7 +825,8 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
   const pitchFormantOnlyWithoutArticulation=item.cueContributions.f0>=.3&&
    item.cueContributions.formant>=.45&&item.cueContributions.syllabic<.5&&
    item.cueContributions.consonant<.45&&item.cueContributions.stem<.6;
-  const instrumentFormantOverlap=pitchFormantOnlyWithoutArticulation;
+  const instrumentFormantOverlap=pitchFormantOnlyWithoutArticulation&&
+    item.cueContributions.instrumentCounterEvidence>=.18;
   if(instrumentFormantOverlap)state="ambiguous_instrument";
   else if(previous==="vocal_like"&&item.score>=.6&&active>=2)state="vocal_like";
   else if(previous==="voice_like"&&item.verdict==="voice_like"&&item.score>=.4&&active>=1&&state!=="vocal_like")state="voice_like";
