@@ -196,6 +196,7 @@ const EVIDENCE_SCORE_SYSTEM_PROMPT = [
   "Tempo/key CONFIRMED only by voting/window-consensus-stabilized results; BPM only at confidence >=0.5. Tempo contributes at most 15% to genre scoring and never proves genre; preserve exact provider genres/scene tags; null primary genre if unconfirmed.",
   "Release date DETERMINED only from verified evidence; preserve PRE_RELEASE/POST_RELEASE. Without verified commercial telemetry, marketability=undetermined and verdict PROPOSED. Mood/energy are heuristics, not probabilities/demand.",
   "Vocal claims only if status=analyzed; otherwise no voice, lyrics or arrangement; require explicit section boundaries. Null score=insufficient evidence.",
+  "HARD EVIDENCE-GAP CONTRACT: evidenceGaps>=1 items, each>=8 words. Every evidence gap must contain at least 8 words; seven-word items are invalid and must be repaired. Do not weaken this minimum during concise-output guidance.",
   "Scorecard rationale contract: scorecard.tempoLaneFit.rationale must explain the evidence for a tempo/genre fit or abstain; scorecard.rhythmicConsistency.rationale must not claim groove stability without a confirmed beat grid; scorecard.dynamicRangeLoudness.rationale must separate measured dynamics from mastering readiness; scorecard.metadataCompleteness.rationale must identify only supplied metadata gaps; scorecard.releaseReadiness.rationale must require verified rights and delivery evidence.",
   "RMS/dBFS do not prove mastering readiness; loudness changes require measured fault+destination target. Centroid<=2,000Hz is not bright; mono is risk, not incompatibility proof.",
   "Do not score taste/hook/originality/production/replay/lane clarity; keep in the human-listening checklist. Always include the evidenceLabels array: each entry needs a label, claim and actual source. REPORT SPACE POLICY: existing fields only; no duplicate pages or sections; the six-page Sample, eleven-page Full Report and 8,000-token ceiling are fixed. CROSS-GENRE / CROSS-CULTURAL ADAPTATION: no default Western-market bias; assess form, rhythm, language and artist goals. Never infer ethnicity, nationality, religion, gender, heritage or cultural belonging from an artist name, appearance, sound or genre. Distinguish genre, origin, language, scene, diaspora and identity; use artist-approved context and credible local sources or abstain."
@@ -357,7 +358,10 @@ function thresholdViolations(group: string, value: unknown): ThresholdViolation[
         continue;
       }
       if (rule.itemMinWords !== undefined) {
-        const acceptedFloor = flexibleWordFloor(rule.itemMinWords);
+        // Item-level evidence requirements are hard minimums. The flexible
+        // tolerance applies only to optional narrative depth, never to a
+        // required evidence gap or checklist item.
+        const acceptedFloor = rule.itemMinWords;
         items.forEach((item, index) => {
           const count = typeof item === "string" ? words(item) : 0;
           if (count < acceptedFloor) violations.push({
