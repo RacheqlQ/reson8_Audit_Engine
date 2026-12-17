@@ -598,7 +598,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   if(typeof result.verificationMethod==="string"){
     const disclosures:string[]=[];
     if(!identityFullyReconciled&&!/release details remain subject to independent source reconciliation/i.test(result.verificationMethod))disclosures.push("Release details remain subject to independent source reconciliation.");
-    if(!reconciledFields.includes("genre")&&!/(?:one source \\(|genre (?:is not independently|tags have not been source-reconciled)|page 2 records genre as unavailable)/i.test(result.verificationMethod)){
+    if(!reconciledFields.includes("genre")&&!/(?:one source \(|genre (?:is not independently|tags have not been source-reconciled)|page 2 records genre as unavailable)/i.test(result.verificationMethod)){
       disclosures.push(genreValue&&recognizedGenreSource
         ?"One source ("+genreProviderValue+") lists "+genreValue+"; provider genre tags have not been independently source-reconciled."
         :genreValue
