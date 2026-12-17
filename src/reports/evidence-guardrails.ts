@@ -495,26 +495,6 @@ function reconcileProvisionalTonalCopy<T>(value:T,statement:string):T{
   return value;
 }
 
-function hasTrackSpecificCampaignContext(evidence:Record<string,unknown>):boolean{
- const meaningful=(value:unknown):boolean=>{
-  if(typeof value==="string")return value.trim().length>=12&&!/(?:not supplied|not provided|not available|unknown|undetermined|pending|no .{0,30} supplied|not yet supplied|hypothesis pending)/i.test(value.trim());
-  if(Array.isArray(value))return value.some(meaningful);
-  if(value&&typeof value==="object"&&!Array.isArray(value))return Object.entries(value as Record<string,unknown>)
-   .some(([key,item])=>!/(?:status|source|confidence|provenance)/i.test(key)&&meaningful(item));
-  return false;
- };
- const contextKeys=["artistMarketContext","artistDevelopmentContext","campaignBrief","artistGoals","repertoire","creativePriorities","careerStage","teamContext"];
- if(contextKeys.some(key=>meaningful(evidence[key])))return true;
- const research=evidence.externalResearch&&typeof evidence.externalResearch==="object"?evidence.externalResearch as Record<string,unknown>:{};
- const items=Array.isArray(research.items)?research.items:[];
- return items.some(item=>{
-  if(!item||typeof item!=="object"||Array.isArray(item))return false;
-  const row=item as Record<string,unknown>;
-  return ["primary","authoritative"].includes(String(row.sourceQuality??"").toLowerCase())
-   && row.use!=="context_only" && typeof row.sourceUrl==="string" && Boolean(row.sourceUrl.trim());
- });
-}
-
 function isEvidenceBackedGapText(value:unknown):boolean{
  return typeof value==="string"&&/(?:conflict|unreconciled|release date|metadata|identity|\bISRC\b|\bUPC\b|rights|clearance|delivery|master approval|source record|provider record|DSP record|vocal analysis.{0,30}(?:not performed|unavailable|not analysed|not analyzed)|human listening review|not supplied|not available|not measured|no .{0,80}(?:supplied|available|measured|provided)|required next input|upload the actual master|DSP metadata alone)/i.test(value);
 }
@@ -571,10 +551,6 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   result = stripMismatchedMeasuredNumericClaims(result, sonicDna) as T;
   result = sanitizeUnreconciledIdentityClaims(result, evidence);
   const mutableAssessment=result as Record<string,any>;
-  // Recording-derived A&R analysis remains valid without an artist campaign brief.
-  // The provider prompt and claim-level sanitizers gate unsupported claims; a
-  // missing campaign brief must not erase otherwise evidence-backed output.
-  const campaignContextAvailable=hasTrackSpecificCampaignContext(sourceEvidence);
   if(Array.isArray(mutableAssessment.strengths))mutableAssessment.strengths=deduplicateAssessmentFindings(mutableAssessment.strengths);
   if(Array.isArray(mutableAssessment.risks))mutableAssessment.risks=deduplicateAssessmentFindings(mutableAssessment.risks);
   // Catalogue identity and provider reconciliation are metadata diligence,
