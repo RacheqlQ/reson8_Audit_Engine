@@ -314,17 +314,16 @@ function buildSmartActions(
     const reconciliation = record(evidence.reconciliation);
     const identityPending = marketing.identityConfidence !== "MATCHED";
     const releasePending = release.verdict !== "DETERMINED";
-    const rightsEvidenceSupplied = ["rightsClearanceVerified","masterApprovalVerified","compositionOwnershipVerified","sampleClearanceVerified"]
-      .some(key => typeof evidence[key] === "boolean");
+    const rightsPending = evidence.rightsClearanceVerified !== true || evidence.masterApprovalVerified !== true;
     const review = record(evidence.humanListeningReview ?? evidence.humanArrangementReview ?? evidence.listeningReview);
     const listeningReviewSupplied = review.status === "confirmed" || review.status === "reviewed"
       || review.source === "operator_review" || review.source === "user_review";
     const conflictCount = Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts.length : 0;
-    const gateOpen = identityPending || releasePending || conflictCount > 0 || !rightsEvidenceSupplied || !listeningReviewSupplied;
+    const gateOpen = identityPending || releasePending || conflictCount > 0 || rightsPending || !listeningReviewSupplied;
     if (!gateOpen) return [];
     const postRelease = marketing.lifecycle === "POST_RELEASE";
     const identityAction = identityPending || conflictCount > 0
-      ? "Reconcile recording identity and release-version differences against distributor and DSP records; keep source-returned fields distinct from matched fields."
+      ? "Reconcile recording identity and release-version differences against distributor and DSP records; confirm master and composition rights before external use; keep source-returned fields distinct from matched fields."
       : "Record the matched recording identity and release-version sources in the audit file.";
     return [
       {
@@ -355,7 +354,7 @@ function buildSmartActions(
       },
       {
         window: "Days 61–90",
-        specific: "Do not activate or scale a campaign until the artist-approved brief, rights approvals and recording-evidence gates are complete; use only approved resources and attributable measurement.",
+        specific: "Do not activate or scale playlist pitching, cutdowns, partner outreach or any campaign until the artist-approved brief, rights approvals and recording-evidence gates are complete; use only approved resources and attributable measurement.",
         measurable: "Record a final go / hold decision; do not report campaign outcomes without platform-native, source-attributed performance data.",
         achievable: "Activation owner and resources must be approved by the release team; no spend is inferred.",
         relevant: "Keeps campaign activity and executive reporting tied to confirmed evidence and approved objectives.",
