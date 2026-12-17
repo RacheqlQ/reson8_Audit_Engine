@@ -2,6 +2,7 @@ import { adjacentGenresFor, findGenre, GENRE_TAXONOMY } from "../genre/taxonomy.
 import { MIN_RELIABLE_KEY_CONFIDENCE, MIN_KEY_SEGMENT_AGREEMENT } from "../audio/key-estimation.js";
 import { MIN_RELIABLE_TEMPO_CONFIDENCE } from "../audio/sonic-dna.js";
 import { isReleaseDateIndependentlyReconciled } from "../strategy/release-lifecycle.js";
+import { hasSubmittedMasterAudio } from "../audio/master-audio-evidence.js";
 export { MIN_RELIABLE_KEY_CONFIDENCE, MIN_RELIABLE_TEMPO_CONFIDENCE };
 
 const SWOT_OUT_OF_SCOPE = /(?:\bBPM\b|tempo reading|musical key|key reading|tonal centre|LUFS|loudness|RMS|dBFS|true peak|sample rate|spectral|vocal-band|vocal-range activity|vocal feature detection|vocal presence|vocal-like activity|voice identity|singer count|stream(?:s|ing)? count|listener count|revenue|commercial metrics|\bISRC\b|\bUPC\b|territory audience|audience data|marketability(?:\s+(?:score|cannot be scored))?)/i;
@@ -815,7 +816,11 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     && Number.isFinite(assessment.confidence)
     && assessment.confidence > 0
     && assessment.confidence < 0.5;
-  const hasUploadedAudioMaster = sonicDna?.provenance === "uploaded_audio_master";
+  // Use the same canonical submission contract as report rendering. Intake may
+  // persist the OBSERVED master marker on evidence.masterAudio while the derived
+  // Sonic DNA record carries a different provenance label; that must not cause
+  // valid master-backed findings to be discarded.
+  const hasUploadedAudioMaster = hasSubmittedMasterAudio(sourceEvidence, sonicDna);
   if (!hasUploadedAudioMaster && Array.isArray(mutable.strengths)) {
     mutable.strengths = mutable.strengths.filter((strength: unknown) =>
       typeof strength !== "string" || !/\b(?:bpm|tempo|key|mode|loudness|lufs|rms|dynamic range|spectral|vocal|frequency|master-derived|audio measurement)\b/i.test(strength));
