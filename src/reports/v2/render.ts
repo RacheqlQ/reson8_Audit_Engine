@@ -2513,13 +2513,13 @@ function normalizePlatformPublishingLanguage(value:string):string{
 export function buildReleasePrioritiesLine(input:AuditReportInput):string{
  const raw=rec(input.assessment),rawStrategy=rec(raw.releaseStrategy);
  const suppliedPriorities=arr(raw.releasePriorities);
- const candidate={...raw,releaseStrategy:{...rawStrategy,priorities:suppliedPriorities.length?suppliedPriorities:arr(rawStrategy.priorities)}};
+ const candidate:Record<string,any>={...raw,releaseStrategy:{...rawStrategy,priorities:suppliedPriorities.length?suppliedPriorities:arr(rawStrategy.priorities)}};
  const assessment=sanitizeAssessmentForEvidence(candidate,rec(input.sonicDna),rec(input.evidence));
  const strategy=rec(assessment.releaseStrategy),promotion=rec(assessment.promotionPlan);
  const priorities=arr(strategy.priorities??promotion.releasePriorities)
   .map(value=>str(value,"").trim()).filter(value=>value&&!/^(?:not supplied|not provided|not available)$/i.test(value)).slice(0,5);
  const identityRows=buildIdentityReconciliationRows(input);
- const albumConflict=identityRows.some(row=>/album/i.test(String(row.field??row.label??""))&&/Conflict|Release variant|Unconfirmed/i.test(String(row.status??"")));
+ const albumConflict=identityRows.some(row=>/album/i.test(String(row.field??""))&&/Conflict|Release variant|Unconfirmed/i.test(String(row.status??"")));
  if(albumConflict)priorities.unshift("Resolve the EP/album version difference with the distributor before approving catalogue metadata or external campaign copy.");
  return priorities.length?priorities.slice(0,5).join(" "):"NOT GENERATED — no evidence-backed release priorities were returned.";
 }
