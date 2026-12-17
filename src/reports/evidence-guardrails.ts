@@ -576,7 +576,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   }));
   const artistContextText=JSON.stringify([sourceEvidence.artistProfile,sourceEvidence.artistDevelopmentContext,sourceEvidence.artistMarketContext,sourceEvidence.artistMarketPositioning]).toLowerCase();
   const hasArtistSuppliedGenre=GENRE_TAXONOMY.some(item=>item.label.length>=4&&artistContextText.includes(item.label.toLowerCase()));
-  const hasAudioGenreClassification=Boolean(genre&&typeof genre.primaryGenre==="string"&&genre.primaryGenre.trim()&&genre.abstained!==true&&findGenre(genre.primaryGenre));
+  const hasAudioGenreClassification=Boolean(genre&&typeof genre.primaryGenre==="string"&&genre.primaryGenre.trim()&&genre.abstained!==true&&typeof genre.confidence==="number"&&Number.isFinite(genre.confidence)&&genre.confidence>=0.38&&findGenre(genre.primaryGenre));
   const hasGenreEvidence = hasSourceReturnedGenre||hasArtistSuppliedGenre||hasAudioGenreClassification;
   let result = stripUnsupportedClaims(assessment, !reliableTempo, !hasGenreEvidence, !hasVerifiedCommercialMetrics(evidence), !hasVocalAnalysis(sonicDna), !isReliableKey(sonicDna)) as T;
   const measuredLoudness = sonicDna?.loudnessLufs;
