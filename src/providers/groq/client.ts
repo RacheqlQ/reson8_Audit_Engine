@@ -160,8 +160,8 @@ function releaseLifecyclePromptContext(evidence:Record<string,unknown>):string{
  const combination=String(evidence.sourceCombination??"").toLowerCase();
  const hasDspLink=combination==="master_and_dsp"||combination==="dsp_only";
  return hasDspLink
-  ?"POST_RELEASE — a DSP/catalogue link is present. Do not propose pre-release or original-release-window activity; recommend only current, evidence-supported post-release/catalogue actions."
-  :"PRE_RELEASE — no DSP link is present. Use pre-release planning only where the supplied artist brief, goals and resources support it; do not invent release dates or campaign assets.";
+  ?"LIFECYCLE=POST_RELEASE; exclude pre-release and original-release-window actions."
+  :"LIFECYCLE=PRE_RELEASE; no DSP link is present.";
 }
 function hasMeaningfulArtistContext(value:unknown):boolean{
  if(typeof value==="string")return value.trim().length>=8;
