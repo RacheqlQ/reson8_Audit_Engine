@@ -526,7 +526,7 @@ function hasTrackSpecificCampaignContext(evidence:Record<string,unknown>):boolea
 function isEvidenceBackedGapText(value:unknown):boolean{
  if(typeof value!=="string")return false;
  const topic=/(?:release date|metadata|identity|\bISRC\b|\bUPC\b|rights|clearance|delivery|master approval|source record|provider record|DSP record|vocal analysis|human listening review|platform[- ]native (?:performance|audience) data|audience telemetry|commercial (?:performance|metrics)|streaming analytics|listener analytics)/i;
- const explicitGap=/(?:\b(?:missing|unavailable|not supplied|not provided|not available|not measured|not performed|not analysed|not analyzed|unverified|unresolved|unreconciled|conflicting|conflict|pending|withheld|cannot be confirmed|could not be confirmed|requires? (?:independent )?(?:review|confirmation|verification|reconciliation)|needs? (?:independent )?(?:review|confirmation|verification|reconciliation))\b|\bno .{0,80}(?:supplied|available|measured|provided|verified|confirmed)|\brequires? the actual master|\bupload the actual master|\bDSP metadata alone|\brequired next input)/i;
+ const explicitGap=/(?:\b(?:missing|unavailable|not supplied|not provided|not available|not measured|not performed|not analysed|not analyzed|unverified|unconfirmed|unresolved|unreconciled|conflicting|conflict|pending|withheld|cannot be confirmed|could not be confirmed|requires? (?:independent )?(?:review|confirmation|verification|reconciliation)|needs? (?:independent )?(?:review|confirmation|verification|reconciliation))\b|\bno .{0,80}(?:supplied|available|measured|provided|verified|confirmed)|\brequires? the actual master|\bupload the actual master|\bDSP metadata alone|\brequired next input)/i;
  return topic.test(value)&&explicitGap.test(value);
 }
 function retainEvidenceBackedGapCopy(value:unknown):string{
@@ -598,7 +598,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   if(typeof result.verificationMethod==="string"){
     const disclosures:string[]=[];
     if(!identityFullyReconciled&&!/release details remain subject to independent source reconciliation/i.test(result.verificationMethod))disclosures.push("Release details remain subject to independent source reconciliation.");
-    if(!reconciledFields.includes("genre")&&!/genre (?:is not independently|tags have not been source-reconciled)|page 2 records genre as unavailable/i.test(result.verificationMethod)){
+    if(!reconciledFields.includes("genre")&&!/(?:one source \\(|genre (?:is not independently|tags have not been source-reconciled)|page 2 records genre as unavailable)/i.test(result.verificationMethod)){
       disclosures.push(genreValue&&recognizedGenreSource
         ?"One source ("+genreProviderValue+") lists "+genreValue+"; provider genre tags have not been independently source-reconciled."
         :genreValue
