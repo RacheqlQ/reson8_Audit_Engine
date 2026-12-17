@@ -571,34 +571,10 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   result = stripMismatchedMeasuredNumericClaims(result, sonicDna) as T;
   result = sanitizeUnreconciledIdentityClaims(result, evidence);
   const mutableAssessment=result as Record<string,any>;
+  // Recording-derived A&R analysis remains valid without an artist campaign brief.
+  // The provider prompt and claim-level sanitizers gate unsupported claims; a
+  // missing campaign brief must not erase otherwise evidence-backed output.
   const campaignContextAvailable=hasTrackSpecificCampaignContext(sourceEvidence);
-  // Missing artist/campaign context is not missing recording evidence. Do not
-  // erase track-specific A&R findings, release guidance, listening checks or
-  // execution actions wholesale. The provider prompt and claim-level evidence
-  // sanitizers govern those outputs; only artist-market claims that explicitly
-  // depend on absent campaign context are withheld by the report adapters.
-  if(!campaignContextAvailable){
-    const promotion=mutableAssessment.promotionPlan&&typeof mutableAssessment.promotionPlan==="object"&&!Array.isArray(mutableAssessment.promotionPlan)
-      ?mutableAssessment.promotionPlan as Record<string,unknown>:{};
-    mutableAssessment.promotionPlan={
-      ...promotion,
-      preRelease:retainEvidenceBackedGapCopy(promotion.preRelease),
-      releaseWindow:retainEvidenceBackedGapCopy(promotion.releaseWindow),
-      postRelease:retainEvidenceBackedGapCopy(promotion.postRelease),
-      industryPractice:retainEvidenceBackedGapCopy(promotion.industryPractice),
-    };
-    const labelFit=mutableAssessment.labelPartnerFit&&typeof mutableAssessment.labelPartnerFit==="object"&&!Array.isArray(mutableAssessment.labelPartnerFit)
-      ?mutableAssessment.labelPartnerFit as Record<string,unknown>:{};
-    mutableAssessment.labelPartnerFit={
-      ...labelFit,
-      partnerProfile:retainEvidenceBackedGapCopy(labelFit.partnerProfile),
-      diligenceBeforeContact:retainEvidenceBackedGapCopy(labelFit.diligenceBeforeContact),
-      industryPractice:retainEvidenceBackedGapCopy(labelFit.industryPractice),
-    };
-    mutableAssessment.laneHypothesis=retainEvidenceBackedGapCopy(mutableAssessment.laneHypothesis);
-    mutableAssessment.referencesToVerify=Array.isArray(mutableAssessment.referencesToVerify)
-      ?mutableAssessment.referencesToVerify.filter((item:unknown)=>typeof item==="string"&&item.trim().length>0):[];
-  }
   if(Array.isArray(mutableAssessment.strengths))mutableAssessment.strengths=deduplicateAssessmentFindings(mutableAssessment.strengths);
   if(Array.isArray(mutableAssessment.risks))mutableAssessment.risks=deduplicateAssessmentFindings(mutableAssessment.risks);
   // Catalogue identity and provider reconciliation are metadata diligence,
@@ -637,7 +613,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   // genre assertions subject to the normal evidence sanitizer.
   const originalPromotion = assessment.promotionPlan && typeof assessment.promotionPlan === "object" && !Array.isArray(assessment.promotionPlan)
     ? assessment.promotionPlan as Record<string, unknown> : null;
-  if (campaignContextAvailable && Array.isArray(originalPromotion?.playlistCategories)) {
+  if (Array.isArray(originalPromotion?.playlistCategories)) {
     const promotion = mutable.promotionPlan && typeof mutable.promotionPlan === "object" && !Array.isArray(mutable.promotionPlan)
       ? mutable.promotionPlan as Record<string, unknown> : {};
     promotion.playlistCategories = originalPromotion.playlistCategories
