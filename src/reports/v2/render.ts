@@ -2503,12 +2503,17 @@ function normalizePlatformPublishingLanguage(value:string):string{
   .replace(/social-media manager to monitor engagement rates/gi,"social-media manager (appointment pending) to report attributable engagement");
 }
 export function buildReleasePrioritiesLine(input:AuditReportInput):string{
- const assessment=rec(input.assessment),strategy=rec(assessment.releaseStrategy),promotion=rec(assessment.promotionPlan);
- const priorities=arr(assessment.releasePriorities??strategy.priorities??promotion.releasePriorities)
+ const raw=rec(input.assessment),rawStrategy=rec(raw.releaseStrategy);
+ const suppliedPriorities=arr(raw.releasePriorities);
+ const candidate={...raw,releaseStrategy:{...rawStrategy,priorities:suppliedPriorities.length?suppliedPriorities:arr(rawStrategy.priorities)}};
+ const assessment=sanitizeAssessmentForEvidence(candidate,rec(input.sonicDna),rec(input.evidence));
+ const strategy=rec(assessment.releaseStrategy),promotion=rec(assessment.promotionPlan);
+ const priorities=arr(strategy.priorities??promotion.releasePriorities)
   .map(value=>str(value,"").trim()).filter(value=>value&&!/^(?:not supplied|not provided|not available)$/i.test(value)).slice(0,5);
- return priorities.length?priorities.join(" "):"NOT GENERATED — the assessment did not return track-specific release priorities.";
+ return priorities.length?priorities.join(" "):"NOT GENERATED — no evidence-backed release priorities were returned.";
 }
 export function buildPublishingRolesLine(input:AuditReportInput):string{
+ if(!hasExecutableCampaignBriefForReport(input))return "NOT GENERATED — no approved campaign brief or confirmed campaign owners were supplied.";
  const assessment=rec(input.assessment),strategy=rec(assessment.releaseStrategy);
  const roles=arr(assessment.publishingRoles??strategy.publishingRoles)
   .map(value=>{
@@ -2543,7 +2548,7 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
  if(!Object.keys(strategy).length){
   return hasVerifiedCommercialMetrics(rec(input.evidence))
    ?["Source-attributed commercial metrics were supplied; assess them only within their named provider and reporting period."]
-   :["NOT GENERATED — no track-specific commercial strategy was returned; marketability and campaign performance remain unscored."];
+   :["Marketability and campaign performance are not scored without attributable telemetry."];
  }
  const lifecycle=str(strategy.releaseLifecycle,"PRE_RELEASE").replace(/_/g," ");
  const releaseDateStatus=str(strategy.releaseDateVerdict,"UNDETERMINED")==="DETERMINED"
@@ -2681,6 +2686,23 @@ function plainAandRNowCopy(value:string):string {
   .replace(/\bcatalogue reactivation\b/gi,"campaign to bring the released track back to listeners");
 }
 
+function buildNextActionFromEvidenceGap(gap:string,postRelease:boolean):string{
+ const cleanGap=gap.trim();
+ if(/recording ident|recording code|identifier|\\bISRC\\b|\\bUPC\\b|album|release version|track version|catalog(?:ue)?/i.test(cleanGap))
+  return postRelease
+   ?"Confirm the correct released track version and recording identifiers with the distributor before approving catalogue metadata or external campaign copy."
+   :"Confirm the correct master version and recording identifiers with the distributor before delivery or DSP pitching.";
+ if(/rights|clearance|ownership|sample|publishing split/i.test(cleanGap))
+  return "Confirm master and composition ownership, sample clearance and delivery permissions before external pitching or distribution.";
+ if(/human listening|vocal|arrangement|section label|mix|mastering/i.test(cleanGap))
+  return "Complete the outstanding human listening review against the submitted master and approve only cues that are audible in the recording.";
+ if(/genre|lane|playlist/i.test(cleanGap))
+  return "Corroborate the supplied genre cue against independent catalogue sources and artist-approved repertoire before using it in external pitch copy.";
+ if(/tempo|key|tonal|pulse/i.test(cleanGap))
+  return "Review the candidate tempo and tonal readings against the master before using them in metadata or production decisions.";
+ return plainAandRNowCopy(cleanGap);
+}
+
 export function buildNextActionLine(input: AuditReportInput): string {
  const evidence=rec(input.evidence);
  const assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),evidence),recommendation=str(rec(assessment.releaseStrategy).recommendation,"");
@@ -2701,10 +2723,13 @@ export function buildNextActionLine(input: AuditReportInput): string {
  // into pre-release instructions.
  const hasDspLink=hasSubmittedDspDestination(evidence);
  const lifecycle=hasDspLink||buildReleaseDateStatus(input).context==="POST-RELEASE"?"POST_RELEASE":marketing.lifecycle;
- const lifecycleAlignedRecommendation=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,lifecycle)?safeRecommendation:"";
- return lifecycleAlignedRecommendation
-  ?"Recommended next step: "+lifecycleAlignedRecommendation
-  :"NOT GENERATED — the assessment did not return a track-specific next-step recommendation.";
+ const postRelease=lifecycle==="POST_RELEASE";
+ const firstGap=arr(assessment.evidenceGaps).map(value=>str(value,"").trim()).find(Boolean)??"";
+ const gapAction=!safeRecommendation&&firstGap?buildNextActionFromEvidenceGap(firstGap,postRelease):"";
+ const selected=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,lifecycle)?safeRecommendation:gapAction;
+ return selected
+  ?"Recommended next step: "+selected
+  :"NOT GENERATED — no evidence-backed next action was available for this recording.";
 }
 
 function hasSubmittedDspDestination(evidence:Record<string,unknown>):boolean {
@@ -2986,8 +3011,11 @@ function hasExecutableCampaignBriefForReport(input:AuditReportInput):boolean{
   &&meaningful(brief.resources??brief.budget??brief.teamCapacity??brief.assets??brief.owner);
 }
 export function assessmentExecutionPhase(input:AuditReportInput,phase:"days30"|"days60"|"days90"):string{
- if(!hasExecutableCampaignBriefForReport(input))
-  return "NOT GENERATED — no structured campaign objective, target audience and execution resources were supplied; no generic 30/60/90-day plan is issued.";
+ if(!hasExecutableCampaignBriefForReport(input)){
+  const evidence=rec(input.evidence);
+  const postRelease=hasSubmittedDspDestination(evidence)||buildReleaseDateStatus(input).context==="POST-RELEASE";
+  return "NOT GENERATED — no structured campaign objective, target audience and execution resources were supplied for this "+(postRelease?"post-release":"pre-release")+" review; no generic 30/60/90-day plan is issued.";
+ }
  const evidence=rec(input.evidence),development=rec(evidence.artistDevelopmentContext);
  const brief=rec(evidence.currentCampaignBrief??evidence.campaignBrief??development.currentCampaignBrief??development.campaignBrief);
  const objective=str(brief.objective??brief.goal??arr(brief.objectives??brief.goals)[0],"");
@@ -3252,7 +3280,7 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
  }
  const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
  if(humanReviewConfirmed){
-  checks.push("human-vocal presence is confirmed by the supplied listener review; performer identity and singer count remain unassessed.");
+  checks.push("human-vocal presence is confirmed by user review; performer identity and singer count remain unassessed.");
  }else if(signal.vocalActivityIntervals.length){
   const intervals=signal.vocalActivityIntervals.slice(0,5).map(item=>formatTime(item.startSeconds)+"–"+formatTime(item.endSeconds)).join(", ");
   checks.push("Review the cue-supported vocal-like intervals at "+intervals+" against the master; these cues do not independently confirm human voice.");
@@ -3271,7 +3299,7 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
  if(hasHumanReviewedFinalChorusOutro(reviewedSections,arrangementReview)){
   const reviewed=reviewedSections.slice(-2);
   const ending=reviewed.map(item=>String(item.label??"Section")+" "+formatTime(Number(item.startSeconds))+"–"+formatTime(Number(item.endSeconds))).join(" → ");
-  checks.push("The user listening review confirms the closing sequence: "+ending+"; preserve the reviewed boundaries rather than replacing them with inferred labels.");
+  checks.push("Closing sequence: "+ending+"; confirmed by user listening review. Preserve the reviewed boundaries rather than replacing them with inferred labels.");
  }
  const canonical=adaptReportV2(input);
  const tonal=rec(canonical.tonalResolution??input.tonalResolution??rec(rec(input.sonicDna).harmonicFeatures).tonalResolution??rec(input.sonicDna).tonalResolution);
