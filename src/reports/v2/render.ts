@@ -38,9 +38,9 @@ type Fonts={regular:PDFFont;bold:PDFFont;italic:PDFFont;boldItalic:PDFFont};
 export type ProposedArrangementSegment={label:string;startPct:number;endPct:number;startSeconds?:number;endSeconds?:number;intensity:number;emotion:string;color:keyof typeof C};
 export const SECTION_PALETTE={
  intro:"intro",verse:"verse",preChorus:"preChorus",chorus:"chorus",bridge:"bridge",
- instrumental:"instrumental",breakdown:"breakdown",outro:"outro",vocalActivity:"vocal"
+ instrumental:"instrumental",breakdown:"breakdown",outro:"outro",vocalActivity:"vocal",unclassified:"muted"
 } as const;
-function sectionPaletteKey(label:string,index=0):keyof typeof C{
+function sectionPaletteKey(label:string,_index=0):keyof typeof C{
  const value=label.toLowerCase();
  if(/^(?:intro|opening)(?:\b|\s)/.test(value))return SECTION_PALETTE.intro;
  if(/pre[ -]?chorus|pre[ -]?hook|build/.test(value))return SECTION_PALETTE.preChorus;
@@ -51,7 +51,7 @@ function sectionPaletteKey(label:string,index=0):keyof typeof C{
  if(/breakdown|drop/.test(value))return SECTION_PALETTE.breakdown;
  if(/outro|ending|coda/.test(value))return SECTION_PALETTE.outro;
  if(/vocal activity/.test(value))return SECTION_PALETTE.vocalActivity;
- return (["intro","verse","chorus","bridge","outro"] as const)[index%5]!;
+ return SECTION_PALETTE.unclassified;
 }
 /** Shared canonical palette: all repeated members of a section type use one colour. */
 export function getArrangementSectionColor(label:string,index=0):keyof typeof C{return sectionPaletteKey(label,index);}
