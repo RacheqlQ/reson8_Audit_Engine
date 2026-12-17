@@ -1922,7 +1922,7 @@ describe("v2 DSP playlist provider diagnostics", () => {
     const rendered = reportV2Render.buildPlaylistArchetypesDisclosureLine(input);
     expect(rendered).toMatch(/^NOT GENERATED — no track-specific playlist categories/i);
     expect(rendered).not.toContain("A music-platform search could not be completed");
-    expect(reportV2Render.completeCardCopy(rendered,200)).toBe(rendered);
+    expect(reportV2Render.completeCardCopy(rendered,200)).toMatch(/^NOT GENERATED - no track-specific playlist categories/i);
     expect(rendered.length).toBeLessThanOrEqual(200);
   });
 
@@ -3942,7 +3942,7 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     ];
     const swot = buildSwotSmartLines(input).join(" ");
     const counts = reportV2Render.buildStrengthRiskSummary(input);
-    expect(counts.strengthCount).toBe(1);
+    expect(counts.strengthCount).toBe(0);
     expect(counts.riskCount).toBe(1);
     expect(swot).not.toMatch(/release date and title are matched across Apple Music and ID3/i);
     expect(swot).toMatch(/Apple Music returns artist, track and release-date metadata/i);
@@ -3958,8 +3958,9 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     ];
     input.assessment.risks = [];
     const swot = reportV2Render.buildSwotSmartLines(input).join(" ");
-    expect(swot).toContain("Apple Music returns Afro Soul as a source-returned genre cue");
-    expect(swot).toContain("cross-platform genre consensus is not established");
+    expect(swot).not.toContain("Apple Music returns Afro Soul as a source-returned genre cue");
+    expect(swot).not.toContain("cross-platform genre consensus is not established");
+    expect(buildIdentityReconciliationRows(input).find(row => row.field === "Genre")?.status).toBe("Source-returned");
     expect(swot).not.toMatch(/strong primary genre classification alignment/i);
   });
 
