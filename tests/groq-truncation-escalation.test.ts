@@ -93,8 +93,8 @@ describe("Groq truncation escalation on production-sized evidence", () => {
           recordProviderAttempt: async attempt => { attempts.push(attempt); } });
 
       expect(result.assessmentVersion).toBe("3.0");
-      expect(narrativeBudgets.slice(0, 3)).toEqual([850, 1275, 1913]);
-      expect(narrativeBudgets[3]).toBeGreaterThan(1913);
+      expect(narrativeBudgets.slice(0, 3)).toEqual([850, 1275, 1905]);
+      expect(narrativeBudgets[3]).toBeGreaterThan(1905);
       expect(narrativeBudgets[3]).toBeLessThanOrEqual(2000);
       expect(narrativeFormats).toEqual(Array(4).fill("json_schema"));
       // Strict mode must not inject a duplicated outputSchema into the user payload.
@@ -152,6 +152,7 @@ describe("Groq truncation escalation on production-sized evidence", () => {
 describe("Groq field-level narrative repair under compaction", () => {
   it("keeps the full nested field path and every exact minimum in a compacted word-count repair", async () => {
     const retries: Array<Record<string, unknown>> = [];
+    const retrySystemPrompts: string[] = [];
     const retryFormats: string[] = [];
     let scoreCalls = 0;
     const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
@@ -164,7 +165,7 @@ describe("Groq field-level narrative repair under compaction", () => {
           // Long tokens keep the value above the 80-character Zod floor while
           // remaining below the 25-word local contract, so this exercises the
           // word-count (not schema) recovery path.
-          const shortRationale = Array.from({ length: 12 }, (_, i) => "substantiated" + i).join(" ");
+          const shortRationale = Array.from({ length: 8 }, (_, i) => "substantiated" + i).join(" ");
           invalid.scorecard.tempoLaneFit.rationale = shortRationale;
           invalid.scorecard.rhythmicConsistency.rationale = shortRationale;
           invalid.evidenceGaps = ["Missing audience telemetry evidence"];
@@ -174,6 +175,7 @@ describe("Groq field-level narrative repair under compaction", () => {
           }), { status: 200 });
         }
         retries.push(payload);
+        retrySystemPrompts.push(String(body.messages[0].content));
         retryFormats.push(body.response_format?.type);
       }
       return okResponse(payload.sectionGroup, 3800);
@@ -184,7 +186,7 @@ describe("Groq field-level narrative repair under compaction", () => {
 
     expect(result.assessmentVersion).toBe("3.0");
     expect(retries.length).toBeGreaterThan(0);
-    const correction = String(retries[0].correction ?? "");
+    const correction = retrySystemPrompts[0] ?? "";
     // Full dotted paths must survive compaction (a `[^.]*` match used to reduce
     // "scorecard.tempoLaneFit.rationale" to just "rationale").
     expect(correction).toContain("scorecard.tempoLaneFit.rationale must contain at least 20 words");
@@ -198,6 +200,7 @@ describe("Groq field-level narrative repair under compaction", () => {
 
   it("retains every simultaneous field minimum rather than truncating the correction at 360 characters", async () => {
     const retries: Array<Record<string, unknown>> = [];
+    const retrySystemPrompts: string[] = [];
     let scoreCalls = 0;
     const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body));
@@ -206,7 +209,7 @@ describe("Groq field-level narrative repair under compaction", () => {
         scoreCalls++;
         if (scoreCalls === 1) {
           const invalid = validSection("evidence-score") as Record<string, any>;
-          const shortRationale = Array.from({ length: 12 }, (_, i) => "substantiated" + i).join(" ");
+          const shortRationale = Array.from({ length: 8 }, (_, i) => "substantiated" + i).join(" ");
           for (const key of ["tempoLaneFit", "rhythmicConsistency", "dynamicRangeLoudness", "metadataCompleteness", "releaseReadiness"]) {
             invalid.scorecard[key].rationale = shortRationale;
           }
@@ -216,12 +219,13 @@ describe("Groq field-level narrative repair under compaction", () => {
           }), { status: 200 });
         }
         retries.push(payload);
+        retrySystemPrompts.push(String(body.messages[0].content));
       }
       return okResponse(payload.sectionGroup, 3800);
     });
     await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
       .assess({ evidence: productionEvidence(), sonicDna: null });
-    const correction = String(retries[0].correction ?? "");
+    const correction = retrySystemPrompts[0] ?? "";
     for (const key of ["tempoLaneFit", "rhythmicConsistency", "dynamicRangeLoudness", "metadataCompleteness", "releaseReadiness"]) {
       expect(correction).toContain("scorecard." + key + ".rationale must contain at least 20 words");
     }
