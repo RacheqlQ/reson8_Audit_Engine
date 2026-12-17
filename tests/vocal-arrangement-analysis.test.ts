@@ -350,14 +350,15 @@ describe("in-process vocal and arrangement signal analysis", () => {
     }
   });
 
-  it("returns bounded signal-derived vocal activity and candidate F0 on a modulated tonal master", () => {
+  it("returns bounded voice-like activity and candidate F0 without over-confirming a modulated tonal master", () => {
     const sampleRate = 16_000;
     const samples = join(formantVibratoTone(220, 3, sampleRate), new Float32Array(sampleRate * 2));
     const result = analyzeVocalArrangement(samples, sampleRate, 1);
     expect(result.provenance).toBe("SIGNAL_DERIVED_NO_STEM_WORKER");
-    expect(result.vocalPresencePct,result.analysisReason).toBeGreaterThan(0);
+    expect(result.vocalPresencePct).toBe(0);
+    expect(result.uncertainIntervals.length,result.analysisReason).toBeGreaterThan(0);
     expect(result.vocalPresencePct).toBeLessThanOrEqual(100);
-    expect(result.vocalActivityIntervals.length).toBeGreaterThan(0);
+    expect(result.vocalActivityIntervals).toHaveLength(0);
     expect(result.vocalMedianF0Hz).not.toBeNull();
     expect(result.vocalF0RangeHz).not.toBeNull();
     expect(result.inferredSections.length).toBeGreaterThan(0);
