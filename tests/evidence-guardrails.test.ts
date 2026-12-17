@@ -446,7 +446,7 @@ describe("Phillo evidence guardrails", () => {
     expect(result.creativeIdentity).toBe("");
     expect(result.strengths.join(" ")).not.toMatch(/Afrobeats|strong audience lane/i);
     expect(JSON.stringify(result.evidenceLabels)).not.toContain("This track is Afrobeats");
-    expect(result.aAndRPositioning.primaryLane).toContain("Unconfirmed");
+    expect(result.aAndRPositioning.primaryLane).toBe("");
   });
 
   it("does not use key confidence as a rationale for an unmeasured dynamic-range dimension", () => {
