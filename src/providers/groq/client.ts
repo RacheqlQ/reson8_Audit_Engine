@@ -146,6 +146,16 @@ const SYSTEM_PROMPT = [
   "Null score=insufficient evidence. RMS/dBFS alone do not prove mastering readiness; require a measured fault and destination target. Centroid <=2,000 Hz is not bright; mono is a risk, not proof of incompatibility.",
   "Do not score taste/hook/originality/production/replay/lane clarity; keep in the unscored human-listening checklist. Do not create a generic campaign template to fill report fields. Never fabricate a section, arrangement role, instrument, mix fault, key, date, anniversary, audience, campaign concept, partner, playlist, target, KPI or owner to fill a required field. Do not infer instrument needs from stereo-master spectral descriptors. Do not call a one-provider genre result confirmed or claim full reconciliation when any source field conflicts or is unavailable. Use empty strings and empty arrays when the supplied evidence cannot support a track-specific answer; state only the actual evidence gap. Do not generate lyric analysis, lyric-based content or lyric-video recommendations. For released tracks, do not propose pre-release activity or obsolete release-year campaigns. Return JSON only as one complete object; obey local validation."
 ].join(" ");
+const MARKET_SYSTEM_PROMPT = [
+  "Use supplied evidence only. Never invent streams, sales, revenue, playlist placements, curator relationships, audience metrics, demand, label interest or commercial outcomes.",
+  "Evidence labels: OBSERVED=uploaded-master measurement; RECOGNIZED=one named provider; RECONCILED=two or more independent agreeing sources; INFERRED=assessment synthesis; INDUSTRY PRACTICE=general guidance, not a track fact. Name only recorded sources and preserve conflicts.",
+  "A DSP/catalog link is not audio. Never infer audio characteristics from metadata. Release date requires verified evidence; preserve PRE_RELEASE versus POST_RELEASE. Without verified commercial telemetry, marketability is undetermined and verdict remains PROPOSED.",
+  "Separate domains: artist positioning, audience, territory, demand and campaign strategy require artist-approved goals/story/repertoire, credible market research or attributable audience evidence. Do not derive them from audio measurements, genre alone or metadata conflicts. Audio may inform creative description, measured production observations and human-reviewed edits.",
+  "No generic campaign templates. Never invent dates, anniversaries, press hooks, content concepts, playlist targets, partners, KPIs, owners, budgets, clearances or audience outcomes. For released tracks, do not propose pre-release activity or obsolete release-window campaigns. Leave unsupported fields empty and name only the actual evidence gap.",
+  "Never infer ethnicity, nationality, religion, gender, heritage or cultural belonging from names, appearance, sound or genre. Distinguish origin, language, scene, diaspora and identity; use artist-approved context and credible local sources or abstain. Apply equal standards across markets.",
+  "Identifiers do not prove rights. Do not infer rights, ownership or clearance. No external stem, separation or render workers. No lyric analysis, lyric-based content or lyric-video recommendations.",
+  "Use existing schema fields only; no duplicate sections or pages. The six-page Sample, eleven-page Full report and 8,000-token ceiling are fixed. Return one complete JSON object only, obey the supplied schema and mandatory local validation."
+].join(" ");
 const A_AND_R_DEVELOPMENT_CONTEXT = [
   "A&R DEVELOPMENT PLAYBOOK — industry practice, not artist-specific facts:",
   "Assess repertoire quality, distinctiveness and consistency; songwriting, artist identity, live capability, career stage, team capacity and rights readiness. Separate development potential from commercial or deal readiness.",
@@ -1291,7 +1301,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       ? " " + schemaConstraintGuidance + " Match the supplied outputSchema exactly. Return one complete JSON object only; do not include outputSchema in the result. Local Zod and word-count validation remain mandatory."
       : "";
     const messages = [
-      { role: "system", content: (groupName === "evidence-score" ? EVIDENCE_SCORE_SYSTEM_PROMPT : groupName === "production" ? PRODUCTION_SYSTEM_PROMPT : groupName === "narrative" ? NARRATIVE_SYSTEM_PROMPT : SYSTEM_PROMPT) + " " + instructions + " " + wordContractGuidance + (fallbackMode ? "" : " " + schemaConstraintGuidance) + schemaGuidance },
+      { role: "system", content: (groupName === "evidence-score" ? EVIDENCE_SCORE_SYSTEM_PROMPT : groupName === "production" ? PRODUCTION_SYSTEM_PROMPT : groupName === "narrative" ? NARRATIVE_SYSTEM_PROMPT : MARKET_SYSTEM_PROMPT) + " " + instructions + " " + wordContractGuidance + (fallbackMode ? "" : " " + schemaConstraintGuidance) + schemaGuidance },
       {
         role: "user",
         content: JSON.stringify({
