@@ -657,10 +657,12 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const pitchNeighborhood=pitchNeighborhoodEntries.map(item=>item.midi);
     const localPitchRange=pitchNeighborhood.length>=4
       ?(percentile(pitchNeighborhood,.9)??0)-(percentile(pitchNeighborhood,.1)??0):0;
-    const pitchJumps=pitchNeighborhoodEntries.slice(1).filter((item,position)=>item.index-pitchNeighborhoodEntries[position]!.index<=2)
-      .map((item,position)=>Math.abs(item.midi-pitchNeighborhoodEntries[position]!.midi));
+    const pitchJumps=pitchNeighborhoodEntries.slice(1).flatMap((item,position)=>{
+      const previous=pitchNeighborhoodEntries[position]!;
+      return item.index-previous.index<=2?[Math.abs(item.midi-previous.midi)]:[];
+    });
     const octaveHopCount=pitchJumps.filter(step=>step>=6).length;
-    const octaveHopArtifact=pitchJumps.length>=4&&octaveHopCount>=2&&octaveHopCount/pitchJumps.length>=.2;
+    const octaveHopArtifact=localPitchRange>=6&&pitchJumps.length>=8&&octaveHopCount>=2&&octaveHopCount/pitchJumps.length>=.15;
     const pitchTrackStable=!octaveHopArtifact;
     const f0Smoothness=f0InRegister
       ?pitchSteps.length?clamp((avgStep<=maxStepSemitones?1-(avgStep/(maxStepSemitones*1.35))*.45:Math.max(0,.55-(avgStep-maxStepSemitones)*.12))*(.5+.5*confidence),0,1)
@@ -925,15 +927,6 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
   if(classification!=="vocal_like"&&classification!=="voice_like"){start++;continue;}
   let end=start+1;
   while(end<output.length&&output[end]!.verdict===classification)end++;
-  const run=output.slice(start,end);
-  // A short VOICE run needs an alternative to duration as evidence: sustained
-  // formant/consonant motion. This keeps the documented 0.5 s floor as one
-  // qualifying path instead of a blanket gate, so:
-  //   - a long tonal master (4 Hz envelope, f0+syllabic only) still qualifies
-  //     by duration, as it did before;
-  //   - a masked voice qualifies by formant motion across its short bursts;
-  //   - a pure harmonic stack whose short flanks fire f0+syllabic at a 2 Hz
-  //     envelope has neither duration nor formant and stays uncertain.
   // Keep supported short runs until phrase refinement can bridge their gaps.
   // The 0.5 s minimum belongs after merging; applying it here destroys the
   // 0.14–0.33 s syllabic bursts that the phrase stage is designed to join.
@@ -1672,8 +1665,8 @@ export function evaluatePage3Subconditions(analysis:{
 }):Page3Subcondition[]{
  const conditions:Page3Subcondition[]=[];
  const intervals=analysis.vocalActivityIntervals;
- conditions.push({id:"interval_count_positive",label:"At least one confirmed VOICE interval",
-  passed:intervals.length>0,reason:intervals.length+" confirmed interval(s) persisted."});
+ conditions.push({id:"interval_count_positive",label:"At least one retained vocal candidate interval",
+  passed:intervals.length>0,reason:intervals.length+" candidate interval(s) persisted."});
  const chronological=intervals.every((item,index)=>index===0||item.startSeconds>=intervals[index-1]!.startSeconds);
  conditions.push({id:"interval_chronology",label:"Intervals are chronological",
   passed:chronological,reason:chronological?"Interval starts are non-decreasing.":"Interval starts are out of order."});
@@ -1882,12 +1875,10 @@ export function analyzeVocalArrangement(
   const phraseObserver:{value:{candidatePhrases:number;shortPhraseDrops:number;dropReasons:Record<string,number>}|null}={value:null};
   const candidateIntervals=refineVocalPhrases(scored.filter(item=>item.verdict==="vocal_like"||item.verdict==="voice_like"),durationSeconds,{mergeGapSeconds:.4,minimumPhraseSeconds:.5},
    trace=>{phraseObserver.value=trace;});
-  const intervals=candidateIntervals.filter(interval=>interval.classification==="VOICE");
-  const voiceLikeCandidates=candidateIntervals.filter(interval=>interval.classification==="VOICE_LIKE");
+  const intervals=candidateIntervals;
   const ambiguousOnlyIntervals=refineVocalPhrases(scored.filter(item=>item.verdict==="ambiguous_instrument").map(item=>({...item,verdict:"voice_like" as const})),durationSeconds,{mergeGapSeconds:.4,minimumPhraseSeconds:.5})
    .filter(interval=>!candidateIntervals.some(candidate=>interval.startSeconds<candidate.endSeconds&&interval.endSeconds>candidate.startSeconds));
-  const uncertainIntervals=[...voiceLikeCandidates,...ambiguousOnlyIntervals];
-  const allCandidateIntervals=[...candidateIntervals,...ambiguousOnlyIntervals];
+  const uncertainIntervals=ambiguousOnlyIntervals;
   
   const cueFamilyFrameCounts={stem:0,f0:0,formant:0,syllabic:0,consonant:0,stereo:0};
   for(const item of scored)for(const family of item.activeCueFamilies){
@@ -1929,7 +1920,7 @@ export function analyzeVocalArrangement(
   // Everything below only reads values the pipeline already produced.
   const isActiveVerdict=(verdict:VocalWindowVerdict)=>verdict==="vocal_like"||verdict==="voice_like";
   const stageReasonCounts:Record<VocalWindowStageReason,number>={"pre-smoothing":0,smoothing:0,"phrase-refinement":0,accepted:0};
-  const overlapsRefinedInterval=(item:ScoredVocalWindow)=>allCandidateIntervals.some(interval=>item.startSec<interval.endSeconds&&item.endSec>interval.startSeconds);
+  const overlapsRefinedInterval=(item:ScoredVocalWindow)=>intervals.some(interval=>item.startSec<interval.endSeconds&&item.endSec>interval.startSeconds);
   const stageReasons:VocalWindowStageReason[]=scored.map((item,index)=>{
    const pre=preSmoothingSnapshot[index]!;
    if(isActiveVerdict(pre.verdict)!==isActiveVerdict(item.verdict))return "smoothing";
@@ -1965,7 +1956,7 @@ export function analyzeVocalArrangement(
    preSmoothingActive:preSmoothingSnapshot.filter(item=>isActiveVerdict(item.verdict)).length,
    postSmoothingActive:scored.filter(item=>isActiveVerdict(item.verdict)).length,
    candidatePhrases:phraseObserver.value?.candidatePhrases??0,
-   refinedIntervals:allCandidateIntervals.length,
+   refinedIntervals:candidateIntervals.length,
    shortPhraseDrops:phraseObserver.value?.shortPhraseDrops??0,
    dropReasons:phraseObserver.value?.dropReasons??{},
    stageReasonCounts,
