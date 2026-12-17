@@ -328,7 +328,7 @@ function buildSmartActions(
     },
     {
       window: "Days 15–30",
-      specific: "Translate the approved positioning into a channel plan for the stated audience and objective: " + intendedAudience + "; prepare only the assets and channels listed in the campaign brief (" + campaignResources + "). Confirm rights and approvals before external use.",
+      specific: "Translate the approved positioning into a channel plan for the objective (" + objective + ") and stated audience (" + intendedAudience + "); prepare only the assets and channels listed in the campaign brief (" + campaignResources + "). Confirm rights and approvals before external use.",
       measurable: "Prepare an approved EPK and visual brief, 3 repeatable content pillars, a researched and individually qualified partner/media/creator shortlist, platform-specific pitch copy and a KPI baseline plan.",
       achievable: resources,
       relevant: "Connects the artist's differentiators to the audiences and channels most likely to understand the proposition; campaign scale must match confirmed capacity.",
