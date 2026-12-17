@@ -668,7 +668,10 @@ function compactEvidenceForGroq(evidence: Record<string, unknown>, group: string
       Object.entries(provenance as Record<string, unknown>).slice(0, 12).map(([field, raw]) => {
         if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [field, compactPromptValue(raw)];
         const record = raw as Record<string, unknown>;
-        const retained = ["source", "provider", "status", "confidence", "evidenceClass", "value", "normalizedValue", "matchStatus"];
+        // Narrative already receives canonical identity and reconciliation values; omit the duplicate normalizedValue copy while retaining each source value and provenance label.
+        const retained = group === "narrative"
+          ? ["source", "provider", "status", "confidence", "evidenceClass", "value", "matchStatus"]
+          : ["source", "provider", "status", "confidence", "evidenceClass", "value", "normalizedValue", "matchStatus"];
         return [field, Object.fromEntries(retained.filter((key) => record[key] !== undefined)
           .map((key) => {
             const rawValue = record[key];
