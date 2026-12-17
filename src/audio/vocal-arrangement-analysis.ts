@@ -725,7 +725,8 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     // A moving, continuous F0 contour plus measured 2–8 Hz articulation is two
     // independent cues and may remain VOICE under the provisional mixed-master rule.
     const pitchAndEnvelopeOnly=cueResult.activeFamilies.includes("f0")&&cueResult.activeFamilies.includes("syllabic")&&
-      !coherentPitchMotion&&!cueResult.activeFamilies.includes("formant")&&!cueResult.activeFamilies.includes("consonant")&&cueResult.contributions.stem<.3;
+      !coherentPitchMotion&&!cueResult.activeFamilies.includes("formant")&&!cueResult.activeFamilies.includes("consonant")&&
+      cueResult.contributions.syllabic<.55&&cueResult.contributions.stem<.3;
     let verdict:VocalWindowVerdict=pitchAndEnvelopeOnly?"ambiguous_instrument":
       cueResult.verdict==="VOICE"?"vocal_like":cueResult.verdict==="VOICE_LIKE"?
       (cueResult.contributions.stem>=.3||cueResult.activeFamilies.includes("formant")||
@@ -791,7 +792,7 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
   const item=windows[index]!,active=item.activeCueFamilies.filter(name=>name!=="stem").length;
   const articulationSupport=item.cueContributions.syllabic>=.5||
    item.cueContributions.consonant>=.45||
-   (item.cueContributions.formant>=.45&&item.cueContributions.instrumentCounterEvidence<.18);
+   (item.cueContributions.formant>=.45&&item.cueContributions.syllabic>=.35);
   const stemPlusIndependentCue=item.cueContributions.stem>=.6&&active>=1;
   const pitchFormantOnlyWithoutArticulation=item.cueContributions.f0>=.3&&
    item.cueContributions.formant>=.45&&!articulationSupport&&item.cueContributions.stem<.6;
@@ -828,7 +829,7 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
   const active=item.activeCueFamilies.filter(name=>name!=="stem").length;
   const articulationSupport=item.cueContributions.syllabic>=.5||
    item.cueContributions.consonant>=.45||
-   (item.cueContributions.formant>=.45&&item.cueContributions.instrumentCounterEvidence<.18);
+   (item.cueContributions.formant>=.45&&item.cueContributions.syllabic>=.35);
   const stemPlusIndependentCue=item.cueContributions.stem>=.6&&active>=1;
   const pitchFormantOnlyWithoutArticulation=item.cueContributions.f0>=.3&&
    item.cueContributions.formant>=.45&&!articulationSupport&&item.cueContributions.stem<.6;
