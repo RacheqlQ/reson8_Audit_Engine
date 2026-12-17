@@ -214,58 +214,58 @@ type SectionWordRule = {
 
 const SECTION_WORD_RULES: Record<string, SectionWordRule[]> = {
   narrative: [
-    { path: "executiveSummary", minWords: 45, optional: true },
+    { path: "executiveSummary", minWords: 45, conciseMinWords: 25, conciseMaxWords: 45, optional: true },
     { path: "creativeIdentity", minWords: 35, conciseMinWords: 15, conciseMaxWords: 20, optional: true },
     { path: "strengths", minItems: 0, itemMinWords: 10 }, { path: "risks", minItems: 0, itemMinWords: 10 },
   ],
   positioning: [
-    { path: "aAndRPositioning.rationale", minWords: 40, optional: true },
-    { path: "commercialRead.rationale", minWords: 40, optional: true },
+    { path: "aAndRPositioning.rationale", minWords: 40, conciseMinWords: 15, conciseMaxWords: 25, optional: true },
+    { path: "commercialRead.rationale", minWords: 40, conciseMinWords: 15, conciseMaxWords: 25, optional: true },
   ],
   release: [
-    { path: "releaseStrategy.recommendation", minWords: 40, optional: true },
+    { path: "releaseStrategy.recommendation", minWords: 40, conciseMinWords: 20, conciseMaxWords: 35, optional: true },
     { path: "releaseStrategy.priorities", minItems: 0, itemMinWords: 8 },
   ],
   "evidence-score": [
     { path: "evidenceGaps", minItems: 1, itemMinWords: 8 },
     { path: "limitations", minItems: 0, itemMinWords: 8 },
-    { path: "scorecard.tempoLaneFit.rationale", minWords: 20, optional: true },
-    { path: "scorecard.rhythmicConsistency.rationale", minWords: 20, optional: true },
-    { path: "scorecard.tonalConsensus.rationale", minWords: 20, optional: true },
-    { path: "scorecard.dynamicRangeLoudness.rationale", minWords: 20, optional: true },
-    { path: "scorecard.metadataCompleteness.rationale", minWords: 20, optional: true },
-    { path: "scorecard.releaseReadiness.rationale", minWords: 20, optional: true },
+    { path: "scorecard.tempoLaneFit.rationale", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
+    { path: "scorecard.rhythmicConsistency.rationale", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
+    { path: "scorecard.tonalConsensus.rationale", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
+    { path: "scorecard.dynamicRangeLoudness.rationale", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
+    { path: "scorecard.metadataCompleteness.rationale", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
+    { path: "scorecard.releaseReadiness.rationale", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
     { path: "humanListeningChecklist", minItems: 0, itemMinWords: 5 },
   ],
   production: [
     { path: "productionArrangementGuidance", minWords: 40, conciseMinWords: 20, conciseMaxWords: 30, optional: true },
-    { path: "industryPractice", minWords: 25, optional: true },
+    { path: "industryPractice", minWords: 25, conciseMinWords: 15, conciseMaxWords: 25, optional: true },
     { path: "listeningChecks", minItems: 0, itemMinWords: 5 },
   ],
   comparables: [
-    { path: "laneHypothesis", minWords: 20, optional: true },
+    { path: "laneHypothesis", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
     { path: "referencesToVerify", minItems: 0, itemMinWords: 8 },
-    { path: "verificationMethod", minWords: 20, optional: true },
+    { path: "verificationMethod", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
   ],
   promotion: [
-    { path: "promotionPlan.preRelease", minWords: 20, optional: true },
-    { path: "promotionPlan.releaseWindow", minWords: 20, optional: true },
-    { path: "promotionPlan.postRelease", minWords: 20, optional: true },
+    { path: "promotionPlan.preRelease", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
+    { path: "promotionPlan.releaseWindow", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
+    { path: "promotionPlan.postRelease", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
     { path: "promotionPlan.contentIdeas", minItems: 0, itemMinWords: 5 },
     { path: "promotionPlan.pitchingAngles", minItems: 0, itemMinWords: 5 },
     { path: "promotionPlan.playlistCategories", minItems: 0, itemMinWords: 3 },
-    { path: "promotionPlan.industryPractice", minWords: 20, optional: true },
+    { path: "promotionPlan.industryPractice", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
   ],
   "label-fit": [
-    { path: "labelPartnerFit.partnerProfile", minWords: 25, optional: true },
+    { path: "labelPartnerFit.partnerProfile", minWords: 25, conciseMinWords: 15, conciseMaxWords: 25, optional: true },
     { path: "labelPartnerFit.criteriaToDemonstrate", minItems: 0, itemMinWords: 5 },
-    { path: "labelPartnerFit.diligenceBeforeContact", minWords: 20, optional: true },
-    { path: "labelPartnerFit.industryPractice", minWords: 20, optional: true },
+    { path: "labelPartnerFit.diligenceBeforeContact", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
+    { path: "labelPartnerFit.industryPractice", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
   ],
   timeline: [
-    { path: "executionPlan.days30", minWords: 20, optional: true },
-    { path: "executionPlan.days60", minWords: 20, optional: true },
-    { path: "executionPlan.days90", minWords: 20, optional: true },
+    { path: "executionPlan.days30", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
+    { path: "executionPlan.days60", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
+    { path: "executionPlan.days90", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
   ],
 };
 
@@ -879,6 +879,11 @@ function compactProviderPromptForBudget(
   return { before, after, minima, deepCompactionPasses };
 }
 
+function compactPreviousAttempt(value: unknown): unknown {
+  if (typeof value !== "string" || value.length <= 1800) return compactPromptValue(value);
+  return value.slice(0, 850) + "\n...[middle of previous partial candidate omitted to preserve the shared token budget]...\n" + value.slice(-850);
+}
+
 function compactPromptValue(value: unknown, depth = 0, fieldName = ""): unknown {
   if (value === null || typeof value !== "object") {
     return typeof value === "string" && value.length > 200 && !/^(?:sourceUrl|url|canonicalUrl|retrievedAt|publishedAt|releaseDate)$/i.test(fieldName) ? value.slice(0, 200) + " [truncated]" : value;
@@ -1331,7 +1336,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
           sonicDna: sonicDnaForGroup,
           catalogMetadata: compactCatalogMetadataForGroup(input.catalogMetadata, groupName, input.evidence),
           correction: attempt === 0 ? null : compactCorrectionInstruction(lastError),
-          ...(attempt > 0 && previousAttempt !== null ? { previousAttempt: compactPromptValue(previousAttempt) } : {}),
+          ...(attempt > 0 && previousAttempt !== null ? { previousAttempt: compactPreviousAttempt(previousAttempt) } : {}),
           ...(fallbackMode ? { outputSchema } : {}),
         }),
       },
@@ -1434,8 +1439,8 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     if ((providerName === "groq" || providerName === "gemini")
         && lastReportedPromptTokens !== null && lastReportedPromptBytes !== null) {
       const usageCalibratedEstimate = Math.ceil(
-        (serializedPromptBytes / Math.max(1, lastReportedPromptBytes)) * lastReportedPromptTokens * 1.25,
-      ) + 128;
+        (serializedPromptBytes / Math.max(1, lastReportedPromptBytes)) * lastReportedPromptTokens * 1.15,
+      );
       estimatedInputTokens = Math.min(estimatedInputTokens, usageCalibratedEstimate);
     }
     // The provider-specific total-token ceiling is defined against the conservative production
