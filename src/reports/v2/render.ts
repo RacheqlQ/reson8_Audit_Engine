@@ -2524,7 +2524,7 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
    const evidence=rec(input.evidence);
    const rightsCleared=evidence.rightsClearanceVerified===true&&evidence.masterApprovalVerified===true;
    if(!rightsCleared&&!rightsGates.length&&!specificRightsRisks.length)
-    actions.push("Master and composition rights are not both explicitly cleared; confirm ownership, sample clearance and master approval before external pitching.");
+    actions.push("Confirm master/composition ownership, composition splits, sample clearance and master approval before external pitching.");
    return actions.length?"NEXT ACTIONS: "+actions.map((action,index)=>"A"+(index+1)+" — "+action).join(" ")
     :"NEXT ACTIONS: NOT GENERATED — no outstanding track-specific action was identified by the assessment.";
   })(),
