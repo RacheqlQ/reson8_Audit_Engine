@@ -1130,6 +1130,9 @@ function compactCatalogMetadataForGroup(
   const compactEvidenceScoreProviders = group === "evidence-score";
   const metadataBytes = new TextEncoder().encode(JSON.stringify(value)).length;
   const oversizedMetadata = metadataBytes > 1200;
+  // Preserve compact source records when useful, but drop oversized catalogue
+  // payloads from measurement scoring; canonical field provenance remains in evidence.
+  if (group === "evidence-score" && oversizedMetadata) return null;
   const providerLimit = oversizedMetadata && (compactNarrativeProviderRecords || compactEvidenceScoreProviders) ? 1 : 4;
   const valueLimit = oversizedMetadata && (compactNarrativeProviderRecords || compactEvidenceScoreProviders) ? 32 : 72;
   const arrayLimit = oversizedMetadata && (compactNarrativeProviderRecords || compactEvidenceScoreProviders) ? 2 : 3;
@@ -1342,8 +1345,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
           sectionGroup: groupName,
           evidence: compactPromptValue(compactEvidenceForGroq(input.evidence, groupName)),
           sonicDna: sonicDnaForGroup,
-          // Catalogue metadata is reconciled in the identity section, not used for audio evidence scoring.
-          catalogMetadata: groupName === "evidence-score" ? null : compactCatalogMetadataForGroup(input.catalogMetadata, groupName, input.evidence),
+          catalogMetadata: compactCatalogMetadataForGroup(input.catalogMetadata, groupName, input.evidence),
           correction: attempt === 0 ? null : compactCorrectionInstruction(lastError),
           ...(attempt > 0 && previousAttempt !== null ? { previousAttempt: compactPreviousAttempt(previousAttempt) } : {}),
           ...(fallbackMode ? { outputSchema } : {}),
