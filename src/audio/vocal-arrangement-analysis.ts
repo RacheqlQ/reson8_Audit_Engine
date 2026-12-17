@@ -1537,7 +1537,7 @@ function analyzeWindow(samples:Float32Array,start:number,sampleRate:number,previ
  const binsInBand=Math.max(1,Math.floor(3500/(sampleRate/N))-Math.ceil(250/(sampleRate/N)));
  const flatness=flatnessArithmetic>EPSILON?Math.exp(flatnessLog/binsInBand)/(flatnessArithmetic/binsInBand):1;
  const harmonicity=Math.max(0,Math.min(1,1-flatness)),midBandRatio=totalPower>EPSILON?midPower/totalPower:0,hnrDb=10*Math.log10(Math.max(EPSILON,totalPower)/Math.max(EPSILON,percussivePower));
- const rms=Math.sqrt(sumSquares/N),midRms=rms*Math.sqrt(midBandRatio),midRmsDbfs=20*Math.log10(Math.max(EPSILON,midRms)),syllabicBandRmsDbfs=20*Math.log10(Math.max(EPSILON,rms*Math.sqrt(upperMidPower/Math.max(EPSILON,totalPower)))),rmsDbfs=20*Math.log10(Math.max(EPSILON,rms));
+ const rms=Math.sqrt(sumSquares/N),midRms=rms*Math.sqrt(midBandRatio),midRmsDbfs=20*Math.log10(Math.max(EPSILON,midRms)),syllabicBandRmsDbfs=20*Math.log10(Math.max(EPSILON,Math.sqrt(2*upperMidPower)/N)),rmsDbfs=20*Math.log10(Math.max(EPSILON,rms));
  const spectralCentroidHz=bandMagnitude>EPSILON?bandWeighted/bandMagnitude:0;
  for(let index=0;index<harmonicMagnitudes.length;index++){const hz=(index+1)*sampleRate/N;if(hz<250||hz>3500)continue;bandCumulative+=harmonicMagnitudes[index]!**2;if(bandCumulative>=bandPower*.85){rolloffHz=hz;break;}}
  const spectralFlux=previousMagnitudes&&previousMagnitudes.length===magnitudes.length?magnitudes.reduce((sum,value,index)=>sum+Math.max(0,value-previousMagnitudes[index]!),0)/Math.max(EPSILON,magnitudes.reduce((sum,value)=>sum+value,0)):0;
@@ -1580,9 +1580,11 @@ function attachSyllabicModulation(windows:AnalysisWindow[],sampleRate:number,hop
     // bass/guitar/keys mask the full mid-band amplitude contour.
     const envelope=local.map(window=>{
       const upper=window.syllabicBandRmsDbfs,mid=window.midBandRmsDbfs;
-      // If the upper band has negligible energy, retain the original mid-band
-      // measurement so low-register voices are not discarded by the masking fix.
-      const upperIsUsable=finiteValue(upper)&&(!finiteValue(mid)||upper>=mid-18);
+      // If the upper band is at the noise floor, retain the original mid-band
+      // measurement so low-register voices without upper harmonics are not discarded.
+      // This is an absolute measured-energy floor, not a comparison with the masked
+      // whole mid-band (which is intentionally allowed to dominate in dense mixes).
+      const upperIsUsable=finiteValue(upper)&&upper>-72;
       const level=upperIsUsable?upper:finiteValue(mid)?mid:-120;
       return Math.pow(10,level/20);
     });
