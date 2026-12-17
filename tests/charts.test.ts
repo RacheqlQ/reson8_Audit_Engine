@@ -447,3 +447,21 @@ describe("native PDF chart helpers", () => {
   });
 
 });
+
+describe("inferred chart availability labels", () => {
+  it("keeps a populated proposed lane constellation labelled as a working direction when numeric scoring is unavailable", () => {
+    expect(chartPanelDisplayStatus({
+      inferred: true,
+      evidenceClass: "inferred",
+      chartState: "UNAVAILABLE",
+    })).toBe("WORKING DIRECTION");
+  });
+
+  it("continues to label unavailable measured charts as not measured", () => {
+    expect(chartPanelDisplayStatus({
+      unavailable: true,
+      evidenceClass: "measured",
+      chartState: "UNAVAILABLE",
+    })).toBe("NOT MEASURED");
+  });
+});
