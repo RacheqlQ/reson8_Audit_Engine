@@ -3819,6 +3819,16 @@ describe("timestamped human section corrections", () => {
     input.vocalAndSectionPageData = {
       ...input.vocalAndSectionPageData,
       humanArrangementReview: undefined,
+      // The renderer prefers the page-level canonical arrangement over
+      // inferredSections and Sonic DNA. Override that source too, otherwise
+      // the original fixture timeline masks the rejected-annotation scenario.
+      arrangementAnalysis: {
+        ...input.vocalAndSectionPageData.arrangementAnalysis,
+        sections: [
+          { label: "Verse 2", startSeconds: 76, endSeconds: 105, provisional: true, ...testSectionEvidence },
+          { label: "Chorus", startSeconds: 105, endSeconds: 130, provisional: true, ...testSectionEvidence },
+        ],
+      },
       inferredSections: [
         { label: "Verse 2", startSeconds: 76, endSeconds: 105, provisional: true, ...testSectionEvidence },
         { label: "Chorus", startSeconds: 105, endSeconds: 130, provisional: true, ...testSectionEvidence },
