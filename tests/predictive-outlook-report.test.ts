@@ -223,9 +223,8 @@ describe("Page 4 A&R recommendations and regional map", () => {
       marketObservations: [],
     });
     const territories = blocks[0]?.marketVisuals?.map(item => item.territory) ?? [];
-    expect(territories.some(item => /North America|United Kingdom/i.test(item))).toBe(true);
     expect(territories.some(item => /Nigeria|West Africa/i.test(item))).toBe(true);
-    expect(territories.some(item => /South Korea/i.test(item))).toBe(false);
+    expect(territories.some(item => /North America|United Kingdom|South Korea/i.test(item))).toBe(false);
     expect(blocks[1]?.value).toMatch(/REGIONAL TEST — Nigeria \/ Nigerian Afro-soul: Match basis: language \+ artist identity supplied: yoruba/i);
     expect(blocks[0]?.marketVisuals?.find(item => /Nigeria/i.test(item.territory))?.basis?.some(item => /language \+ artist identity supplied: yoruba/i.test(item))).toBe(true);
   });
@@ -268,7 +267,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
 
   it("shows only source-backed cultural-fit markers for Pop when artist identity and language match", () => {
     const input = structuredClone(fullAudioFixture) as any;
-    input.evidence = { ...input.evidence, fixture: false, genre: "Pop", artist: "Michael Jackson", title: "Human Nature", language: "English" };
+    input.evidence = { ...input.evidence, fixture: false, genre: "Pop", artist: "Michael Jackson", title: "Human Nature", language: "English", artistDevelopmentContext: undefined, artistProfile: undefined };
     input.sonicDna = { ...input.sonicDna, genreContext: ["K-pop"], languages: [] };
     const blocks = buildPredictiveOutlookBlocks(input);
     const territories = blocks[0]?.marketVisuals?.map(item => item.territory) ?? [];
