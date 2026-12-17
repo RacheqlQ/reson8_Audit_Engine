@@ -495,6 +495,25 @@ function reconcileProvisionalTonalCopy<T>(value:T,statement:string):T{
   return value;
 }
 
+function hasTrackSpecificCampaignContext(evidence:Record<string,unknown>):boolean{
+ const meaningful=(value:unknown):boolean=>{
+  if(typeof value==="string")return value.trim().length>=12&&!/(?:not supplied|not provided|not available|unknown|undetermined|pending|no .{0,30} supplied|not yet supplied|hypothesis pending)/i.test(value.trim());
+  if(Array.isArray(value))return value.some(meaningful);
+  if(value&&typeof value==="object"&&!Array.isArray(value))return Object.entries(value as Record<string,unknown>)
+   .some(([key,item])=>!/(?:status|source|confidence|provenance)/i.test(key)&&meaningful(item));
+  return false;
+ };
+ const contextKeys=["artistMarketContext","artistDevelopmentContext","campaignBrief","artistGoals","repertoire","creativePriorities","careerStage","teamContext"];
+ if(contextKeys.some(key=>meaningful(evidence[key])))return true;
+ const research=evidence.externalResearch&&typeof evidence.externalResearch==="object"?evidence.externalResearch as Record<string,unknown>:{};
+ return (Array.isArray(research.items)?research.items:[]).some(item=>{
+  if(!item||typeof item!=="object"||Array.isArray(item))return false;
+  const row=item as Record<string,unknown>;
+  return ["primary","authoritative"].includes(String(row.sourceQuality??"").toLowerCase())
+   &&row.use!=="context_only"&&typeof row.sourceUrl==="string"&&Boolean(row.sourceUrl.trim());
+ });
+}
+
 function isEvidenceBackedGapText(value:unknown):boolean{
  return typeof value==="string"&&/(?:conflict|unreconciled|release date|metadata|identity|\bISRC\b|\bUPC\b|rights|clearance|delivery|master approval|source record|provider record|DSP record|vocal analysis.{0,30}(?:not performed|unavailable|not analysed|not analyzed)|human listening review|not supplied|not available|not measured|no .{0,80}(?:supplied|available|measured|provided)|required next input|upload the actual master|DSP metadata alone)/i.test(value);
 }
@@ -527,6 +546,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     ? classification as Record<string, unknown>
     : null;
   const sourceEvidence = evidence && typeof evidence === "object" ? evidence : {};
+  const campaignContextAvailable=hasTrackSpecificCampaignContext(sourceEvidence);
   const sourceGenre = typeof sourceEvidence.genre === "string" ? sourceEvidence.genre.trim() : "";
   const fieldProvenance = sourceEvidence.fieldProvenance && typeof sourceEvidence.fieldProvenance === "object"
     ? sourceEvidence.fieldProvenance as Record<string, unknown> : {};
@@ -551,6 +571,18 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   result = stripMismatchedMeasuredNumericClaims(result, sonicDna) as T;
   result = sanitizeUnreconciledIdentityClaims(result, evidence);
   const mutableAssessment=result as Record<string,any>;
+  if(!campaignContextAvailable){
+    const promotion=mutableAssessment.promotionPlan&&typeof mutableAssessment.promotionPlan==="object"&&!Array.isArray(mutableAssessment.promotionPlan)
+      ?mutableAssessment.promotionPlan as Record<string,unknown>:{};
+    mutableAssessment.promotionPlan={...promotion,preRelease:"",releaseWindow:"",postRelease:"",contentIdeas:[],pitchingAngles:[],playlistCategories:[],industryPractice:""};
+    mutableAssessment.executionPlan={days30:"",days60:"",days90:""};
+    const labelFit=mutableAssessment.labelPartnerFit&&typeof mutableAssessment.labelPartnerFit==="object"&&!Array.isArray(mutableAssessment.labelPartnerFit)
+      ?mutableAssessment.labelPartnerFit as Record<string,unknown>:{};
+    mutableAssessment.labelPartnerFit={...labelFit,partnerProfile:"",criteriaToDemonstrate:[],diligenceBeforeContact:"",industryPractice:""};
+    mutableAssessment.laneHypothesis="";
+    mutableAssessment.referencesToVerify=[];
+    mutableAssessment.verificationMethod="";
+  }
   if(Array.isArray(mutableAssessment.strengths))mutableAssessment.strengths=deduplicateAssessmentFindings(mutableAssessment.strengths);
   if(Array.isArray(mutableAssessment.risks))mutableAssessment.risks=deduplicateAssessmentFindings(mutableAssessment.risks);
   // Catalogue identity and provider reconciliation are metadata diligence,
@@ -589,7 +621,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   // genre assertions subject to the normal evidence sanitizer.
   const originalPromotion = assessment.promotionPlan && typeof assessment.promotionPlan === "object" && !Array.isArray(assessment.promotionPlan)
     ? assessment.promotionPlan as Record<string, unknown> : null;
-  if (Array.isArray(originalPromotion?.playlistCategories)) {
+  if (campaignContextAvailable && Array.isArray(originalPromotion?.playlistCategories)) {
     const promotion = mutable.promotionPlan && typeof mutable.promotionPlan === "object" && !Array.isArray(mutable.promotionPlan)
       ? mutable.promotionPlan as Record<string, unknown> : {};
     promotion.playlistCategories = originalPromotion.playlistCategories
