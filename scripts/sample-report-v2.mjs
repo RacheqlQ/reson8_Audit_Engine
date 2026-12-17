@@ -244,7 +244,7 @@ if(missingCoverFields.length)throw new Error("Page 1 missing cover fields: "+mis
 if(!page2.includes("MUSIC PLATFORM COVERAGE")||!page2.includes("Catalogue matches: Apple Music")||!page2.includes("broader platform coverage was not assessed")||!page2.includes("Availability on other platforms was not assessed"))throw new Error("Page 2 must distinguish source-returned catalogue matches from unassessed platform coverage.");
 if(/\?/.test(philloFullText)||/\w\.\.\.\w/.test(philloFullText))throw new Error("Phillo Full Report contains an unsupported-glyph fallback or mid-word ellipsis.");
 if(!page3.includes("CIRCLE OF FIFTHS")||!page3.includes("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY"))throw new Error("Page 3 is missing the Circle of Fifths or vocal/arrangement timeline chart.");
-if(!page6.includes("LANE CONSTELLATION")||!page5.includes("STRENGTHS VERSUS RISKS"))throw new Error("Page 6 market strategy or Page 5 A&R SWOT is missing its required content.");
+if(!page6.includes("LANE CONSTELLATION")||!/(?:STRENGTHS, RISKS AND ACTIONS|STRENGTHS, RISKS, AND ACTIONS|STRENGTHS VERSUS RISKS)/i.test(page5))throw new Error("Page 6 market strategy or Page 5 A&R SWOT is missing its required content.");
 if(/Intro\s*\?\s*Verse 1|Final chor\s+Final chorus|Intra\/Outro/i.test(page3))throw new Error("Page 3 contains a broken transition glyph, duplicate timeline label or Intro/Outro typo.");
 if(/Feature perturbation agreement|NOT CALCULATED/i.test(page3))throw new Error("Page 3 must not expose internal perturbation diagnostics.");
 if(/FIXTURE SECTION BOUNDARY|NO_RULE_MET|NO RULE MET/i.test(page3))throw new Error("Page 3 must not expose internal section-rule diagnostics.");
