@@ -431,7 +431,7 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
           .replace(/First,\s*confirm that both providers independently assign[^.!?]*primary genre[^.!?]*[.!?]?/gi, "")
           .replace(/[^.!?]*\bstrong platform consensus\b[^.!?]*[.!?]?/gi, "")
           // Genre-source disclosures belong in verificationMethod, never in creative strengths or risks.
-          .replace(/[^.!?]*\bgenre\b[^.!?]*(?:confirmed|confirmation|consensus|confidence|historical market positioning|playlist placement)[^.!?]*[.!?]?/gi, "");
+          .replace(/[^.!?]*(?:\bgenre\b|Apple Music|ID3|Deezer|Spotify|Tidal)[^.!?]*[.!?]?/gi, "");
       }
       return result;
     }
@@ -544,10 +544,21 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     : null;
   const sourceEvidence = evidence && typeof evidence === "object" ? evidence : {};
   const campaignContextAvailable=hasTrackSpecificCampaignContext(sourceEvidence);
-  const sourceGenre = typeof sourceEvidence.genre === "string" ? sourceEvidence.genre.trim() : "";
   const fieldProvenance = sourceEvidence.fieldProvenance && typeof sourceEvidence.fieldProvenance === "object"
     ? sourceEvidence.fieldProvenance as Record<string, unknown> : {};
-  const genreProvider = typeof fieldProvenance.genre === "string" ? fieldProvenance.genre.trim().toLowerCase() : "";
+  const genreCandidates = Array.isArray(genre?.genres)
+    ? genre.genres.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object" && !Array.isArray(item)))
+    : [];
+  const classificationGenre = typeof genre?.primaryGenre === "string" && genre.primaryGenre.trim()
+    ? genre.primaryGenre.trim()
+    : typeof genreCandidates[0]?.label === "string" ? String(genreCandidates[0].label).trim() : "";
+  const classificationProviders = genreCandidates.flatMap(item => Array.isArray(item.sources)
+    ? item.sources.filter((value): value is string => typeof value === "string") : []);
+  const sourceGenre = typeof sourceEvidence.genre === "string" && sourceEvidence.genre.trim()
+    ? sourceEvidence.genre.trim() : classificationGenre;
+  const genreProvider = typeof fieldProvenance.genre === "string" && fieldProvenance.genre.trim()
+    ? fieldProvenance.genre.trim().toLowerCase()
+    : String(classificationProviders[0] ?? "").trim().toLowerCase();
   const sourceRows = [
     ...(Array.isArray(sourceEvidence.sources) ? sourceEvidence.sources : []),
     ...(Array.isArray(sourceEvidence.catalogSources) ? sourceEvidence.catalogSources : []),
@@ -558,10 +569,12 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     const status = String(row.status ?? "").trim().toLowerCase();
     return provider === genreProvider && (evidenceClass === "RECOGNIZED" || status === "recognized" || status === "matched" || status === "cross_checked");
   }));
+  const hasUserSuppliedGenre = Boolean(sourceEvidence.genre && sourceGenre
+    && /^(?:user|user_supplied|operator|intake|artist_supplied)$/i.test(String(fieldProvenance.genre ?? sourceEvidence.genreSource ?? "")));
   const artistContextText=JSON.stringify([sourceEvidence.artistProfile,sourceEvidence.artistDevelopmentContext,sourceEvidence.artistMarketContext,sourceEvidence.artistMarketPositioning]).toLowerCase();
   const hasArtistSuppliedGenre=GENRE_TAXONOMY.some(item=>item.label.length>=4&&artistContextText.includes(item.label.toLowerCase()));
   const hasAudioGenreClassification=Boolean(genre&&typeof genre.primaryGenre==="string"&&genre.primaryGenre.trim()&&genre.abstained!==true&&typeof genre.confidence==="number"&&Number.isFinite(genre.confidence)&&genre.confidence>=0.38&&findGenre(genre.primaryGenre));
-  const hasGenreEvidence = hasSourceReturnedGenre||hasArtistSuppliedGenre||hasAudioGenreClassification;
+  const hasGenreEvidence = hasSourceReturnedGenre||hasUserSuppliedGenre||hasArtistSuppliedGenre||hasAudioGenreClassification;
   let result = stripUnsupportedClaims(assessment, !reliableTempo, !hasGenreEvidence, !hasVerifiedCommercialMetrics(evidence), !hasVocalAnalysis(sonicDna), !isReliableKey(sonicDna)) as T;
   const measuredLoudness = sonicDna?.loudnessLufs;
   const suppressLoudnessOptimisation = typeof measuredLoudness === "number" && Number.isFinite(measuredLoudness) && Math.abs(measuredLoudness + 11) <= 0.6;
@@ -577,8 +590,8 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   const conflicts=[...(Array.isArray(identityEvidence.conflicts)?identityEvidence.conflicts:[]),...(Array.isArray(identityEvidence.releaseContextDifferences)?identityEvidence.releaseContextDifferences:[])];
   const hasIdentityConflict=(field:string)=>conflicts.some(item=>Boolean(item&&typeof item==="object"&&(item as Record<string,unknown>).field===field));
   const identityFullyReconciled=requiredIdentityFields.every(field=>reconciledFields.includes(field)&&typeof sourceEvidence[field]==="string"&&String(sourceEvidence[field]).trim())&&!requiredIdentityFields.some(hasIdentityConflict);
-  const genreValue=typeof sourceEvidence.genre==="string"?sourceEvidence.genre.trim():"";
-  const genreProviderValue=typeof fieldProvenance.genre==="string"?fieldProvenance.genre.trim():"";
+  const genreValue=sourceGenre;
+  const genreProviderValue=genreProvider;
   const recognizedGenreSource=Boolean(genreProviderValue&&sourceRows.some(row=>String(row.provider??row.platform??"").trim().toLowerCase()===genreProviderValue.toLowerCase()&&["recognized","matched","cross_checked"].includes(String(row.status??"").trim().toLowerCase())));
   if(typeof result.verificationMethod==="string"){
     const disclosures:string[]=[];
@@ -623,7 +636,6 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     mutableAssessment.laneHypothesis=retainEvidenceBackedGapCopy(mutableAssessment.laneHypothesis);
     mutableAssessment.referencesToVerify=Array.isArray(mutableAssessment.referencesToVerify)?mutableAssessment.referencesToVerify.filter(isEvidenceBackedGapText):[];
     mutableAssessment.verificationMethod=retainEvidenceBackedGapCopy(mutableAssessment.verificationMethod);
-    mutableAssessment.industryPractice="";
   }
   if(Array.isArray(mutableAssessment.strengths))mutableAssessment.strengths=deduplicateAssessmentFindings(mutableAssessment.strengths);
   if(Array.isArray(mutableAssessment.risks))mutableAssessment.risks=deduplicateAssessmentFindings(mutableAssessment.risks);
