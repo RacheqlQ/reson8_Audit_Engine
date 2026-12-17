@@ -476,5 +476,5 @@ export function buildReconciledArIntelligence(input: {
        text(assessment.nextAction) ?? text(record(assessment.releaseStrategy).recommendation) ??
        "NOT GENERATED — the assessment did not return a track-specific next market decision." }
   ];
-  return { answers, releaseDate: release, marketingContext, marketVerdict: commercial ? "PERFORMANCE VERIFIED" : "PROPOSED", vocalCadence: signal, swot: buildSwot(assessment, evidence, marketingContext), smartActions: buildSmartActions(release, evidence, marketingContext) };
+  return { answers, releaseDate: release, marketingContext, marketVerdict: commercial ? "PERFORMANCE VERIFIED" : "PROPOSED", vocalCadence: signal, swot: buildSwot(assessment, evidence), smartActions: buildSmartActions(release, evidence, marketingContext) };
 }
