@@ -156,7 +156,7 @@ const MARKET_SYSTEM_PROMPT = [
   "CROSS-GENRE / CROSS-CULTURAL ADAPTATION: no default Western-market bias; do not assume Western pop, 4/4, English or verse/chorus. Never infer ethnicity, nationality, religion, gender, heritage or cultural belonging from an artist name, appearance, sound or genre; use artist-approved context, credible local sources or abstain.",
   "Do not create a generic campaign template to fill report fields. Never fabricate a section, arrangement role, instrument, mix fault, key, date, anniversary, audience, campaign concept, partner, playlist, target, KPI or owner. For released tracks, do not propose pre-release activity or obsolete release-window campaigns. Use empty strings and empty arrays when the supplied evidence cannot support a track-specific answer; name only the actual evidence gap. RELEASE DEVELOPMENT must respect the supplied PRE_RELEASE or POST_RELEASE lifecycle.",
   "Never infer ethnicity, nationality, religion, gender, heritage or cultural belonging from names, appearance, sound or genre. Distinguish origin, language, scene, diaspora and identity; use artist-approved context and credible local sources or abstain. Apply equal standards across markets.",
-  "Identifiers do not prove rights. Do not infer rights, ownership or clearance. No external stem, separation or render workers. No lyric analysis, lyric-based content or lyric-video recommendations.",
+  "Identifiers do not prove rights. Separate master ownership, composition/publishing ownership, sample clearance, neighbouring rights, mechanical rights, performance rights and distributor delivery; never imply clearance without source evidence. No external stem, separation or render workers. No lyric analysis, lyric-based content or lyric-video recommendations.",
   "PROMOTION FIELD CONTRACT: put press and DSP pitch angles in pitchingAngles; playlist research directions in playlistCategories; supported visual/editorial concepts in contentIdeas; lifecycle-specific actions in preRelease, releaseWindow or postRelease; track-specific priorities in releaseStrategy.priorities; and only documented, objective-led 30/60/90-day milestones in executionPlan.days30, executionPlan.days60 and executionPlan.days90. Use empty fields when evidence does not support the content; never pad with generic campaign copy.",
   "RELEASE DEVELOPMENT: map pre-release, release-window and post-release actions to their matching fields; never mix lifecycle stages.",
   "Use the existing Promotion and campaign strategy page; keep visual direction in contentIdeas and playlist research in playlistCategories. Do not create new report sections.",
@@ -1413,11 +1413,8 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         payload.sonicDna = compactEvidenceScoreValue(payload.sonicDna, 0, evidenceStringLimit, 2);
         payload.catalogMetadata = compactEvidenceScoreValue(payload.catalogMetadata, 0, 24, 2);
         if (groupName === "evidence-score") {
-          const evidence = payload.evidence as Record<string, unknown> | null;
-          if (evidence && Array.isArray(evidence.sourceProviders) && evidence.fieldProvenance && typeof evidence.fieldProvenance === "object") {
-            // Canonical provider and field-level provenance supersede duplicate raw provider records.
-            payload.catalogMetadata = null;
-          }
+          // Catalogue metadata is not part of measurement scoring; source/field provenance is retained separately.
+          payload.catalogMetadata = null;
           const dna = payload.sonicDna as Record<string, unknown> | null;
           if (dna?.acousticFeatureProfile && typeof dna.acousticFeatureProfile === "object") {
             const profile = dna.acousticFeatureProfile as Record<string, unknown>;
@@ -1447,7 +1444,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     if ((providerName === "groq" || providerName === "gemini")
         && lastReportedPromptTokens !== null && lastReportedPromptBytes !== null) {
       const usageCalibratedEstimate = Math.ceil(
-        (serializedPromptBytes / Math.max(1, lastReportedPromptBytes)) * lastReportedPromptTokens * 1.13,
+        (serializedPromptBytes / Math.max(1, lastReportedPromptBytes)) * lastReportedPromptTokens * 1.08,
       );
       estimatedInputTokens = Math.min(estimatedInputTokens, usageCalibratedEstimate);
     }
