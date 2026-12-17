@@ -996,14 +996,10 @@ function sectionSignature(windows:AnalysisWindow[]):number[]{
 }
 function sectionSimilarity(left:number[],right:number[]):number{
  if(!left.length||left.length!==right.length)return 0;
- let best=1-cosineDistance(left,right);
- // Chroma occupies signature bins 13..24. Rotate by ±1/±2 semitones to tolerate transposition.
- for(let shift=-2;shift<=2;shift++){
-  const rotated=[...right];
-  for(let index=0;index<12;index++)rotated[13+index]=right[13+((index-shift+12)%12)]!;
-  best=Math.max(best,1-cosineDistance(left,rotated));
- }
- return best;
+ // Do not rotate chroma when assigning structural families. Transposition-invariant
+ // similarity can collapse unrelated sections that share energy/vocal density into
+ // false recurrences; a section role requires direct multi-feature recurrence.
+ return 1-cosineDistance(left,right);
 }
 
 /**

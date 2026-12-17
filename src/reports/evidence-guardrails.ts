@@ -503,7 +503,7 @@ function hasTrackSpecificCampaignContext(evidence:Record<string,unknown>):boolea
    .some(([key,item])=>!/(?:status|source|confidence|provenance)/i.test(key)&&meaningful(item));
   return false;
  };
- const contextKeys=["artistMarketContext","artistDevelopmentContext","campaignBrief","artistGoals","repertoire","creativePriorities","careerStage","teamContext"];
+ const contextKeys=["artistMarketContext","artistMarketPositioning","artistDevelopmentContext","artistProfile","campaignBrief","artistGoals","repertoire","creativePriorities","careerStage","teamContext","artistStory","positioningStatement"];
  if(contextKeys.some(key=>meaningful(evidence[key])))return true;
  const research=evidence.externalResearch&&typeof evidence.externalResearch==="object"?evidence.externalResearch as Record<string,unknown>:{};
  return (Array.isArray(research.items)?research.items:[]).some(item=>{
@@ -546,7 +546,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     ? classification as Record<string, unknown>
     : null;
   const sourceEvidence = evidence && typeof evidence === "object" ? evidence : {};
-  const campaignContextAvailable=hasTrackSpecificCampaignContext(sourceEvidence);
+  const campaignContextAvailable=hasTrackSpecificCampaignContext(sourceEvidence)||hasTrackSpecificCampaignContext(assessment);
   const sourceGenre = typeof sourceEvidence.genre === "string" ? sourceEvidence.genre.trim() : "";
   const fieldProvenance = sourceEvidence.fieldProvenance && typeof sourceEvidence.fieldProvenance === "object"
     ? sourceEvidence.fieldProvenance as Record<string, unknown> : {};
@@ -632,6 +632,18 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       ))
       .filter((item: unknown): item is string => typeof item === "string" && item.trim().length > 0);
     mutable.promotionPlan = promotion;
+  }
+  const reviewedKeyRecord=reviewedTonalResolution&&typeof reviewedTonalResolution==="object"&&!Array.isArray(reviewedTonalResolution)
+    ?reviewedTonalResolution as Record<string,unknown>:{};
+  const humanKeyRecord=reviewedKeyRecord.humanReview&&typeof reviewedKeyRecord.humanReview==="object"&&!Array.isArray(reviewedKeyRecord.humanReview)
+    ?reviewedKeyRecord.humanReview as Record<string,unknown>:reviewedKeyRecord;
+  const reviewedTonic=typeof humanKeyRecord.tonic==="string"?humanKeyRecord.tonic.trim():"";
+  const reviewedMode=humanKeyRecord.mode==="major"||humanKeyRecord.mode==="minor"?humanKeyRecord.mode:"";
+  if(humanKeyRecord.source==="operator_review"&&reviewedTonic&&reviewedMode){
+    const reviewLine="Operator-reviewed song key: "+reviewedTonic+" "+reviewedMode+". The signal-only estimate remains provisional; this is a human-approved reference, not a machine-confirmed key.";
+    const checklist=Array.isArray(mutable.humanListeningChecklist)?mutable.humanListeningChecklist.filter((item:unknown)=>typeof item==="string") as string[]:[];
+    if(!checklist.some(item=>/operator-reviewed song key/i.test(item)))checklist.push(reviewLine);
+    mutable.humanListeningChecklist=checklist;
   }
   const scorecardDefaults = {
     tempoLaneFit: { score: null, rationale: TEMPO_UNAVAILABLE_RATIONALE },

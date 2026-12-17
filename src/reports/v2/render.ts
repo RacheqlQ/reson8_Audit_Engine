@@ -1560,7 +1560,7 @@ export function calculateSwotPageLayout(
  chartHeight=175,
  actionHeight=44
 ): { cards:SwotPageRect[]; actions:SwotPageRect; chart:SwotPageRect; fits:boolean } {
- const width=W-2*M,gutter=12,columnWidth=(width-gutter)/2,top=H-92,rowGap=14,actionGap=12,chartGap=24;
+ const width=W-2*M,gutter=12,columnWidth=(width-gutter)/2,top=H-92,rowGap=16,actionGap=14,chartGap=26;
  const firstRowHeight=Math.max(cardHeights[0],cardHeights[1]);
  const secondRowTop=top-firstRowHeight-rowGap;
  const secondRowHeight=Math.max(cardHeights[2],cardHeights[3]);
@@ -2013,7 +2013,7 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const identityRows=buildIdentityReconciliationRows(input);
  const albumRow=identityRows.find(row=>row.field==="Album");
  const album=str(evidence.album,"");
- const albumSourceAvailable=Boolean(album&&albumRow&&["Source-returned","Cross-checked","Matched","DETERMINED"].includes(albumRow.status));
+ const albumSourceAvailable=Boolean(album&&albumRow&&["Source-returned","Cross-checked","Matched","DETERMINED","Release variant"].includes(albumRow.status));
  const postRelease=marketing.lifecycle==="POST_RELEASE"||release.context==="POST-RELEASE";
  const releaseClause=postRelease
   ?release.verdict==="DETERMINED"
@@ -3246,7 +3246,7 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
  const checks:string[]=[];
  const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
  if(humanReviewConfirmed){
-  checks.push("Human-vocal presence is confirmed by the supplied listener review; performer identity and singer count remain unassessed.");
+  checks.push("human-vocal presence is confirmed by the supplied listener review; performer identity and singer count remain unassessed.");
  }else if(signal.vocalActivityIntervals.length){
   const intervals=signal.vocalActivityIntervals.slice(0,5).map(item=>formatTime(item.startSeconds)+"–"+formatTime(item.endSeconds)).join(", ");
   checks.push("Review the cue-supported vocal-like intervals at "+intervals+" against the master; these cues do not independently confirm human voice.");
@@ -3258,6 +3258,23 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
  if(arrangement.transitions.length){
   const transitions=arrangement.transitions.slice(0,6).map(item=>formatTime(Number(item.timestampSeconds))+" ("+String(item.fromLabel??"")+ " → "+String(item.toLabel??"")+")").join("; ");
   checks.push("Review the detected transition cues at "+transitions+"; retain only boundaries audible in the master.");
+ }
+ const arrangementSource=mergedVocalArrangementSource(input);
+ const arrangementReview=rec(arrangementSource.humanArrangementReview);
+ if(hasHumanReviewedFinalChorusOutro(arrangement.sections,arrangementReview)){
+  const reviewed=arr(arrangementReview.sections).map(value=>rec(value)).slice(-2);
+  const ending=reviewed.map(item=>String(item.label??"Section")+" "+formatTime(Number(item.startSeconds))+"–"+formatTime(Number(item.endSeconds))).join(" → ");
+  checks.push("The user listening review confirms the closing sequence: "+ending+"; preserve the reviewed boundaries rather than replacing them with inferred labels.");
+ }
+ const canonical=adaptReportV2(input);
+ const tonal=rec(canonical.tonalResolution??input.tonalResolution??rec(rec(input.sonicDna).harmonicFeatures).tonalResolution??rec(input.sonicDna).tonalResolution);
+ const humanKeyReview=rec(tonal.humanReview);
+ const tonic=str(humanKeyReview.tonic??tonal.tonic,"").trim();
+ const mode=str(humanKeyReview.mode??tonal.mode,"").trim();
+ if(humanKeyReview.source==="operator_review"&&tonic&&(mode==="major"||mode==="minor")){
+  checks.push("Use the human-reviewed song key "+tonic+" "+mode+" as the approved tonal reference; the signal-only estimate remains provisional.");
+ }else if(tonal.status==="PROVISIONAL"&&tonic&&(mode==="major"||mode==="minor")){
+  checks.push("Review "+tonic+" "+mode+" as the single provisional tonal-centre reading; listen for melodic resolution and bass-root movement before approving key metadata.");
  }
  return checks.length?checks:["NOT GENERATED — no track-specific listening action was supported by the available audio evidence."];
 }

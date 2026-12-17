@@ -151,7 +151,7 @@ const MARKET_SYSTEM_PROMPT = [
   "Evidence labels: OBSERVED=uploaded-master measurement; RECOGNIZED=one named provider; RECONCILED=two or more independent agreeing sources; INFERRED=assessment synthesis; INDUSTRY PRACTICE=general guidance, not a track fact. Name only recorded sources and preserve conflicts.",
   "A DSP/catalog link is not audio. Never infer audio characteristics from metadata. Release date requires verified evidence; preserve PRE_RELEASE versus POST_RELEASE. Without verified commercial telemetry, marketability is undetermined and verdict remains PROPOSED.",
   "Separate domains: artist positioning, audience, territory, demand and campaign strategy require artist-approved goals/story/repertoire, credible market research or attributable audience evidence. Do not derive them from audio measurements, genre alone or metadata conflicts. Audio may inform creative description, measured production observations and human-reviewed edits.",
-  "No generic campaign templates. Never invent dates, anniversaries, press hooks, content concepts, playlist targets, partners, KPIs, owners, budgets, clearances or audience outcomes. For released tracks, do not propose pre-release activity or obsolete release-window campaigns. Leave unsupported fields empty and name only the actual evidence gap.",
+  "No generic campaign templates. Never invent dates, anniversaries, press hooks, content concepts, playlist targets, partners, KPIs, owners, budgets, clearances or audience outcomes. For released tracks, do not propose pre-release activity or obsolete release-window campaigns. Use empty strings and empty arrays when the supplied evidence cannot support a track-specific answer; name only the actual evidence gap. RELEASE DEVELOPMENT must respect the supplied PRE_RELEASE or POST_RELEASE lifecycle.",
   "Never infer ethnicity, nationality, religion, gender, heritage or cultural belonging from names, appearance, sound or genre. Distinguish origin, language, scene, diaspora and identity; use artist-approved context and credible local sources or abstain. Apply equal standards across markets.",
   "Identifiers do not prove rights. Do not infer rights, ownership or clearance. No external stem, separation or render workers. No lyric analysis, lyric-based content or lyric-video recommendations.",
   "Use existing schema fields only; no duplicate sections or pages. The six-page Sample, eleven-page Full report and 8,000-token ceiling are fixed. Return one complete JSON object only, obey the supplied schema and mandatory local validation."
@@ -175,7 +175,7 @@ function hasMeaningfulArtistContext(value:unknown):boolean{
 }
 function hasArtistDevelopmentContext(evidence: Record<string, unknown> | undefined): boolean {
  if(!evidence)return false;
- return ["artistGoals","repertoire","creativePriorities","careerStage","teamContext"]
+ return ["artistGoals","repertoire","creativePriorities","careerStage","teamContext","artistDevelopmentContext","artistMarketContext","artistMarketPositioning","artistProfile","campaignBrief","artistStory","positioningStatement"]
   .some(key=>hasMeaningfulArtistContext(evidence[key]));
 }
 
