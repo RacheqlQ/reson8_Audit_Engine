@@ -340,7 +340,7 @@ function buildSmartActions(
         ? "Test the supplied campaign objective (" + objective + ") with the stated audience (" + intendedAudience + ") using only approved assets and channels in the brief. Before pitching or cutdown approval, complete recording identity, release-version, genre-lane and human-listening reviews."
         : "Execute only the briefed pre-release and release-window actions for " + intendedAudience + " against the objective: " + objective + "; do not add unbudgeted channels or assets.",
       measurable: "Log each activation, audience segment, channel, asset, cost if supplied, partner response and attributable outcome. Compare observed engagement with the dated baseline; do not report reach or placement as conversion." + (postRelease && marketing.identityConfidence !== "MATCHED" ? " Keep pitches and cutdown approvals on hold until recording identity, release version, genre lane and human listening review are complete." : ""),
-      achievable: "Use approved assets, existing channels and confirmed team capacity; expand only when a relevant audience response is documented.",
+      achievable: resources,
       relevant: "Tests whether the positioning and campaign message connect with the intended audience, rather than treating signal measurements or metadata matches as evidence of demand.",
       timeBound: "Complete the first campaign learning review by day 60."
     },
@@ -350,7 +350,7 @@ function buildSmartActions(
         ? "Hold external pitching, cutdowns and partner outreach for the objective " + objective + " until recording identity, release version, genre lane and human-listening reviews are complete; use only the briefed resources for evidence gathering."
         : "Review results against the stated objective (" + objective + ") and intended audience (" + intendedAudience + "); retain only the channels, assets and partner opportunities supported by measured responses.",
       measurable: "Deliver a post-campaign review covering audience growth and engagement by source, content performance, partner responses, territory evidence, rights/asset status and the next-cycle decisions. Record a final go / hold decision before expanding any external activity; keep missing metrics unavailable.",
-      achievable: "Use platform-native analytics, artist-owned records and documented partner responses; do not estimate missing results or assume commercial conversion.",
+      achievable: resources,
       relevant: "Turns campaign learning into a repeatable artist-development and market-entry plan, with decisions tied to observed audience behaviour and the artist's goals.",
       timeBound: "Document the next-cycle strategy, owners and evidence gaps by day 90."
     }
