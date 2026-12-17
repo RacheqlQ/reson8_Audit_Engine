@@ -645,7 +645,7 @@ describe("composite vocal-window scoring", () => {
     }, false);
     const vocoderCarrier = classifyVocalCueFamilies({
       stemEnergyRatio: null, instrumentalLeakageRatio: null,
-      f0Track: 0.818, formantMotion: 0.59, syllabicModulation: 0.477,
+      f0Track: 0.818, formantMotion: 0, syllabicModulation: 0.477,
       consonantBursts: 0, stereoCentering: 1, quantizedPitch: false,
       instrumentCounterEvidence: 0.02,
     }, false);
