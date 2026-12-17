@@ -16,6 +16,17 @@ function assertNoTextOverlaps(pdfPath,pageNumber){
   if(Math.min(a.x2,b.x2)-Math.max(a.x1,b.x1)>.5)throw new Error("Page "+pageNumber+" overlapping text boxes: "+a.text+" / "+b.text);
  }
 }
+function assertTextWithinPage(pdfPath,pageNumber){
+ const html=execFileSync("pdftotext",["-f",String(pageNumber),"-l",String(pageNumber),"-bbox",pdfPath,"-"],{encoding:"utf8"});
+ const page=html.match(/<page width="([\d.]+)"/);
+ if(!page)throw new Error("Page "+pageNumber+" did not expose PDF page bounds.");
+ const pageWidth=Number(page[1]);
+ const words=[...html.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)<\/word>/g)];
+ for(const match of words){
+  const x1=Number(match[1]),x2=Number(match[3]);
+  if(x1<0||x2>pageWidth-2)throw new Error("Page "+pageNumber+" text exceeds the page bounds: "+match[5]+" ("+x2.toFixed(1)+" / "+pageWidth.toFixed(1)+").");
+ }
+}
 const out=new URL("../artifacts/",import.meta.url);
 await mkdir(out,{recursive:true});
 function attachFixtureEvidence(input){
@@ -205,6 +216,8 @@ if(!energyContinuityValues.length||energyContinuityValues.some(value=>value>1))t
 const normalizedHumanNatureFullPage10Text=humanNatureFullPage10.toLowerCase();
 if(!normalizedHumanNatureFullPage10Text.includes("tempo and pulse diagnostics")||!normalizedHumanNatureFullPage10Text.includes("song key and tuning diagnostics")||!normalizedHumanNatureFullPage10Text.includes("human listening actions"))throw new Error("Page 10 must separate tempo, key, arrangement and listening actions into readable sections.");
 if(!humanNatureFullPage11.includes("FIRST 30 DAYS · POST-RELEASE")||!humanNatureFullPage11.includes("DAYS 31-60 · POST-RELEASE")||!humanNatureFullPage11.includes("DAYS 61-90 · POST-RELEASE")||!humanNatureFullPage11.includes("Deliverable: By day 14")||!humanNatureFullPage11.includes("Deliverable: By day 30")||!humanNatureFullPage11.includes("Deliverable: Keep pitches and cutdown approvals on hold")||!humanNatureFullPage11.includes("Deliverable: Record a final go / hold decision")||!humanNatureFullPage11.toLowerCase().includes("do not activate")||humanNatureFullPage11.includes("Prepare approved assets and delivery"))throw new Error("Page 11 must provide distinct audit-relative deliverables for days 1-30, 31-60 and 61-90, with post-release pitching and cutdowns held until the identity, rights, genre and listening gates close.");
+const normalizedHumanNatureFullPage11=humanNatureFullPage11.replace(/\s+/g," ");
+if(!normalizedHumanNatureFullPage11.includes("boundaries. Then corroborate")||normalizedHumanNatureFullPage11.includes("boundaries corroborate"))throw new Error("Page 11 must keep the listening-review and genre-corroboration actions as separate, readable sentences.");
 
 if(humanNatureFullPage9.includes("PROPOSED continuation: re-frame the human-reviewed hook")||!humanNatureFullPage9.includes("HOLD: keep curator pitching"))throw new Error("Page 9 must hold campaign activation until identity, rights, genre and human-listening gates are cleared.");
 if((humanNatureFullPage11.match(/Post-release context follows the supplied DSP link/g)||[]).length>1)throw new Error("Page 11 must state the post-release evidence caveat once, not repeat it in every phase.");
@@ -323,6 +336,8 @@ process.stdout.write("v2-complete-synthetic-full: "+fullPdf.getPageCount()+" pag
 
 // Rasterise and inspect the accepted Human Nature page 3 and page 8 layouts.
 const renderedDir=new URL("../artifacts/rendered-pages/",import.meta.url);
+assertTextWithinPage(philloFullFile.pathname,8);
+assertTextWithinPage(humanNatureFullFile.pathname,8);
 await mkdir(renderedDir,{recursive:true});
 for(const pageNumber of [1,3,7,8]){
  assertNoTextOverlaps(humanNatureFullFile.pathname,pageNumber);
