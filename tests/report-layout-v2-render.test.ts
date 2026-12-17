@@ -3714,7 +3714,7 @@ describe("Page 10 arrangement reference consistency", () => {
     expect(line).toMatch(/no transition cues cleared the evidence threshold/i);
     expect(line).not.toMatch(/transition cues are shown on page 3/i);
     expect(checks).not.toMatch(/Confirm, revise or reject these section labels against the recording: Section 1, Section 2/i);
-    expect(checks).toMatch(/map the arrangement by listening|no reportable section sequence/i);
+    expect(checks).toMatch(/NOT GENERATED — no track-specific listening action passed the evidence checks|no reportable section sequence/i);
   });
 
   it("describes section labels and transition cues only when those records are present", () => {
