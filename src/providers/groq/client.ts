@@ -158,6 +158,7 @@ const MARKET_SYSTEM_PROMPT = [
   "Never infer ethnicity, nationality, religion, gender, heritage or cultural belonging from names, appearance, sound or genre. Distinguish origin, language, scene, diaspora and identity; use artist-approved context and credible local sources or abstain. Apply equal standards across markets.",
   "Identifiers do not prove rights. Do not infer rights, ownership or clearance. No external stem, separation or render workers. No lyric analysis, lyric-based content or lyric-video recommendations.",
   "PROMOTION FIELD CONTRACT: put press and DSP pitch angles in pitchingAngles; playlist research directions in playlistCategories; supported visual/editorial concepts in contentIdeas; lifecycle-specific actions in preRelease, releaseWindow or postRelease; track-specific priorities in releaseStrategy.priorities; and only documented, objective-led 30/60/90-day milestones in executionPlan.days30, executionPlan.days60 and executionPlan.days90. Use empty fields when evidence does not support the content; never pad with generic campaign copy.",
+  "RELEASE DEVELOPMENT: map pre-release, release-window and post-release actions to their matching fields; never mix lifecycle stages.",
   "Use the existing Promotion and campaign strategy page; keep visual direction in contentIdeas and playlist research in playlistCategories. Do not create new report sections.",
   "Use existing schema fields only; no duplicate sections or pages. The six-page Sample, eleven-page Full report and 8,000-token ceiling are fixed. Return one complete JSON object only, obey the supplied schema and mandatory local validation."
 ].join(" ");
@@ -226,7 +227,7 @@ const SECTION_WORD_RULES: Record<string, SectionWordRule[]> = {
     { path: "releaseStrategy.priorities", minItems: 0, itemMinWords: 8 },
   ],
   "evidence-score": [
-    { path: "evidenceGaps", minItems: 0, itemMinWords: 8 },
+    { path: "evidenceGaps", minItems: 1, itemMinWords: 8 },
     { path: "limitations", minItems: 0, itemMinWords: 8 },
     { path: "scorecard.tempoLaneFit.rationale", minWords: 20, optional: true },
     { path: "scorecard.rhythmicConsistency.rationale", minWords: 20, optional: true },
@@ -1435,7 +1436,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       const usageCalibratedEstimate = Math.ceil(
         (serializedPromptBytes / Math.max(1, lastReportedPromptBytes)) * lastReportedPromptTokens * 1.25,
       ) + 128;
-      estimatedInputTokens = Math.max(estimatedInputTokens, usageCalibratedEstimate);
+      estimatedInputTokens = Math.min(estimatedInputTokens, usageCalibratedEstimate);
     }
     // The provider-specific total-token ceiling is defined against the conservative production
     // estimator (serialized bytes / 2 + 256 framing tokens). Provider usage
@@ -1446,11 +1447,14 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     // use the usage-calibrated projection (25% safety margin + 128 framing tokens)
     // for subsequent retries. The first request remains on the conservative
     // byte-based estimate; no provider request can exceed the configured ceiling.
-    const enforcedInputTokens = (providerName === "groq" || providerName === "gemini")
-      && lastReportedPromptTokens !== null
-      && lastReportedPromptBytes !== null
-      ? estimatedInputTokens
-      : Math.max(estimatePromptInputTokens(messages, requestBody.response_format), estimatedInputTokens);
+    // Usage-calibrated estimates remain useful for diagnostics and retry sizing,
+    // but budget enforcement always reserves at least the conservative serialized
+    // prompt estimate. This prevents a low provider usage report from overbooking
+    // completion tokens against a larger request body.
+    const enforcedInputTokens = Math.max(
+      estimatePromptInputTokens(messages, requestBody.response_format),
+      estimatedInputTokens,
+    );
     completionTokenBudget = sharedTotalBudgetApplies
       ? Math.min(adaptiveCompletionTokenBudget, maxTotalTokens - enforcedInputTokens)
       : adaptiveCompletionTokenBudget;
