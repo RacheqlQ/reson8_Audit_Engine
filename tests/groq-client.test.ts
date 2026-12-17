@@ -601,7 +601,7 @@ describe("GroqClient section groups",()=>{
   const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{
    const body=JSON.parse(String(init?.body)),group=requestGroup(body);
    const n=(counts.get(group)??0)+1;counts.set(group,n);let value=p(group);
-   if(group==="production"&&n===1)value={...p(group),productionArrangementGuidance:Array(30).fill("arrangement").join(" ")};
+   if(group==="production"&&n===1)value={...p(group),productionArrangementGuidance:"Preserve the vocal lead above the measured low-frequency foundation, then audition the final transition on the master before committing any arrangement change."};
    return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(value)}}]}),{status:200});
   });
   const client=new GroqClient("test-key","test-model",mock as typeof fetch);
