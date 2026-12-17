@@ -3186,13 +3186,15 @@ export function buildHumanListeningReviewLines(input:AuditReportInput):string[]{
  const review=rec(rec(input.evidence).humanListeningReview);
  const allDecisions=arr(review.decisions).map(value=>rec(value));
  const decisions=allDecisions.slice(0,6).map(item=>{
-  const seconds=finite(item.timeSeconds)?Math.max(0,Number(item.timeSeconds)):0;
+  const seconds=finite(item.startSeconds??item.timeSeconds)?Math.max(0,Number(item.startSeconds??item.timeSeconds)):0;
+  const endSeconds=finite(item.endSeconds)?Math.max(seconds,Number(item.endSeconds)):null;
   const stamp=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(Math.floor(seconds%60)).padStart(2,"0");
+  const endStamp=endSeconds===null?"": "–"+String(Math.floor(endSeconds/60)).padStart(2,"0")+":"+String(Math.floor(endSeconds%60)).padStart(2,"0");
   const category=str(item.category,"listening");
   const decision=str(item.decision,"reviewed");
   const label=str(item.correctedLabel??item.automatedLabel,"").trim();
   const note=str(item.note,"").trim().slice(0,140);
-  return "Human review @ "+stamp+" - "+category+": "+decision+(label?" ("+label+")":"")+(note?" - "+note:"");
+  return "Human review @ "+stamp+endStamp+" - "+category+": "+decision+(label?" ("+label+")":"")+(note?" - "+note:"");
  });
  if(allDecisions.length>6)decisions.push((allDecisions.length-6)+" additional timestamped decisions are retained in the audit review record.");
  const notes=str(review.overallNotes,"").trim().slice(0,220);
