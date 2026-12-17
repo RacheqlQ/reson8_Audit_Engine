@@ -2750,7 +2750,7 @@ export function buildNextActionLine(input: AuditReportInput): string {
     :"Confirm the recording identity and correct master version and identifiers with the distributor before delivery or DSP pitch submission.")
   :"";
  const rightsPending=evidence.rightsClearanceVerified!==true||evidence.masterApprovalVerified!==true;
- const rightsAction=!safeRecommendation&&!gapAction&&!identityAction&&rightsPending
+ const rightsAction=!safeRecommendation&&!identityAction&&rightsPending
   ?(postRelease
     ?"Confirm master/composition ownership, composition rights and sample clearance, and document master approval before any catalogue reactivation or external pitch."
     :"Confirm master/composition ownership, composition rights and sample clearance, and document master approval before distributor delivery or DSP pitch submission.")
