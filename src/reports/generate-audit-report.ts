@@ -256,7 +256,7 @@ function hasArtistDevelopmentEvidence(evidence:Record<string,unknown>):boolean{
  return contextKeys.some(key=>hasMeaningfulContextValue(evidence[key]));
 }
 function hasCurrentCampaignBrief(evidence:Record<string,unknown>):boolean{
- const context=rec(evidence.artistDevelopmentContext);
+ const context=evidence.artistDevelopmentContext&&typeof evidence.artistDevelopmentContext==="object"&&!Array.isArray(evidence.artistDevelopmentContext)?evidence.artistDevelopmentContext as Record<string,unknown>:{};
  const brief=evidence.currentCampaignBrief??evidence.campaignBrief??context.currentCampaignBrief??context.campaignBrief;
  if(!brief||typeof brief!=="object"||Array.isArray(brief))return false;
  const fields=Object.fromEntries(Object.entries(brief as Record<string,unknown>)
