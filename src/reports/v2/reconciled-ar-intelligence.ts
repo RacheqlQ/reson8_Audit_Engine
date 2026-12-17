@@ -325,7 +325,8 @@ function buildSmartActions(
     const listeningReviewSupplied = reviewStatus === "confirmed" || reviewStatus === "reviewed"
       || reviewSource === "operator_review" || reviewSource === "user_review";
     const conflictCount = Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts.length : 0;
-    const gateOpen = identityPending || releasePending || conflictCount > 0 || rightsPending || !listeningReviewSupplied || genreLanePending;
+    const campaignBriefPending = !hasExecutableCampaignBrief(evidence);
+  const gateOpen = identityPending || releasePending || conflictCount > 0 || rightsPending || !listeningReviewSupplied || genreLanePending || campaignBriefPending;
     if (!gateOpen) return [];
     const postRelease = marketing.lifecycle === "POST_RELEASE";
     const identityAction = identityPending || conflictCount > 0
