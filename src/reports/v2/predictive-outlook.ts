@@ -435,11 +435,16 @@ function recommendationsBlock(
   const suppliedGenre=clean(evidence.genre);
   const audioGenre=clean(record(audio.genreClassification).primaryGenre);
   const creativeIdentity=fixture?"":clean(assessment.creativeIdentity);
+  const recordingOpportunity=recordingLedCreativeOpportunity(input);
+  const normalizeCopy=(value:string)=>value.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+  const repeatedCreativeCopy=new Set([creativeIdentity,recordingOpportunity].filter(Boolean).map(normalizeCopy));
   const strengths=(fixture?[]:array(assessment.strengths)).map(clean)
     .filter(value=>value.length>=20&&trackSpecificCopy(value)&&!/fixture|synthetic test|not supplied|not provided/i.test(value)
+      &&!(/\b(?:measured|median|mean|ratio|percentile|confidence score|RMS|LUFS|spectral centroid|spectral rolloff|zero[- ]crossing rate|dynamic range|crest factor|BPM|Hz|kHz|dB)\b/i.test(value)&&/\d/.test(value))
       &&!/\b(?:metadata|catalog(?:ue)? identity|recording identity|ISRC|UPC|release date|provider records?)\b/i.test(value)).slice(0,3);
   const risks=(fixture?[]:array(assessment.risks)).map(clean)
-    .filter(value=>value.length>=20&&trackSpecificCopy(value)&&!/fixture|synthetic test|not supplied|not provided/i.test(value)).slice(0,3);
+    .filter(value=>value.length>=20&&trackSpecificCopy(value)&&!/fixture|synthetic test|not supplied|not provided/i.test(value)
+      &&!repeatedCreativeCopy.has(normalizeCopy(value))).slice(0,3);
   const playlistCategories=array(promotion.playlistCategories).map(clean).filter(trackSpecificCopy).slice(0,4);
   const pitchingAngles=array(promotion.pitchingAngles).map(clean).filter(value=>trackSpecificCopy(value)&&!/fixture|synthetic test/i.test(value)).slice(0,2);
   const campaignBrief=record(evidence.currentCampaignBrief??evidence.campaignBrief??assessment.campaignBrief);
@@ -457,7 +462,6 @@ function recommendationsBlock(
   const rightsGates=array(record(assessment.releaseStrategy).catalogueAndRightsGates??assessment.catalogueAndRightsGates)
     .map(clean).filter(Boolean).slice(0,3);
   const lines:string[]=[];
-  const recordingOpportunity=recordingLedCreativeOpportunity(input);
   const specificCount=[
     creativeIdentity,recordingOpportunity,marketEvidenceAvailable? "market evidence":"",strengths.join(" "),
     risks.join(" "),playlistCategories.join(" "),pitchingAngles.join(" "),contentIdeas.join(" "),
