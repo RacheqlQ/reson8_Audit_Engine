@@ -944,7 +944,7 @@ describe("canonical uploaded-master evidence gate", () => {
     expect(result.releaseStrategy.priorities).toContain(assessment.releaseStrategy.priorities[0]);
     expect(result.executionPlan.days30).toContain("recording identity");
     expect(result.executionPlan.days60).toContain("human listening review");
-    expect(result.executionPlan.days90).toContain("identity, rights and release-version checks");
+    expect(result.executionPlan.days90).toContain("release version and rights-clearance records");
   });
 
 });
