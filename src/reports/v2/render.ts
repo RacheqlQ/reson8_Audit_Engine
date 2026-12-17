@@ -724,7 +724,10 @@ export function metricBlock(data:ReportV2Data,input:AuditReportInput):Block[]{
 }
 export function buildProposedArrangement(input:AuditReportInput,chartSeries?:TimedPoint[]|null):{summary:string;segments:ProposedArrangementSegment[]}{
  const evidence=rec(input.evidence),audio=rec(input.sonicDna),hasMasterAudio=hasSubmittedMasterAudio(evidence,audio),dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??"")),data=adaptReportV2(input);
- const suppliedGenre=str(evidence.genre,"").trim();\n const genreSource=str(rec(evidence.fieldProvenance).genre,str(evidence.genreSource,"")).trim();\n const lane=suppliedGenre&&/^(?:user|user_supplied|operator|artist_supplied|spotify|apple_music|tidal|deezer|musicbrainz)$/i.test(genreSource)?suppliedGenre:"";\n const laneContext=lane?" Supplied recording genre cue: "+lane+".":"";
+ const suppliedGenre=str(evidence.genre,"").trim();
+ const genreSource=str(rec(evidence.fieldProvenance).genre,str(evidence.genreSource,"")).trim();
+ const lane=suppliedGenre&&/^(?:user|user_supplied|operator|artist_supplied|spotify|apple_music|tidal|deezer|musicbrainz)$/i.test(genreSource)?suppliedGenre:"";
+ const laneContext=lane?" Supplied recording genre cue: "+lane+".":"";
  let cursor=0;
  const duration=hasMasterAudio&&finite(audio.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:null;
  const vocalPageData=rec(input.vocalAndSectionPageData),persistedVocal=rec(audio.vocalArrangementAnalysis),legacyVocal=rec(audio.vocalFeatures);
