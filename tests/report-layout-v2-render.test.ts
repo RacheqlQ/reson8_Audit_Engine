@@ -4100,6 +4100,17 @@ it("marks the Final Chorus to Outro transition as human-reviewed, not DSP-classi
   expect(transitions[0]?.toLabel).not.toBe("Verse 3");
 });
 
+it("applies an audit-bound Phillo human ending review even when machine section detection returns one interval", () => {
+  const input = structuredClone(philloAuditInput) as any;
+  input.vocalAndSectionPageData = {
+    inferredSections: [
+      { label: "Intro", startSeconds: 0, endSeconds: 24, provisional: true, ...testSectionEvidence },
+    ],
+  };
+  const checks = reportV2Render.buildHumanListeningChecks(input).join(" ");
+  expect(checks).toMatch(/Closing sequence: Final Chorus .* Outro .* confirmed by user listening review/i);
+});
+
 it("does not apply the Phillo listening override to a same-ID fixture with a different master duration", () => {
   const input = structuredClone(philloAuditInput) as any;
   input.sonicDna = { ...input.sonicDna, durationSeconds: 40 };
