@@ -96,6 +96,7 @@ describe("A&R report decision quality", () => {
     expect(swot).not.toContain("Hole-Hearted");
     expect(swot).toContain("NEXT ACTIONS");
     expect(swot).toContain("master/composition ownership");
+    expect(swot).not.toMatch(/low-band energy ratio|Apple Music returns .* metadata|source-returned genre cue/i);
   });
 
 
