@@ -565,23 +565,33 @@ function deriveVocalEvidenceDecision(input: {
   // F0/formant resemblance is not articulation by itself. A syllabic cue can
   // stand alone only when strong; weaker syllabic motion needs formant support.
   const counterEvidence = c.instrumentCounterEvidence ?? 0;
-  const articulationSupport = ((c.formant ?? 0) >= .45 && counterEvidence < .18) ||
-    (c.syllabic ?? 0) >= .5 ||
-    (c.consonant ?? 0) >= .45;
+  const independentFormantSupport = (c.formant ?? 0) >= .45 && counterEvidence < .18;
+  const strongSyllabicSupport = (c.syllabic ?? 0) >= .5;
+  const consonantSupport = (c.consonant ?? 0) >= .45;
+  const articulationSupport = independentFormantSupport || strongSyllabicSupport || consonantSupport;
   const stemPlusIndependentCue = (c.stem ?? 0) >= .6 && active >= 1;
   const pitchFormantOnlyWithoutArticulation = (c.f0 ?? 0) >= .3 &&
     (c.formant ?? 0) >= .45 && !articulationSupport && (c.stem ?? 0) < .6;
   const instrumentFormantOverlap = pitchFormantOnlyWithoutArticulation &&
     (c.instrumentCounterEvidence ?? 0) >= .18;
+  // A strong syllabic envelope can corroborate a stable sung fundamental when
+  // no independent formant cue is present. If formant and syllabic envelopes
+  // rise together on a pitch-locked carrier, require an independent pitch
+  // contour, consonants, or stem corroboration before confirming voice.
+  const independentSyllabicContour = strongSyllabicSupport && !independentFormantSupport;
+  const independentArticulationContour = consonantSupport ||
+    (independentFormantSupport && pitchContourIndependent) ||
+    independentSyllabicContour;
   const multiCueVoice = active >= 2 && (input.score ?? 0) >= .6 &&
-    ((input.activeFamilies.includes("f0") && pitchContourIndependent && articulationSupport) ||
+    ((input.activeFamilies.includes("f0") && independentArticulationContour) ||
       stemPlusIndependentCue) && !pitchFormantOnlyWithoutArticulation;
   const singleCueVoiceLike = input.verdict === "voice_like" &&
     input.activeFamilies.length >= 1 && (input.score ?? 0) >= .4 &&
     !instrumentFormantOverlap;
   const ambiguousEvidence = input.verdict === "ambiguous_instrument" ||
     Boolean(input.instrumentOverlapRisk) || instrumentFormantOverlap;
-  const voiceConfirmed = (active >= 2 && input.activeFamilies.includes("f0") && pitchContourIndependent && articulationSupport) || stemPlusIndependentCue;
+  const voiceConfirmed = (active >= 2 && input.activeFamilies.includes("f0") &&
+    independentArticulationContour && articulationSupport) || stemPlusIndependentCue;
   return {
     active, articulationSupport, stemPlusIndependentCue,
     pitchFormantOnlyWithoutArticulation, instrumentFormantOverlap,
