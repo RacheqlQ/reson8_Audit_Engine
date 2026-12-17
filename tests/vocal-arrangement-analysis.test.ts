@@ -350,6 +350,33 @@ describe("in-process vocal and arrangement signal analysis", () => {
     }
   });
 
+  it("does not confirm a vocoder-like stable carrier from inherited formant and syllabic envelopes", () => {
+    const windows = Array.from({ length: 48 }, (_, index) => ({
+      startSec: index * 0.1, endSec: (index + 1) * 0.1,
+      rmsDb: -18, midBandEnergyRatio: 0.3, harmonicity: 0.7,
+      spectralFlux: 0.08, spectralContrast: 20, spectralContrastSpread: 2,
+      spectralCentroidHz: 1200, f0Hz: 220, f0Confidence: 0.95,
+      syllabicModulationHz: 4.5, syllabicModulationDepth: 0.7,
+      formantMotion: 0.62, vibratoHz: null, quantizedPitch: true,
+    }));
+    const scored = scoreVocalWindows(windows);
+    expect(scored.every(window => window.pitchContourIndependent === false)).toBe(true);
+    expect(scored.every(window => window.verdict !== "vocal_like")).toBe(true);
+  });
+
+  it("retains a moving, articulated sung pitch contour as voice", () => {
+    const windows = Array.from({ length: 48 }, (_, index) => ({
+      startSec: index * 0.1, endSec: (index + 1) * 0.1,
+      rmsDb: -18, midBandEnergyRatio: 0.3, harmonicity: 0.7,
+      spectralFlux: 0.08, spectralContrast: 20, spectralContrastSpread: 2,
+      spectralCentroidHz: 1200, f0Hz: 175 * Math.pow(2, (index / 47 * 3) / 12),
+      f0Confidence: 0.95, syllabicModulationHz: 4.5, syllabicModulationDepth: 0.7,
+      formantMotion: 0.62, vibratoHz: null, quantizedPitch: false,
+    }));
+    const scored = scoreVocalWindows(windows);
+    expect(scored.some(window => window.pitchContourIndependent === true && window.verdict === "vocal_like")).toBe(true);
+  });
+
   it("keeps a modulated tonal instrument voice-like rather than confirming vocal activity", () => {
     const sampleRate = 16_000;
     const samples = join(formantVibratoTone(220, 3, sampleRate), new Float32Array(sampleRate * 2));
