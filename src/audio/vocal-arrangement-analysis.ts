@@ -530,16 +530,22 @@ export function classifyVocalCueFamilies(input:VocalCueFamilyInput,stemAvailable
  if(contributions.consonant>=.45)activeFamilies.push("consonant");
  const independentCount=activeFamilies.filter(name=>name!=="stem").length;
  const stemQuantizedAmbiguity=contributions.stem>=.6&&!input.formantMotion&&input.quantizedPitch;
- // Cue-family fusion reports two independent non-stem families as VOICE.
- // Window-level adjudication below separately abstains when the only pair is
- // F0 plus shared envelope modulation, which sustained instruments can mimic.
- const verdict:VocalCueFamilyResult["verdict"]=independentCount>=2
+ const articulationSupport=contributions.syllabic>=.45||contributions.consonant>=.45;
+ // F0 plus a formant-like spectral envelope can also describe sustained strings
+ // and choir pads. When independent instrument evidence is strong, that pair
+ // remains voice-like unless syllabic/consonant articulation or stem evidence
+ // corroborates it; do not promote the overlap to VOICE.
+ const instrumentOverlapWithoutArticulation=counter>=.18&&contributions.stem<.6&&
+  contributions.f0>=.3&&contributions.formant>=.45&&!articulationSupport;
+ const voiceConfirmed=independentCount>=2&&!instrumentOverlapWithoutArticulation;
+ const verdict:VocalCueFamilyResult["verdict"]=voiceConfirmed
   ?"VOICE"
   :activeFamilies.length>=1||stemQuantizedAmbiguity
    ?"VOICE_LIKE":"NON_VOCAL";
  return {
   verdict,status:stemAvailable?"CONFIRMED":"PROVISIONAL",activeFamilies,contributions,
-  reason:independentCount>=2?"Two or more independent vocal cue families corroborate activity."
+  reason:voiceConfirmed?"Two or more independent vocal cue families corroborate activity."
+   :instrumentOverlapWithoutArticulation?"F0 and formant-like evidence overlap with sustained-instrument counter-evidence; articulation support is insufficient for VOICE."
    :activeFamilies.length===1||stemQuantizedAmbiguity?"Single-family or stem/pitch ambiguity; not sufficient for VOICE."
    :"No independent vocal cue family exceeded its threshold."
  };
