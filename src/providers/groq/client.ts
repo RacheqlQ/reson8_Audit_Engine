@@ -219,8 +219,8 @@ const SECTION_WORD_RULES: Record<string, SectionWordRule[]> = {
     { path: "strengths", minItems: 0, itemMinWords: 10 }, { path: "risks", minItems: 0, itemMinWords: 10 },
   ],
   positioning: [
-    { path: "aAndRPositioning.rationale", minWords: 40, conciseMinWords: 15, conciseMaxWords: 25, optional: true },
-    { path: "commercialRead.rationale", minWords: 40, conciseMinWords: 15, conciseMaxWords: 25, optional: true },
+    { path: "aAndRPositioning.rationale", minWords: 40, conciseMinWords: 10, conciseMaxWords: 25, optional: true },
+    { path: "commercialRead.rationale", minWords: 40, conciseMinWords: 10, conciseMaxWords: 25, optional: true },
   ],
   release: [
     { path: "releaseStrategy.recommendation", minWords: 40, conciseMinWords: 20, conciseMaxWords: 35, optional: true },
@@ -243,18 +243,18 @@ const SECTION_WORD_RULES: Record<string, SectionWordRule[]> = {
     { path: "listeningChecks", minItems: 0, itemMinWords: 5 },
   ],
   comparables: [
-    { path: "laneHypothesis", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
+    { path: "laneHypothesis", minWords: 20, conciseMinWords: 10, conciseMaxWords: 20, optional: true },
     { path: "referencesToVerify", minItems: 0, itemMinWords: 8 },
-    { path: "verificationMethod", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
+    { path: "verificationMethod", minWords: 20, conciseMinWords: 10, conciseMaxWords: 20, optional: true },
   ],
   promotion: [
-    { path: "promotionPlan.preRelease", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
-    { path: "promotionPlan.releaseWindow", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
-    { path: "promotionPlan.postRelease", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
+    { path: "promotionPlan.preRelease", minWords: 20, conciseMinWords: 10, conciseMaxWords: 20, optional: true },
+    { path: "promotionPlan.releaseWindow", minWords: 20, conciseMinWords: 10, conciseMaxWords: 20, optional: true },
+    { path: "promotionPlan.postRelease", minWords: 20, conciseMinWords: 10, conciseMaxWords: 20, optional: true },
     { path: "promotionPlan.contentIdeas", minItems: 0, itemMinWords: 5 },
     { path: "promotionPlan.pitchingAngles", minItems: 0, itemMinWords: 5 },
     { path: "promotionPlan.playlistCategories", minItems: 0, itemMinWords: 3 },
-    { path: "promotionPlan.industryPractice", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
+    { path: "promotionPlan.industryPractice", minWords: 20, conciseMinWords: 10, conciseMaxWords: 20, optional: true },
   ],
   "label-fit": [
     { path: "labelPartnerFit.partnerProfile", minWords: 25, conciseMinWords: 15, conciseMaxWords: 25, optional: true },
@@ -263,9 +263,9 @@ const SECTION_WORD_RULES: Record<string, SectionWordRule[]> = {
     { path: "labelPartnerFit.industryPractice", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
   ],
   timeline: [
-    { path: "executionPlan.days30", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
-    { path: "executionPlan.days60", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
-    { path: "executionPlan.days90", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
+    { path: "executionPlan.days30", minWords: 20, conciseMinWords: 10, conciseMaxWords: 20, optional: true },
+    { path: "executionPlan.days60", minWords: 20, conciseMinWords: 10, conciseMaxWords: 20, optional: true },
+    { path: "executionPlan.days90", minWords: 20, conciseMinWords: 10, conciseMaxWords: 20, optional: true },
   ],
 };
 
@@ -390,8 +390,10 @@ function formatThresholdViolations(violations: ThresholdViolation[]): string {
 function thresholdContractInstructions(group: string): string {
   const rules = SECTION_WORD_RULES[group] ?? [];
   const limits = rules.map(rule => rule.minItems !== undefined
-    ? rule.path + ">=" + rule.minItems + " items" + (rule.itemMinWords !== undefined ? ", each>=" + rule.itemMinWords + " words" : "")
-    : rule.path + ">=" + rule.minWords + " words" + (rule.conciseMinWords !== undefined && rule.conciseMaxWords !== undefined ? " or concise " + rule.conciseMinWords + "-" + rule.conciseMaxWords + " words" : "") + (rule.optional ? " if present" : ""));
+    ? rule.path + ": " + rule.minItems + " items" + (rule.itemMinWords !== undefined ? ", each at least " + flexibleWordFloor(rule.itemMinWords) + " words" : "")
+    : rule.conciseMinWords !== undefined && rule.conciseMaxWords !== undefined
+      ? rule.path + ": concise " + rule.conciseMinWords + "-" + rule.conciseMaxWords + " words; add detail beyond that band only when it materially improves specificity" + (rule.optional ? " if present" : "")
+      : rule.path + ": depth target " + rule.minWords + " words" + (rule.optional ? " if present" : ""));
   const variableSwot = group === "narrative" ? " SWOT: aim for 4–8 distinct strengths and risks only when supported by supplied recording, catalogue, artist, rights or arrangement facts. Each names the finding, basis, A&R implication and action. Quantify only measured or source-backed facts. No padding or duplication; return fewer when warranted. Keep opportunities and threats separate." : "";
   return (limits.length ? "Preferred depth targets (flexible guidance, not rigid word-count cutoffs): " + limits.join("; ") + ". Completeness, clarity, specificity and evidence quality take priority; never pad a complete thought just to reach a count." : "") + variableSwot;
 }
