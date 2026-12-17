@@ -909,4 +909,42 @@ describe("canonical uploaded-master evidence gate", () => {
     expect(result.strengths).toContain("The recording sustains a distinctive melodic motif across its central passage.");
     expect(result.humanListeningChecklist).toContain("Review the transition into the final passage against the uploaded master.");
   });
+
+  it("preserves field-grounded findings and diligence actions when overall A&R confidence is low", () => {
+    const assessment = {
+      ...baseAssessment,
+      confidence: 0.42,
+      executiveSummary: "The uploaded master has a measured 96 BPM pulse; confirm the recording version before external pitching.",
+      strengths: ["The measured arrangement contains a recurring rhythmic figure that can anchor the A&R listening discussion."],
+      releaseStrategy: {
+        recommendation: "Confirm the recording version and identifiers against distributor records before approving catalogue metadata or external pitching.",
+        priorities: ["Reconcile the album and release-version conflict against the distributor record."],
+      },
+      executionPlan: {
+        days30: "Resolve the recording identity and rights-clearance gaps before external pitching.",
+        days60: "Complete human listening review and document the approved master version.",
+        days90: "Reassess external pitching only after identity, rights and release-version checks are complete.",
+      },
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, {
+      provenance: "uploaded_audio_master",
+      durationSeconds: 180,
+      bpm: 96,
+      tempoConfidence: 0.8,
+    }, {
+      masterAudio: { provenance: "uploaded_audio_master", evidenceClass: "OBSERVED" },
+      reconciliation: {
+        reconciledFields: [],
+        conflicts: [{ field: "album" }, { field: "releaseVersion" }],
+      },
+    });
+    expect(result.executiveSummary).toContain("measured 96 BPM");
+    expect(result.strengths).toContain(assessment.strengths[0]);
+    expect(result.releaseStrategy.recommendation).toContain("recording version and identifiers");
+    expect(result.releaseStrategy.priorities).toContain(assessment.releaseStrategy.priorities[0]);
+    expect(result.executionPlan.days30).toContain("recording identity");
+    expect(result.executionPlan.days60).toContain("human listening review");
+    expect(result.executionPlan.days90).toContain("identity, rights and release-version checks");
+  });
+
 });
