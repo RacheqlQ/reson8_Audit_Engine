@@ -2551,7 +2551,7 @@ export function buildReleasePrioritiesLine(input:AuditReportInput):string{
  if(albumConflict)priorities.unshift("Resolve the EP/album version difference with the distributor before approving catalogue metadata or external campaign copy.");
  const evidence=rec(input.evidence);
  if(evidence.rightsClearanceVerified!==true||evidence.masterApprovalVerified!==true)
-  priorities.unshift("Confirm rights, credits, master ownership, composition splits, sample clearance and delivery approvals before external use.");
+  priorities.unshift("Confirm rights, credits and master delivery approvals, including master/composition ownership, composition splits and sample clearance, before external use.");
  return priorities.length?priorities.slice(0,5).join(" "):"NOT GENERATED — no evidence-backed release priorities were returned.";
 }
 export function buildPublishingRolesLine(input:AuditReportInput):string{
