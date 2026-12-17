@@ -15,6 +15,11 @@ describe("zero-cost reconciled A&R intelligence", () => {
 
   it("withholds a next-market recommendation when artist positioning and market evidence are absent", () => {
     const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.currentCampaignBrief = {
+      objective: "Increase attendance at the artist's Port Harcourt live-session launch.",
+      targetAudience: "Existing engaged listeners and Port Harcourt alté-soul communities.",
+      resources: "One live band, two approved video assets and the artist's existing social channels."
+    };
     input.evidence.artistMarketContext = {};
     input.assessment.artistPositioning = null;
     input.assessment.aAndRPositioning = null;
@@ -103,12 +108,26 @@ describe("zero-cost reconciled A&R intelligence", () => {
     ]);
   });
 
-  it("provides complete SWOT and four fully specified SMART windows", () => {
+  it("withholds generic SMART windows when no executable campaign brief was supplied", () => {
     const result = buildReconciledArIntelligence(structuredClone(fullAudioFixture) as any);
     expect(result.swot.map(item => item.category)).toEqual(["Strengths", "Weaknesses", "Opportunities", "Threats"]);
     expect(result.swot.find(item => item.category === "Opportunities")?.items.every(item => item.startsWith("[PROPOSED"))).toBe(true);
+    expect(result.smartActions).toEqual([]);
+  });
+
+  it("binds every SMART window to the supplied campaign objective, audience and resources", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.currentCampaignBrief = {
+      objective: "Increase attendance at the artist's Port Harcourt live-session launch.",
+      targetAudience: "Existing engaged listeners and Port Harcourt alté-soul communities.",
+      resources: "One live band, two approved video assets and the artist's existing social channels."
+    };
+    const result = buildReconciledArIntelligence(input);
     expect(result.smartActions.map(item => item.window)).toEqual(["Days 1–14", "Days 15–30", "Days 31–60", "Days 61–90"]);
     for (const action of result.smartActions) {
+      expect(action.specific).toContain("Increase attendance");
+      expect(action.specific).toContain("Port Harcourt alté-soul communities");
+      expect(action.achievable).toContain("One live band");
       for (const field of ["specific", "measurable", "achievable", "relevant", "timeBound"] as const) {
         expect(action[field].trim().length).toBeGreaterThan(0);
       }
@@ -131,12 +150,7 @@ describe("zero-cost reconciled A&R intelligence", () => {
     expect(actions.join(" ")).toContain("THREATS:");
     expect(actions.join(" ")).not.toContain("Specific:");
     const intelligence = buildReconciledArIntelligence(input);
-    expect(intelligence.smartActions.map(action => action.window)).toEqual(["Days 1–14", "Days 15–30", "Days 31–60", "Days 61–90"]);
-    for (const action of intelligence.smartActions) {
-      for (const field of ["specific", "measurable", "achievable", "relevant", "timeBound"] as const) {
-        expect(action[field].trim().length).toBeGreaterThan(0);
-      }
-    }
+    expect(intelligence.smartActions).toEqual([]);
     input.marketPlacement = { commercialStrategy: { marketVerdict: "PROPOSED", releaseLifecycle: "PRE_RELEASE" } };
     const businessPlan = buildCommercialStrategyLines(input).join(" ");
     expect(businessPlan).toContain("marketability and campaign performance are not scored");
