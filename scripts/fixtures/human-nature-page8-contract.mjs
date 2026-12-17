@@ -61,5 +61,7 @@ input.sonicDna={
  tonalResolution:{status:"PROVISIONAL",tonic:"E",mode:"minor",confidence:.82,humanReview:humanReviewedKey},
  vocalArrangementAnalysis
 };
+// Keep the explicit report-level resolution aligned with the audio payload so the operator review is not shadowed by stale top-level fixture data.
+input.tonalResolution=input.sonicDna.tonalResolution;
 export const humanNaturePage8ContractInput=input;
 export const humanNaturePage8ExpectedSections=inferredSections;
