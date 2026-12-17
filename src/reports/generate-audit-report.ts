@@ -609,7 +609,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
  if(title==="Strengths, risks and actions"||title==="Strengths and creative leverage"){
   const swot=buildSwotSmartSections(i);
   const rows=swot.map(section=>({label:section.label[0]+section.label.slice(1).toLowerCase(),value:section.inferenceCount}));
-  return [{title:"SWOT inference counts",kind:"swot",evidenceClass:"assessment-derived",rows,
+  return [{title:"SWOT inference counts",kind:"swot",evidenceClass:"inferred",rows,
    shows:"Evidence-backed inference counts across Strengths, Weaknesses, Opportunities and Threats. Missing findings remain zero; proposed actions are excluded.",
    cantShow:"Relative severity, priority, probability of success or commercial outcomes.",
    evidenceRefs:["assessment.strengths","assessment.risks","evidence.artistMarketContext.opportunities","evidence.artistMarketContext.threats"]}];
@@ -630,7 +630,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
     ...(sourceGenre?[{label:"Source-returned genre cue",value:sourceGenre}]:primaryLane?[{label:"Primary market lane",value:primaryLane}]:[]),
     ...adjacentLanes.map((lane,index)=>({label:"Adjacent lane "+(index+1),value:lane}))
    ];
-   return [{title:"Lane constellation",kind:"constellation",evidenceClass:"assessment-derived",rows,
+   return [{title:"Lane constellation",kind:"constellation",evidenceClass:"inferred",rows,
     shows:"Source-returned genre context and assessment-supplied adjacent positioning hypotheses.",
     cantShow:"Confirmed genre identity, playlist placement, audience demand or commercial performance.",
     evidenceRefs:["evidence.genre","evidence.catalogMetadata.primaryGenreName","marketPlacement.commercialStrategy","assessment.aAndRPositioning.adjacentLanes"]}];
@@ -647,7 +647,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    value:"NOT GENERATED — no track-specific playlist categories were returned by the assessment.",
    rationale:"No playlist placement or curator relationship is claimed."
   }];
-  return [{title:"DSP playlist & pitch matrix",kind:"matrix",evidenceClass:"assessment-derived",rows,shows:"Only assessment-supplied playlist categories and pitch angles; missing results are marked NOT GENERATED.",cantShow:"Playlist placement, curator acceptance, listener demand or campaign performance.",evidenceRefs:["assessment.promotionPlan.playlistCategories","assessment.promotionPlan.pitchingAngles"]}];
+  return [{title:"DSP playlist & pitch matrix",kind:"matrix",evidenceClass:"inferred",rows,shows:"Only assessment-supplied playlist categories and pitch angles; missing results are marked NOT GENERATED.",cantShow:"Playlist placement, curator acceptance, listener demand or campaign performance.",evidenceRefs:["assessment.promotionPlan.playlistCategories","assessment.promotionPlan.pitchingAngles"]}];
  }
  if(title==="30 / 60 / 90-day execution plan"){
   const plan=a.executionPlan??{};
