@@ -844,7 +844,8 @@ export function createSupabaseAuditStore(
         const auditId = typeof row.audit_job_id === "string" ? row.audit_job_id : "";
         if (!auditId || seenAudits.has(auditId)) return [];
         seenAudits.add(auditId);
-        return [row.payload];
+        if (!row.payload || typeof row.payload !== "object" || Array.isArray(row.payload)) return [];
+        return [{ ...(row.payload as Record<string, unknown>), auditJobId: auditId }];
       });
       return buildListeningCalibrationProfile(payloads);
     },
