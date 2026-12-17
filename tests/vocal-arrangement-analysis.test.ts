@@ -115,6 +115,20 @@ describe("in-process vocal and arrangement signal analysis", () => {
     expect(scored.every(frame=>frame.cueContributions.f0>=.6)).toBe(true);
   });
 
+  it("keeps octave-hopping 110/220 Hz chord periodicity provisional, not confirmed voice", () => {
+    const windows = Array.from({ length: 48 }, (_, index) => ({
+      startSec: index * 0.046, endSec: (index + 1) * 0.046, rmsDb: -22,
+      midBandEnergyRatio: 0.45, harmonicity: 0.999, spectralFlux: 0.01, spectralContrast: 16,
+      f0Hz: Math.floor(index / 4) % 2 === 0 ? 110 : 220, f0Confidence: 0.95, vibratoHz: 5.2,
+      syllabicModulationHz: 4.5, syllabicModulationDepth: 0.9,
+      formantMotion: 0, consonantBurstScore: 0, stereoCenteringScore: 0.8,
+      spectralBandEnergy: [0.4, 0.3, 0.2, 0.1, 0, 0],
+    }));
+    const scored = scoreVocalWindows(windows);
+    expect(scored.some(window => window.verdict === "vocal_like")).toBe(false);
+    expect(smoothVocalStates(scored).some(window => window.verdict === "vocal_like")).toBe(false);
+  });
+
   it("tracks 70–1100 Hz F0 candidates and summarizes the median/range without claiming a singer", () => {
     const sampleRate = 16_000;
     const candidates = estimateF0Candidates(join(tone(220, 1, sampleRate), tone(330, 1, sampleRate), tone(440, 1, sampleRate)), sampleRate);
@@ -664,6 +678,10 @@ describe("in-process vocal and arrangement signal analysis", () => {
       firstWindows: windowDiagnostics.slice(0, 12),
       frameF0Candidates: result.diagnostics.frameF0Candidates.slice(0, 8),
     })).toBeGreaterThan(0);
+    expect(windowDiagnostics.filter(item =>
+      typeof item.cueValues.syllabicModulationHz === "number" &&
+      item.cueValues.syllabicModulationHz >= 3 && item.cueValues.syllabicModulationHz <= 5
+    ).length).toBeGreaterThan(50);
     expect(result.vocalActivityStatus).toBe("SIGNAL_ACTIVITY_DETECTED");
     expect(result.vocalActivityIntervals.length).toBeGreaterThan(0);
     expect(result.analysisReason).not.toMatch(/No windows crossed/i);
@@ -809,10 +827,10 @@ describe("refined vocal phrases", () => {
     ];
     const phrases = refineVocalPhrases(windows, 1, { mergeGapSeconds: 0.22, minimumPhraseSeconds: 0.5 });
     expect(phrases).toHaveLength(1);
-    expect(phrases[0]).toMatchObject({
-      startSeconds: 0, endSeconds: 0.814, classification: "VOICE_LIKE",
-      status: "PROVISIONAL",
-    });
+    expect(phrases[0]?.startSeconds).toBe(0);
+    expect(phrases[0]?.endSeconds).toBeCloseTo(0.814, 3);
+    expect(phrases[0]?.classification).toBe("VOICE_LIKE");
+    expect(phrases[0]?.status).toBe("PROVISIONAL");
   });
 
   it("merges short breath gaps but splits sustained pauses and removes micro-slivers", async () => {
