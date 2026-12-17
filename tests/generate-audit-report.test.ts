@@ -4,7 +4,7 @@ import { buildArNotesDecisionContext,checkLayout,checkPageDensity,chartLayoutIss
 import { fullAudioFixture,partialAudioFixture,metadataOnlyFixture,longFormAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { buildMarketPlacementPlan } from "../src/strategy/market-placement.js";
 import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
-import { buildStrengthRiskChartRows,chartPanelDisplayStatus,chartPanelHeight,constellationLabelLineCount } from "../src/reports/charts.js";
+import { buildStrengthRiskChartRows,chartEvidenceIntegrityErrors,chartPanelDisplayStatus,chartPanelHeight,constellationLabelLineCount } from "../src/reports/charts.js";
 import { buildSwotSmartSections } from "../src/reports/v2/render.js";
 const fixtures=[fullAudioFixture,partialAudioFixture,metadataOnlyFixture,longFormAudioFixture] as unknown as AuditReportInput[];
 const allFixtures=[...fixtures,ambiguousAudioFixture as unknown as AuditReportInput];
@@ -107,6 +107,7 @@ describe("A4 report layout and fixture coverage",()=>{
   expect(panel?.rows[0]?.value).not.toMatch(/approved excerpt|approved hook/i);
   expect(panel?.rows[2]?.value).toMatch(/source-attributed/i);
   expect(panel?.cantShow).toContain("playlist placement");
+  expect(chartEvidenceIntegrityErrors(panel!)).toEqual([]);
  });
  it("keeps source-returned genre cues and adjacent hypotheses visible in the lane constellation",()=>{
   const input=structuredClone(fullAudioFixture) as any;
