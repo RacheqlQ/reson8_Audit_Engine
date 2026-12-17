@@ -310,7 +310,59 @@ function buildSmartActions(
   evidence: UnknownRecord,
   marketing: MarketingContext,
 ): SmartAction[] {
-  if (!hasExecutableCampaignBrief(evidence)) return [];
+  if (!hasExecutableCampaignBrief(evidence)) {
+    const reconciliation = record(evidence.reconciliation);
+    const identityPending = marketing.identityConfidence !== "MATCHED";
+    const releasePending = release.verdict !== "DETERMINED";
+    const rightsEvidenceSupplied = ["rightsClearanceVerified","masterApprovalVerified","compositionOwnershipVerified","sampleClearanceVerified"]
+      .some(key => typeof evidence[key] === "boolean");
+    const review = record(evidence.humanListeningReview ?? evidence.humanArrangementReview ?? evidence.listeningReview);
+    const listeningReviewSupplied = review.status === "confirmed" || review.status === "reviewed"
+      || review.source === "operator_review" || review.source === "user_review";
+    const conflictCount = Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts.length : 0;
+    const gateOpen = identityPending || releasePending || conflictCount > 0 || !rightsEvidenceSupplied || !listeningReviewSupplied;
+    if (!gateOpen) return [];
+    const postRelease = marketing.lifecycle === "POST_RELEASE";
+    const identityAction = identityPending || conflictCount > 0
+      ? "Reconcile recording identity and release-version differences against distributor and DSP records; keep source-returned fields distinct from matched fields."
+      : "Record the matched recording identity and release-version sources in the audit file.";
+    return [
+      {
+        window: "Days 1–14",
+        specific: identityAction,
+        measurable: "By day 14, document each identity field as matched, conflicting or not supplied; do not approve catalogue copy while a material conflict remains.",
+        achievable: "A&R / label-operations owner to be assigned; no external spend or placement is assumed.",
+        relevant: "Prevents a mismatched master, title, album or identifier from entering external campaign materials.",
+        timeBound: "Close the identity review or record an explicit hold by day 14."
+      },
+      {
+        window: "Days 15–30",
+        specific: "Complete a human listening review of the submitted master; corroborate any supplied genre cue against independent catalogue sources and artist-approved repertoire, or leave the lane unclassified.",
+        measurable: "By day 30, record the listener decision and either a corroborated genre lane or an explicit decision not to assign one.",
+        achievable: "Use the submitted master and available catalogue records; reviewer assignment remains with the release team.",
+        relevant: "Separates audible recording evidence from metadata labels and unsupported audience assumptions.",
+        timeBound: "Complete the listening and lane review by day 30."
+      },
+      {
+        window: "Days 31–60",
+        specific: postRelease
+          ? "For this released track, keep pitches and cutdown approvals on hold until recording identity, release version, genre/curator lane and human-listening gates are closed; collect an artist-approved campaign objective, audience and resources before activation."
+          : "Keep distributor delivery and DSP-pitch submission on hold until recording identity, rights, master approval and human-listening gates are closed; collect an artist-approved campaign objective, audience and resources before activation.",
+        measurable: "Keep pitches and cutdown approvals on hold until the identity, release-version, genre-lane and listening gates are closed; document the campaign brief before any activation.",
+        achievable: "No campaign budget, channel or partner placement is assumed until the artist and release team approve the brief.",
+        relevant: "Prevents generic promotion from being substituted for missing artist goals, audience evidence or release approvals.",
+        timeBound: "Complete the readiness review and record a go / hold decision by day 60."
+      },
+      {
+        window: "Days 61–90",
+        specific: "Do not activate or scale a campaign until the artist-approved brief, rights approvals and recording-evidence gates are complete; use only approved resources and attributable measurement.",
+        measurable: "Record a final go / hold decision; do not report campaign outcomes without platform-native, source-attributed performance data.",
+        achievable: "Activation owner and resources must be approved by the release team; no spend is inferred.",
+        relevant: "Keeps campaign activity and executive reporting tied to confirmed evidence and approved objectives.",
+        timeBound: "Document the final go / hold decision and remaining evidence gaps by day 90."
+      }
+    ];
+  }
   const development = record(evidence.artistDevelopmentContext);
   const brief = record(evidence.currentCampaignBrief ?? evidence.campaignBrief
     ?? development.currentCampaignBrief ?? development.campaignBrief);
