@@ -238,7 +238,7 @@ const SECTION_WORD_RULES: Record<string, SectionWordRule[]> = {
     { path: "humanListeningChecklist", minItems: 0, itemMinWords: 5 },
   ],
   production: [
-    { path: "productionArrangementGuidance", minWords: 40, optional: true },
+    { path: "productionArrangementGuidance", minWords: 40, conciseMinWords: 20, conciseMaxWords: 30, optional: true },
     { path: "industryPractice", minWords: 25, optional: true },
     { path: "listeningChecks", minItems: 0, itemMinWords: 5 },
   ],
