@@ -291,7 +291,7 @@ function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, marketing
     { category: "Threats", items: threats }
   ];
 }
-function hasExecutableCampaignBrief(evidence: UnknownRecord): boolean {
+export function hasExecutableCampaignBrief(evidence: UnknownRecord): boolean {
   const development = record(evidence.artistDevelopmentContext);
   const brief = record(evidence.currentCampaignBrief ?? evidence.campaignBrief
     ?? development.currentCampaignBrief ?? development.campaignBrief);
