@@ -3964,26 +3964,29 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  }
  const guideY=top-132,guideCols=2,guideRows=Math.ceil(sections.length/guideCols),guideRowHeight=calculatePage3GuideRowHeight(sections.length),guideColWidth=barWidth/guideCols;
  drawPublicText(page,"SECTION GUIDE",{x:left,y:guideY,size:6.2,font:fonts.bold,color:C.label});
- for(let col=0;col<guideCols;col++){
-  const gx=left+col*guideColWidth,hy=guideY-12;
-  const headerSize=Math.max(5.0,Math.min(6.2,guideRowHeight*.72));
-  drawPublicText(page,"SECTION",{x:gx+9,y:hy,size:headerSize,font:fonts.bold,color:C.muted});
-  drawPublicText(page,"START–END",{x:gx+112,y:hy,size:headerSize,font:fonts.bold,color:C.muted});
-  drawPublicText(page,"DURATION",{x:gx+194,y:hy,size:headerSize,font:fonts.bold,color:C.muted});
+ if(sections.length){
+  for(let col=0;col<guideCols;col++){
+   const gx=left+col*guideColWidth,hy=guideY-12;
+   const headerSize=Math.max(5.0,Math.min(6.2,guideRowHeight*.72));
+   drawPublicText(page,"SECTION",{x:gx+9,y:hy,size:headerSize,font:fonts.bold,color:C.muted});
+   drawPublicText(page,"START–END",{x:gx+112,y:hy,size:headerSize,font:fonts.bold,color:C.muted});
+   drawPublicText(page,"DURATION",{x:gx+194,y:hy,size:headerSize,font:fonts.bold,color:C.muted});
+  }
+  sections.forEach((section,index)=>{
+   const col=Math.floor(index/guideRows),row=index%guideRows,gx=left+col*guideColWidth,gy=guideY-24-row*guideRowHeight;
+   const start=Math.max(0,Math.min(duration,Number(section.startSeconds))),end=Math.max(start,Math.min(duration,Number(section.endSeconds))),durationLabel=formatArrangementTimelineTime(Math.max(0,end-start));
+   const confidence=buildArrangementSectionStatusLabel(section);
+   page.drawRectangle({x:gx,y:gy-1,width:6,height:6,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
+   const guideLabel=String(section.label??"Section "+(index+1))+" · "+confidence+(section.boundaryReviewRequired?" · BOUNDARY":"");
+   const guideLabelSize=Math.max(4.5,Math.min(7.0,98/Math.max(1,fonts.bold.widthOfTextAtSize(guideLabel,7.0))*7.0));
+   drawPublicText(page,guideLabel,{x:gx+9,y:gy,size:guideLabelSize,font:fonts.bold,color:C.ink});
+   const timeSize=Math.max(5.0,Math.min(6.2,guideRowHeight*.72));
+   drawPublicText(page,formatArrangementTimelineTime(start)+"–"+formatArrangementTimelineTime(end),{x:gx+112,y:gy,size:timeSize,font:fonts.regular,color:C.muted});
+   drawPublicText(page,durationLabel,{x:gx+194,y:gy,size:timeSize,font:fonts.regular,color:C.muted});
+  });
+ }else{
+  drawPublicText(page,"NOT GENERATED — no section roles or timestamped song-form sequence passed the evidence threshold.",{x:left+9,y:guideY-15,size:7.0,font:fonts.regular,color:C.muted});
  }
- sections.forEach((section,index)=>{
-  const col=Math.floor(index/guideRows),row=index%guideRows,gx=left+col*guideColWidth,gy=guideY-24-row*guideRowHeight;
-  const start=Math.max(0,Math.min(duration,Number(section.startSeconds))),end=Math.max(start,Math.min(duration,Number(section.endSeconds))),durationLabel=formatArrangementTimelineTime(Math.max(0,end-start));
-  const confidence=buildArrangementSectionStatusLabel(section);
-  page.drawRectangle({x:gx,y:gy-1,width:6,height:6,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
-  const guideLabel=String(section.label??"Section "+(index+1))+" · "+confidence+(section.boundaryReviewRequired?" · BOUNDARY":"");
-  const guideLabelSize=Math.max(4.5,Math.min(7.0,98/Math.max(1,fonts.bold.widthOfTextAtSize(guideLabel,7.0))*7.0));
-  drawPublicText(page,guideLabel,{x:gx+9,y:gy,size:guideLabelSize,font:fonts.bold,color:C.ink});
-
-  const timeSize=Math.max(5.0,Math.min(6.2,guideRowHeight*.72));
-  drawPublicText(page,formatArrangementTimelineTime(start)+"–"+formatArrangementTimelineTime(end),{x:gx+112,y:gy,size:timeSize,font:fonts.regular,color:C.muted});
-  drawPublicText(page,durationLabel,{x:gx+194,y:gy,size:timeSize,font:fonts.regular,color:C.muted});
- });
  const vocalY=guideY-33-guideRows*guideRowHeight;
  drawPublicText(page,"VOCAL-BAND ACTIVITY",{x:left,y:vocalY+8,size:5.8,font:fonts.bold,color:C.label});
  const coverageText=presence===null?"Not analysed":presence.toFixed(1)+"%",registerText=pitch===null?"Not available":pitch.toFixed(1)+" Hz";
@@ -4116,24 +4119,26 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const noteSize=Math.min(4.6,barWidth/Math.max(1,noteWidthAtOne));
  drawPublicText(page,chartNoteOne,{x:left,y:notesLayout.firstNoteY,size:noteSize,font:fonts.regular,color:C.muted});
  drawPublicText(page,chartNoteTwo,{x:left,y:notesLayout.secondNoteY,size:noteSize,font:fonts.regular,color:C.muted});
- // Collision-free, explicitly provisional 70–500 Hz register scale.
+ // Draw a register scale only when a supported estimate exists.
   const registerBarY=notesLayout.registerBarY,registerBarX=left+112,registerBarW=Math.max(80,right-registerBarX-30);
-  drawPublicText(page,stemAssistedConfirmed?"CONFIRMED HUMAN-VOCAL REGISTER":"REGISTER ESTIMATE",{x:left,y:registerBarY+1,size:5.1,font:fonts.bold,color:C.label});
-  page.drawRectangle({x:registerBarX,y:registerBarY,width:registerBarW,height:4,color:C.line});
-  if(low!==null&&high!==null){
-   const rangeStart=registerBarX+Math.max(0,Math.min(1,(low-70)/430))*registerBarW;
-   const rangeEnd=registerBarX+Math.max(0,Math.min(1,(high-70)/430))*registerBarW;
-   draw3DSolidBar(page,rangeStart,registerBarY,Math.max(2,rangeEnd-rangeStart),4,C.teal);
+  if(low!==null&&high!==null||pitch!==null){
+   drawPublicText(page,stemAssistedConfirmed?"CONFIRMED HUMAN-VOCAL REGISTER":"REGISTER ESTIMATE",{x:left,y:registerBarY+1,size:6.5,font:fonts.bold,color:C.label});
+   page.drawRectangle({x:registerBarX,y:registerBarY,width:registerBarW,height:4,color:C.line});
+   if(low!==null&&high!==null){
+    const rangeStart=registerBarX+Math.max(0,Math.min(1,(low-70)/430))*registerBarW;
+    const rangeEnd=registerBarX+Math.max(0,Math.min(1,(high-70)/430))*registerBarW;
+    draw3DSolidBar(page,rangeStart,registerBarY,Math.max(2,rangeEnd-rangeStart),4,C.teal);
+   }
+   if(pitch!==null){
+    const markerX=registerBarX+Math.max(0,Math.min(1,(pitch-70)/430))*registerBarW;
+    draw3DSolidSphere(page,markerX,registerBarY+2,3.2,C.teal);
+   }
+   drawPublicText(page,"70 Hz",{x:registerBarX,y:registerBarY-7,size:5.5,font:fonts.regular,color:C.muted});
+   const registerMaxLabel="500 Hz",registerMaxWidth=fonts.regular.widthOfTextAtSize(registerMaxLabel,3.5);
+   drawPublicText(page,registerMaxLabel,{x:registerBarX+registerBarW-registerMaxWidth,y:registerBarY-7,size:5.5,font:fonts.regular,color:C.muted});
+  }else{
+   drawPublicText(page,"REGISTER ESTIMATE: NOT GENERATED — no reliable vocal register estimate was supported.",{x:left,y:registerBarY+1,size:6.5,font:fonts.bold,color:C.label});
   }
-  if(pitch!==null){
-   const markerX=registerBarX+Math.max(0,Math.min(1,(pitch-70)/430))*registerBarW;
-   draw3DSolidSphere(page,markerX,registerBarY+2,3.2,C.teal);
-   // The provisional register value is stated in Chart Notes; keep the marker
-   // unlabelled here to avoid duplicating text over the note lane.
-  }
-  drawPublicText(page,"70 Hz",{x:registerBarX,y:registerBarY-7,size:5.1,font:fonts.regular,color:C.muted});
-  const registerMaxLabel="500 Hz",registerMaxWidth=fonts.regular.widthOfTextAtSize(registerMaxLabel,3.5);
-  drawPublicText(page,registerMaxLabel,{x:registerBarX+registerBarW-registerMaxWidth,y:registerBarY-7,size:5.1,font:fonts.regular,color:C.muted});
   return height;
 }
 export function calculatePage3GuideRowHeight(sectionCount:number):number{
