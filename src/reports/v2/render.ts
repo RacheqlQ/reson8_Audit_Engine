@@ -3031,7 +3031,7 @@ export function isPostReleaseCampaignReady(input:AuditReportInput):boolean{
  const reconciledFields=new Set([...arr(reconciliation.reconciledFields),...arr(reconciliation.reconciledRecordingFields)].map(value=>String(value)));
  const normalizedIsrc=str(evidence.isrc,"").replace(/[^A-Z0-9]/gi,"").toUpperCase();
  const validIsrc=/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/.test(normalizedIsrc);
- const listeningReview=rec(evidence.humanListeningReview);
+ const listeningReview=rec(evidence.humanListeningReview??mergedVocalArrangementSource(input).humanArrangementReview);
  const listeningDecisions=arr(listeningReview.decisions);
  const listeningReviewComplete=listeningReview.reviewer==="human_listener"
   &&(listeningDecisions.length>0||(typeof listeningReview.overallNotes==="string"&&listeningReview.overallNotes.trim().length>0));
