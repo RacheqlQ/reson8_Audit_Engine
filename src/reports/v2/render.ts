@@ -2496,7 +2496,7 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
    const rightsGates=arr(rec(rec(input.marketPlacement).commercialStrategy).catalogueAndRightsGates)
     .map(value=>str(value,"").trim()).filter(Boolean).slice(0,2);
    const specificRightsRisks=creative.risks.filter(value=>/(rights|credit|version|release|sample|ownership|delivery)/i.test(value)).slice(0,1);
-   actions.push(...rightsGates,...specificRightsRisks.map(value=>"Address the track-specific rights/delivery finding: "+value));
+   actions.push(...rightsGates,...specificRightsRisks.map(value=>"Confirm master/composition ownership, composition splits, sample clearance and master approval before external pitching. Track-specific rights/delivery finding: "+value));
    const evidence=rec(input.evidence);
    const rightsCleared=evidence.rightsClearanceVerified===true&&evidence.masterApprovalVerified===true;
    if(!rightsCleared&&!rightsGates.length&&!specificRightsRisks.length)
