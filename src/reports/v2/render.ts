@@ -1469,7 +1469,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  page.drawCircle({x:x+324,y:legendY+2.5,size:2.7,color:C.gold});
  drawPublicText(page,"03  ENERGY CONTINUITY",{x:x+333,y:legendY+1,size:5.7,font:fonts.bold,color:C.gold});
  const provenanceText=normalizePdfText(model.provenance)+(sections.length>10?" · Selected section labels shown; complete guide on page 3.":"");
- const provenanceLines=wrap(provenanceText,fonts.italic,4.8,width);
+ const provenanceLines=wrap(provenanceText,fonts.italic,5.7,width);
  const provenanceY=legendY-9,provenanceLineGap=6;
  provenanceLines.forEach((line,index)=>drawPublicText(page,line,{x,y:provenanceY-index*provenanceLineGap,size:5.7,font:fonts.italic,color:C.muted}));
  const measuredPeak=model.original.points.reduce((best,point)=>point.energy>best.energy?point:best,model.original.points[0]!);
@@ -1477,7 +1477,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   ?"02 Violet terrain is a role-aware editorial energy target interpolated from measured section means and role-level priors; it is not measured audio or a new audio render."
   :"02 The proposed contour is unavailable because a valid arrangement and measured master-energy series are not both available.";
  const explainer="HOW TO READ THIS VIEW · 01 Blue terrain tracks the uploaded master’s measured relative RMS energy over time. "+targetExplanation+" 03 Gold markers show stronger measured energy carry-through between sections; this is not listener retention. Track peak: "+timeLabel(measuredPeak.timeSeconds??0)+". Unlabelled spans remain unclassified; energy is not an emotional or quality score.";
- const explainerLines=wrap(explainer,fonts.regular,5.8,width);
+ const explainerLines=wrap(explainer,fonts.regular,6.2,width);
  const explainerY=provenanceY-provenanceLines.length*provenanceLineGap-8,explainerLineGap=7.1,explainerHeight=explainerLines.length*explainerLineGap+7;
  page.drawRectangle({x,y:explainerY-(explainerLines.length-1)*explainerLineGap-4,width,height:explainerHeight,color:rgb(239/255,244/255,242/255),borderColor:C.line,borderWidth:.35});
  page.drawRectangle({x,y:explainerY-(explainerLines.length-1)*explainerLineGap-4,width:2.2,height:explainerHeight,color:C.teal});
@@ -1504,7 +1504,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const continuityRows=rows.slice(0,3).map(item=>item.fromLabel+" to "+item.toLabel+": "+(item.retention===null?"not available":Math.round(item.retention*100)+"% carry-through")).join("; ");
  const pathText=continuityRows?"Measured transition energy continuity: "+continuityRows+".":"Measured transition energy continuity could not be calculated from the available section boundaries.";
  const footerY=tableLayout.footerY;
- const footerLines=wrap(endText+" "+pathText,fonts.italic,4.7,width);
+ const footerLines=wrap(endText+" "+pathText,fonts.italic,5.6,width);
  const footerLineGap=6;
  footerLines.forEach((line,index)=>drawPublicText(page,line,{x,y:footerY-index*footerLineGap,size:5.6,font:fonts.italic,color:C.muted}));
  const vocalReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
