@@ -1562,7 +1562,7 @@ export function calculateSwotPageLayout(
  chartHeight=175,
  actionHeight=44
 ): { cards:SwotPageRect[]; actions:SwotPageRect; chart:SwotPageRect; fits:boolean } {
- const width=W-2*M,gutter=12,columnWidth=(width-gutter)/2,top=H-92,rowGap=12,actionGap=10,chartGap=18;
+ const width=W-2*M,gutter=12,columnWidth=(width-gutter)/2,top=H-92,rowGap=16,actionGap=10,chartGap=18;
  const firstRowHeight=Math.max(cardHeights[0],cardHeights[1]);
  const secondRowTop=top-firstRowHeight-rowGap;
  const secondRowHeight=Math.max(cardHeights[2],cardHeights[3]);
@@ -2776,10 +2776,10 @@ export function buildNextActionLine(input: AuditReportInput): string {
  const rightsPending=evidence.rightsClearanceVerified!==true||evidence.masterApprovalVerified!==true;
  const rightsAction=!safeRecommendation&&!gapAction&&!identityAction&&rightsPending
   ?(postRelease
-    ?"Confirm master and composition rights, sample clearance and master approval before any catalogue reactivation or external pitch."
-    :"Confirm master and composition rights, sample clearance and master approval before distributor delivery or DSP pitch submission.")
+    ?"Confirm master/composition ownership, composition rights and sample clearance, and document master approval before any catalogue reactivation or external pitch."
+    :"Confirm master/composition ownership, composition rights and sample clearance, and document master approval before distributor delivery or DSP pitch submission.")
   :"";
- const selected=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,lifecycle)?safeRecommendation:gapAction||identityAction||rightsAction;
+ const selected=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,lifecycle)?safeRecommendation:identityAction||rightsAction||gapAction;
  return selected
   ?"Recommended next step: "+selected
   :"NOT GENERATED — no evidence-backed next action was available for this recording.";
