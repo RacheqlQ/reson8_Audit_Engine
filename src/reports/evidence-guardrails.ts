@@ -820,7 +820,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   // persist the OBSERVED master marker on evidence.masterAudio while the derived
   // Sonic DNA record carries a different provenance label; that must not cause
   // valid master-backed findings to be discarded.
-  const hasUploadedAudioMaster = hasSubmittedMasterAudio(sourceEvidence, sonicDna);
+  const hasUploadedAudioMaster = hasSubmittedMasterAudio(sourceEvidence, sonicDna ?? null);
   if (!hasUploadedAudioMaster && Array.isArray(mutable.strengths)) {
     mutable.strengths = mutable.strengths.filter((strength: unknown) =>
       typeof strength !== "string" || !/\b(?:bpm|tempo|key|mode|loudness|lufs|rms|dynamic range|spectral|vocal|frequency|master-derived|audio measurement)\b/i.test(strength));
