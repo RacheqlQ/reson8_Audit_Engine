@@ -996,10 +996,28 @@ function sectionSignature(windows:AnalysisWindow[]):number[]{
 }
 function sectionSimilarity(left:number[],right:number[]):number{
  if(!left.length||left.length!==right.length)return 0;
- // Do not rotate chroma when assigning structural families. Transposition-invariant
- // similarity can collapse unrelated sections that share energy/vocal density into
- // false recurrences; a section role requires direct multi-feature recurrence.
- return 1-cosineDistance(left,right);
+ const direct=1-cosineDistance(left,right);
+ if(left.length<33)return direct;
+ const leftChroma=left.slice(13,25),rightChroma=right.slice(13,25);
+ const leftContrast=left.slice(25,31),rightContrast=right.slice(25,31);
+ const leftNonChroma=[...left.slice(0,13),...left.slice(25)];
+ const rightNonChroma=[...right.slice(0,13),...right.slice(25)];
+ const contrastSimilarity=1-cosineDistance(leftContrast,rightContrast);
+ const nonChromaSimilarity=1-cosineDistance(leftNonChroma,rightNonChroma);
+ let best=direct;
+ // A transposed repeat is accepted only when the independent timbral/contrast
+ // profile also matches. Chroma rotation alone is not sufficient to create a
+ // Verse/Chorus family from unrelated passages.
+ for(let shift=-2;shift<=2;shift++){
+  if(!shift)continue;
+  const rotated=[...rightChroma];
+  for(let index=0;index<12;index++)rotated[index]=rightChroma[(index-shift+12)%12]!;
+  const chromaSimilarity=1-cosineDistance(leftChroma,rotated);
+  if(chromaSimilarity>=.9&&nonChromaSimilarity>=.96&&contrastSimilarity>=.8){
+   best=Math.max(best,.5*chromaSimilarity+.5*nonChromaSimilarity);
+  }
+ }
+ return best;
 }
 
 /**

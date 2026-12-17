@@ -771,8 +771,10 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  const moodCue=mood.length?"Provisional mood tags for human review only: "+mood.join(", ")+".":"Emotional intent remains a human-listening decision.";
  const sequence=segments.map(segment=>segment.label+" "+segment.startSeconds.toFixed(1)+"–"+segment.endSeconds.toFixed(1)+"s").join(" → ");
  const summary=segments.length
-  ?"PROVISIONAL · Audio-derived section sequence: "+sequence+". Context: "+tempo+"; "+key+"; "+tonalContext+". "+cue+" "+energyCue+" "+moodCue+" Section roles remain provisional until human listening review; measured energy does not establish emotional intent."
-  :"NOT GENERATED — no reportable section sequence passed the evidence threshold. No Verse, Chorus, Bridge, Intro, Outro or Final Chorus is assigned. "+cue+" "+energyCue+" "+moodCue;
+  ?"PROPOSED · Audio-derived section sequence: "+sequence+". Context: "+tempo+"; "+key+"; "+tonalContext+". "+cue+" "+energyCue+" "+moodCue+" Section roles remain provisional until human listening review; measured energy does not establish emotional intent."
+  :energySeries.length&&hasMasterAudio
+   ?"PROPOSED · Measured energy contour supports an editorial arc proposal, but no reportable section sequence passed the evidence threshold; no Verse, Chorus, Bridge, Intro, Outro or Final Chorus is assigned. Context: "+tempo+"; "+key+"; "+tonalContext+". "+cue+" "+energyCue+" "+moodCue
+   :"NOT GENERATED — no reportable section sequence passed the evidence threshold. No Verse, Chorus, Bridge, Intro, Outro or Final Chorus is assigned. "+cue+" "+energyCue+" "+moodCue;
  return {summary,segments};
 }
 
@@ -2029,7 +2031,9 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
   :"");
  if(zeroConfidence){
   const withheld="The supplied evidence is insufficient; track-specific conclusions are withheld. A&R decision: The available material does not support a track-specific recommendation. Complete the source metadata and listening review before approving positioning, release strategy or campaign investment.";
-  return normalizeTempoKeyCopy(withheld+" "+releaseClause+" "+signalClause,input,data);
+  const unresolvedIdentity=identityRows.filter(row=>["Artist","Track","Album","Release date","Recording code","Release code","Label"].includes(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status));
+  const identityReview=unresolvedIdentity.length?" Recording identity needs a final check: confirm "+unresolvedIdentity.map(row=>row.field).join(", ")+" against the source records before approving metadata or campaign copy.":"";
+  return normalizeTempoKeyCopy(withheld+" "+releaseClause+" "+identityReview+" "+signalClause,input,data);
  }
  // Build the cover summary from canonical report inputs. Provider narrative is
  // intentionally not reused here because it can carry stale key, vocal or release claims.
@@ -3237,13 +3241,15 @@ export function buildHumanListeningReviewLines(input:AuditReportInput):string[]{
  return decisions;
 }
 export function buildHumanListeningChecks(input:AuditReportInput):string[]{
- const evidence=rec(input.evidence);
- if(!hasSubmittedMasterAudio(evidence,input.sonicDna))
-  return ["NOT GENERATED — no uploaded master was available for track-specific listening actions."];
- const signal=buildArIntelligence(input).vocalCadence;
- const arrangement=buildPage3ArrangementEvidence(input);
+ const evidence=rec(input.evidence),hasMaster=hasSubmittedMasterAudio(evidence,input.sonicDna);
+ const signal=hasMaster?buildArIntelligence(input).vocalCadence:{vocalActivityIntervals:[]};
+ const arrangement=hasMaster?buildPage3ArrangementEvidence(input):{sections:[],transitions:[]};
  const formatTime=(seconds:number)=>String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(Math.floor(seconds%60)).padStart(2,"0");
  const checks:string[]=[];
+ if(!hasMaster){
+  const unresolved=buildIdentityReconciliationRows(input).filter(row=>["Artist","Track","Album","Release date","Recording code","Release code","Label"].includes(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status));
+  if(unresolved.length)checks.push("Confirm the recording identity and release version against the supplied source records before approving metadata or external pitching. Fields requiring review: "+unresolved.map(row=>row.field).join(", ")+".");
+ }
  const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
  if(humanReviewConfirmed){
   checks.push("human-vocal presence is confirmed by the supplied listener review; performer identity and singer count remain unassessed.");
@@ -3261,8 +3267,9 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
  }
  const arrangementSource=mergedVocalArrangementSource(input);
  const arrangementReview=rec(arrangementSource.humanArrangementReview);
- if(hasHumanReviewedFinalChorusOutro(arrangement.sections,arrangementReview)){
-  const reviewed=arr(arrangementReview.sections).map(value=>rec(value)).slice(-2);
+ const reviewedSections=arr(arrangementReview.sections).map(value=>rec(value));
+ if(hasHumanReviewedFinalChorusOutro(reviewedSections,arrangementReview)){
+  const reviewed=reviewedSections.slice(-2);
   const ending=reviewed.map(item=>String(item.label??"Section")+" "+formatTime(Number(item.startSeconds))+"–"+formatTime(Number(item.endSeconds))).join(" → ");
   checks.push("The user listening review confirms the closing sequence: "+ending+"; preserve the reviewed boundaries rather than replacing them with inferred labels.");
  }
@@ -3276,7 +3283,9 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
  }else if(tonal.status==="PROVISIONAL"&&tonic&&(mode==="major"||mode==="minor")){
   checks.push("Review "+tonic+" "+mode+" as the single provisional tonal-centre reading; listen for melodic resolution and bass-root movement before approving key metadata.");
  }
- return checks.length?checks:["NOT GENERATED — no track-specific listening action was supported by the available audio evidence."];
+ if(!hasMaster&&!checks.length)return ["NOT GENERATED — no uploaded master or explicit human review was available for track-specific listening actions."];
+ if(hasMaster&&!checks.length)return ["NOT GENERATED — no track-specific listening action was supported by the available audio evidence."];
+ return checks;
 }
 function identityStatusLabel(status:string):string{
  if(status.startsWith("Unavailable"))return "Unavailable";

@@ -503,8 +503,16 @@ function hasTrackSpecificCampaignContext(evidence:Record<string,unknown>):boolea
    .some(([key,item])=>!/(?:status|source|confidence|provenance)/i.test(key)&&meaningful(item));
   return false;
  };
- const contextKeys=["artistMarketContext","artistMarketPositioning","artistDevelopmentContext","artistProfile","campaignBrief","artistGoals","repertoire","creativePriorities","careerStage","teamContext","artistStory","positioningStatement"];
- if(contextKeys.some(key=>meaningful(evidence[key])))return true;
+ const hasAny=(value:unknown,keys:string[])=>{
+  const record=value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{};
+  return keys.some(key=>meaningful(record[key]));
+ };
+ const developmentKeys=["artistGoals","goals","repertoire","creativePriorities","careerStage","teamContext","artistStory","biography","bio","positioningStatement","campaignBrief"];
+ const marketKeys=["positioningStatement","audienceSegments","audienceStrategy","campaignBrief","creativePriorities","artistGoals","releaseGoals"];
+ const profileKeys=["artistStory","biography","bio","careerStage","artistGoals","repertoire","creativePriorities","positioningStatement"];
+ if(["campaignBrief","artistGoals","repertoire","creativePriorities","careerStage","teamContext","artistStory","positioningStatement"].some(key=>meaningful(evidence[key])))return true;
+ if(hasAny(evidence.artistDevelopmentContext,developmentKeys)||hasAny(evidence.artistProfile,profileKeys))return true;
+ if(hasAny(evidence.artistMarketContext,marketKeys)||hasAny(evidence.artistMarketPositioning,marketKeys))return true;
  const research=evidence.externalResearch&&typeof evidence.externalResearch==="object"?evidence.externalResearch as Record<string,unknown>:{};
  return (Array.isArray(research.items)?research.items:[]).some(item=>{
   if(!item||typeof item!=="object"||Array.isArray(item))return false;
@@ -561,7 +569,9 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     const status = String(row.status ?? "").trim().toLowerCase();
     return provider === genreProvider && (evidenceClass === "RECOGNIZED" || status === "recognized" || status === "matched" || status === "cross_checked");
   }));
-  const hasProviderGenre = hasSourceReturnedGenre;
+  const artistContextText=JSON.stringify([sourceEvidence.artistProfile,sourceEvidence.artistDevelopmentContext,sourceEvidence.artistMarketContext,sourceEvidence.artistMarketPositioning,assessment.artistProfile,assessment.artistDevelopmentContext,assessment.artistMarketContext,assessment.artistMarketPositioning]).toLowerCase();
+  const hasArtistSuppliedGenre=GENRE_TAXONOMY.some(item=>item.label.length>=4&&artistContextText.includes(item.label.toLowerCase()));
+  const hasProviderGenre = hasSourceReturnedGenre||hasArtistSuppliedGenre;
   let result = stripUnsupportedClaims(assessment, !reliableTempo, !hasProviderGenre, !hasVerifiedCommercialMetrics(evidence), !hasVocalAnalysis(sonicDna), !isReliableKey(sonicDna)) as T;
   const measuredLoudness = sonicDna?.loudnessLufs;
   const suppressLoudnessOptimisation = typeof measuredLoudness === "number" && Number.isFinite(measuredLoudness) && Math.abs(measuredLoudness + 11) <= 0.6;
@@ -873,27 +883,29 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   // Empty provider fields remain empty: the report renderer marks them as not generated.
   if (lowConfidenceAandR) {
     mutable.executiveSummary = "";
-    mutable.creativeIdentity = "";
-    mutable.strengths = [];
-    mutable.risks = Array.isArray(mutable.risks) ? mutable.risks.filter(isEvidenceBackedGapText) : [];
+    // Overall confidence is not a reason to discard direct master observations
+    // or explicit artist/campaign evidence. Keep those claims after the field-level
+    // evidence filters above; suppress strategy only when its required context is absent.
+    if(!hasUploadedAudioMaster){
+      mutable.creativeIdentity = retainEvidenceBackedGapCopy(mutable.creativeIdentity);
+      mutable.strengths = [];
+      mutable.risks = Array.isArray(mutable.risks) ? mutable.risks.filter(isEvidenceBackedGapText) : [];
+      if(typeof mutable.productionArrangementGuidance==="string")mutable.productionArrangementGuidance="";
+      mutable.listeningChecks=Array.isArray(mutable.listeningChecks)?mutable.listeningChecks.filter(isEvidenceBackedGapText):[];
+      mutable.humanListeningChecklist=Array.isArray(mutable.humanListeningChecklist)?mutable.humanListeningChecklist.filter(isEvidenceBackedGapText):[];
+    }else{
+      if(Array.isArray(mutable.strengths))mutable.strengths=deduplicateAssessmentFindings(mutable.strengths);
+      if(Array.isArray(mutable.risks))mutable.risks=deduplicateAssessmentFindings(mutable.risks);
+    }
     if (Array.isArray(mutable.evidenceGaps)) mutable.evidenceGaps = mutable.evidenceGaps.filter(isEvidenceBackedGapText);
     if (Array.isArray(mutable.limitations)) mutable.limitations = mutable.limitations.filter(isEvidenceBackedGapText);
-    mutable.aAndRPositioning = { ...(mutable.aAndRPositioning ?? {}), primaryLane: "", adjacentLanes: [], rationale: "" };
-    mutable.laneHypothesis = "";
-    mutable.releaseStrategy = { recommendation: "", priorities: [] };
-    mutable.promotionPlan = {
-      ...(mutable.promotionPlan ?? {}), preRelease: "", releaseWindow: "", postRelease: "",
-      contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "",
-    };
-    mutable.labelPartnerFit = {
-      ...(mutable.labelPartnerFit ?? {}), partnerProfile: "", criteriaToDemonstrate: [],
-      diligenceBeforeContact: "", industryPractice: "",
-    };
-    mutable.executionPlan = { days30: "", days60: "", days90: "" };
-    mutable.productionArrangementGuidance = "";
+    if(!campaignContextAvailable){
+      mutable.aAndRPositioning = { ...(mutable.aAndRPositioning ?? {}), primaryLane: "", adjacentLanes: [], rationale: "" };
+      const release=mutable.releaseStrategy&&typeof mutable.releaseStrategy==="object"?mutable.releaseStrategy as Record<string,unknown>:{};
+      mutable.releaseStrategy={recommendation:retainEvidenceBackedGapCopy(release.recommendation),priorities:Array.isArray(release.priorities)?release.priorities.filter(isEvidenceBackedGapText):[]};
+      mutable.labelPartnerFit = { ...(mutable.labelPartnerFit ?? {}), partnerProfile: "", criteriaToDemonstrate: [], diligenceBeforeContact: "", industryPractice: "" };
+    }
     mutable.industryPractice = retainEvidenceBackedGapCopy(mutable.industryPractice);
-    mutable.listeningChecks = Array.isArray(mutable.listeningChecks) ? mutable.listeningChecks.filter(isEvidenceBackedGapText) : [];
-    mutable.humanListeningChecklist = Array.isArray(mutable.humanListeningChecklist) ? mutable.humanListeningChecklist.filter(isEvidenceBackedGapText) : [];
     if (Array.isArray(mutable.evidenceLabels)) mutable.evidenceLabels = mutable.evidenceLabels.filter((entry: unknown) =>
       Boolean(entry && typeof entry === "object" && !Array.isArray(entry) && (entry as Record<string,unknown>).label !== "INFERRED"));
   }

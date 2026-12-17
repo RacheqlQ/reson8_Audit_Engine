@@ -224,12 +224,14 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
   // Language is accepted only from explicit artist/evidence profile fields.
   // Sonic-DNA language and lyricLanguage fields are deliberately excluded:
   // inferred lyric content is not a valid market-positioning or report input.
-  const artistContext = record(evidenceRecord.artistDevelopmentContext
-    ?? evidenceRecord.artistProfile
-    ?? assessmentRecord.artistDevelopmentContext
-    ?? assessmentRecord.artistProfile);
-  const artistMarket = record(evidenceRecord.artistMarketContext
-    ?? assessmentRecord.artistMarketPositioning);
+  const artistContext = {
+    ...record(assessmentRecord.artistProfile), ...record(assessmentRecord.artistDevelopmentContext),
+    ...record(evidenceRecord.artistProfile), ...record(evidenceRecord.artistDevelopmentContext),
+  };
+  const artistMarket = {
+    ...record(assessmentRecord.artistMarketPositioning), ...record(assessmentRecord.artistMarketContext),
+    ...record(evidenceRecord.artistMarketPositioning), ...record(evidenceRecord.artistMarketContext),
+  };
   const languageTags = explicitTags(
     evidenceRecord.languages,
     evidenceRecord.languageTags,
@@ -435,7 +437,9 @@ function recommendationsBlock(
     .filter(value=>value.length>=20&&trackSpecificCopy(value)&&!/fixture|synthetic test|not supplied|not provided/i.test(value)).slice(0,3);
   const playlistCategories=array(promotion.playlistCategories).map(clean).filter(trackSpecificCopy).slice(0,4);
   const pitchingAngles=array(promotion.pitchingAngles).map(clean).filter(value=>trackSpecificCopy(value)&&!/fixture|synthetic test/i.test(value)).slice(0,2);
-  const contentIdeas=array(promotion.contentIdeas).map(clean).filter(value=>trackSpecificCopy(value)&&!/fixture|synthetic test/i.test(value)).slice(0,3);
+  const visualBrief=record(evidence.artistVisualIdentity??evidence.visualIdentity??evidence.visualReferences??evidence.campaignBrief);
+  const hasApprovedVisualContext=Object.values(visualBrief).some(value=>typeof value==="string"?value.trim().length>=12:Array.isArray(value)?value.length>0:Boolean(value));
+  const contentIdeas=hasApprovedVisualContext?array(promotion.contentIdeas).map(clean).filter(value=>trackSpecificCopy(value)&&!/fixture|synthetic test/i.test(value)).slice(0,3):[];
   const career=fixture?{}:record(evidence.artistDevelopmentContext??assessment.artistDevelopmentContext);
   const artistGoals=array(career.artistGoals??career.goals??evidence.artistGoals).map(clean).filter(Boolean).slice(0,3);
   const careerStage=clean(career.careerStage??evidence.careerStage);
@@ -454,7 +458,16 @@ function recommendationsBlock(
     rightsGates.join(" "),partnerCriteria.join(" ")
   ].filter(Boolean).length;
   if(!specificCount){
-    return "NOT GENERATED — no track-specific A&R finding or recommendation passed the evidence checks. This is a single-recording review; artist story, career stage, live capability, audience demand and deal readiness are not inferred without an approved artist profile, wider repertoire and source-backed market context.";
+    return [
+      "NOT GENERATED — no track-specific A&R finding or recommendation passed the evidence checks. This is a single-recording review; artist story, career stage, live capability, audience demand and deal readiness are not inferred without an approved artist profile, wider repertoire and source-backed market context.",
+      "PLAYLIST STRATEGY: NOT GENERATED — no track-specific playlist research direction passed the evidence checks.",
+      "PITCH ANGLE: NOT GENERATED — no artist-approved positioning or campaign brief supports an external pitch.",
+      "CONTENT CONCEPTS: NOT GENERATED — no approved visual direction or campaign reference material was supplied.",
+      "REGIONAL FIT: NOT GENERATED — no independent artist-approved language, identity or source-backed territory context was supplied.",
+      "VISUAL DIRECTION: NOT GENERATED — no approved artist visual identity or reference assets were supplied.",
+      "RIGHTS / DELIVERY: NOT GENERATED — ownership, sample clearance and delivery approvals were not supplied.",
+      "ROLL-OUT: NOT GENERATED — no approved campaign brief, asset schedule or release-team responsibilities were supplied.",
+    ].join("\n");
   }
   if(creativeIdentity)lines.push("A&R CREATIVE READ: "+creativeIdentity);
   if(recordingOpportunity)lines.push(recordingOpportunity);
@@ -464,15 +477,23 @@ function recommendationsBlock(
   if(strengths.length)lines.push("RECORDING STRENGTHS: "+strengths.join(" "));
   if(risks.length)lines.push("DEVELOPMENT POINTS: "+risks.join(" "));
   if(playlistCategories.length)lines.push("PLAYLIST STRATEGY: Research categories returned by the assessment: "+playlistCategories.join("; ")+". These are research directions, not named playlists or placement claims.");
+  else lines.push("PLAYLIST STRATEGY: NOT GENERATED — no track-specific playlist research direction passed the evidence checks.");
   if(pitchingAngles.length)lines.push("PITCH ANGLE: "+pitchingAngles.join(" "));
+  else lines.push("PITCH ANGLE: NOT GENERATED — no artist-approved positioning or campaign brief supports an external pitch.");
   if(contentIdeas.length)lines.push("CONTENT CONCEPTS: "+contentIdeas.join(" "));
+  else lines.push("CONTENT CONCEPTS: NOT GENERATED — no approved visual direction or campaign reference material was supplied.");
+  if(!marketEvidenceAvailable)lines.push("COMMERCIAL EVIDENCE BOUNDARY: No source-attributed commercial audience or territory-performance data was supplied; demand and campaign outcomes are not inferred.");
   if(careerStage||artistGoals.length||repertoire.length){
     lines.push("ARTIST DEVELOPMENT CONTEXT: "+[careerStage?"Career stage: "+careerStage:"",artistGoals.length?"Artist goals: "+artistGoals.join("; "):"",repertoire.length?"Supplied repertoire: "+repertoire.join("; "):""].filter(Boolean).join(" · "));
   }else{
     lines.push("SCOPE LIMIT: This review covers a single recording; artist career stage, live capability and deal readiness are not established without an approved artist profile and wider repertoire.");
   }
   if(culturalReferences.length)lines.push("REGIONAL RESEARCH LEADS: "+culturalReferences.slice(0,3).map(reference=>reference.territory+" / "+reference.genreLane+"; match basis: "+reference.matchBasis+"; source: "+reference.sourceTitle).join(" | ")+". These are proposed research leads, not demand rankings.");
+  else lines.push("REGIONAL FIT: NOT GENERATED — no independent artist-approved language, identity or source-backed territory context was supplied.");
   if(rightsGates.length)lines.push("RIGHTS / DELIVERY FINDINGS: "+rightsGates.join(" "));
+  else lines.push("RIGHTS / DELIVERY: NOT GENERATED — ownership, sample clearance and delivery approvals were not supplied.");
+  if(!hasApprovedVisualContext)lines.push("VISUAL DIRECTION: NOT GENERATED — no approved artist visual identity or reference assets were supplied.");
+  if(!promotion.preRelease&&!promotion.releaseWindow&&!promotion.postRelease)lines.push("ROLL-OUT: NOT GENERATED — no approved campaign brief, asset schedule or release-team responsibilities were supplied.");
   if(partnerCriteria.length)lines.push("PARTNER READINESS CRITERIA: "+partnerCriteria.join(" "));
   return lines.join("\n");
 }
