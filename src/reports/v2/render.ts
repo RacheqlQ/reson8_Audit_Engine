@@ -2252,22 +2252,24 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    answer="Working track position: "+lane+" is "+sourceCue+"; test "+(adjacent.join(" / ")||"adjacent lanes not yet established")+" as repertoire neighbours; use this as a starting point for track discovery, not an established artist identity or cross-platform genre match; validate against artist-approved positioning, vocal delivery, groove and arrangement before final pitch copy.";
   }
   if(index===4){
-   // Keep both the regional-fit boundary and the audience-evidence boundary
-   // in the compact first sentence; card copy intentionally drops later prose.
    const sourceAnswer=intelligence.answers[4]?.answer??answer;
    const regionalFitMatches=[...sourceAnswer.matchAll(/Regional fit hypothesis[^.]*\./g)];
    const regionalFit=regionalFitMatches[regionalFitMatches.length-1]?.[0]
     ??sourceAnswer.match(/Regional fit cannot yet be assigned responsibly:[\s\S]*?\./)?.[0];
-    const regionalFitCopy=regionalFit
-     ?regionalFit.replace(/[.]$/,"")+"; this is not audience-demand evidence"
-     :"Regional fit remains a hypothesis to validate against artist context and attributable market evidence; this is not audience-demand evidence";
-    answer="Audience hypotheses, not analytics; audience data has not yet been supplied; proposed groups are research hypotheses, not observed listener groups; "+regionalFitCopy+".";
+   if(regionalFit&&!/NOT GENERATED/i.test(regionalFit)){
+    answer="Audience hypotheses, not analytics; proposed groups are research hypotheses, not observed listener groups; "+regionalFit.replace(/[.]$/,"")+"; this is not audience-demand evidence.";
+   }else{
+    answer="Audience and territory: NOT GENERATED — no artist-approved audience context or source-attributed listener evidence was supplied; no audience groups or regional fit are inferred.";
    }
-   if(index===6){
-   answer="Campaign preparation: assemble a one-page EPK, artist-approved bio and artwork, a credits/rights sheet, a visualizer or performance brief, and up to three short-form edits after a human listener approves hook timestamps; appoint a campaign lead before outreach.";
+  }
+  if(index===6&&!hasExecutableCampaignBriefForReport(input)){
+   answer="NOT GENERATED — no approved campaign brief with a documented objective, target audience and execution resources was supplied; no generic campaign template is issued.";
   }
   if(index===7){
-   answer="Next market decision: hold external pitching until album/version, rights, final master and track-level positioning are cleared; then build a sourced shortlist of named curator and press targets and log attributable responses before scaling.";
+   const nextAction=buildNextActionLine(input);
+   answer=nextAction.startsWith("Recommended next step:")
+    ?"Next market decision: "+nextAction.slice("Recommended next step:".length).trim()
+    :"NOT GENERATED — no evidence-backed next market decision was returned.";
   }
   answer=normalizeTempoKeyCopy(answer,input);
   if(index===0){
