@@ -2739,7 +2739,7 @@ export function buildNextActionLine(input: AuditReportInput): string {
  const firstGap=candidateGaps.find(gap=>!(postRelease&&/pre-release|pre-save|cover-art delivery|pre-release asset/i.test(gap)))??"";
  const gapAction=!safeRecommendation&&firstGap?buildNextActionFromEvidenceGap(firstGap,postRelease):"";
  const identityRows=buildIdentityReconciliationRows(input);
- const unresolvedIdentity=identityRows.filter(row=>/^(?:Unconfirmed|Conflict|Release variant|Pending)$/i.test(String(row.status??"")));
+ const unresolvedIdentity=identityRows.filter(row=>!/^(?:Cross-checked|Matched|DETERMINED)$/i.test(String(row.status??"")));
  const identityAction=!safeRecommendation&&!gapAction&&unresolvedIdentity.length
   ?(postRelease
     ?"Confirm the correct released track version and recording identifiers with the distributor before approving catalogue metadata, reactivation or external campaign copy."
