@@ -2464,11 +2464,34 @@ export function buildSwotSmartSections(input: AuditReportInput, assessmentOverri
  ];
 }
 
+function singleProviderGenreDisclosure(input:AuditReportInput):string{
+ const evidence=rec(input.evidence),audio=rec(input.sonicDna),classification=rec(audio.genreClassification);
+ const candidates=arr(classification.genres).map(value=>rec(value));
+ const label=str(classification.primaryGenre,str(candidates[0]?.label,str(evidence.genre,""))).trim();
+ if(!label)return "";
+ const provenance=rec(evidence.fieldProvenance);
+ const declaredProvider=str(provenance.genre,"").trim().toLowerCase();
+ const candidateProviders=candidates.flatMap(candidate=>arr(candidate.sources).map(value=>str(value,"").trim().toLowerCase()).filter(Boolean));
+ const rows=[...arr(evidence.sources),...arr(evidence.catalogSources)].map(value=>rec(value));
+ const recognized=rows.filter(row=>{
+  const provider=str(row.provider,str(row.platform,"")).trim().toLowerCase();
+  const status=str(row.status,"").trim().toLowerCase();
+  const evidenceClass=str(row.evidenceClass,"").trim().toUpperCase();
+  return provider&&(status==="recognized"||status==="matched"||status==="cross_checked"||evidenceClass==="RECOGNIZED");
+ });
+ const providers=[...new Set(recognized.map(row=>str(row.provider,str(row.platform,"")).trim().toLowerCase()))];
+ const provider=providers[0]??declaredProvider??candidateProviders[0];
+ if(providers.length!==1||!provider)return "";
+ const display=provider.replace(/_/g," ").replace(/\b\w/g,letter=>letter.toUpperCase()).replace(/^Apple Music$/,"Apple Music");
+ return display+" returns "+label+" as a source-returned genre cue; cross-platform genre consensus is not established.";
+}
+
 export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const intelligence=buildArIntelligence(input);
  const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution)));
  const strengths=uniqueFindingLines(creative.strengths.map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input)));
- const weaknesses=uniqueFindingLines(creative.risks);
+ const genreDisclosure=singleProviderGenreDisclosure(input);
+ const weaknesses=uniqueFindingLines([...creative.risks,...(genreDisclosure?[genreDisclosure]:[])]);
  const existingOpportunities=uniqueFindingLines(intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items.filter(isReportableSwotItem)??[]);
  const opportunities=existingOpportunities;
  const existingThreats=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="threats")?.items??[])
@@ -2495,10 +2518,9 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
    const specificRightsRisks=creative.risks.filter(value=>/(rights|credit|version|release|sample|ownership|delivery)/i.test(value)).slice(0,1);
    actions.push(...rightsGates,...specificRightsRisks.map(value=>"Address the track-specific rights/delivery finding: "+value));
    const evidence=rec(input.evidence);
-   const rightsEvidenceSupplied=["rightsClearanceVerified","masterApprovalVerified","compositionOwnershipVerified","sampleClearanceVerified"]
-    .some(key=>typeof evidence[key]==="boolean");
-   if(!rightsEvidenceSupplied&&!rightsGates.length&&!specificRightsRisks.length)
-    actions.push("Rights and ownership status were not supplied; confirm master/composition ownership, sample clearance and master approval before external pitching.");
+   const rightsCleared=evidence.rightsClearanceVerified===true&&evidence.masterApprovalVerified===true;
+   if(!rightsCleared&&!rightsGates.length&&!specificRightsRisks.length)
+    actions.push("Master and composition rights are not both explicitly cleared; confirm ownership, sample clearance and master approval before external pitching.");
    return actions.length?"NEXT ACTIONS: "+actions.map((action,index)=>"A"+(index+1)+" — "+action).join(" ")
     :"NEXT ACTIONS: NOT GENERATED — no outstanding track-specific action was identified by the assessment.";
   })(),
