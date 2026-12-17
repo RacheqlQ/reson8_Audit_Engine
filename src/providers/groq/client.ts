@@ -670,9 +670,19 @@ function compactEvidenceForGroq(evidence: Record<string, unknown>, group: string
         const record = raw as Record<string, unknown>;
         const retained = ["source", "provider", "status", "confidence", "evidenceClass", "value", "normalizedValue", "matchStatus"];
         return [field, Object.fromEntries(retained.filter((key) => record[key] !== undefined)
-          .map((key) => [key, ["evidence-score", "narrative"].includes(group) && ["value", "normalizedValue"].includes(key) && typeof record[key] === "string"
-            ? (record[key] as string).slice(0, 64)
-            : compactPromptValue(record[key])]))];
+          .map((key) => {
+            const rawValue = record[key];
+            if (["evidence-score", "narrative"].includes(group) && ["value", "normalizedValue"].includes(key) && typeof rawValue === "string") {
+              return [key, rawValue.slice(0, 64)];
+            }
+            // Provider/status labels are identifiers, not prose. Bound verbose
+            // provider annotations without clipping URLs or canonical field values.
+            if (group === "narrative" && ["source", "provider", "status", "evidenceClass", "matchStatus"].includes(key)
+                && typeof rawValue === "string" && !/^https?:\/\//i.test(rawValue)) {
+              return [key, rawValue.slice(0, 28)];
+            }
+            return [key, compactPromptValue(rawValue)];
+          }))];
       }),
     );
   }
