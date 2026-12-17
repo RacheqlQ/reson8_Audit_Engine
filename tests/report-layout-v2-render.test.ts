@@ -1,6 +1,6 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
-import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, snapshotPage3StatusBadgeLayout, snapshotPage3VocalMetricLayout, calculatePage3GuideRowHeight, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, buildArrangementSectionStatusLabel, normalizeCircleNote, normalizePdfText, normalizePublicPdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
+import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, snapshotPage3StatusBadgeLayout, snapshotPage3VocalMetricLayout, calculatePage3GuideRowHeight, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, getArrangementIdentityColor, buildArrangementSectionStatusLabel, normalizeCircleNote, normalizePdfText, normalizePublicPdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { WORLD_COUNTRY_OUTLINES } from "../src/reports/v2/world-map-data.js";
 import { calculateSwotPageLayout } from "../src/reports/v2/render.js";
@@ -178,6 +178,20 @@ describe("Page 3 arrangement evidence gate", () => {
       { label: "Chorus 1", startSeconds: 16, endSeconds: 24, confidence: 0.75, status: "PROVISIONAL", provisional: true },
     ];
     expect(getReportableArrangementSequence(sections).map(section => section.label)).toEqual(["Intro", "Verse 1", "Chorus 1"]);
+  });
+});
+
+describe("unclassified arrangement colour semantics", () => {
+  it("uses a neutral colour for unclassified sections instead of implying conventional song roles", () => {
+    expect(getArrangementIdentityColor("Section 1", 0)).toBe("muted");
+    expect(getArrangementIdentityColor("Section 2", 1)).toBe("muted");
+    expect(getArrangementIdentityColor("Section 3", 2)).toBe("muted");
+  });
+
+  it("retains role-specific colours for explicitly classified sections", () => {
+    expect(getArrangementIdentityColor("Intro", 0)).toBe("intro");
+    expect(getArrangementIdentityColor("Chorus 1", 1)).toBe("chorus");
+    expect(getArrangementIdentityColor("Outro", 2)).toBe("outro");
   });
 });
 
