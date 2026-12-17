@@ -566,7 +566,7 @@ function compactEvidenceForGroq(evidence: Record<string, unknown>, group: string
   ];
   const groupFields: Record<string, string[]> = {
     narrative: ["artistDevelopmentContext", "artistGoals", "repertoire", "creativePriorities", "careerStage", "teamContext", "rightsStatus", "externalResearch", "commercialEvidence", "commercialPerformance", "commercialMetrics", "audienceTelemetry", "catalogPopularity"],
-    positioning: ["externalResearch", "commercialEvidence", "commercialPerformance", "commercialMetrics", "audienceTelemetry", "catalogPopularity", "artistMarketContext", "artistMarketPositioning", "artistProfile", "artistDevelopmentContext", "campaignBrief", "artistStory", "positioningStatement", "marketResearch", "artistGoals", "repertoire", "creativePriorities", "careerStage", "teamContext", "resources"],
+    positioning: ["externalResearch", "commercialEvidence", "commercialPerformance", "commercialMetrics", "audienceTelemetry", "catalogPopularity", "artistMarketContext", "artistMarketPositioning", "artistProfile", "campaignBrief", "artistStory", "positioningStatement", "marketResearch", "artistGoals", "repertoire", "creativePriorities", "careerStage", "teamContext", "resources"],
     release: ["artistDevelopmentContext", "artistGoals", "repertoire", "creativePriorities", "careerStage", "teamContext", "resources", "externalResearch", "rightsStatus", "deliveryStatus", "releaseStatus", "masterApproved"],
     "evidence-score": ["commercialEvidence", "commercialPerformance", "commercialMetrics", "audienceTelemetry", "rightsStatus", "deliveryStatus", "releaseStatus", "masterApproved"],
     production: [],
