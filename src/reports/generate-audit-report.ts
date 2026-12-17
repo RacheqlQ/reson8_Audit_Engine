@@ -614,7 +614,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
   ],shows:"Direct master-signal measurements and a signal-derived vocal-band proxy where an uploaded master is present.",cantShow:"Mastering quality, delivery compliance, vocal identity or audience response.",evidenceRefs:["sonicDna"]}];
  }
  if(title==="Strengths, risks and actions"||title==="Strengths and creative leverage"){
-  const swot=buildSwotSmartSections(i);
+  const swot=buildSwotSmartSections(i,a as unknown as Record<string,unknown>);
   const rows=swot.map(section=>({label:section.label[0]+section.label.slice(1).toLowerCase(),value:section.inferenceCount}));
   return [{title:"SWOT inference counts",kind:"swot",evidenceClass:"inferred",rows,
    shows:"Evidence-backed inference counts across Strengths, Weaknesses, Opportunities and Threats. Missing findings remain zero; proposed actions are excluded.",
