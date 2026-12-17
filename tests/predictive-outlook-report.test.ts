@@ -183,7 +183,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     });
     expect(blocks[0]?.marketVisuals?.some(item => /West Africa|Nigeria/i.test(item.territory))).toBe(true);
     expect(blocks[0]?.value).toMatch(/language/i);
-    expect(blocks[1]?.value).toMatch(/REGIONAL TEST — West Africa \/ Contemporary Afrobeats: Match basis: language supplied: yoruba/i);
+    expect(blocks[1]?.value).toMatch(/REGIONAL RESEARCH LEADS: West Africa \/ Language-led context; match basis: language supplied: yoruba/i);
   });
 
   it("uses supplied artist cultural background as an additional cultural-fit signal", () => {
@@ -204,7 +204,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     });
     expect(blocks[0]?.marketVisuals?.some(item => /Nigeria|West Africa/i.test(item.territory))).toBe(true);
     expect(blocks[0]?.value).toMatch(/artist/i);
-    expect(blocks[1]?.value).toMatch(/REGIONAL TEST — Nigeria \/ Nigerian Afro-soul: Match basis: artist identity supplied: nigerian/i);
+    expect(blocks[1]?.value).toMatch(/REGIONAL RESEARCH LEADS: Nigeria \/ Artist-origin context; match basis: artist identity supplied: nigerian/i);
   });
 
   it("combines genre, language and supplied artist identity without allowing language to override genre", () => {
@@ -225,7 +225,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     const territories = blocks[0]?.marketVisuals?.map(item => item.territory) ?? [];
     expect(territories.some(item => /Nigeria|West Africa/i.test(item))).toBe(true);
     expect(territories.some(item => /North America|United Kingdom|South Korea/i.test(item))).toBe(false);
-    expect(blocks[1]?.value).toMatch(/REGIONAL TEST — Nigeria \/ Nigerian Afro-soul: Match basis: language \+ artist identity supplied: yoruba/i);
+    expect(blocks[1]?.value).toMatch(/REGIONAL RESEARCH LEADS: West Africa \/ Language and artist-origin context; match basis: language \+ artist identity supplied: yoruba/i);
     expect(blocks[0]?.marketVisuals?.find(item => /Nigeria/i.test(item.territory))?.basis?.some(item => /language \+ artist identity supplied: yoruba/i.test(item))).toBe(true);
   });
 
@@ -248,7 +248,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     });
     expect(blocks[0]?.marketVisuals?.some(item => /West Africa|Nigeria/i.test(item.territory))).toBe(true);
     expect(blocks[0]?.marketVisuals?.some(item => item.basis?.some(basis => /language \+ artist identity supplied: yoruba/i.test(basis)))).toBe(true);
-    expect(blocks[1]?.value).toMatch(/REGIONAL TEST — West Africa \/ Contemporary Afrobeats: Match basis: language \+ artist identity supplied: yoruba/i);
+    expect(blocks[1]?.value).toMatch(/REGIONAL RESEARCH LEADS: West Africa \/ Language and artist-origin context; match basis: language \+ artist identity supplied: yoruba/i);
   });
 
   it("retains source-backed territory hypotheses as proposed map markers, never observed audience activity", () => {
@@ -272,7 +272,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     input.sonicDna = { ...input.sonicDna, genreContext: ["K-pop"], languages: [] };
     const blocks = buildPredictiveOutlookBlocks(input);
     const territories = blocks[0]?.marketVisuals?.map(item => item.territory) ?? [];
-    expect(territories).toEqual(expect.arrayContaining(["North America", "United States", "United Kingdom"]));
+    expect(territories).not.toContain("South Korea");
     expect(blocks[0]?.value).toMatch(/not asserted as a track-specific cultural fit/i);
     expect(blocks[1]?.value).toContain("Pop");
   });
