@@ -187,7 +187,7 @@ describe("DSP-driven release lifecycle decision tree", () => {
     expect(result.smartActions[3].specific).toMatch(/do not activate or scale/i);
     expect(result.answers[4].answer).toMatch(/POST-RELEASE/);
     expect(result.swot.find(item => item.category === "Opportunities")?.items.join(" ")).toMatch(/only after recording identity, release version and genre lane are corroborated/i);
-    expect(result.swot.find(item => item.category === "Opportunities")?.items.join(" ")).not.toMatch(/verified playlist target|audience outcome/i);
+    expect(result.swot.find(item => item.category === "Opportunities")?.items.join(" ")).toContain("no target playlist or audience outcome is inferred");
     expect(buildReleaseFramingLine(input)).toMatch(/POST-RELEASE REVIEW/);
     expect(buildReleaseCampaignLabels(input).days6190).toMatch(/post-release/i);
     expect(buildDays6190Plan(input)).toMatch(/For this post-release review|do not activate or scale/i);
