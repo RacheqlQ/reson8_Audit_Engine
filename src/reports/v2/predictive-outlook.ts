@@ -16,6 +16,31 @@ const array = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 const clean = (value: unknown): string => typeof value === "string" ? value.trim() : "";
 
+const GENERIC_CAMPAIGN_COPY = [
+  /^create an approved performance excerpt\b/i,
+  /^prepare a verified artist-story clip\b/i,
+  /^develop a rights-cleared production breakdown\b/i,
+  /^test an approved visual motif\b/i,
+  /^lead with the verified musical feature that distinguishes the approved recording\b/i,
+  /^connect the artist story to a specific and source-checked release reason\b/i,
+  /^frame the track for a relevant lane category without implying acceptance\b/i,
+  /^lane-specific .+ discovery$/i,
+  /^alternative .+ programming$/i,
+  /^mood-led .+ discovery$/i,
+  /^demonstrate a clear artist proposition with approved recordings\b/i,
+  /^provide complete rights and credits information\b/i,
+  /^show a consistent creative direction\b/i,
+  /^document a credible release plan and responsibilities\b/i,
+  /^search verified releases for similar arrangement and vocal treatment\b/i,
+  /^compare tempo feel and sound palette using full recordings\b/i,
+  /^verify release identity and context before naming a reference\b/i,
+  /^the source record provides a traceable identity field for this assessment\b/i,
+  /^the supplied evidence supports a limited and clearly bounded analysis\b/i,
+  /^the assessment records the outstanding verification requirements\b/i,
+];
+function trackSpecificCopy(value:string):boolean{
+ return value.trim().length>0&&!GENERIC_CAMPAIGN_COPY.some(pattern=>pattern.test(value.trim()));
+}
 function intervalRatio(values: unknown[], duration: number): number | undefined {
   if (!(duration > 0)) return undefined;
   const sorted = values.map(record)
@@ -404,20 +429,20 @@ function recommendationsBlock(
   const audioGenre=clean(record(audio.genreClassification).primaryGenre);
   const creativeIdentity=fixture?"":clean(assessment.creativeIdentity);
   const strengths=(fixture?[]:array(assessment.strengths)).map(clean)
-    .filter(value=>value.length>=20&&!/fixture|synthetic test|not supplied|not provided/i.test(value)
+    .filter(value=>value.length>=20&&trackSpecificCopy(value)&&!/fixture|synthetic test|not supplied|not provided/i.test(value)
       &&!/\b(?:metadata|catalog(?:ue)? identity|recording identity|ISRC|UPC|release date|provider records?)\b/i.test(value)).slice(0,3);
   const risks=(fixture?[]:array(assessment.risks)).map(clean)
-    .filter(value=>value.length>=20&&!/fixture|synthetic test|not supplied|not provided/i.test(value)).slice(0,3);
-  const playlistCategories=array(promotion.playlistCategories).map(clean).filter(Boolean).slice(0,4);
-  const pitchingAngles=array(promotion.pitchingAngles).map(clean).filter(value=>value&&!/fixture|synthetic test/i.test(value)).slice(0,2);
-  const contentIdeas=array(promotion.contentIdeas).map(clean).filter(value=>value&&!/fixture|synthetic test/i.test(value)).slice(0,3);
+    .filter(value=>value.length>=20&&trackSpecificCopy(value)&&!/fixture|synthetic test|not supplied|not provided/i.test(value)).slice(0,3);
+  const playlistCategories=array(promotion.playlistCategories).map(clean).filter(trackSpecificCopy).slice(0,4);
+  const pitchingAngles=array(promotion.pitchingAngles).map(clean).filter(value=>trackSpecificCopy(value)&&!/fixture|synthetic test/i.test(value)).slice(0,2);
+  const contentIdeas=array(promotion.contentIdeas).map(clean).filter(value=>trackSpecificCopy(value)&&!/fixture|synthetic test/i.test(value)).slice(0,3);
   const career=fixture?{}:record(evidence.artistDevelopmentContext??assessment.artistDevelopmentContext);
   const artistGoals=array(career.artistGoals??career.goals??evidence.artistGoals).map(clean).filter(Boolean).slice(0,3);
   const careerStage=clean(career.careerStage??evidence.careerStage);
   const repertoire=array(career.repertoire??evidence.repertoire)
     .map(value=>typeof value==="string"?value.trim():clean(record(value).title??record(value).description)).filter(Boolean).slice(0,3);
   const partner=fixture?{}:record(assessment.labelPartnerFit);
-  const partnerCriteria=array(partner.criteriaToDemonstrate).map(clean).filter(Boolean).slice(0,2);
+  const partnerCriteria=array(partner.criteriaToDemonstrate).map(clean).filter(trackSpecificCopy).slice(0,2);
   const rightsGates=array(record(assessment.releaseStrategy).catalogueAndRightsGates??assessment.catalogueAndRightsGates)
     .map(clean).filter(Boolean).slice(0,3);
   const lines:string[]=[];
