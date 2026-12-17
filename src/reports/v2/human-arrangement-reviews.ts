@@ -59,8 +59,7 @@ export function humanArrangementReviewForAudit(
       normalize(artist) !== normalize(review.expectedArtist ?? "") ||
       normalize(title) !== normalize(review.expectedTitle ?? "") ||
       durationSeconds === null ||
-      Math.abs(durationSeconds - review.expectedDurationSeconds) > review.durationToleranceSeconds ||
-      !hasMeasuredSectionContext) {
+      Math.abs(durationSeconds - review.expectedDurationSeconds) > review.durationToleranceSeconds) {
     return null;
   }
 
