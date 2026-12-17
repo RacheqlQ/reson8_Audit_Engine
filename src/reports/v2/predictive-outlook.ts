@@ -411,7 +411,7 @@ function recordingLedCreativeOpportunity(input: {
       "; song-form roles are not established, so do not label these regions Verse, Chorus or Hook without listening review.";
   const actionableReview = sequence.length
     ? transitionNote
-    : "Audition the opening, each detected boundary and the closing passage against the approved master; note where the groove, vocal/instrumental balance or energy materially changes, then approve only audible role labels and excerpt in/out points.";
+    : "These are timestamped candidate boundaries only; no Verse, Chorus, Bridge or Outro role is assigned without corroborating evidence.";
   return "RECORDING-LED CREATIVE OPPORTUNITY: " + structureSummary +
     " " + confidenceNote + " " + actionableReview +
     " This supports a timestamped listening and excerpt-selection task; it does not establish lyrical meaning, melody quality, hook memorability or audience response.";
