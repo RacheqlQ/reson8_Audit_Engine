@@ -869,7 +869,8 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
   const previous=index>0?states[path[index-1]!]!:"non_vocal";
   const decision=deriveVocalEvidenceDecision({
    contributions:item.cueContributions,activeFamilies:item.activeCueFamilies,
-   score:item.score,verdict:item.verdict,instrumentOverlapRisk:item.instrumentOverlapRisk
+   score:item.score,verdict:item.verdict,instrumentOverlapRisk:item.instrumentOverlapRisk,
+   pitchContourIndependent:item.pitchContourIndependent??true
   });
   const {active,instrumentFormantOverlap,multiCueVoice}=decision;
   if(instrumentFormantOverlap)state="ambiguous_instrument";
