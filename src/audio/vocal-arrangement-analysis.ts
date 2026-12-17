@@ -495,11 +495,13 @@ export interface ScoredVocalWindow {
     /** Diagnostic-only pitch excursion in semitones. Not jitter or shimmer. */
     localPitchRangeSemitones?: number; localPitchRangeProvenance?: "INTERNAL_DIAGNOSTIC_ONLY" };
   verdict: VocalWindowVerdict; instrumentOverlapRisk: boolean;
+  /** True only when the measured F0 contour has real local excursion, not just a stable carrier. */
+  pitchContourIndependent?: boolean;
 }
 export type VocalCueFamilyInput={
  stemEnergyRatio:number|null;instrumentalLeakageRatio:number|null;
  f0Track:number;formantMotion:number;syllabicModulation:number;consonantBursts:number;stereoCentering:number;
- quantizedPitch:boolean;instrumentCounterEvidence:number;
+ quantizedPitch:boolean;instrumentCounterEvidence:number;pitchContourIndependent?:boolean;
 };
 export type VocalCueFamilyResult={
  verdict:"NON_VOCAL"|"VOICE_LIKE"|"VOICE";status:"PROVISIONAL"|"CONFIRMED";
@@ -530,7 +532,7 @@ export function classifyVocalCueFamilies(input:VocalCueFamilyInput,stemAvailable
  if(contributions.consonant>=.45)activeFamilies.push("consonant");
  const stemQuantizedAmbiguity=contributions.stem>=.6&&!input.formantMotion&&input.quantizedPitch;
  // Use the same articulation and overlap rules as temporal smoothing.
- const decision=deriveVocalEvidenceDecision({contributions,activeFamilies});
+ const decision=deriveVocalEvidenceDecision({contributions,activeFamilies,pitchContourIndependent:input.pitchContourIndependent});
  const pitchFormantOnlyWithoutArticulation=decision.pitchFormantOnlyWithoutArticulation;
  const voiceConfirmed=decision.voiceConfirmed;
  const verdict:VocalCueFamilyResult["verdict"]=voiceConfirmed
@@ -554,10 +556,12 @@ function deriveVocalEvidenceDecision(input: {
   score?: number;
   verdict?: VocalWindowVerdict | "VOICE" | "VOICE_LIKE" | "NON_VOCAL";
   instrumentOverlapRisk?: boolean;
+  pitchContourIndependent?: boolean;
 }) {
   const acousticFamilies = input.activeFamilies.filter(name => name !== "stem");
   const active = acousticFamilies.length;
   const c = input.contributions;
+  const pitchContourIndependent = input.pitchContourIndependent ?? true;
   // F0/formant resemblance is not articulation by itself. A syllabic cue can
   // stand alone only when strong; weaker syllabic motion needs formant support.
   const counterEvidence = c.instrumentCounterEvidence ?? 0;
@@ -569,15 +573,15 @@ function deriveVocalEvidenceDecision(input: {
     (c.formant ?? 0) >= .45 && !articulationSupport && (c.stem ?? 0) < .6;
   const instrumentFormantOverlap = pitchFormantOnlyWithoutArticulation &&
     (c.instrumentCounterEvidence ?? 0) >= .18;
-  const multiCueVoice = active >= 2 && (input.score ?? 0) >= .6 &&
-    (articulationSupport || stemPlusIndependentCue) &&
+  const multiCueVoice = active >= 2 && input.activeFamilies.includes("f0") && pitchContourIndependent &&
+    (input.score ?? 0) >= .6 && (articulationSupport || stemPlusIndependentCue) &&
     !pitchFormantOnlyWithoutArticulation;
   const singleCueVoiceLike = input.verdict === "voice_like" &&
     input.activeFamilies.length >= 1 && (input.score ?? 0) >= .4 &&
     !instrumentFormantOverlap;
   const ambiguousEvidence = input.verdict === "ambiguous_instrument" ||
     Boolean(input.instrumentOverlapRisk) || instrumentFormantOverlap;
-  const voiceConfirmed = (active >= 2 && articulationSupport) || stemPlusIndependentCue;
+  const voiceConfirmed = (active >= 2 && input.activeFamilies.includes("f0") && pitchContourIndependent && articulationSupport) || stemPlusIndependentCue;
   return {
     active, articulationSupport, stemPlusIndependentCue,
     pitchFormantOnlyWithoutArticulation, instrumentFormantOverlap,
@@ -640,7 +644,8 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       :0;
     // Require a smooth, sustained pitch excursion (or detected 4–8 Hz vibrato);
     // isolated harmonic jumps are not an independent melodic-contour cue.
-    const coherentPitchMotion=hasVibrato||(localPitchRange>=.35&&f0Smoothness>=.7);
+    const pitchContourIndependent=localPitchRange>=.35&&f0Smoothness>=.7;
+    const coherentPitchMotion=hasVibrato||pitchContourIndependent;
     const flux=finiteValue(win.spectralFlux)?Math.max(0,win.spectralFlux):0;
     const fluxNorm=clamp(flux/.45,0,1);
     const deltaRms=Math.max(
@@ -753,7 +758,8 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       consonantBursts:silent?0:(finiteValue(win.consonantBurstScore)&&!f0InRegister?win.consonantBurstScore:0),
       stereoCentering:silent?0:(finiteValue(win.stereoCenteringScore)?win.stereoCenteringScore:0),
       quantizedPitch,
-      instrumentCounterEvidence:silent?0:instrumentPenalty
+      instrumentCounterEvidence:silent?0:instrumentPenalty,
+      pitchContourIndependent
     },finiteValue(win.stemEnergyRatio));
     // A stationary F0 plus shared envelope pulse is ambiguous (e.g. a pulsing chord).
     // A moving, continuous F0 contour plus measured 2–8 Hz articulation is two
@@ -770,7 +776,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const rounded=(value:number)=>Number(value.toFixed(3));
     return {
       index,startSec:validTime?win.startSec:0,endSec:validTime?win.endSec:0,
-      vocalScore:rounded(fusedScore),score:rounded(fusedScore),verdict,classification:verdict,instrumentOverlapRisk,
+      vocalScore:rounded(fusedScore),score:rounded(fusedScore),verdict,classification:verdict,instrumentOverlapRisk,pitchContourIndependent,
       activeCueFamilies:cueResult.activeFamilies,
       cueContributions:{
         stem:rounded(cueResult.contributions.stem),f0:rounded(cueResult.contributions.f0),
@@ -832,7 +838,8 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
   const item=windows[index]!;
   const decision=deriveVocalEvidenceDecision({
    contributions:item.cueContributions,activeFamilies:item.activeCueFamilies,
-   score:item.score,verdict:item.verdict,instrumentOverlapRisk:item.instrumentOverlapRisk
+   score:item.score,verdict:item.verdict,instrumentOverlapRisk:item.instrumentOverlapRisk,
+   pitchContourIndependent:item.pitchContourIndependent??true
   });
   const {active,instrumentFormantOverlap,multiCueVoice,singleCueVoiceLike,ambiguousEvidence}=decision;
   const row=states.map((state,stateIndex)=>{
