@@ -531,13 +531,14 @@ export function classifyVocalCueFamilies(input:VocalCueFamilyInput,stemAvailable
  const independentCount=activeFamilies.filter(name=>name!=="stem").length;
  const stemQuantizedAmbiguity=contributions.stem>=.6&&!input.formantMotion&&input.quantizedPitch;
  const articulationSupport=contributions.syllabic>=.45||contributions.consonant>=.45;
- // F0 plus a formant-like spectral envelope can also describe sustained strings
- // and choir pads. When independent instrument evidence is strong, that pair
- // remains voice-like unless syllabic/consonant articulation or stem evidence
- // corroborates it; do not promote the overlap to VOICE.
- const instrumentOverlapWithoutArticulation=counter>=.18&&contributions.stem<.6&&
+ // F0 plus formant-like spectral movement is not enough to establish a human
+ // voice in a mixed master: bowed strings, choir pads and vocoders can produce
+ // the same pair. Require independent articulation or vocal-stem support.
+ // This remains conservative even when the generic instrument penalty is zero.
+ const pitchFormantOnlyWithoutArticulation=contributions.stem<.6&&
   contributions.f0>=.3&&contributions.formant>=.45&&!articulationSupport;
- const voiceConfirmed=independentCount>=2&&!instrumentOverlapWithoutArticulation;
+ const instrumentOverlapWithoutArticulation=pitchFormantOnlyWithoutArticulation&&counter>=.18;
+ const voiceConfirmed=independentCount>=2&&!pitchFormantOnlyWithoutArticulation;
  const verdict:VocalCueFamilyResult["verdict"]=voiceConfirmed
   ?"VOICE"
   :activeFamilies.length>=1||stemQuantizedAmbiguity
@@ -545,7 +546,7 @@ export function classifyVocalCueFamilies(input:VocalCueFamilyInput,stemAvailable
  return {
   verdict,status:stemAvailable?"CONFIRMED":"PROVISIONAL",activeFamilies,contributions,
   reason:voiceConfirmed?"Two or more independent vocal cue families corroborate activity."
-   :instrumentOverlapWithoutArticulation?"F0 and formant-like evidence overlap with sustained-instrument counter-evidence; articulation support is insufficient for VOICE."
+   :pitchFormantOnlyWithoutArticulation?"F0 and formant-like evidence lack independent articulation or vocal-stem support; retained as VOICE-LIKE, not VOICE."
    :activeFamilies.length===1||stemQuantizedAmbiguity?"Single-family or stem/pitch ambiguity; not sufficient for VOICE."
    :"No independent vocal cue family exceeded its threshold."
  };
@@ -787,12 +788,11 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
  const back:Array<number[]>=[];
  for(let index=0;index<windows.length;index++){
   const item=windows[index]!,active=item.activeCueFamilies.filter(name=>name!=="stem").length;
-  const instrumentFormantOverlap=item.instrumentOverlapRisk&&
-   item.cueContributions.instrumentCounterEvidence>=.18&&
-   item.cueContributions.f0>=.3&&item.cueContributions.formant>=.45&&
-   item.cueContributions.syllabic<.45&&item.cueContributions.consonant<.45&&
-   item.cueContributions.stem<.6;
-  const multiCueVoice=active>=2&&item.score>=.6&&!instrumentFormantOverlap;
+  const pitchFormantOnlyWithoutArticulation=item.cueContributions.f0>=.3&&
+   item.cueContributions.formant>=.45&&item.cueContributions.syllabic<.45&&
+   item.cueContributions.consonant<.45&&item.cueContributions.stem<.6;
+  const instrumentFormantOverlap=pitchFormantOnlyWithoutArticulation;
+  const multiCueVoice=active>=2&&item.score>=.6&&!pitchFormantOnlyWithoutArticulation;
   const singleCueVoiceLike=item.verdict==="voice_like"&&item.activeCueFamilies.length>=1&&item.score>=.4&&!instrumentFormantOverlap;
   const ambiguousEvidence=item.verdict==="ambiguous_instrument"||item.instrumentOverlapRisk||instrumentFormantOverlap;
   const row=states.map((state,stateIndex)=>{
@@ -821,11 +821,10 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
   let state=states[path[index]!]!;
   const previous=index>0?states[path[index-1]!]!:"non_vocal";
   const active=item.activeCueFamilies.filter(name=>name!=="stem").length;
-  const instrumentFormantOverlap=item.instrumentOverlapRisk&&
-   item.cueContributions.instrumentCounterEvidence>=.18&&
-   item.cueContributions.f0>=.3&&item.cueContributions.formant>=.45&&
-   item.cueContributions.syllabic<.45&&item.cueContributions.consonant<.45&&
-   item.cueContributions.stem<.6;
+  const pitchFormantOnlyWithoutArticulation=item.cueContributions.f0>=.3&&
+   item.cueContributions.formant>=.45&&item.cueContributions.syllabic<.45&&
+   item.cueContributions.consonant<.45&&item.cueContributions.stem<.6;
+  const instrumentFormantOverlap=pitchFormantOnlyWithoutArticulation;
   if(instrumentFormantOverlap)state="ambiguous_instrument";
   else if(previous==="vocal_like"&&item.score>=.6&&active>=2)state="vocal_like";
   else if(previous==="voice_like"&&item.verdict==="voice_like"&&item.score>=.4&&active>=1&&state!=="vocal_like")state="voice_like";
