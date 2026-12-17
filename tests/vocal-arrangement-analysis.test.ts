@@ -583,6 +583,8 @@ describe("in-process vocal and arrangement signal analysis", () => {
       .filter((value): value is number => typeof value === "number").sort((x, y) => x - y);
     const bandMotion = maskedDiagnostics.map(item => item.cueValues.spectralBandMotion)
       .filter((value): value is number => typeof value === "number").sort((x, y) => x - y);
+    const bandProfileWindowCount = maskedDiagnostics.filter(item => item.cueValues.bandProfileModulation === 1).length;
+    expect(bandProfileWindowCount).toBeGreaterThan(50);
     expect(maskedResult.vocalPresencePct, JSON.stringify({
       cueFamilyFrameCounts: maskedResult.cueFamilyFrameCounts,
       verdictCounts: maskedResult.frameCueContributions.reduce((counts, frame) => {
@@ -592,6 +594,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
       modulationWindowCount: modulationDepths.length,
       modulationDepthP50: modulationDepths[Math.floor(modulationDepths.length / 2)] ?? null,
       bandMotionP50: bandMotion[Math.floor(bandMotion.length / 2)] ?? null,
+      bandProfileWindowCount,
       cueSyllabicP50: [...maskedResult.frameCueContributions.map(frame => frame.cues.syllabic ?? 0)]
         .sort((x, y) => x - y)[Math.floor(maskedResult.frameCueContributions.length / 2)] ?? null,
     })).toBeGreaterThan(20);
