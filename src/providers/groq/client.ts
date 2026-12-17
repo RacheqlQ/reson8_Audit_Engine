@@ -735,7 +735,7 @@ function exactFieldMinima(reason: string): string {
   return reason.match(/[^\s]+ must contain at least \d+ (?:words|items) \(received \d+\)\./g)?.join(" ") ?? "";
 }
 
-const COMPACT_REPAIR_BASE = "Return one complete schema-valid JSON object. Preserve evidence, provenance, verdicts and nulls; repair only the failed output.";
+const COMPACT_REPAIR_BASE = "Return one complete schema-valid JSON object. Correct every reported field using the previous invalid candidate as context. Preserve evidence, provenance, verdicts and nulls; repair only the failed output.";
 
 function compactCorrectionInstruction(reason: string): string {
   // A word/item-count correction is the only signal telling the model which
