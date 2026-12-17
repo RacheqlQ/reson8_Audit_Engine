@@ -37,10 +37,10 @@ describe("human listening review validation", () => {
       decisions: [{ timeSeconds: 20, category: "vocal", decision: "guess" }],
     }, 240)).toThrow(/decision/i);
     expect(() => validateHumanListeningReview({
-      decisions: Array.from({ length: 101 }, (_, index) => ({
-        timeSeconds: index, category: "other", decision: "confirm",
+      decisions: Array.from({ length: 501 }, (_, index) => ({
+        timeSeconds: index % 240, category: "other", decision: "confirm",
       })),
-    }, 240)).toThrow(/100/i);
+    }, 240)).toThrow(/500/i);
   });
 
   it("accepts ranged annotations and expanded listening categories", () => {
