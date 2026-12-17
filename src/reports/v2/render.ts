@@ -1875,8 +1875,8 @@ function drawAandRRecommendationsPanel(page:PDFPage, block:Block, x:number, top:
  const requiredHeight=()=>laidOut.reduce((sum,item)=>sum+(item.heading?bodySize*1.3:0)+item.lines.length*lineStep+bodySize*.3,0);
  // Never silently drop the final A&R workstreams. Reduce typography only as
  // much as needed to fit the complete recommendation set inside its panel.
- while(requiredHeight()>availableHeight&&bodySize>7.0){
-  bodySize=Math.max(7.0,bodySize-.2);
+ while(requiredHeight()>availableHeight&&bodySize>6.2){
+  bodySize=Math.max(6.2,bodySize-.2);
   lineStep=bodySize*1.2;
   laidOut=paragraphs.map(item=>({...item,lines:wrap(item.body,fonts.regular,bodySize,width-30)}));
  }
