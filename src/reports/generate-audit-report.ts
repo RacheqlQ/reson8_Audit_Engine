@@ -174,7 +174,7 @@ export function buildArNotesDecisionContext(input:AuditReportInput):ArNotesDecis
   .map((item)=>item.length>105?item.slice(0,102)+"...":item);
  const fullSummary=professionalEvidenceLanguage(val(safeAssessment.executiveSummary,"NOT GENERATED — no track-specific executive summary was returned by the assessment."));
  const safeSummary=fullSummary.length>180?fullSummary.slice(0,177)+"...":fullSummary;
- const nextAction=val((safeAssessment as unknown as Record<string,unknown>).nextAction,"NOT GENERATED — no track-specific next action was returned by the assessment.");
+ const nextAction=val((safeAssessment as unknown as Record<string,unknown>).nextAction, val(reportRecord(safeAssessment.releaseStrategy).recommendation,"NOT GENERATED — no track-specific next action was returned by the assessment."));
  return {
   heading:"DECISION CONTEXT",
   verdict:coverVerdictLabel(input).toUpperCase(),
@@ -218,7 +218,7 @@ export function buildArNotesDecisionContextFull(input:AuditReportInput):ArNotesD
  const openDiligence=selectedOpenItems.join(" ")+(openItems.length>selectedOpenItems.length?" "+(openItems.length-selectedOpenItems.length)+" additional diligence item(s) are detailed in the evidence and action sections.":"");
  const rawSummary=professionalEvidenceLanguage(val(safeAssessment.executiveSummary,"NOT GENERATED — no track-specific executive summary was returned by the assessment."));
  const fullSummary=boundedSentences(rawSummary,480,"NOT GENERATED — no track-specific executive summary was returned by the assessment.");
- const nextAction=val((safeAssessment as unknown as Record<string,unknown>).nextAction,"NOT GENERATED — no track-specific next action was returned by the assessment.");
+ const nextAction=val((safeAssessment as unknown as Record<string,unknown>).nextAction, val(reportRecord(safeAssessment.releaseStrategy).recommendation,"NOT GENERATED — no track-specific next action was returned by the assessment."));
  const sampleContext=buildArNotesDecisionContext(input);
  const summary=rawSummary.length>480
   ?sampleContext.summary.split("...").join("")+(selectedOpenItems[1]?" Additional diligence: "+selectedOpenItems[1]:"")+(openItems.length>2?" "+(openItems.length-2)+" further diligence item(s) are detailed in the evidence and action sections.":"")
@@ -252,7 +252,7 @@ function hasMeaningfulContextValue(value:unknown):boolean{
  return value!==null&&value!==undefined&&typeof value==="number"&&Number.isFinite(value);
 }
 function hasArtistDevelopmentEvidence(evidence:Record<string,unknown>):boolean{
- const contextKeys=["artistMarketContext","artistDevelopmentContext","artistGoals","repertoire","creativePriorities","careerStage","teamContext"];
+ const contextKeys=["artistMarketContext","artistDevelopmentContext","campaignBrief","currentCampaignBrief","artistGoals","repertoire","creativePriorities","careerStage","teamContext"];
  return contextKeys.some(key=>hasMeaningfulContextValue(evidence[key]));
 }
 function hasCurrentCampaignBrief(evidence:Record<string,unknown>):boolean{
