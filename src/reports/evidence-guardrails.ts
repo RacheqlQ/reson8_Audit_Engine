@@ -524,7 +524,7 @@ function hasTrackSpecificCampaignContext(evidence:Record<string,unknown>):boolea
 }
 
 function isEvidenceBackedGapText(value:unknown):boolean{
- return typeof value==="string"&&/(?:conflict|unreconciled|release date|metadata|identity|\bISRC\b|\bUPC\b|rights|clearance|delivery|master approval|source record|provider record|DSP record|vocal analysis.{0,30}(?:not performed|unavailable|not analysed|not analyzed)|human listening review|not supplied|not available|not measured|no .{0,80}(?:supplied|available|measured|provided)|required next input|upload the actual master|DSP metadata alone)/i.test(value);
+ return typeof value==="string"&&/(?:conflict|unreconciled|release date|metadata|identity|\bISRC\b|\bUPC\b|rights|clearance|delivery|master approval|source record|provider record|DSP record|vocal analysis.{0,30}(?:not performed|unavailable|not analysed|not analyzed)|human listening review|not supplied|not available|not measured|no .{0,80}(?:supplied|available|measured|provided)|required next input|upload the actual master|DSP metadata alone|platform[- ]native (?:performance|audience) data|audience telemetry|commercial (?:performance|metrics)|streaming analytics|listener analytics)/i.test(value);
 }
 function retainEvidenceBackedGapCopy(value:unknown):string{
  if(typeof value!=="string")return "";
@@ -796,9 +796,12 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     mutable.risks = mutable.risks.filter((risk: unknown) => typeof risk !== "string" || !/key(?: and mode)? .*?(?:unverified|unknown|not determined|confidence)/i.test(risk));
   }
   if (!hasProviderGenre && result.aAndRPositioning) {
+    // Genre taxonomy controls lane labels, not the artist's broader A&R
+    // proposition. Preserve a rationale grounded in supplied artist goals,
+    // repertoire or positioning context; only clear unsupported genre labels.
     result.aAndRPositioning.primaryLane = "";
     result.aAndRPositioning.adjacentLanes = [];
-    result.aAndRPositioning.rationale = "";
+    if (!campaignContextAvailable) result.aAndRPositioning.rationale = "";
   }
   const dynamicRangeDimension = mutable.scorecard?.dynamicRangeLoudness;
   if (dynamicRangeDimension && typeof dynamicRangeDimension === "object") {
