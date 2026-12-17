@@ -360,15 +360,15 @@ fs.writeFileSync("artifacts/audio-detector-evaluation.json", JSON.stringify(resu
 console.log("[audio-detector-evaluation]", JSON.stringify(result));
 console.info("[audio-detector-vocal-gate]", JSON.stringify({
   instrumentFalsePositives: adversarialResults.filter(result =>
-    ["vibrato-violin", "choir-pad"].includes(result.name) && result.predictedClass === "voice"
+    ["vibrato-violin", "choir-pad", "vocoder"].includes(result.name) && result.predictedClass === "voice"
   ).map(result => result.name),
   sungLinePredictedClass: adversarialResults.find(result => result.name === "synthetic-sung-line")?.predictedClass ?? null,
 }));
 const instrumentVoiceFalsePositives = adversarialResults.filter(result =>
-  ["vibrato-violin", "choir-pad"].includes(result.name) && result.predictedClass === "voice"
+  ["vibrato-violin", "choir-pad", "vocoder"].includes(result.name) && result.predictedClass === "voice"
 );
 if (instrumentVoiceFalsePositives.length) {
-  throw new Error("Instrument-only vibrato/choir fixtures were promoted to voice: " +
+  throw new Error("Instrument-only or vocoder fixtures were promoted to voice: " +
     instrumentVoiceFalsePositives.map(result => result.name).join(", "));
 }
 const sungLine = adversarialResults.find(result => result.name === "synthetic-sung-line");
