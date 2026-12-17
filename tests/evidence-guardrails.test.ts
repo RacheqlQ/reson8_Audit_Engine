@@ -921,9 +921,9 @@ describe("canonical uploaded-master evidence gate", () => {
         priorities: ["Reconcile the album and release-version conflict against the distributor record."],
       },
       executionPlan: {
-        days30: "Resolve the recording identity and rights-clearance gaps before external pitching.",
+        days30: "Confirm the recording identity and rights clearance before external pitching.",
         days60: "Complete human listening review and document the approved master version.",
-        days90: "Reassess external pitching only after identity, rights and release-version checks are complete.",
+        days90: "Reconcile the release version and rights-clearance records before re-pitching.",
       },
     };
     const result = sanitizeAssessmentForEvidence(assessment, {
