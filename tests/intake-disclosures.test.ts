@@ -15,7 +15,8 @@ describe("intake result disclosures", () => {
   });
 
   it("exposes full-song navigation, range capture, speed, looping and edit history", () => {
-    for (const id of ["reviewBackLarge","reviewBack","reviewForward","reviewForwardLarge","reviewPreviousMarker","reviewNextMarker","reviewPlaybackRate","reviewLoopToggle","reviewRangeStart","reviewRangeEnd","setRangeStart","setRangeEnd","reviewUndo","reviewRedo","reviewClearRange"]) expect(review).toContain(`id="${id}"`);
+    const review = html.match(/<section class="listening-review[\\s\\S]*?<\\/section>/)?.[0] ?? "";
+    for (const id of ["reviewLaneFilter","reviewImpactPreview","reviewReviewSummary","reviewBackLarge","reviewBack","reviewForward","reviewForwardLarge","reviewPreviousMarker","reviewNextMarker","reviewPlaybackRate","reviewLoopToggle","reviewRangeStart","reviewRangeEnd","setRangeStart","setRangeEnd","reviewUndo","reviewRedo","reviewClearRange"]) expect(review).toContain(`id="${id}"`);
   });
 
   it("keeps technical diagnostics inside a closed disclosure without changing its render target", () => {
