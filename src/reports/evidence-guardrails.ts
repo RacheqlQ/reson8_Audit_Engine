@@ -840,10 +840,6 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   const zeroConfidence = typeof assessment.confidence === "number"
     && Number.isFinite(assessment.confidence)
     && assessment.confidence <= 0;
-  const lowConfidenceAandR = typeof assessment.confidence === "number"
-    && Number.isFinite(assessment.confidence)
-    && assessment.confidence > 0
-    && assessment.confidence < 0.5;
   // Use the same canonical submission contract as report rendering. Intake may
   // persist the OBSERVED master marker on evidence.masterAudio while the derived
   // Sonic DNA record carries a different provenance label; that must not cause
@@ -932,42 +928,10 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     if (typeof mutable.productionArrangementGuidance === "string") mutable.productionArrangementGuidance = "";
     if (Array.isArray(mutable.listeningChecks)) mutable.listeningChecks = [];
   }
-  // Empty provider fields remain empty: the report renderer marks them as not generated.
-  if (lowConfidenceAandR) {
-    mutable.executiveSummary = "";
-    mutable.aAndRPositioning = { ...(mutable.aAndRPositioning ?? {}), primaryLane: "", adjacentLanes: [], rationale: "" };
-    mutable.releaseStrategy = { recommendation: "", priorities: [] };
-    mutable.promotionPlan = { ...(mutable.promotionPlan ?? {}), preRelease: "", releaseWindow: "", postRelease: "", contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "" };
-    mutable.executionPlan = { days30: "", days60: "", days90: "" };
-    mutable.labelPartnerFit = { ...(mutable.labelPartnerFit ?? {}), partnerProfile: "", criteriaToDemonstrate: [], diligenceBeforeContact: "", industryPractice: "" };
-    mutable.laneHypothesis = "";
-    mutable.referencesToVerify = [];
-    // Overall confidence is not a reason to discard direct master observations
-    // or explicit artist/campaign evidence. Keep those claims after the field-level
-    // evidence filters above; suppress strategy only when its required context is absent.
-    if(!hasUploadedAudioMaster){
-      mutable.creativeIdentity = retainEvidenceBackedGapCopy(mutable.creativeIdentity);
-      mutable.strengths = [];
-      mutable.risks = Array.isArray(mutable.risks) ? mutable.risks.filter(isEvidenceBackedGapText) : [];
-      if(typeof mutable.productionArrangementGuidance==="string")mutable.productionArrangementGuidance="";
-      mutable.listeningChecks=Array.isArray(mutable.listeningChecks)?mutable.listeningChecks.filter(isEvidenceBackedGapText):[];
-      mutable.humanListeningChecklist=Array.isArray(mutable.humanListeningChecklist)?mutable.humanListeningChecklist.filter(isEvidenceBackedGapText):[];
-    }else{
-      if(Array.isArray(mutable.strengths))mutable.strengths=deduplicateAssessmentFindings(mutable.strengths);
-      if(Array.isArray(mutable.risks))mutable.risks=deduplicateAssessmentFindings(mutable.risks);
-    }
-    if (Array.isArray(mutable.evidenceGaps)) mutable.evidenceGaps = mutable.evidenceGaps.filter(isEvidenceBackedGapText);
-    if (Array.isArray(mutable.limitations)) mutable.limitations = mutable.limitations.filter(isEvidenceBackedGapText);
-    if(!campaignContextAvailable){
-      mutable.aAndRPositioning = { ...(mutable.aAndRPositioning ?? {}), primaryLane: "", adjacentLanes: [], rationale: "" };
-      const release=mutable.releaseStrategy&&typeof mutable.releaseStrategy==="object"?mutable.releaseStrategy as Record<string,unknown>:{};
-      mutable.releaseStrategy={recommendation:retainEvidenceBackedGapCopy(release.recommendation),priorities:Array.isArray(release.priorities)?release.priorities.filter(isEvidenceBackedGapText):[]};
-      mutable.labelPartnerFit = { ...(mutable.labelPartnerFit ?? {}), partnerProfile: "", criteriaToDemonstrate: [], diligenceBeforeContact: "", industryPractice: "" };
-    }
-    mutable.industryPractice = retainEvidenceBackedGapCopy(mutable.industryPractice);
-    if (Array.isArray(mutable.evidenceLabels)) mutable.evidenceLabels = mutable.evidenceLabels.filter((entry: unknown) =>
-      Boolean(entry && typeof entry === "object" && !Array.isArray(entry) && (entry as Record<string,unknown>).label !== "INFERRED"));
-  }
+  // Overall assessment confidence is not a field-level evidence verdict.
+  // Each claim has already passed its own measurement, provenance and context
+  // guardrails above; retain those supported findings and specific diligence
+  // actions instead of blanking the complete strategy package on one aggregate score.
   const tonalResolution=provisionalTonalResolution(sonicDna);
   if(tonalResolution?.status==="PROVISIONAL"){
     result=reconcileProvisionalTonalCopy(result,provisionalTonalSummary(tonalResolution)) as T;
