@@ -44,4 +44,19 @@ describe("consent-based listening calibration", () => {
     }]);
     expect(formatListeningCalibrationContext(profile)).toContain("Not enough explicitly opted-in review observations");
   });
+  it("includes the full listening workstation taxonomy without weakening the sample threshold", () => {
+    const profile = buildListeningCalibrationProfile([{
+      review: { contributeToEngineLearning: true, decisions: [
+        { category: "instrumentation", decision: "correct" },
+        { category: "rhythm", decision: "reject" },
+        { category: "dynamics", decision: "confirm" },
+        { category: "stereo", decision: "confirm" },
+      ] },
+    }]);
+    expect(profile.categories.instrumentation).toMatchObject({ observations: 1, corrections: 1, eligible: false });
+    expect(profile.categories.rhythm).toMatchObject({ observations: 1, rejections: 1, eligible: false });
+    expect(profile.categories.dynamics).toMatchObject({ observations: 1, confirmations: 1, eligible: false });
+    expect(profile.categories.stereo).toMatchObject({ observations: 1, confirmations: 1, eligible: false });
+  });
+
 });
