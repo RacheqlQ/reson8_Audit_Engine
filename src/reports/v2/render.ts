@@ -2487,12 +2487,18 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
    const conflicts=buildIdentityReconciliationRows(input).filter(row=>["Conflict","Release variant"].includes(row.status)).map(row=>row.field);
    if(conflicts.length)actions.push("Resolve the "+conflicts.join(" and ").toLowerCase()+" difference against distributor/catalogue records.");
    const arrangement=mergedVocalArrangementSource(input);
-   if(!hasHumanReviewedFinalChorusOutro(normalizeArrangementSections(arrangementSectionsFrom(arrangement)),arrangement.humanArrangementReview))
+   const reportableArrangement=buildPage3ArrangementEvidence(input);
+   if(reportableArrangement.sections.length&&!hasHumanReviewedFinalChorusOutro(normalizeArrangementSections(arrangementSectionsFrom(arrangement)),arrangement.humanArrangementReview))
     actions.push("Complete a human listening review of the hook, section labels and transition map.");
    const rightsGates=arr(rec(rec(input.marketPlacement).commercialStrategy).catalogueAndRightsGates)
     .map(value=>str(value,"").trim()).filter(Boolean).slice(0,2);
    const specificRightsRisks=creative.risks.filter(value=>/(rights|credit|version|release|sample|ownership|delivery)/i.test(value)).slice(0,1);
    actions.push(...rightsGates,...specificRightsRisks.map(value=>"Address the track-specific rights/delivery finding: "+value));
+   const evidence=rec(input.evidence);
+   const rightsEvidenceSupplied=["rightsClearanceVerified","masterApprovalVerified","compositionOwnershipVerified","sampleClearanceVerified"]
+    .some(key=>typeof evidence[key]==="boolean");
+   if(!rightsEvidenceSupplied&&!rightsGates.length&&!specificRightsRisks.length)
+    actions.push("Rights and ownership status were not supplied; confirm master/composition ownership, sample clearance and master approval before external pitching.");
    return actions.length?"NEXT ACTIONS: "+actions.map((action,index)=>"A"+(index+1)+" — "+action).join(" ")
     :"NEXT ACTIONS: NOT GENERATED — no outstanding track-specific action was identified by the assessment.";
   })(),
@@ -3171,6 +3177,13 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
  ];
  if(unclassified.length)
   lines.push(unclassified.length+" measured interval(s) retain neutral Section labels; no verse, chorus or bridge role is inferred. Listen through and label these intervals before making role-specific edits.");
+ const reviewedEditorialSections=sections.filter(section=>
+  section.humanReviewSource==="USER_REVIEW"||String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"
+ );
+ if(reviewedEditorialSections.length){
+  const reviewedLabels=reviewedEditorialSections.map(section=>String(section.label??"Section")).join(" → ");
+  lines.push("EDITORIAL PROPOSAL — preserve the user-reviewed sequence "+reviewedLabels+" in its supplied order; audition the hand-off and do not assign roles to the remaining neutral intervals until they have been reviewed. Basis: explicit user listening review and measured section timing.");
+ }
  for(const section of roleSections){
   const label=String(section.label??"Section");
   const start=Number(section.startSeconds),end=Number(section.endSeconds);
@@ -3276,6 +3289,10 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
  const arrangement=hasMaster?buildPage3ArrangementEvidence(input):{sections:[],transitions:[]};
  const formatTime=(seconds:number)=>String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(Math.floor(seconds%60)).padStart(2,"0");
  const checks:string[]=[];
+ const suppliedChecks=arr(rec(input.assessment).listeningChecks).map(value=>str(value,"").trim()).filter(Boolean);
+ if(hasMaster&&suppliedChecks.some(value=>/masking/i.test(value))){
+  checks.push("If masking is confirmed by listening, review competing elements around 1–2 kHz; the supplied measurements do not establish a masking defect or justify EQ changes.");
+ }
  if(!hasMaster){
   const unresolved=buildIdentityReconciliationRows(input).filter(row=>["Artist","Track","Album","Release date","Recording code","Release code","Label"].includes(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status));
   if(unresolved.length)checks.push("Confirm the recording identity and release version against the supplied source records before approving metadata or external pitching. Fields requiring review: "+unresolved.map(row=>row.field).join(", ")+".");
