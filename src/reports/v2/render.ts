@@ -2518,7 +2518,10 @@ export function buildReleasePrioritiesLine(input:AuditReportInput):string{
  const strategy=rec(assessment.releaseStrategy),promotion=rec(assessment.promotionPlan);
  const priorities=arr(strategy.priorities??promotion.releasePriorities)
   .map(value=>str(value,"").trim()).filter(value=>value&&!/^(?:not supplied|not provided|not available)$/i.test(value)).slice(0,5);
- return priorities.length?priorities.join(" "):"NOT GENERATED — no evidence-backed release priorities were returned.";
+ const identityRows=buildIdentityReconciliationRows(input);
+ const albumConflict=identityRows.some(row=>/album/i.test(String(row.field??row.label??""))&&/Conflict|Release variant|Unconfirmed/i.test(String(row.status??"")));
+ if(albumConflict)priorities.unshift("Resolve the EP/album version difference with the distributor before approving catalogue metadata or external campaign copy.");
+ return priorities.length?priorities.slice(0,5).join(" "):"NOT GENERATED — no evidence-backed release priorities were returned.";
 }
 export function buildPublishingRolesLine(input:AuditReportInput):string{
  if(!hasExecutableCampaignBriefForReport(input))return "NOT GENERATED — no approved campaign brief or confirmed campaign owners were supplied.";
@@ -2732,9 +2735,17 @@ export function buildNextActionLine(input: AuditReportInput): string {
  const hasDspLink=hasSubmittedDspDestination(evidence);
  const lifecycle=hasDspLink||buildReleaseDateStatus(input).context==="POST-RELEASE"?"POST_RELEASE":marketing.lifecycle;
  const postRelease=lifecycle==="POST_RELEASE";
- const firstGap=arr(assessment.evidenceGaps).map(value=>str(value,"").trim()).find(Boolean)??"";
+ const candidateGaps=arr(assessment.evidenceGaps).map(value=>str(value,"").trim()).filter(Boolean);
+ const firstGap=candidateGaps.find(gap=>!(postRelease&&/pre-release|pre-save|cover-art delivery|pre-release asset/i.test(gap)))??"";
  const gapAction=!safeRecommendation&&firstGap?buildNextActionFromEvidenceGap(firstGap,postRelease):"";
- const selected=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,lifecycle)?safeRecommendation:gapAction;
+ const identityRows=buildIdentityReconciliationRows(input);
+ const unresolvedIdentity=identityRows.filter(row=>/^(?:Unconfirmed|Conflict|Release variant|Pending)$/i.test(String(row.status??"")));
+ const identityAction=!safeRecommendation&&!gapAction&&unresolvedIdentity.length
+  ?(postRelease
+    ?"Confirm the correct released track version and recording identifiers with the distributor before approving catalogue metadata, reactivation or external campaign copy."
+    :"Confirm the correct master version and recording identifiers with the distributor before delivery or DSP pitch submission.")
+  :"";
+ const selected=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,lifecycle)?safeRecommendation:gapAction||identityAction;
  return selected
   ?"Recommended next step: "+selected
   :"NOT GENERATED — no evidence-backed next action was available for this recording.";
@@ -3021,8 +3032,17 @@ function hasExecutableCampaignBriefForReport(input:AuditReportInput):boolean{
 export function assessmentExecutionPhase(input:AuditReportInput,phase:"days30"|"days60"|"days90"):string{
  if(!hasExecutableCampaignBriefForReport(input)){
   const evidence=rec(input.evidence);
+  const intelligence=buildReconciledArIntelligence({
+   evidence,sonicDna:rec(input.sonicDna),assessment:rec(input.assessment),
+   generatedAt:typeof input.generatedAt==="string"?input.generatedAt:undefined
+  });
+  const windows=phase==="days30"?["Days 1–14","Days 15–30"]:phase==="days60"?["Days 31–60"]:["Days 61–90"];
+  const actions=intelligence.smartActions.filter(action=>windows.includes(action.window));
+  if(actions.length){
+   return actions.map(action=>action.window+": "+action.specific+" Deliverable: "+action.measurable+" Owner / resources: "+action.achievable+" Exit: "+action.timeBound).join(" ");
+  }
   const postRelease=hasSubmittedDspDestination(evidence)||buildReleaseDateStatus(input).context==="POST-RELEASE";
-  return "NOT GENERATED — no structured campaign objective, target audience and execution resources were supplied for this "+(postRelease?"post-release":"pre-release")+" review; no generic 30/60/90-day plan is issued.";
+  return "NOT GENERATED — no evidence gap or approved campaign brief requires an execution action for this "+(postRelease?"post-release":"pre-release")+" review.";
  }
  const evidence=rec(input.evidence),development=rec(evidence.artistDevelopmentContext);
  const brief=rec(evidence.currentCampaignBrief??evidence.campaignBrief??development.currentCampaignBrief??development.campaignBrief);
@@ -3052,7 +3072,7 @@ export function buildDays3160Plan(input:AuditReportInput):string{
 export function buildReleaseFramingLine(input: AuditReportInput): string {
  const status=buildReleaseDateStatus(input),marketing=buildArIntelligence(input).marketingContext;
  if(marketing.lifecycle==="PRE_RELEASE"||status.context==="UPCOMING"){
-  if(status.verdict==="DETERMINED")return "PRE-RELEASE CONTEXT — target release date: "+status.date+"; no campaign recommendation is inferred beyond the supplied assessment.";
+  if(status.verdict==="DETERMINED")return "PRE-RELEASE CONTEXT — Target release date: "+status.date+"; no campaign recommendation is inferred beyond the supplied assessment.";
   return "PRE-RELEASE CONTEXT — no independently supported target release date is available; no track-specific release plan was returned by the assessment.";
  }
  const campaignReady=isPostReleaseCampaignReady(input);
@@ -3182,7 +3202,7 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
  );
  if(reviewedEditorialSections.length){
   const reviewedLabels=reviewedEditorialSections.map(section=>String(section.label??"Section")).join(" → ");
-  lines.push("EDITORIAL PROPOSAL — preserve the user-reviewed sequence "+reviewedLabels+" in its supplied order; audition the hand-off and do not assign roles to the remaining neutral intervals until they have been reviewed. Basis: explicit user listening review and measured section timing.");
+  lines.push("EDITORIAL PROPOSAL — preserve the user-reviewed sequence "+reviewedLabels+" in the original section order; audition the hand-off and do not assign roles to the remaining neutral intervals until they have been reviewed. Basis: explicit user listening review and measured section timing.");
  }
  for(const section of roleSections){
   const label=String(section.label??"Section");
