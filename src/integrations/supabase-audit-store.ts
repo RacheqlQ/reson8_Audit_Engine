@@ -9,11 +9,12 @@ import { normalizeDspTrackLinks } from "../providers/dsp/intake.js";
 import { getAuditProgress, getAuditProgressStep, type AuditProgressSnapshot } from "../jobs/audit-progress.js";
 import type { MetadataReconciliation } from "../metadata/ReconciliationEngine.js";
 import { SONIC_DNA_ANALYSIS_VERSION, type SonicDnaFeatures } from "../audio/sonic-dna.js";
+import { parseHumanKeyReview, type HumanKeyReview } from "../audio/tonal-resolution.js";
 import { AUDIO_DECODER_VERSION } from "../audio/decoder.js";
 import type { ExternalResearchResult } from "../providers/research/web-research.js";
 import { DEFAULT_GROQ_MODEL, GROQ_PROMPT_VERSION, type ArAssessment, type ProviderAttemptDiagnostic } from "../providers/groq/client.js";
 import type { AuditReportInput, AuditReportTier } from "../reports/generate-audit-report.js";
-import { buildStoredAuditReportInput } from "../reports/report-input-from-storage.js";
+import { buildStoredAuditReportInput, compactStoredReportReplayInput } from "../reports/report-input-from-storage.js";
 import { ensurePdfReport, isPdf } from "../reports/pdf-output.js";
 import { sha256 } from "../jobs/content-hash.js";
 import { hashReportAccessKey, normalizeReportAccessKey } from "../jobs/report-access-token.js";
@@ -58,6 +59,7 @@ export interface SupabaseAuditStore {
   markProcessing(jobId: string, claimToken: string, signal?: AbortSignal): Promise<void>;
   downloadMaster(path: string, signal?: AbortSignal): Promise<Uint8Array>;
   getMasterAudio(jobId: string): Promise<{ bytes: Uint8Array; mimeType: string; filename: string } | null>;
+  getHumanKeyReview(jobId: string): Promise<HumanKeyReview | null>;
   saveListeningReview(jobId: string, review: unknown): Promise<{ revision: number; sampleVersion: number; fullVersion: number }>;
   loadListeningCalibrationProfile?(): Promise<ListeningCalibrationProfile>;
   saveRecognition(jobId: string, claimToken: string, recognition: AuditRecognition, signal?: AbortSignal): Promise<void>;
@@ -742,6 +744,17 @@ export function createSupabaseAuditStore(
         filename: typeof job.original_filename === "string" ? job.original_filename : "uploaded-master",
       };
     },
+    async getHumanKeyReview(jobId) {
+      const { data, error } = await admin.from("audit_events")
+        .select("payload,created_at")
+        .eq("audit_job_id", jobId)
+        .eq("event_type", "human_key_review")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw new Error("Unable to read the operator-reviewed song key");
+      return parseHumanKeyReview(data?.payload);
+    },
     async saveListeningReview(jobId, reviewInput) {
       const { data: job, error: jobError } = await admin.from("audit_jobs")
         .select("status,source_audio_path,duration_seconds")
@@ -1163,7 +1176,7 @@ export function createSupabaseAuditStore(
               eventPayload: {
                 tier, accessStatus: "available", sha256: digest,
                 ...(tier === "full" && reportInput ? {
-                  reportInput,
+                  reportInput: compactStoredReportReplayInput(reportInput),
                   isrcCoverage: reportInput.marketPlacement?.isrcCoverage ?? null,
                   commercialStrategy: reportInput.marketPlacement?.commercialStrategy ?? null,
                 } : {}),

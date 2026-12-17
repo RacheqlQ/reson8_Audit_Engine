@@ -159,7 +159,7 @@ describe("V-15 Page 3 subcondition ledger", () => {
     const intervalCondition = result.diagnostics.page3Subconditions
       .find((condition) => condition.id === "interval_count_positive");
     expect(intervalCondition?.passed).toBe(false);
-    expect(intervalCondition?.reason).toMatch(/0 confirmed interval/i);
+    expect(intervalCondition?.reason).toMatch(/0 candidate interval/i);
   });
 
   it("can be evaluated against an external object for interval-count assertions", () => {
@@ -188,7 +188,28 @@ describe("cross-genre positive trace", () => {
     ["bowed-string-vibrato-instrument", "uncertain"],
   ])("%s reports %s as a structured diagnostic status", (name, expected) => {
     const result = run(name);
-    expect(result.diagnostics.presenceVerdict).toBe(expected);
+    const pitchedFrames = result.frameCueContributions.filter(frame => (frame.cues.f0 ?? 0) >= 0.3);
+    const syllabicValues = pitchedFrames.map(frame => frame.cues.syllabic ?? 0);
+    const cueSummary = {
+      pitchedFrameCount: pitchedFrames.length,
+      meanSyllabic: syllabicValues.length ? Number((syllabicValues.reduce((sum, value) => sum + value, 0) / syllabicValues.length).toFixed(3)) : 0,
+      strongSyllabicShare: syllabicValues.length ? Number((syllabicValues.filter(value => value >= 0.5).length / syllabicValues.length).toFixed(3)) : 0,
+      formantShare: pitchedFrames.length ? Number((pitchedFrames.filter(frame => (frame.cues.formant ?? 0) >= 0.45).length / pitchedFrames.length).toFixed(3)) : 0,
+      verdictCounts: result.frameCueContributions.reduce((counts, frame) => {
+        counts[frame.verdict] = (counts[frame.verdict] ?? 0) + 1;
+        return counts;
+      }, {} as Record<string, number>),
+    };
+    expect(result.diagnostics.presenceVerdict, JSON.stringify({
+      name, expected, actual: result.diagnostics.presenceVerdict, cueSummary,
+      cueFamilyFrameCounts: result.cueFamilyFrameCounts,
+      vibrato: result.diagnostics.vibrato,
+      phraseFunnel: result.diagnostics.phraseFunnel,
+      stages: result.diagnostics.windowStages.slice(0, 8),
+      tailStages: result.diagnostics.windowStages.slice(-8),
+      frameF0Candidates: result.diagnostics.frameF0Candidates.slice(0, 4),
+      frameCues: result.frameCueContributions.slice(0, 8),
+    })).toBe(expected);
     // Existing behavioural assertions must be unchanged alongside the trace.
     expect(result.provenance).toBe("SIGNAL_DERIVED_NO_STEM_WORKER");
     expect(result.analysisReason).toMatch(/PROVISIONAL/i);

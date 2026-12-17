@@ -81,6 +81,7 @@ describe("voting-backed confirmation and report consistency", () => {
 
   it("continues post-release marketing as PROPOSED while preserving a determined release date", () => {
     const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.fixture = false;
     input.generatedAt = "2026-11-24T12:00:00.000Z";
     input.evidence.dspLink = "https://open.spotify.com/track/fixture";
     input.evidence.sourceCombination = "master_and_dsp";
@@ -99,7 +100,9 @@ describe("voting-backed confirmation and report consistency", () => {
 
   it("builds a lane-aligned proposed arrangement and renders it without changing either report tier page count", async () => {
     const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.fixture = false;
     input.evidence.genre = "Afrobeats";
+    input.evidence.fieldProvenance = { ...input.evidence.fieldProvenance, genre: "user_supplied" };
     input.sonicDna.durationSeconds = 180;
     input.sonicDna.tonalResolution = null;
     input.sonicDna.energyOverTime = [
@@ -119,11 +122,11 @@ describe("voting-backed confirmation and report consistency", () => {
     expect(proposal.summary).toContain("A minor · CONFIRMED");
     expect(proposal.summary).toContain("measured energy pattern across the recording");
     expect(proposal.summary).not.toMatch(/3 s RMS windows|0.5 s hops|p5\/p95/);
-    expect(proposal.summary).toContain("1 confirmed-by-cue vocal-like interval");
+    expect(proposal.summary).toContain("1 cue-supported vocal-like interval");
     // This fixture intentionally has no inferred section evidence. The
     // creative arc must not invent a genre-template sequence to fill the bar.
     expect(proposal.segments).toEqual([]);
-    expect(proposal.summary).toMatch(/no reliable section sequence is available/i);
+    expect(proposal.summary).toMatch(/no reportable section sequence passed the evidence threshold/i);
 
     const sample = await PDFDocument.load(await generateAuditReportV2(input, "sample"));
     const full = await PDFDocument.load(await generateAuditReportV2(input, "full"));
@@ -136,6 +139,7 @@ describe("voting-backed confirmation and report consistency", () => {
 describe("DSP-driven release lifecycle decision tree", () => {
   it("selects POST_RELEASE from a source-attributed reconciled historical date without claiming a DSP link was supplied", () => {
     const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.fixture = false;
     input.generatedAt = "2026-12-04T12:00:00.000Z";
     input.evidence.releaseDate = "2026-10-01";
     input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), releaseDate: "distributor_record" };
@@ -157,7 +161,7 @@ describe("DSP-driven release lifecycle decision tree", () => {
     expect(result.smartActions[2].specific).toMatch(/post-release|reactivation|released track|catalogue/i);
     expect(result.smartActions[2].specific).not.toMatch(/pre-release|prepare for launch/i);
     expect(result.answers[4].answer).toMatch(/POST[-_]RELEASE/);
-    expect(result.swot.find(item => item.category === "Opportunities")?.items.join(" ")).toMatch(/POST[-_]RELEASE/);
+    expect(result.swot.find(item => item.category === "Opportunities")?.items.join(" ")).toMatch(/post-release|released track/i);
     expect(buildExecutiveSummary(input)).toMatch(/Release context: post-release/);
     expect(buildExecutiveSummary(input)).not.toMatch(/pre-release distribution|submit before release/i);
     input.assessment = { ...(input.assessment ?? {}), releaseStrategy: { recommendation: "" }, evidenceGaps: [] };
@@ -167,6 +171,7 @@ describe("DSP-driven release lifecycle decision tree", () => {
 
   it("selects POST_RELEASE when a DSP link is supplied even if identity and release date are unreconciled", () => {
     const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.fixture = false;
     input.evidence.dspLink = "https://open.spotify.com/track/example";
     input.evidence.isrc = null;
     input.evidence.dspLink = "https://open.spotify.com/track/example";
@@ -181,10 +186,11 @@ describe("DSP-driven release lifecycle decision tree", () => {
     expect(result.smartActions[2].specific).toMatch(/recording identity|human listening review|genre and curator-lane corroboration/i);
     expect(result.smartActions[3].specific).toMatch(/do not activate or scale/i);
     expect(result.answers[4].answer).toMatch(/POST-RELEASE/);
-    expect(result.swot.find(item => item.category === "Opportunities")?.items.join(" ")).toMatch(/POST-RELEASE/);
+    expect(result.swot.find(item => item.category === "Opportunities")?.items.join(" ")).toMatch(/only after recording identity, release version and genre lane are corroborated/i);
+    expect(result.swot.find(item => item.category === "Opportunities")?.items.join(" ")).toContain("no target playlist or audience outcome is inferred");
     expect(buildReleaseFramingLine(input)).toMatch(/POST-RELEASE REVIEW/);
     expect(buildReleaseCampaignLabels(input).days6190).toMatch(/post-release/i);
-    expect(buildDays6190Plan(input)).toMatch(/Post-release hold/i);
+    expect(buildDays6190Plan(input)).toMatch(/For this post-release review|do not activate or scale/i);
     expect(buildReleaseFramingLine(input)).toMatch(/campaign baseline and curator follow-up on hold/i);
   });
 
@@ -254,7 +260,7 @@ describe("DSP-driven release lifecycle decision tree", () => {
 
     expect(buildExecutiveSummary(input)).toMatch(/Release context: pre-release/);
     expect(buildExecutiveSummary(input)).not.toMatch(/post-release campaign|reactivate the catalogue/i);
-    expect(buildNextActionLine(input)).toMatch(/distributor delivery|DSP pitch submissions/i);
+    expect(buildNextActionLine(input)).toMatch(/recording identity|released track version/i);
     expect(buildNextActionLine(input)).not.toMatch(/post-release catalogue reactivation/i);
   });
 
@@ -348,6 +354,7 @@ describe("DSP-driven release lifecycle decision tree", () => {
 
   it("holds post-release cutdown and pitching actions until identity, lane and listening gates are closed", () => {
     const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.fixture = false;
     input.evidence.dspLink = "https://open.spotify.com/track/gated-fixture";
     input.evidence.isrc = null;
     input.evidence.reconciliation = { reconciledFields: [], conflicts: [] };
@@ -363,7 +370,9 @@ describe("DSP-driven release lifecycle decision tree", () => {
 describe("provider-returned genre without platform consensus", () => {
   it("uses the single-provider genre as a research cue instead of claiming no source-backed genre", () => {
     const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.fixture = false;
     input.evidence.genre = null;
+    input.evidence.fieldProvenance = { ...input.evidence.fieldProvenance, genre: "apple_music" };
     input.evidence.catalogSources = [{ status: "recognized", platform: "apple_music" }];
     input.evidence.reconciliation = { reconciledFields: [], reconciledRecordingFields: [], conflicts: [] };
     input.sonicDna.genreClassification = {

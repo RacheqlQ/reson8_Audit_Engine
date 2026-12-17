@@ -2,11 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import {
   analyzeVocalArrangement,
   assignSectionLabels,
+  classifyVocalCueFamilies,
   buildVocalAndSectionPageData,
   detectVocalActivityIntervals,
   estimateF0Candidates,
   segmentArrangement,
   scoreVocalWindows,
+  smoothVocalStates,
   type AnalysisWindow,
 } from "../src/audio/vocal-arrangement-analysis.js";
 
@@ -111,6 +113,20 @@ describe("in-process vocal and arrangement signal analysis", () => {
     const scored=scoreVocalWindows(windows);
     expect(scored.every(frame=>frame.activeCueFamilies.includes("f0"))).toBe(true);
     expect(scored.every(frame=>frame.cueContributions.f0>=.6)).toBe(true);
+  });
+
+  it("keeps octave-hopping 110/220 Hz chord periodicity provisional, not confirmed voice", () => {
+    const windows = Array.from({ length: 48 }, (_, index) => ({
+      startSec: index * 0.046, endSec: (index + 1) * 0.046, rmsDb: -22,
+      midBandEnergyRatio: 0.45, harmonicity: 0.999, spectralFlux: 0.01, spectralContrast: 16,
+      f0Hz: Math.floor(index / 4) % 2 === 0 ? 110 : 220, f0Confidence: 0.95, vibratoHz: 5.2,
+      syllabicModulationHz: 4.5, syllabicModulationDepth: 0.9,
+      formantMotion: 0, consonantBurstScore: 0, stereoCenteringScore: 0.8,
+      spectralBandEnergy: [0.4, 0.3, 0.2, 0.1, 0, 0],
+    }));
+    const scored = scoreVocalWindows(windows);
+    expect(scored.some(window => window.verdict === "vocal_like")).toBe(false);
+    expect(smoothVocalStates(scored).some(window => window.verdict === "vocal_like")).toBe(false);
   });
 
   it("tracks 70–1100 Hz F0 candidates and summarizes the median/range without claiming a singer", () => {
@@ -349,14 +365,44 @@ describe("in-process vocal and arrangement signal analysis", () => {
     }
   });
 
-  it("returns bounded signal-derived vocal activity and candidate F0 on a modulated tonal master", () => {
+  it("does not confirm a vocoder-like stable carrier from inherited formant and syllabic envelopes", () => {
+    const windows = Array.from({ length: 48 }, (_, index) => ({
+      startSec: index * 0.1, endSec: (index + 1) * 0.1,
+      rmsDb: -18, midBandEnergyRatio: 0.3, harmonicity: 0.7,
+      spectralFlux: 0.08, spectralContrast: 20, spectralContrastSpread: 2,
+      spectralCentroidHz: 1200, f0Hz: 220, f0Confidence: 0.95,
+      syllabicModulationHz: 4.5, syllabicModulationDepth: 0.7,
+      formantMotion: 0.62, vibratoHz: null, quantizedPitch: true,
+    }));
+    const scored = scoreVocalWindows(windows);
+    expect(scored.every(window => window.pitchContourIndependent === false)).toBe(true);
+    expect(scored.every(window => window.verdict !== "vocal_like")).toBe(true);
+    const smoothed = smoothVocalStates(scored);
+    expect(smoothed.every(window => window.verdict !== "vocal_like")).toBe(true);
+  });
+
+  it("retains a moving, articulated sung pitch contour as voice", () => {
+    const windows = Array.from({ length: 48 }, (_, index) => ({
+      startSec: index * 0.1, endSec: (index + 1) * 0.1,
+      rmsDb: -18, midBandEnergyRatio: 0.3, harmonicity: 0.7,
+      spectralFlux: 0.08, spectralContrast: 20, spectralContrastSpread: 2,
+      spectralCentroidHz: 1200, f0Hz: 175 * Math.pow(2, (index / 47 * 3) / 12),
+      f0Confidence: 0.95, syllabicModulationHz: 4.5, syllabicModulationDepth: 0.7,
+      formantMotion: 0.62, vibratoHz: null, quantizedPitch: false,
+    }));
+    const scored = scoreVocalWindows(windows);
+    expect(scored.some(window => window.pitchContourIndependent === true && window.verdict === "vocal_like")).toBe(true);
+  });
+
+  it("keeps a modulated tonal instrument voice-like rather than confirming vocal activity", () => {
     const sampleRate = 16_000;
     const samples = join(formantVibratoTone(220, 3, sampleRate), new Float32Array(sampleRate * 2));
     const result = analyzeVocalArrangement(samples, sampleRate, 1);
     expect(result.provenance).toBe("SIGNAL_DERIVED_NO_STEM_WORKER");
-    expect(result.vocalPresencePct,result.analysisReason).toBeGreaterThan(0);
-    expect(result.vocalPresencePct).toBeLessThanOrEqual(100);
-    expect(result.vocalActivityIntervals.length).toBeGreaterThan(0);
+    expect(result.vocalPresencePct).toBeGreaterThanOrEqual(0);
+    expect(result.vocalPresencePct).toBeLessThanOrEqual(5);
+    expect(result.vocalActivityIntervals.length + result.uncertainActivityIntervals.length).toBeGreaterThan(0);
+    expect(result.vocalConfidenceStatus).toBe("PROVISIONAL");
     expect(result.vocalMedianF0Hz).not.toBeNull();
     expect(result.vocalF0RangeHz).not.toBeNull();
     expect(result.inferredSections.length).toBeGreaterThan(0);
@@ -529,9 +575,29 @@ describe("in-process vocal and arrangement signal analysis", () => {
       );
     }
     const masked = Float32Array.from(vocal, (value, index) => value + backing[index]!);
-    const maskedResult = analyzeVocalArrangement(masked, sampleRate, 1);
+    const maskedDiagnostics: Array<{ f0Hz: number | null; f0ModulationHz: number | null; cueValues: Record<string, number | null> }> = [];
+    const maskedResult = analyzeVocalArrangement(masked, sampleRate, 1, null, 0, false,
+      diagnostic => maskedDiagnostics.push(diagnostic));
     expect(maskedResult.vocalActivityIntervals.length).toBeGreaterThan(0);
-    expect(maskedResult.vocalPresencePct).toBeGreaterThan(20);
+    const modulationDepths = maskedDiagnostics.map(item => item.cueValues.syllabicModulationDepth)
+      .filter((value): value is number => typeof value === "number").sort((x, y) => x - y);
+    const bandMotion = maskedDiagnostics.map(item => item.cueValues.spectralBandMotion)
+      .filter((value): value is number => typeof value === "number").sort((x, y) => x - y);
+    const bandProfileWindowCount = maskedDiagnostics.filter(item => item.cueValues.bandProfileModulation === 1).length;
+    expect(bandProfileWindowCount).toBeGreaterThan(50);
+    expect(maskedResult.vocalPresencePct, JSON.stringify({
+      cueFamilyFrameCounts: maskedResult.cueFamilyFrameCounts,
+      verdictCounts: maskedResult.frameCueContributions.reduce((counts, frame) => {
+        counts[frame.verdict] = (counts[frame.verdict] ?? 0) + 1;
+        return counts;
+      }, {} as Record<string, number>),
+      modulationWindowCount: modulationDepths.length,
+      modulationDepthP50: modulationDepths[Math.floor(modulationDepths.length / 2)] ?? null,
+      bandMotionP50: bandMotion[Math.floor(bandMotion.length / 2)] ?? null,
+      bandProfileWindowCount,
+      cueSyllabicP50: [...maskedResult.frameCueContributions.map(frame => frame.cues.syllabic ?? 0)]
+        .sort((x, y) => x - y)[Math.floor(maskedResult.frameCueContributions.length / 2)] ?? null,
+    })).toBeGreaterThan(20);
 
     // The pre-merge de-flicker must not promote isolated single-window chord
     // activations into phrases.
@@ -619,8 +685,23 @@ describe("in-process vocal and arrangement signal analysis", () => {
       );
     }
     const mixedMaster = Float32Array.from(vocal, (value, index) => value + backing[index]!);
-    const result = analyzeVocalArrangement(mixedMaster, sampleRate, 1);
-    expect(result.vocalPresencePct).toBeGreaterThan(0);
+    const windowDiagnostics: Array<{
+      f0Hz: number | null; f0ModulationHz: number | null; cueValues: Record<string, number | null>;
+    }> = [];
+    const result = analyzeVocalArrangement(mixedMaster, sampleRate, 1, null, 0, false,
+      diagnostic => windowDiagnostics.push(diagnostic));
+    const f0Values = windowDiagnostics.map(item => item.f0Hz).filter((value): value is number => value !== null);
+    expect(result.vocalPresencePct, JSON.stringify({
+      f0Median: f0Values.length ? f0Values.sort((a, b) => a - b)[Math.floor(f0Values.length / 2)] : null,
+      f0ModulationRates: [...new Set(windowDiagnostics.map(item => item.f0ModulationHz))],
+      syllabicModulationRates: [...new Set(windowDiagnostics.map(item => item.cueValues.syllabicModulationHz))],
+      firstWindows: windowDiagnostics.slice(0, 12),
+      frameF0Candidates: result.diagnostics.frameF0Candidates.slice(0, 8),
+    })).toBeGreaterThan(0);
+    expect(windowDiagnostics.filter(item =>
+      typeof item.cueValues.syllabicModulationHz === "number" &&
+      item.cueValues.syllabicModulationHz >= 3 && item.cueValues.syllabicModulationHz <= 5
+    ).length).toBeGreaterThan(50);
     expect(result.vocalActivityStatus).toBe("SIGNAL_ACTIVITY_DETECTED");
     expect(result.vocalActivityIntervals.length).toBeGreaterThan(0);
     expect(result.analysisReason).not.toMatch(/No windows crossed/i);
@@ -629,6 +710,46 @@ describe("in-process vocal and arrangement signal analysis", () => {
 });
 
 describe("composite vocal-window scoring", () => {
+  it("downgrades F0/formant-only evidence when instrument counter-evidence is strong", () => {
+    const vibratoViolin = classifyVocalCueFamilies({
+      stemEnergyRatio: null, instrumentalLeakageRatio: null,
+      f0Track: 0.771, formantMotion: 0.629, syllabicModulation: 0.263,
+      consonantBursts: 0, stereoCentering: 1, quantizedPitch: false,
+      instrumentCounterEvidence: 0.234,
+    }, false);
+    const choirPad = classifyVocalCueFamilies({
+      stemEnergyRatio: null, instrumentalLeakageRatio: null,
+      f0Track: 0.766, formantMotion: 0.605, syllabicModulation: 0.219,
+      consonantBursts: 0, stereoCentering: 1, quantizedPitch: false,
+      instrumentCounterEvidence: 0.278,
+    }, false);
+    const vocoderCarrier = classifyVocalCueFamilies({
+      stemEnergyRatio: null, instrumentalLeakageRatio: null,
+      f0Track: 0.818, formantMotion: 0, syllabicModulation: 0.477,
+      consonantBursts: 0, stereoCentering: 1, quantizedPitch: false,
+      instrumentCounterEvidence: 0.02,
+    }, false);
+    const articulatedSungLine = classifyVocalCueFamilies({
+      stemEnergyRatio: null, instrumentalLeakageRatio: null,
+      f0Track: 0.82, formantMotion: 0.649, syllabicModulation: 0.556,
+      consonantBursts: 0, stereoCentering: 1, quantizedPitch: false,
+      instrumentCounterEvidence: 0.003,
+    }, false);
+
+    expect(vibratoViolin.verdict).toBe("VOICE_LIKE");
+    expect(choirPad.verdict).toBe("VOICE_LIKE");
+    expect(vocoderCarrier.verdict).toBe("VOICE_LIKE");
+    expect(articulatedSungLine.verdict).toBe("VOICE");
+    const vocoderWithFormantLikeMotion = classifyVocalCueFamilies({
+      stemEnergyRatio: null, instrumentalLeakageRatio: null,
+      f0Track: 0.82, formantMotion: 0.49, syllabicModulation: 0.477,
+      consonantBursts: 0, stereoCentering: 1, quantizedPitch: false,
+      instrumentCounterEvidence: 0.21,
+    }, false);
+    expect(vocoderWithFormantLikeMotion.verdict).toBe("VOICE_LIKE");
+  });
+
+
   it("distinguishes syllabically modulated vocal-like windows from static harmonic sustain", async () => {
     const { scoreVocalWindows } = await import("../src/audio/vocal-arrangement-analysis.js");
     const vocal = Array.from({ length: 5 }, (_, index) => ({
@@ -710,6 +831,28 @@ describe("composite vocal-window scoring", () => {
 });
 
 describe("refined vocal phrases", () => {
+  it("bridges three short vocal bursts across 0.20-second gaps without promoting uncertain windows", async () => {
+    const { refineVocalPhrases } = await import("../src/audio/vocal-arrangement-analysis.js");
+    const cues = { stem: 0, f0: 0.82, formant: 0, syllabic: 0.68, consonant: 0, stereo: 0, instrumentCounterEvidence: 0 };
+    const hop = 0.046;
+    const burst = (start: number, verdict: "vocal_like" | "voice_like") =>
+      Array.from({ length: 3 }, (_, index) => ({
+        startSec: start + index * hop, endSec: start + (index + 1) * hop,
+        verdict, cueContributions: cues,
+      }));
+    const windows = [
+      ...burst(0, "vocal_like"),
+      ...burst(0.338, "voice_like"),
+      ...burst(0.676, "vocal_like"),
+    ];
+    const phrases = refineVocalPhrases(windows, 1, { mergeGapSeconds: 0.22, minimumPhraseSeconds: 0.5 });
+    expect(phrases).toHaveLength(1);
+    expect(phrases[0]?.startSeconds).toBe(0);
+    expect(phrases[0]?.endSeconds).toBeCloseTo(0.814, 3);
+    expect(phrases[0]?.classification).toBe("VOICE_LIKE");
+    expect(phrases[0]?.status).toBe("PROVISIONAL");
+  });
+
   it("merges short breath gaps but splits sustained pauses and removes micro-slivers", async () => {
     const { refineVocalPhrases } = await import("../src/audio/vocal-arrangement-analysis.js");
     const windows = [
@@ -729,4 +872,151 @@ describe("refined vocal phrases", () => {
       phrase.ruleFired==="VITERBI_VOICE_STATE_WITH_TWO_OR_MORE_CUE_FAMILIES"&&
       typeof phrase.confidence==="number"&&phrase.cueContributions!==undefined)).toBe(true);
   });
+});
+
+it("collapses adjacent matching segments into one chorus occurrence even when the family recurs later", () => {
+  const sections = Array.from({ length: 8 }, (_, index) => ({
+    index: index + 1, label: "Section " + (index + 1),
+    startSeconds: index * 8, endSeconds: (index + 1) * 8, provisional: true as const,
+  }));
+  const profiles = [
+    { energy: -30, vocal: false, pitch: 0 },
+    { energy: -10, vocal: true, pitch: 1 },
+    { energy: -10, vocal: true, pitch: 1 },
+    { energy: -20, vocal: true, pitch: 5 },
+    { energy: -10, vocal: true, pitch: 1 },
+    { energy: -20, vocal: true, pitch: 8 },
+    { energy: -20, vocal: true, pitch: 9 },
+    { energy: -34, vocal: false, pitch: 0 },
+  ];
+  const windows: AnalysisWindow[] = profiles.flatMap((profile, index) =>
+    Array.from({ length: 8 }, (_, frame) => ({
+      startSeconds: index * 8 + frame, endSeconds: index * 8 + frame + 1,
+      rmsDbfs: profile.energy, midBandRatio: profile.vocal ? 0.3 : 0.04,
+      harmonicity: 0.7, spectralFlux: 0.02,
+      chroma: Array.from({ length: 12 }, (_, pitch) => pitch === profile.pitch ? 1 : 0),
+      mfcc: Array.from({ length: 13 }, (_, coefficient) => coefficient === profile.pitch ? 1 : 0),
+      spectralContrast: Array.from({ length: 6 }, (_, band) => band === profile.pitch % 6 ? 1 : 0),
+      vocalActivity: profile.vocal,
+    }))
+  );
+  assignSectionLabels(sections, windows);
+  expect(sections[1]?.label).toBe("Chorus 1");
+  expect(sections[2]?.label).toBe("Section 3");
+  expect(["Chorus 2", "Final Chorus"]).toContain(sections[4]?.label);
+  expect(sections.filter(section => /^Chorus(?: \d+)?$|^Final Chorus$/i.test(section.label))).toHaveLength(2);
+});
+
+
+it("does not count a chorus-like return after a short transition as a second chorus occurrence", () => {
+  const segments = [
+    { duration: 4, energy: -32, vocal: false, pitch: 0 },
+    { duration: 8, energy: -10, vocal: true, pitch: 1 },
+    { duration: 8, energy: -10, vocal: true, pitch: 1 },
+    { duration: 2, energy: -20, vocal: true, pitch: 5 },
+    { duration: 8, energy: -10, vocal: true, pitch: 1 },
+    { duration: 8, energy: -20, vocal: true, pitch: 8 },
+    { duration: 8, energy: -20, vocal: true, pitch: 9 },
+    { duration: 4, energy: -34, vocal: false, pitch: 0 },
+  ];
+  let cursor = 0;
+  const sections = segments.map((segment, index) => {
+    const startSeconds = cursor;
+    cursor += segment.duration;
+    return { index, label: "Section " + (index + 1), startSeconds, endSeconds: cursor, provisional: true as const };
+  });
+  const windows: AnalysisWindow[] = segments.flatMap((profile, index) => {
+    const start = sections[index]!.startSeconds;
+    return Array.from({ length: profile.duration }, (_, frame) => ({
+      startSeconds: start + frame, endSeconds: start + frame + 1,
+      rmsDbfs: profile.energy, midBandRatio: profile.vocal ? 0.3 : 0.04,
+      harmonicity: 0.7, spectralFlux: 0.02,
+      chroma: Array.from({ length: 12 }, (_, pitch) => pitch === profile.pitch ? 1 : 0),
+      mfcc: Array.from({ length: 13 }, (_, coefficient) => coefficient === profile.pitch ? 1 : 0),
+      spectralContrast: Array.from({ length: 6 }, (_, band) => band === profile.pitch % 6 ? 1 : 0),
+      vocalActivity: profile.vocal,
+    }));
+  });
+  assignSectionLabels(sections, windows);
+  expect(sections.filter(section => /^(?:Chorus(?: \d+)?|Final Chorus)$/i.test(section.label))).toHaveLength(0);
+});
+
+it("does not infer Intro or Outro when no vocal onset was detected", () => {
+  const sections = [
+    { index: 1, label: "Section 1", startSeconds: 0, endSeconds: 8, provisional: true as const },
+    { index: 2, label: "Section 2", startSeconds: 8, endSeconds: 16, provisional: true as const },
+    { index: 3, label: "Section 3", startSeconds: 16, endSeconds: 24, provisional: true as const },
+  ];
+  const profiles = [-32, -18, -35];
+  const windows: AnalysisWindow[] = profiles.flatMap((energy, index) =>
+    Array.from({ length: 8 }, (_, frame) => ({
+      startSeconds: index * 8 + frame, endSeconds: index * 8 + frame + 1,
+      rmsDbfs: energy, midBandRatio: 0.03, harmonicity: 0.2, spectralFlux: 0.01,
+      chroma: Array.from({ length: 12 }, (_, pitch) => pitch === index ? 1 : 0),
+      vocalActivity: false,
+    }))
+  );
+  assignSectionLabels(sections, windows);
+  expect(sections[0]?.label).not.toBe("Intro");
+  expect(sections[2]?.label).not.toBe("Outro");
+});
+
+it("does not promote a high-energy but structurally unrelated closing section to Final Chorus",()=>{
+ const segments=[
+  {duration:4,energy:-32,vocal:false,pitch:0},
+  {duration:8,energy:-10,vocal:true,pitch:1},
+  {duration:8,energy:-20,vocal:true,pitch:2},
+  {duration:8,energy:-10,vocal:true,pitch:1},
+  {duration:8,energy:-20,vocal:true,pitch:3},
+  {duration:8,energy:-10,vocal:true,pitch:8},
+  {duration:4,energy:-34,vocal:false,pitch:0},
+ ];
+ let cursor=0;
+ const sections=segments.map((segment,index)=>{
+  const startSeconds=cursor;cursor+=segment.duration;
+  return {index,label:"Section "+(index+1),startSeconds,endSeconds:cursor,provisional:true as const};
+ });
+ const windows:AnalysisWindow[]=segments.flatMap((profile,index)=>{
+  const start=sections[index]!.startSeconds;
+  return Array.from({length:profile.duration},(_,frame)=>({
+   startSeconds:start+frame,endSeconds:start+frame+1,rmsDbfs:profile.energy,
+   midBandRatio:profile.vocal ? 0.3 : 0.04,harmonicity:.7,spectralFlux:.02,
+   chroma:Array.from({length:12},(_,pitch)=>pitch===profile.pitch?1:0),
+   mfcc:Array.from({length:13},(_,coefficient)=>coefficient===profile.pitch?1:0),
+   spectralContrast:Array.from({length:6},(_,band)=>band===profile.pitch%6?1:0),
+   vocalActivity:profile.vocal,
+  }));
+ });
+ assignSectionLabels(sections,windows);
+ expect(sections.some(section=>section.label==="Final Chorus")).toBe(false);
+});
+
+
+it("abstains from conventional verse/chorus labels on an unfamiliar non-repeating form",()=>{
+ const profiles=[
+  {duration:7,energy:-17,pitch:0},{duration:11,energy:-12,pitch:3},
+  {duration:9,energy:-20,pitch:6},{duration:13,energy:-9,pitch:9},
+  {duration:8,energy:-15,pitch:2},{duration:12,energy:-11,pitch:7},
+  {duration:6,energy:-18,pitch:11},
+ ];
+ let cursor=0;
+ const sections=profiles.map((profile,index)=>{
+  const startSeconds=cursor;cursor+=profile.duration;
+  return {index,label:"Section "+(index+1),startSeconds,endSeconds:cursor,provisional:true as const};
+ });
+ const windows:AnalysisWindow[]=profiles.flatMap((profile,index)=>{
+  const start=sections[index]!.startSeconds;
+  return Array.from({length:profile.duration},(_,frame)=>({
+   startSeconds:start+frame,endSeconds:start+frame+1,rmsDbfs:profile.energy,
+   midBandRatio:.28,harmonicity:.65,spectralFlux:.04,
+   chroma:Array.from({length:12},(_,pitch)=>pitch===profile.pitch?1:0),
+   mfcc:Array.from({length:13},(_,coefficient)=>coefficient===profile.pitch?1:0),
+   spectralContrast:Array.from({length:6},(_,band)=>band===profile.pitch%6?1:0),
+   vocalActivity:true,
+  }));
+ });
+ assignSectionLabels(sections,windows);
+ expect(sections.every(section=>/^Section \d+$/.test(section.label))).toBe(true);
+ expect(sections.every(section=>section.status==="ABSTAINED")).toBe(true);
+ expect(sections.some(section=>/^(?:Verse|Chorus|Final Chorus|Bridge|Intro|Outro)/i.test(section.label))).toBe(false);
 });

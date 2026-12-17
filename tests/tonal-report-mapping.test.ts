@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildCoverKeyLabel, buildKeyDiagnosticLines, buildRecordingOverviewKeyLabel } from "../src/reports/v2/render.js";
 import type { AuditReportInput } from "../src/reports/generate-audit-report.js";
+import { parseHumanKeyReview } from "../src/audio/tonal-resolution.js";
+import { chartsForSection, sonicDashboardRowsForReport } from "../src/reports/generate-audit-report.js";
+import { sanitizeAssessmentForEvidence } from "../src/reports/evidence-guardrails.js";
 
 const candidate = {
   tonic: "C", pitchClass: 0, mode: "major" as const, score: 0.52,
@@ -92,4 +95,40 @@ describe("tonal resolution payload-to-report mapping", () => {
     expect(buildRecordingOverviewKeyLabel(data)).toBe("Unavailable");
     expect(buildKeyDiagnosticLines(reportInput).join(" ")).toContain("A song key could not be established");
   });
+  it("renders an operator-reviewed D major key and its B minor relative without upgrading machine confidence", () => {
+    const reportInput = input("PROVISIONAL");
+    const review = parseHumanKeyReview({
+      tonic: "D", mode: "major", source: "operator_review",
+      reviewedAt: "2026-12-16T22:00:00.000Z",
+    });
+    expect(review?.relativeMinor).toBe("B");
+    reportInput.tonalResolution = { ...reportInput.tonalResolution!, humanReview: review! };
+    const data = adaptReportV2(reportInput);
+    expect(data.key.value).toBe("D major · human-reviewed");
+    expect(data.tonalResolution?.status).toBe("PROVISIONAL");
+    expect(buildCoverKeyLabel(reportInput, data)).toBe("D major · human-reviewed");
+    expect(buildRecordingOverviewKeyLabel(data)).toContain("relative minor B minor");
+    const diagnostics = buildKeyDiagnosticLines(reportInput).join(" ");
+    expect(diagnostics).toContain("Human-reviewed song key: D major.");
+    expect(diagnostics).toContain("Relative minor: B minor.");
+    expect(diagnostics).toContain("signal-only estimator remains provisional");
+    expect(diagnostics).not.toContain("Provisional song key: C major.");
+    const rows = sonicDashboardRowsForReport(reportInput.sonicDna as Record<string, unknown>, true, reportInput.tonalResolution as Record<string, unknown>);
+    expect(rows.find(row => row.label === "KEY / MODE")?.value).toBe("D major · human-reviewed");
+    expect(rows.find(row => row.label === "KEY / MODE")?.label).toBe("KEY / MODE");
+    const sonicPanel = chartsForSection(reportInput, "Sonic DNA and technical profile")[0];
+    expect(sonicPanel?.rows.find(row => row.label.startsWith("KEY / MODE"))?.label).toBe("KEY / MODE · HUMAN-REVIEWED");
+    expect(rows.find(row => row.label === "KEY / MODE CANDIDATES")?.value).toContain("Relative minor: B minor");
+    const sanitized = sanitizeAssessmentForEvidence({
+      risks: [
+        "Competing key readings: A minor, A major and B minor remain unresolved.",
+        "The release-date difference still needs distributor-record confirmation.",
+      ],
+      productionArrangementGuidance: "Competing key readings remain provisional; confirm the key before changing the arrangement.",
+    }, reportInput.sonicDna as Record<string, unknown>, reportInput.evidence, reportInput.tonalResolution as Record<string, unknown>);
+    expect(sanitized.risks).not.toContain("Competing key readings: A minor, A major and B minor remain unresolved.");
+    expect(sanitized.productionArrangementGuidance).toBe("");
+
+  });
+
 });

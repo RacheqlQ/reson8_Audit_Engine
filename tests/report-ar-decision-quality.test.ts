@@ -83,7 +83,7 @@ describe("A&R report decision quality", () => {
 
     const blocks = buildPredictiveOutlookBlocks(input);
     expect(blocks[1]?.value).toContain("artist story");
-    expect(blocks[1]?.value).toContain("single recording");
+    expect(blocks[1]?.value).toMatch(/single[- ]recording/i);
     expect(blocks[1]?.value).toContain("live capability");
     expect(blocks[1]?.value).toMatch(/deal readiness/i);
     expect(blocks[1]?.value).not.toMatch(/guaranteed|will achieve|breakout probability:\s*\d/i);
@@ -96,6 +96,7 @@ describe("A&R report decision quality", () => {
     expect(swot).not.toContain("Hole-Hearted");
     expect(swot).toContain("NEXT ACTIONS");
     expect(swot).toContain("master/composition ownership");
+    expect(swot).not.toMatch(/low-band energy ratio|Apple Music returns .* metadata|source-returned genre cue/i);
   });
 
 
@@ -123,12 +124,14 @@ describe("A&R report decision quality", () => {
       vocalArrangementAnalysis: { inferredSections: [], arrangementAnalysis: { sections: [], transitions: [] } },
     };
     const plan = buildDays130Plan(input);
-    expect(plan).toContain("no user review of the Final Chorus");
-    expect(plan).not.toContain("is already a user listening review");
+    expect(plan).toContain("Days 1–14");
+    expect(plan).toContain("Complete a human listening review");
+    expect(plan).not.toMatch(/user-reviewed ending|confirmed by user listening review/i);
   });
 
   it("does not let Page 7 publish a section sequence that Page 3 rejected", () => {
     const input = structuredClone(philloAuditInput) as any;
+    input.auditId = "unregistered-machine-only-fixture";
     const oneCandidate = [{ label: "Verse", startSeconds: 0, endSeconds: 42, provisional: true }];
     input.vocalAndSectionPageData = { inferredSections: oneCandidate, arrangementAnalysis: { sections: [], transitions: [] } };
     input.sonicDna = {

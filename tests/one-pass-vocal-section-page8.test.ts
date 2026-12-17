@@ -276,26 +276,26 @@ describe("conservative vocal cue-family fusion", () => {
     expect(result.verdict).toBe("VOICE_LIKE");
   });
 
-  it("requires two independent non-stem cue families and remains provisional without separation", () => {
+  it("keeps F0/formant-only evidence voice-like without independent articulation", () => {
     const result = classifyVocalCueFamilies({
       stemEnergyRatio: null, instrumentalLeakageRatio: null,
       f0Track: 0.9, formantMotion: 0.85, syllabicModulation: 0.1,
       consonantBursts: 0.1, stereoCentering: 0.1,
       quantizedPitch: false, instrumentCounterEvidence: 0.05,
     }, false);
-    expect(result.verdict).toBe("VOICE");
+    expect(result.verdict).toBe("VOICE_LIKE");
     expect(result.status).toBe("PROVISIONAL");
     expect(result.activeFamilies).toContain("f0");
     expect(result.activeFamilies).toContain("formant");
   });
 
-  it("preserves two independent pitch/formant cues under strong accompaniment counter-evidence", () => {
+  it("retains F0/formant overlap as voice-like when strong instrument counter-evidence lacks articulation support", () => {
     const result=classifyVocalCueFamilies({
       stemEnergyRatio:null,instrumentalLeakageRatio:null,
       f0Track:.7,formantMotion:.7,syllabicModulation:.1,consonantBursts:.1,
       stereoCentering:.1,quantizedPitch:false,instrumentCounterEvidence:.9
     },false);
-    expect(result.verdict).toBe("VOICE");
+    expect(result.verdict).toBe("VOICE_LIKE");
     expect(result.activeFamilies).toEqual(expect.arrayContaining(["f0","formant"]));
     expect(result.status).toBe("PROVISIONAL");
   });
@@ -310,6 +310,34 @@ describe("conservative vocal cue-family fusion", () => {
     expect(result.activeFamilies).toContain("f0");
     expect(result.activeFamilies).toContain("syllabic");
     expect(result.status).toBe("PROVISIONAL");
+  });
+
+  it("keeps F0/formant-only windows ambiguous through Viterbi when instrument counter-evidence is strong", () => {
+    const windows = Array.from({ length: 12 }, (_, index) => ({
+      index, startSec: index * 0.1, endSec: (index + 1) * 0.1,
+      vocalScore: 0.9, score: 0.9,
+      verdict: "voice_like" as const, classification: "voice_like" as const,
+      instrumentOverlapRisk: true,
+      activeCueFamilies: ["f0", "formant"],
+      cueContributions: {
+        f0: 0.72, formant: 0.59, syllabic: 0.2, consonant: 0,
+        stem: 0, stereo: 0.8, instrumentCounterEvidence: 0.9,
+      },
+      confidenceStatus: "PROVISIONAL" as const,
+      components: {
+        bandAndHarmonic: 0.8, syllabicModulation: 0.2, pitchContourMotion: 0.8,
+        spectralShape: 0.7, spectralShapeMotion: 0.7, spectralBandMotion: 0.2,
+        instrumentPenalty: 0.9, f0Smoothness: 0.8, harmonicFormantScore: 0.7,
+      },
+      evidence: {
+        f0InRegister: true, f0Smoothness: 0.8, syllabicScore: 0.2,
+        harmonicFormantScore: 0.7, instrumentPenalty: 0.9,
+        silencePenalty: 0, vibratoHz: 5.2,
+      },
+    }));
+    const smoothed = smoothVocalStates(windows);
+    expect(smoothed.every(item => item.verdict === "ambiguous_instrument")).toBe(true);
+    expect(refineVocalPhrases(smoothed, 1.2)).toEqual([]);
   });
 
   it("persists a one-family VOICE-LIKE run as provisional rather than discarding it", () => {

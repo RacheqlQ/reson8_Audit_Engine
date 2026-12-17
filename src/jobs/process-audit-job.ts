@@ -2,6 +2,7 @@ import type { AuditRecognition } from "../providers/audd/normalize.js";
 import type { CatalogMetadata } from "../providers/dsp/catalog.js";
 import type { ExternalResearchResult } from "../providers/research/web-research.js";
 import type { ArAssessment } from "../providers/groq/client.js";
+import type { HumanKeyReview } from "../audio/tonal-resolution.js";
 import type { AuditReportInput, AuditReportTier } from "../reports/generate-audit-report.js";
 import { isPdf } from "../reports/pdf-output.js";
 import { analyzePcm, SONIC_DNA_ANALYSIS_VERSION, type SonicDnaFeatures } from "../audio/sonic-dna.js";
@@ -40,6 +41,7 @@ export interface AuditJobRecord {
 
 export interface AuditProcessorDependencies {
   getJob(jobId: string, signal?: AbortSignal): Promise<AuditJobRecord | null>;
+  getHumanKeyReview?(jobId: string): Promise<HumanKeyReview | null>;
   markProcessing(jobId: string, claimToken: string, signal?: AbortSignal): Promise<void>;
   collectCatalogMetadata(url: string, signal?: AbortSignal): Promise<CatalogMetadata>;
   collectIsrcCatalogMetadata?(isrc: string, signal?: AbortSignal): Promise<IsrcCatalogLookup>;
@@ -1278,7 +1280,11 @@ export async function processAuditJob(
     }
     const commercialEvidence = { ...reportEvidence, industryPractice: assessment.industryPractice ?? null };
     const marketPlacement = buildMarketPlacementPlan({ executionMode, evidence: commercialEvidence, sonicDna: masterDna ? dnaEvidence(masterDna) : sonicDna, playlistDiscovery });
-    const reportInput: AuditReportInput = { auditId: jobId, generatedAt, evidence: commercialEvidence, sonicDna, assessment, executionMode, marketPlacement, tonalResolution: masterDna?.tonalResolution ?? null, vocalAndSectionPageData: masterDna?.vocalArrangementAnalysis ?? null, ...(realMasterContract ? { realMasterContract } : {}) };
+    const humanKeyReview = await deps.getHumanKeyReview?.(jobId) ?? null;
+    const reportTonalResolution = masterDna?.tonalResolution
+      ? { ...masterDna.tonalResolution, ...(humanKeyReview ? { humanReview: humanKeyReview } : {}) }
+      : null;
+    const reportInput: AuditReportInput = { auditId: jobId, generatedAt, evidence: commercialEvidence, sonicDna, assessment, executionMode, marketPlacement, tonalResolution: reportTonalResolution, vocalAndSectionPageData: masterDna?.vocalArrangementAnalysis ?? null, ...(realMasterContract ? { realMasterContract } : {}) };
     // Report tiers are independent deliverables. A failure in one renderer or
     // storage write must not prevent the other tier from being generated.
     // Keep generation sequential to avoid doubling peak PDF memory on the worker.
@@ -1304,8 +1310,12 @@ export async function processAuditJob(
         }));
       }
     }
-    if (reportFailures.length === 2) {
-      throw new Error("Both sample and full PDF reports failed to generate or persist");
+    // Full is the required deliverable. A successful Sample PDF must never
+    // make the job look complete while the current Full PDF is missing or stale.
+    if (reportFailures.some((failure) => failure.tier === "full")) {
+      throw new Error(reportFailures.length === 2
+        ? "Both sample and full PDF reports failed to generate or persist"
+        : "Full PDF report failed to generate or persist");
     }
 
     await awaitWithStage(deps, "job_completion", 15_000, (signal) => deps.markCompleted(jobId, job.claimToken, signal));

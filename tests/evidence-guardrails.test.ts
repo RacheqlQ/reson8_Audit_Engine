@@ -92,7 +92,7 @@ describe("Phillo evidence guardrails", () => {
     expect(serialized).not.toContain("Vocal presence is undetermined");
   });
 
-  it("preserves proposed playlist archetype labels while sanitizing unsupported genre claims", () => {
+  it("withholds playlist archetypes when no artist or campaign context is supplied", () => {
     const categories = [
       "Contemporary Afro Soul Vibes",
       "Late Night R and B Essentials",
@@ -106,8 +106,8 @@ describe("Phillo evidence guardrails", () => {
       tempoConfidence: 0,
       genreClassification: { primaryGenre: null, abstained: true },
     }, {});
-    expect(result.promotionPlan.playlistCategories).toEqual(categories);
-    expect(result.aAndRPositioning.primaryLane).toContain("Unconfirmed");
+    expect(result.promotionPlan.playlistCategories).toEqual([]);
+    expect(result.aAndRPositioning.primaryLane).toBe("");
   });
 
   it("rejects zero-confidence tempo even when a BPM value is present", () => {
@@ -256,12 +256,12 @@ describe("Phillo evidence guardrails", () => {
     });
     const { promotionPlan: _proposedPlaylistResearch, ...freeformClaims } = result;
     expect(JSON.stringify(freeformClaims)).not.toMatch(/Afrobeats|Afro Soul/i);
-    expect(result.aAndRPositioning.primaryLane).toContain("Unconfirmed");
+    expect(result.aAndRPositioning.primaryLane).toBe("");
   });
 
   it("forces marketability to undetermined without verified source-attributed commercial metrics", () => {
     const result = sanitizeAssessmentForEvidence(baseAssessment, {
-      genreClassification: { primaryGenre: "Afrobeats", abstained: false },
+      genreClassification: { primaryGenre: "Afrobeats", confidence: 0.9, abstained: false },
     });
     expect(result.commercialRead.marketability).toBe("undetermined");
     expect(result.commercialRead.rationale).toContain("ISRC-linked catalogue evidence");
@@ -291,7 +291,7 @@ describe("Phillo evidence guardrails", () => {
 
   it("retains a model marketability verdict only when verified source-attributed metrics and a reporting period exist", () => {
     const result = sanitizeAssessmentForEvidence(baseAssessment, {
-      genreClassification: { primaryGenre: "Afrobeats", abstained: false },
+      genreClassification: { primaryGenre: "Afrobeats", confidence: 0.9, abstained: false },
     }, {
       commercialEvidence: {
         verified: true,
@@ -335,6 +335,10 @@ describe("Phillo evidence guardrails", () => {
     };
     const result = sanitizeAssessmentForEvidence(assessment, {
       genreClassification: { primaryGenre: "Pop", abstained: false, genres: [{ label: "Pop" }] },
+    }, {
+      genre: "Pop",
+      fieldProvenance: { genre: "apple_music" },
+      catalogSources: [{ platform: "apple_music", status: "recognized" }],
     });
     expect(result.aAndRPositioning.primaryLane).toBe("Pop");
     expect(result.aAndRPositioning.adjacentLanes).toEqual(["R&B", "Hip-Hop", "House"]);
@@ -352,7 +356,7 @@ describe("Phillo evidence guardrails", () => {
     expect(result.scorecard.rhythmicConsistency.score).toBeNull();
     expect(result.risks).not.toContain("Tempo and groove consistency require review.");
     expect(JSON.stringify(result)).not.toMatch(/156\s*BPM|high-energy|fast tempo|tempo confirms/i);
-    expect(result.aAndRPositioning.primaryLane).toContain("Unconfirmed");
+    expect(result.aAndRPositioning.primaryLane).toBe("");
     expect(result.aAndRPositioning.adjacentLanes).toEqual([]);
   });
 
@@ -389,7 +393,7 @@ describe("Phillo evidence guardrails", () => {
       provenance: "uploaded_audio_master",
       bpm: 120,
       tempoConfidence: 0.82,
-      genreClassification: { primaryGenre: "Afrobeats", abstained: false },
+      genreClassification: { primaryGenre: "Afrobeats", confidence: 0.9, abstained: false },
     });
     expect(result.scorecard.tempoLaneFit.score).toBe(100);
     expect(result.aAndRPositioning.primaryLane).toBe("Afrobeats");
@@ -419,10 +423,10 @@ describe("Phillo evidence guardrails", () => {
       vocalFeatures: { status: "not_analyzed" },
       genreClassification: { primaryGenre: null, abstained: true },
     });
-    expect(result.releaseStrategy.recommendation).toContain("No track-specific release recommendation is issued");
-    expect(result.labelPartnerFit.partnerProfile).toContain("No label or partner fit can be established");
-    expect(result.executionPlan.days30).toContain("Verify artist, title and release identity");
-    expect(result.productionArrangementGuidance).toContain("No track-specific production changes are recommended");
+    expect(result.releaseStrategy.recommendation).toBe("");
+    expect(result.labelPartnerFit.partnerProfile).toBe("");
+    expect(result.executionPlan.days30).toBe("");
+    expect(result.productionArrangementGuidance).toBe("");
   });
   it("withholds creative positioning and inferred evidence when overall confidence is zero even if individual signals are reliable", () => {
     const assessment = {
@@ -437,12 +441,12 @@ describe("Phillo evidence guardrails", () => {
       bpm: 120,
       tempoConfidence: 0.95,
       rhythmFeatures: { status: "measured" },
-      genreClassification: { primaryGenre: "Afrobeats", abstained: false },
+      genreClassification: { primaryGenre: "Afrobeats", confidence: 0.9, abstained: false },
     });
-    expect(result.creativeIdentity).toContain("Creative identity is unconfirmed");
+    expect(result.creativeIdentity).toBe("");
     expect(result.strengths.join(" ")).not.toMatch(/Afrobeats|strong audience lane/i);
     expect(JSON.stringify(result.evidenceLabels)).not.toContain("This track is Afrobeats");
-    expect(result.aAndRPositioning.primaryLane).toContain("Unconfirmed");
+    expect(result.aAndRPositioning.primaryLane).toBe("");
   });
 
   it("does not use key confidence as a rationale for an unmeasured dynamic-range dimension", () => {
@@ -782,4 +786,165 @@ describe("Circle of Fifths reportability contract", () => {
       tonalResolution: { ...confirmedResolution, status: "PROVISIONAL" },
     })).toBe(false);
   });
+});
+
+
+describe("executive report specificity guardrails", () => {
+  it("removes generic campaign, partner and execution templates when artist-specific context is absent", () => {
+    const result = sanitizeAssessmentForEvidence({ ...structuredClone(baseAssessment), referencesToVerify: ["Comparable reference A"] }, null, {
+      genre: "Pop",
+      fieldProvenance: { genre: "apple_music" },
+      catalogSources: [{ platform: "apple_music", status: "recognized" }],
+      externalResearch: { items: [{ sourceQuality: "secondary", use: "context_only", sourceUrl: "https://example.invalid" }] },
+    }) as any;
+    expect(result.promotionPlan).toMatchObject({
+      preRelease: "", releaseWindow: "", postRelease: "",
+      contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "",
+    });
+    expect(result.executionPlan).toEqual({ days30: "", days60: "", days90: "" });
+    expect(result.releaseStrategy).toEqual({ recommendation: "", priorities: [] });
+    expect(result.productionArrangementGuidance).toBe("");
+    expect(result.industryPractice).toBe("");
+    expect(result.labelPartnerFit).toMatchObject({ partnerProfile: "", criteriaToDemonstrate: [], diligenceBeforeContact: "", industryPractice: "" });
+    expect(result.referencesToVerify).toEqual([]);
+    expect(result.laneHypothesis).toBe("");
+  });
+
+  it("does not let model-generated artist context authenticate its own campaign template", () => {
+    const assessment = {
+      ...structuredClone(baseAssessment),
+      artistMarketContext: {
+        positioningStatement: "An artist-led alternative soul project with a distinctive live performance identity.",
+        audienceSegments: [{ label: "Independent soul listeners", status: "hypothesis" }],
+      },
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, null, {}) as any;
+    expect(result.promotionPlan.contentIdeas).toEqual([]);
+    expect(result.promotionPlan.pitchingAngles).toEqual([]);
+    expect(result.executionPlan).toEqual({ days30: "", days60: "", days90: "" });
+    expect(result.releaseStrategy).toEqual({ recommendation: "", priorities: [] });
+    expect(result.labelPartnerFit.partnerProfile).toBe("");
+  });
+
+  it("preserves campaign strategy when artist goals and audience context are actually supplied", () => {
+    const assessment = {
+      ...structuredClone(baseAssessment),
+      executionPlan: { ...baseAssessment.executionPlan, days30: "Build the artist-specific campaign around the documented live-performance goal." },
+      promotionPlan: { ...baseAssessment.promotionPlan, contentIdeas: ["Produce a visual asset that reflects the artist's approved live-performance identity."], playlistCategories: ["Artist-approved live soul set research"] },
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, null, {
+      artistMarketContext: {
+        positioningStatement: "Artist-led alternative soul project built around live vocal performance and original repertoire.",
+        audienceSegments: [{ label: "Existing independent soul listeners", status: "hypothesis" }],
+        goals: ["Build a live audience in the artist's confirmed home market."],
+      },
+    }) as any;
+    expect(result.promotionPlan.contentIdeas.length).toBeGreaterThan(0);
+    expect(result.promotionPlan.playlistCategories).toContain("Artist-approved live soul set research");
+    expect(result.executionPlan.days30).toContain("artist-specific campaign");
+  });
+
+  it("downgrades one-provider genre claims, removes unsupported mix-quality claims and deduplicates findings", () => {
+    const repeated = "Genre classification is confirmed as Pop with confidence 1 by Apple Music, aligning with historical market positioning and facilitating genre-based playlist placement.";
+    const result = sanitizeAssessmentForEvidence({
+      ...structuredClone(baseAssessment),
+      strengths: [repeated, repeated, "Spectral flatness median (0.09) suggests a clean mix with limited harshness for diverse playback systems."],
+      productionArrangementGuidance: "The spectral centroid suggests adding airy synth pads or brushed cymbals to enhance presence.",
+    }, { spectralCentroidHz: 1200 }, {
+      genre: "Pop",
+      fieldProvenance: { genre: "apple_music" },
+      catalogSources: [{ platform: "apple_music", status: "recognized" }],
+    });
+    expect(result.strengths).toEqual([]);
+    expect(result.verificationMethod).toContain("One source (apple_music) lists Pop");
+    expect(result.verificationMethod).not.toMatch(/confirmed genre consensus|audience fit|playlist placement/i);
+    expect(result.productionArrangementGuidance).toBe("");
+  });
+});
+
+
+
+describe("low-confidence executive publication gate", () => {
+  it("withholds track-specific A&R findings and campaign plans below 50 percent provider confidence", () => {
+    const result = sanitizeAssessmentForEvidence({
+      ...structuredClone(baseAssessment),
+      confidence: 0.45,
+    }, null, {
+      artistMarketContext: {
+        positioningStatement: "Artist-led alternative soul project built around live vocal performance and original repertoire.",
+        audienceSegments: [{ label: "Existing independent soul listeners", status: "hypothesis" }],
+        goals: ["Build a live audience in the artist's confirmed home market."],
+      },
+    }) as any;
+    expect(result.executiveSummary).toBe("");
+    expect(result.creativeIdentity).toBe("");
+    expect(result.strengths).toEqual([]);
+    expect(result.risks).toEqual([]);
+    expect(result.releaseStrategy).toEqual({ recommendation: "", priorities: [] });
+    expect(result.promotionPlan.contentIdeas).toEqual([]);
+    expect(result.executionPlan).toEqual({ days30: "", days60: "", days90: "" });
+    expect(result.productionArrangementGuidance).toBe("");
+  });
+});
+
+
+
+describe("canonical uploaded-master evidence gate", () => {
+  it("retains master-grounded A&R findings when the submission marker is present but Sonic DNA provenance is provider_metadata", () => {
+    const result = sanitizeAssessmentForEvidence({
+      ...structuredClone(baseAssessment),
+      confidence: 0.45,
+      strengths: ["The recording sustains a distinctive melodic motif across its central passage."],
+      risks: [],
+      humanListeningChecklist: ["Review the transition into the final passage against the uploaded master."],
+    }, {
+      provenance: "provider_metadata",
+      durationSeconds: 180,
+      bpm: 100,
+      tempoConfidence: 0.9,
+    }, {
+      masterAudio: { provenance: "uploaded_audio_master", evidenceClass: "OBSERVED" },
+    }) as any;
+
+    expect(result.strengths).toContain("The recording sustains a distinctive melodic motif across its central passage.");
+    expect(result.humanListeningChecklist).toContain("Review the transition into the final passage against the uploaded master.");
+  });
+
+  it("preserves field-grounded findings and diligence actions when overall A&R confidence is low", () => {
+    const assessment = {
+      ...baseAssessment,
+      confidence: 0.42,
+      executiveSummary: "The uploaded master has a measured 96 BPM pulse; confirm the recording version before external pitching.",
+      strengths: ["The measured arrangement contains a recurring rhythmic figure that can anchor the A&R listening discussion."],
+      releaseStrategy: {
+        recommendation: "Confirm the recording version and identifiers against distributor records before approving catalogue metadata or external pitching.",
+        priorities: ["Reconcile the album and release-version conflict against the distributor record."],
+      },
+      executionPlan: {
+        days30: "Confirm the recording identity and rights clearance before external pitching.",
+        days60: "Complete human listening review and document the approved master version.",
+        days90: "Reconcile the release version and rights-clearance records before re-pitching.",
+      },
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, {
+      provenance: "uploaded_audio_master",
+      durationSeconds: 180,
+      bpm: 96,
+      tempoConfidence: 0.8,
+    }, {
+      masterAudio: { provenance: "uploaded_audio_master", evidenceClass: "OBSERVED" },
+      reconciliation: {
+        reconciledFields: [],
+        conflicts: [{ field: "album" }, { field: "releaseVersion" }],
+      },
+    });
+    expect(result.executiveSummary).toContain("measured 96 BPM");
+    expect(result.strengths).toContain(assessment.strengths[0]);
+    expect(result.releaseStrategy.recommendation).toContain("recording version and identifiers");
+    expect(result.releaseStrategy.priorities).toContain(assessment.releaseStrategy.priorities[0]);
+    expect(result.executionPlan.days30).toContain("recording identity");
+    expect(result.executionPlan.days60).toContain("human listening review");
+    expect(result.executionPlan.days90).toContain("release version and rights-clearance records");
+  });
+
 });

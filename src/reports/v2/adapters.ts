@@ -68,13 +68,17 @@ const sourceLine = (source: UnknownRecord | null, fallback: string): string =>
 
 function withCanonicalTonalKey(audio: UnknownRecord | null, resolution: UnknownRecord | null): UnknownRecord | null {
   if (!audio) return null;
+  const review = record(resolution?.humanReview);
+  const humanReviewed = nonEmpty(review?.tonic) !== null
+    && (review?.mode === "major" || review?.mode === "minor")
+    && review?.source === "operator_review";
   const confirmed = resolution?.status === "CONFIRMED"
     && nonEmpty(resolution.tonic) !== null
     && (resolution.mode === "major" || resolution.mode === "minor");
   const harmonic = record(audio.harmonicFeatures) ?? {};
   return {
     ...audio,
-    ...(confirmed ? { key: resolution!.tonic, mode: resolution!.mode } : {}),
+    ...(humanReviewed ? { key: review!.tonic, mode: review!.mode } : confirmed ? { key: resolution!.tonic, mode: resolution!.mode } : {}),
     tonalResolution: resolution,
     ...(Object.keys(harmonic).length
       ? { harmonicFeatures: { ...harmonic, tonalResolution: resolution } }
@@ -349,11 +353,15 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
   const harmonicResolutionRecord = harmonicResolution ?? {};
   const resolutionValue = Object.keys(explicitResolutionRecord).length ? explicitResolutionRecord
     : Object.keys(harmonicResolutionRecord).length ? harmonicResolutionRecord : audioResolution;
+  const humanKeyReview = record(resolutionValue?.humanReview);
+  const humanKeyReviewed = nonEmpty(humanKeyReview?.tonic) !== null
+    && (humanKeyReview?.mode === "major" || humanKeyReview?.mode === "minor")
+    && humanKeyReview?.source === "operator_review";
   const audioWithResolution = withCanonicalTonalKey(audio, resolutionValue);
   const legacyKeyMatchesResolution = !resolutionValue || resolutionValue.status !== "CONFIRMED"
     || (audio?.key === resolutionValue.tonic && audio?.mode === resolutionValue.mode);
-  const keyConfidence = legacyKeyMatchesResolution ? rawKeyConfidence : null;
-  const keyReliable = isReliableKey(audioWithResolution);
+  const keyConfidence = humanKeyReviewed ? null : legacyKeyMatchesResolution ? rawKeyConfidence : null;
+  const keyReliable = humanKeyReviewed || isReliableKey(audioWithResolution);
   const tonalResolution = resolutionValue && (resolutionValue.status === "CONFIRMED" || resolutionValue.status === "PROVISIONAL" || resolutionValue.status === "UNAVAILABLE")
     ? resolutionValue as unknown as TonalResolution : null;
   const energyValue = firstFinite(audio, ["energy", "rmsEnergy", "loudnessLufs", "rmsLevelDbfs"]);
@@ -464,10 +472,10 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
       evidence: (tempoReliable ? "CONFIRMED · voting consensus" : "Unconfirmed · candidate evidence") + " · " + sourceLine(record(audio?.rhythmFeatures), "Uploaded-master tempo evidence"),
     },
     key: {
-      value: keyReliable ? [audioWithResolution?.key, audioWithResolution?.mode].filter((part) => typeof part === "string" && part.trim()).join(" ") : null,
+      value: keyReliable ? [audioWithResolution?.key, audioWithResolution?.mode].filter((part) => typeof part === "string" && part.trim()).join(" ") + (humanKeyReviewed ? " · human-reviewed" : "") : null,
       confidence: keyConfidence,
-      method: methodOf(record(audio?.harmonicFeatures), ["method"]) ?? methodOf(audio, ["keyMethod", "method"]),
-      evidence: (keyReliable ? "CONFIRMED · tonal resolver consensus" : "Unconfirmed · tonal candidate evidence") + " · " + sourceLine(record(audio?.harmonicFeatures), "Uploaded-master harmonic evidence"),
+      method: humanKeyReviewed ? "Operator listening review" : methodOf(record(audio?.harmonicFeatures), ["method"]) ?? methodOf(audio, ["keyMethod", "method"]),
+      evidence: (humanKeyReviewed ? "HUMAN-REVIEWED · operator key review; the signal-only estimator remains provisional" : keyReliable ? "CONFIRMED · tonal resolver consensus" : "Unconfirmed · tonal candidate evidence") + " · " + sourceLine(record(audio?.harmonicFeatures), "Uploaded-master harmonic evidence"),
     },
     tonalResolution,
     energy: {

@@ -5,7 +5,7 @@ import { buildMarketPlacementPlan } from "../src/strategy/market-placement.js";
 import { generateAuditReport, planAuditReportPages, type AuditReportInput } from "../src/reports/generate-audit-report.js";
 
 describe("Phase 5 report integration", () => {
-  it("renders market placement, withheld geography, timestamped edit candidates and gated rollout", async () => {
+  it("renders market placement while withholding generic rollout without a campaign brief", async () => {
     const input = structuredClone(fullAudioFixture) as unknown as AuditReportInput;
     input.evidence.playlistDiscovery = {
       moodTagsUsed: ["driving"],
@@ -33,8 +33,8 @@ describe("Phase 5 report integration", () => {
     expect(text).toContain("No territory-level audience telemetry is available");
     expect(text).toContain("Timestamped short-form edit candidates");
     expect(text).toContain("DJ, club and sync channel feasibility");
-    expect(text).toContain("360-degree marketing rollout");
-    expect(text).toContain("Rights and identity confirmed");
+    expect(text).not.toContain("360-degree marketing rollout");
+    expect(text).not.toContain("Rights and identity confirmed");
     expect(text).not.toMatch(/guaranteed playlist placement|guaranteed audience growth/i);
     const pdf = await PDFDocument.load(await generateAuditReport(input, "full"));
     expect(pdf.getPageCount()).toBeLessThanOrEqual(20);

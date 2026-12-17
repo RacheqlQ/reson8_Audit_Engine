@@ -1,6 +1,7 @@
 import type { AuditReportInput } from "./generate-audit-report.js";
 import { buildMarketPlacementPlan } from "../strategy/market-placement.js";
 import { isReleaseDateIndependentlyReconciled } from "../strategy/release-lifecycle.js";
+import { parseHumanKeyReview } from "../audio/tonal-resolution.js";
 
 type JsonRecord = Record<string, unknown>;
 type StoredEvent = JsonRecord & { event_type?: unknown; status?: unknown; payload?: unknown; created_at?: unknown };
@@ -10,6 +11,22 @@ const record = (value: unknown): JsonRecord =>
 const array = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 const string = (value: unknown): string => typeof value === "string" ? value : "";
 const unique = (values: string[]): string[] => [...new Set(values.filter(Boolean))];
+
+/**
+ * The audit_events replay snapshot only needs fields that cannot be rebuilt
+ * from audit_jobs, sonic_dna, audit_assessments and the event stream itself.
+ * Keep bulky signal diagnostics in sonic_dna; do not duplicate them in a
+ * multi-megabyte report_generated event payload.
+ */
+export function compactStoredReportReplayInput(input: AuditReportInput): { evidence: JsonRecord } {
+  const evidence = record(input.evidence);
+  const replayEvidence: JsonRecord = {};
+  for (const key of ["externalResearch", "playlistDiscovery", "providerOutcomes"] as const) {
+    const value = evidence[key];
+    if (value !== undefined && value !== null) replayEvidence[key] = value;
+  }
+  return { evidence: replayEvidence };
+}
 
 export function buildStoredAuditReportInput(input: {
   job: JsonRecord | null | undefined;
@@ -42,6 +59,7 @@ export function buildStoredAuditReportInput(input: {
     : Object.keys(storedPlaylistDiscovery).length ? storedPlaylistDiscovery : null;
   const reconciliation = eventPayload("evidence_reconciliation");
   const identity = record(reconciliation.identity);
+  const humanKeyReview = parseHumanKeyReview(eventPayload("human_key_review"));
   const listeningReviewPayload = eventPayload("human_listening_review");
   const humanListeningReview = record(listeningReviewPayload.review);
   const submittedLinks = array(eventPayload("catalog_links_submitted").submittedLinks)
@@ -156,6 +174,7 @@ export function buildStoredAuditReportInput(input: {
 
   const marketPlacement = buildMarketPlacementPlan({ executionMode, evidence, sonicDna, playlistDiscovery });
   const tonalResolution = record(harmonicFeatures.tonalResolution);
+  const reportTonalResolution = humanKeyReview ? { ...tonalResolution, humanReview: humanKeyReview } : tonalResolution;
   // The analysis writer persists this object as a top-level sonic_dna field
   // (dnaEvidence.vocalArrangementAnalysis). Older rows may instead place it
   // inside raw_features or vocal_features. Recover all supported shapes.
@@ -170,7 +189,7 @@ export function buildStoredAuditReportInput(input: {
     assessment: assessment as unknown as AuditReportInput["assessment"],
     executionMode,
     marketPlacement,
-    tonalResolution: Object.keys(tonalResolution).length ? tonalResolution as unknown as AuditReportInput["tonalResolution"] : null,
+    tonalResolution: Object.keys(reportTonalResolution).length ? reportTonalResolution as unknown as AuditReportInput["tonalResolution"] : null,
     vocalAndSectionPageData: vocalAndSectionPageData as unknown as AuditReportInput["vocalAndSectionPageData"],
   };
 }

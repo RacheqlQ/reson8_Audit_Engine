@@ -184,8 +184,8 @@ describe("Groq release prompt budget regression", () => {
         creativePriorities: ["Songwriting development", "Live performance development"],
       });
     }
-    expect(developmentRelease?.body.messages[1].content).toMatch(/RELEASE DEVELOPMENT/i);
-    expect(developmentRelease?.body.messages[1].content).toMatch(/pre-release|release-window|post-release/i);
+    expect(developmentRelease?.body.messages[0].content).toMatch(/RELEASE DEVELOPMENT/i);
+    expect(developmentRelease?.body.messages[0].content).toMatch(/pre-release|release-window|post-release/i);
     expect(developmentRelease?.body.messages[1].content).not.toMatch(/A\s*&\s*R DEVELOPMENT PLAYBOOK/i);
     expect(labelFit?.body.messages[0].content).toMatch(/neighbouring rights|mechanical and performance royalties/i);
     expect(labelFit?.body.messages[0].content).toMatch(/recoupment|royalty base|rights reversion/i);
@@ -265,7 +265,7 @@ describe("provider recovery regressions from production job 75cdf2a2", () => {
       .map(line => { try { return JSON.parse(line); } catch { return null; } })
       .filter(item => item?.event === "request_budget" && item?.provider === "gemini" && item?.group === "evidence-score");
     expect(evidenceBudgets.length).toBeGreaterThanOrEqual(2);
-    expect(evidenceBudgets[1].enforcedInputTokens).toBeLessThan(evidenceBudgets[0].enforcedInputTokens);
+    expect(evidenceBudgets[1].estimatedInputTokens).toBeLessThan(evidenceBudgets[0].estimatedInputTokens);
     expect(evidenceBudgets[1].enforcedInputTokens + evidenceBudgets[1].maxCompletionTokens).toBeLessThanOrEqual(8000);
   });
 });

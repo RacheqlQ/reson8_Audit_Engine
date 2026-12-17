@@ -87,7 +87,9 @@ describe("cross-genre vocal-arrangement validation signals", () => {
     expect(result.uncertainPresencePct ?? 0).toBeGreaterThanOrEqual(0);
     expect(result.nonVocalPresencePct ?? 0).toBeGreaterThanOrEqual(0);
     expect(result.vocalPresencePct + (result.uncertainPresencePct ?? 0) + (result.nonVocalPresencePct ?? 0)).toBeCloseTo(100, 0);
-    expect(result.vocalActivityIntervals.every(interval => interval.classification === "VOICE")).toBe(true);
+    expect(result.vocalActivityIntervals.every(interval =>
+      (interval.classification === "VOICE" || interval.classification === "VOICE_LIKE") && interval.status === "PROVISIONAL"
+    )).toBe(true);
     expect(result.vocalActivityIntervals.length + (result.uncertainActivityIntervals?.length ?? 0)).toBeGreaterThan(0);
     expect(result.limitations.join(" ")).toMatch(/not proof|not confirmation/i);
   });

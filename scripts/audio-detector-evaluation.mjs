@@ -358,5 +358,22 @@ const result = {
 fs.mkdirSync("artifacts", { recursive: true });
 fs.writeFileSync("artifacts/audio-detector-evaluation.json", JSON.stringify(result, null, 2) + "\n");
 console.log("[audio-detector-evaluation]", JSON.stringify(result));
+console.info("[audio-detector-vocal-gate]", JSON.stringify({
+  instrumentFalsePositives: adversarialResults.filter(result =>
+    ["vibrato-violin", "choir-pad", "vocoder"].includes(result.name) && result.predictedClass === "voice"
+  ).map(result => result.name),
+  sungLinePredictedClass: adversarialResults.find(result => result.name === "synthetic-sung-line")?.predictedClass ?? null,
+}));
+const instrumentVoiceFalsePositives = adversarialResults.filter(result =>
+  ["vibrato-violin", "choir-pad", "vocoder"].includes(result.name) && result.predictedClass === "voice"
+);
+if (instrumentVoiceFalsePositives.length) {
+  throw new Error("Instrument-only or vocoder fixtures were promoted to voice: " +
+    instrumentVoiceFalsePositives.map(result => result.name).join(", "));
+}
+const sungLine = adversarialResults.find(result => result.name === "synthetic-sung-line");
+if (sungLine?.predictedClass !== "voice") {
+  throw new Error("The articulated synthetic sung-line fixture was not retained as voice.");
+}
 if(originalVocalFlag===undefined)delete process.env.ENABLE_VOCAL_ANALYSIS;
 else process.env.ENABLE_VOCAL_ANALYSIS=originalVocalFlag;

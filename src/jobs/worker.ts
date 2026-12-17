@@ -103,6 +103,7 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
       leaseExpiresAt: job.leaseExpiresAt,
       workerId: job.workerId,
     }),
+    getHumanKeyReview: (jobId) => store.getHumanKeyReview(jobId),
     markProcessing: async (jobId, claimToken, signal) => store.markProcessing(jobId, claimToken, signal),
     downloadMaster: async (path, signal) => store.downloadMaster(path, signal),
     createRecognitionSample: audd

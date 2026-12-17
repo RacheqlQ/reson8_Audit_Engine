@@ -1,6 +1,6 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
-import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, calculatePage3GuideRowHeight, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, buildArrangementSectionStatusLabel, normalizeCircleNote, normalizePdfText, normalizePublicPdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
+import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, snapshotPage3StatusBadgeLayout, snapshotPage3VocalMetricLayout, calculatePage3GuideRowHeight, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, getArrangementIdentityColor, buildArrangementSectionStatusLabel, normalizeCircleNote, normalizePdfText, normalizePublicPdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { WORLD_COUNTRY_OUTLINES } from "../src/reports/v2/world-map-data.js";
 import { calculateSwotPageLayout } from "../src/reports/v2/render.js";
@@ -68,7 +68,12 @@ describe("complete reviewer-facing SWOT content", () => {
     expect(sections.map(section => section.label)).toEqual(["STRENGTHS", "WEAKNESSES", "OPPORTUNITIES", "THREATS"]);
     expect(sections[0].items[0]).toContain(strength.trim());
     expect(sections[1].items[0]).toContain(weakness.trim());
-    expect(sections.every(section => section.items.length > 0)).toBe(true);
+    expect(sections[0].items.length).toBeGreaterThan(0);
+     expect(sections[1].items.length).toBeGreaterThan(0);
+     expect(sections[2].items).toEqual([]);
+     expect(sections[3].items).toEqual([]);
+     expect(buildSwotSmartLines(input)[2]).toContain("NOT GENERATED");
+     expect(buildSwotSmartLines(input)[3]).toContain("NOT GENERATED");
   });
 });
 
@@ -189,6 +194,20 @@ describe("Page 3 arrangement evidence gate", () => {
   });
 });
 
+describe("unclassified arrangement colour semantics", () => {
+  it("uses a neutral colour for unclassified sections instead of implying conventional song roles", () => {
+    expect(getArrangementIdentityColor("Section 1", 0)).toBe("muted");
+    expect(getArrangementIdentityColor("Section 2", 1)).toBe("muted");
+    expect(getArrangementIdentityColor("Section 3", 2)).toBe("muted");
+  });
+
+  it("retains role-specific colours for explicitly classified sections", () => {
+    expect(getArrangementIdentityColor("Intro", 0)).toBe("intro");
+    expect(getArrangementIdentityColor("Chorus 1", 1)).toBe("chorus");
+    expect(getArrangementIdentityColor("Outro", 2)).toBe("outro");
+  });
+});
+
 describe("Page 3 adaptive section-guide density", () => {
   it("uses the available guide lane for sparse arrangements without compressing dense ones", () => {
     expect(calculatePage3GuideRowHeight(9)).toBe(30);
@@ -205,15 +224,29 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
     expect(layout.secondNoteY).toBeLessThan(layout.firstNoteY - 5);
   });
 
+  it("keeps the full vocal-status label inside its badge at the rendered font size", () => {
+    const layout = snapshotPage3StatusBadgeLayout(24, 180, 5.8);
+    expect(layout.fontSize).toBe(5.8);
+    expect(layout.badgeWidth).toBeGreaterThanOrEqual(layout.textWidth + 10);
+    expect(layout.badgeWidth).toBeLessThanOrEqual(180);
+  });
+
+  it("fits the vocal metric line within the chart bounds at its actual font size", () => {
+    const layout = snapshotPage3VocalMetricLayout(80, 600, 900, 5.1);
+    expect(layout.x).toBeGreaterThanOrEqual(188);
+    expect(layout.x + layout.width).toBeLessThanOrEqual(900);
+    expect(layout.fontSize).toBeLessThanOrEqual(5.1);
+  });
+
   it("keeps Page 3 chart notes clear of the register label and scale", () => {
     const geometry = reportV2Render.snapshotPage3LayoutContract();
-    const guideY = geometry.vocalTop - 132;
+    const guideY = geometry.vocalTop - 124;
     const guideRows = 11;
     const guideRowHeight = Math.min(20, 200 / guideRows);
     const vocalY = guideY - 33 - guideRows * guideRowHeight;
     const legendY = vocalY - 7 - 26;
     const layout = snapshotPage3ChartNotesLayout(legendY, geometry.vocalBottom);
-    expect(layout.secondNoteY - layout.registerBarY).toBeGreaterThanOrEqual(6);
+    expect(layout.secondNoteY - layout.registerBarY).toBeGreaterThanOrEqual(14);
   });
 
   it("formats every timeline timestamp as mm:ss", () => {
@@ -1330,7 +1363,7 @@ describe("Phillo report prose normalization", () => {
 describe("public report language sanitization", () => {
   it("keeps playlist research actionable when an ISRC is unresolved", () => {
     expect(sanitizePublicReportLine("Playlist discovery not run: no normalized ISRC or persisted provider outcome was available; no playlist target is asserted."))
-      .toBe("Use proposed genre and mood playlist archetypes for research; confirm current playlist fit and submission routes before pitching.");
+      .toBe("NOT GENERATED — playlist discovery was not run because no normalized ISRC or persisted provider outcome was available; no playlist target is asserted.");
   });
 
 
@@ -1455,7 +1488,7 @@ describe("v2 decision and date framing", () => {
     input.evidence.dspLink = "https://open.spotify.com/track/recommendation-fixture";
     input.assessment.releaseStrategy.recommendation = "";
     input.assessment.evidenceGaps = ["Confirm recording identifiers"];
-    expect(buildNextActionLine(input)).toContain("confirming the correct track version with the distributor");
+    expect(buildNextActionLine(input)).toMatch(/confirm the recording identity.*released track version.*distributor/i);
     expect(buildNextActionLine(input)).not.toContain("Confirm recording identifiers");
   });
 
@@ -1484,7 +1517,7 @@ describe("v2 decision and date framing", () => {
     input.assessment.releaseStrategy.recommendation = "";
     input.assessment.evidenceGaps = ["Align pre-release assets and schedule the release window."];
     const next = buildNextActionLine(input);
-    expect(next).toMatch(/bring the track back to listeners/i);
+    expect(next).toMatch(/recording identity|released track version|distributor/i);
     expect(next).not.toMatch(/pre-release|schedule the release window|release-day/i);
   });
 
@@ -1718,12 +1751,13 @@ describe("DSP playlist matrix evidence provenance", () => {
   it("keeps proposed matrix rows linked only to their declared assessment evidence", () => {
     const input = structuredClone(fullAudioFixture) as any;
     const panel = chartsForSection(input, "Promotion and campaign strategy")[0];
-    expect(panel).toMatchObject({ evidenceClass: "inferred", inferred: true });
+    expect(panel).toMatchObject({ evidenceClass: "inferred" });
+    expect(panel).not.toHaveProperty("inferred");
     expect(panel?.evidenceRefs?.every(ref => ref.startsWith("assessment.") || ref.startsWith("marketPlacement."))).toBe(true);
     expect(chartEvidenceIntegrityErrors(panel!)).toEqual([]);
     const timeline = chartsForSection(input, "30 / 60 / 90-day execution plan")[0];
-    expect(timeline).toMatchObject({ evidenceClass: "illustrative" });
-    expect(timeline?.evidenceRefs?.every(ref => ref.startsWith("reportTemplates."))).toBe(true);
+    expect(["assessment-derived", "inferred"]).toContain(timeline?.evidenceClass);
+    expect(timeline?.evidenceRefs?.every(ref => ref.startsWith("assessment.") || ref.startsWith("evidence."))).toBe(true);
     expect(chartEvidenceIntegrityErrors(timeline!)).toEqual([]);
   });
 });
@@ -1794,8 +1828,7 @@ it("makes the post-release priorities specific and dependent on approved evidenc
   expect(priorities).toMatch(/EP\/album version/i);
   expect(priorities).toMatch(/ISRC\/UPC/i);
   expect(priorities).toMatch(/rights, credits and master delivery/i);
-  expect(priorities).toMatch(/up to three hook-reviewed edits/i);
-  expect(priorities).toMatch(/sourced curator\/press shortlist/i);
+  expect(priorities).not.toMatch(/hook-reviewed edits|curator\/press shortlist/i);
 });
 
 describe("Phillo Page 6 lane constellation", () => {
@@ -1928,9 +1961,9 @@ describe("v2 DSP playlist provider diagnostics", () => {
     expect(disclosure).not.toContain("HTTP 403");
     expect(disclosure).not.toContain("developer token");
     const rendered = reportV2Render.buildPlaylistArchetypesDisclosureLine(input);
-    expect(rendered).toMatch(/^Illustrative playlist research directions \(not verified targets\):/i);
+    expect(rendered).toMatch(/^NOT GENERATED — no track-specific playlist categories/i);
     expect(rendered).not.toContain("A music-platform search could not be completed");
-    expect(reportV2Render.completeCardCopy(rendered,200)).toBe(rendered);
+    expect(reportV2Render.completeCardCopy(rendered,200)).toMatch(/^NOT GENERATED - no track-specific playlist categories/i);
     expect(rendered.length).toBeLessThanOrEqual(200);
   });
 
@@ -2433,11 +2466,9 @@ describe("v2 report structure and release framing regressions", () => {
     input.assessment.executionPlan = { days30: "Review", days60: "Re-activate", days90: "" };
     const plan = reportV2Render.buildDays6190Plan(input);
     expect(plan).toMatch(/post-release/i);
-    expect(plan).toMatch(/curator|playlist/i);
-    expect(plan).toMatch(/creator|UGC/i);
-    expect(plan).toMatch(/ISRC|UPC|metadata/i);
-    expect(plan).toMatch(/go\/hold decision.*owner.*source evidence.*remaining blockers by day 90/i);
-    expect(plan).toMatch(/do not report campaign outcomes before approval/i);
+    expect(plan).toMatch(/do not activate or scale/i);
+    expect(plan).toMatch(/final go \/ hold decision/i);
+    expect(plan).not.toMatch(/creator|UGC|curator shortlist/i);
     expect(plan).not.toMatch(/performance review|compare.*baseline/i);
     expect(plan).not.toMatch(/not supplied/i);
   });
@@ -2485,7 +2516,7 @@ describe("v2 final-page and executive report contracts", () => {
     const summary = reportV2Render.buildExecutiveSummary(input);
     expect(summary).toContain("Release date: 2025-08-24");
     expect(summary).toMatch(/post-release/i);
-    expect(summary).toContain("audience strategy are recommendations");
+    expect(summary).not.toContain("audience strategy are recommendations");
     expect(summary).not.toMatch(/not supplied|not provided/i);
   });
 
@@ -3274,10 +3305,8 @@ describe("Human Nature report correction regressions", () => {
     expect(positioning.join(" ")).toMatch(/Next market decision/);
 
     const swot = buildSwotSmartLines(input);
-    expect(swot[0]).toMatch(/^STRENGTHS: S1 —/);
-    expect(swot[1]).toMatch(/^WEAKNESSES: W1 —/);
-    expect(swot[2]).toMatch(/^OPPORTUNITIES: O1 —/);
-    expect(swot[3]).toMatch(/^THREATS: T1 —/);
+    expect(swot.map(line => line.split(":")[0])).toEqual(["STRENGTHS","WEAKNESSES","OPPORTUNITIES","THREATS","NEXT ACTIONS"]);
+    expect(swot.join(" ")).not.toMatch(/S1 —|W1 —/);
   });
 
   it("describes sync suitability separately from rights clearance instead of calling creative fit blocked", () => {
@@ -3305,7 +3334,15 @@ describe("Human Nature A&R report regressions", () => {
 
   it("retains business and A&R strengths and risks in the SWOT evidence set", () => {
     const input = structuredClone(philloAuditInput) as any;
-    input.evidence = { ...input.evidence, rightsClearanceVerified: false };
+    input.evidence = {
+      ...input.evidence,
+      rightsClearanceVerified: false,
+      artistMarketContext: {
+        positioningStatement: "The artist is developing a performance-led contemporary soul identity.",
+        audienceSegments: ["Listeners of contemporary soul and live vocal performance"],
+        artistGoals: ["Build a credible live-performance profile"],
+      },
+    };
     input.assessment = {
       ...input.assessment,
       confidence: 0.8,
@@ -3691,9 +3728,8 @@ describe("actionable A&R positioning copy", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.evidence.fixture = false;
     const lines = buildMarketStrategyAnswerLines(input).join(" ");
-    expect(lines).toMatch(/one-page EPK|EPK/i);
-    expect(lines).toMatch(/visual treatment|visual brief|press images/i);
-    expect(lines).toMatch(/content formats|content pillars/i);
+    expect(lines).toMatch(/NOT GENERATED/);
+    expect(lines).not.toMatch(/one-page EPK|press images|content pillars|visual treatment/i);
     expect(lines).not.toMatch(/guaranteed streams|confirmed audience demand/i);
   });
 });
@@ -3719,7 +3755,7 @@ describe("Page 10 arrangement reference consistency", () => {
     expect(line).toMatch(/no transition cues cleared the evidence threshold/i);
     expect(line).not.toMatch(/transition cues are shown on page 3/i);
     expect(checks).not.toMatch(/Confirm, revise or reject these section labels against the recording: Section 1, Section 2/i);
-    expect(checks).toMatch(/map the arrangement by listening|no reportable section sequence/i);
+    expect(checks).toMatch(/NOT GENERATED — no track-specific listening action passed the evidence checks|no reportable section sequence/i);
   });
 
   it("describes section labels and transition cues only when those records are present", () => {
@@ -3976,7 +4012,7 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     };
     const nextStep = buildNextActionLine(input);
     expect(nextStep).not.toMatch(/confirmed\s*\(matched\)\s*across Apple Music and ID3/i);
-    expect(nextStep).toMatch(/confirm the recording identifier|recording version|release-version mapping/i);
+    expect(nextStep).toMatch(/confirm the recording identity|recording version|release-version mapping/i);
   });
 
   it("shows field-by-field source provenance and discloses missing album value attribution", () => {
@@ -4000,19 +4036,15 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
   it("states positioning and audience groups as hypotheses rather than analytics", () => {
     const lines = reportV2Render.buildMandatoryArAnswerLines(philloAuditInput).join(" ");
     const marketLines = buildMarketStrategyAnswerLines(philloAuditInput).join(" ");
-    expect(marketLines).toMatch(/audience hypotheses/i);
-    expect(lines).toMatch(/audience hypotheses/i);
-    expect(lines).toMatch(/Afro Soul/i);
-    expect(lines).toMatch(/regional fit hypothesis|regional context/i);
-    expect(lines).toMatch(/not yet been supplied|not supplied|not provided/i);
-    expect(lines).not.toMatch(/established audience|confirmed audience segment/i);
+    expect(marketLines).toMatch(/NOT GENERATED/);
+    expect(lines).toMatch(/Audience and territory: NOT GENERATED|REGIONAL FIT: NOT GENERATED/i);
+    expect(lines).not.toMatch(/audience hypotheses|established audience|confirmed audience segment/i);
   });
 
   it("exposes a compact, source-grounded regional-fit hypothesis for the campaign page", () => {
     const line = buildRegionalFitHypothesisLine(philloAuditInput);
-    expect(line).toContain("Regional fit hypothesis:");
-    expect(line).toMatch(/West African soul scenes/i);
-    expect(line).toMatch(/not audience-demand evidence/i);
+    expect(line).toContain("REGIONAL FIT: NOT GENERATED");
+    expect(line).not.toMatch(/West African soul scenes|not audience-demand evidence/i);
     expect(line.length).toBeLessThanOrEqual(200);
   });
 
@@ -4028,12 +4060,12 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     ];
     const swot = buildSwotSmartLines(input).join(" ");
     const counts = reportV2Render.buildStrengthRiskSummary(input);
-    expect(counts.strengthCount).toBe(1);
+    expect(counts.strengthCount).toBe(0);
     expect(counts.riskCount).toBe(1);
     expect(swot).not.toMatch(/release date and title are matched across Apple Music and ID3/i);
-    expect(swot).toMatch(/Apple Music returns artist, track and release-date metadata/i);
+    expect(swot).not.toMatch(/Apple Music returns artist, track and release-date metadata/i);
     expect(swot).not.toMatch(/mixed-master vocal-range activity|vocal-band activity/i);
-    expect(swot).toMatch(/NEXT ACTIONS:.*album difference.*master\/composition ownership/i);
+     expect(swot).toMatch(/NEXT ACTIONS:.*rights and delivery readiness|NEXT ACTIONS:.*rights\/delivery finding/i);
     expect(swot).toMatch(/STRENGTHS:[\s\S]*WEAKNESSES:[\s\S]*OPPORTUNITIES:[\s\S]*THREATS:/i);
   });
 
@@ -4044,8 +4076,9 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     ];
     input.assessment.risks = [];
     const swot = reportV2Render.buildSwotSmartLines(input).join(" ");
-    expect(swot).toContain("Apple Music returns Afro Soul as a source-returned genre cue");
-    expect(swot).toContain("cross-platform genre consensus is not established");
+    expect(swot).not.toContain("Apple Music returns Afro Soul as a source-returned genre cue");
+    expect(swot).not.toContain("cross-platform genre consensus is not established");
+    expect(buildIdentityReconciliationRows(input).find(row => row.field === "Genre")?.status).toBe("Source-returned");
     expect(swot).not.toMatch(/strong primary genre classification alignment/i);
   });
 
@@ -4078,9 +4111,10 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     const days3160 = buildDays3160Plan(philloAuditInput);
     const days6190 = reportV2Render.buildDays6190Plan(philloAuditInput);
     expect(first30).toMatch(/identity|rights|listening review/i);
-    expect(days3160).toMatch(/EPK|artwork|visual|asset/i);
-    expect(days6190).toMatch(/outreach|publish|report|decision/i);
-    expect([first30, days3160, days6190].join(" ")).toMatch(/owner.*pending|appointment pending/i);
+    expect(days3160).toMatch(/hold.*pitches|pitches.*on hold|cutdown approvals/i);
+    expect(days6190).toMatch(/post-release|go \/ hold|final go/i);
+    expect([first30, days3160, days6190].join(" ")).toMatch(/owner \/ resources.*to be assigned|resources.*to be assigned/i);
+    expect([first30, days3160, days6190].join(" ")).not.toMatch(/EPK|artwork|visual assets/i);
     expect(first30).not.toBe(days3160);
     expect(days3160).not.toBe(days6190);
   });
@@ -4090,17 +4124,14 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
 describe("Phillo promotion ownership and playlist research clarity", () => {
   it("separates YouTube publishing, Studio management and YouTube for Artists resources", () => {
     const roles = (reportV2Render as any).buildPublishingRolesLine(philloAuditInput);
-    expect(roles).toMatch(/YouTube is the public destination/i);
-    expect(roles).toMatch(/YouTube Studio.*uploads.*analytics/i);
-    expect(roles).toMatch(/YouTube for Artists.*Official Artist Channel/i);
-    expect(roles).toMatch(/campaign lead.*appointment pending/i);
+    expect(roles).toMatch(/NOT GENERATED/);
+    expect(roles).not.toMatch(/YouTube Studio|YouTube for Artists|campaign lead/i);
   });
 
   it("separates playlist archetypes and labels them as research directions, not verified targets", () => {
     const archetypes = (reportV2Render as any).buildPlaylistArchetypesLine(philloAuditInput);
-    expect(archetypes).toMatch(/; /);
-    expect(archetypes).toMatch(/research directions|illustrative archetypes/i);
-    expect(archetypes).toMatch(/not verified.*targets|not confirmed.*targets/i);
+    expect(archetypes).toMatch(/NOT GENERATED/);
+    expect(archetypes).not.toMatch(/verified targets|research directions|illustrative archetypes/i);
   });
 });
 
@@ -4108,9 +4139,9 @@ describe("Phillo promotion ownership and playlist research clarity", () => {
 it("keeps the 30/60/90-day visual milestones distinct and evidence-gated", () => {
   const timeline = chartsForSection(philloAuditInput, "30 / 60 / 90-day execution plan")[0] as any;
   const rows = timeline.rows as Array<{label:string;value:string}>;
-  expect(rows.find(row => row.label === "Days 1–30")?.value).toMatch(/identity|rights|master/i);
-  expect(rows.find(row => row.label === "Days 31–60")?.value).toMatch(/EPK|asset|visual|shortlist/i);
-  expect(rows.find(row => row.label === "Days 61–90")?.value).toMatch(/conditional|outreach|publish|decision/i);
+  expect(rows.find(row => row.label === "Days 1–30")?.value).toMatch(/identity|rights|listening review/i);
+  expect(rows.find(row => row.label === "Days 31–60")?.value).toMatch(/hold.*pitches|pitches.*on hold|cutdown approvals/i);
+  expect(rows.find(row => row.label === "Days 61–90")?.value).toMatch(/post-release|go \/ hold|do not activate or scale/i);
   expect(rows.find(row => row.label === "Days 31–60")?.value).not.toBe(rows.find(row => row.label === "Days 1–30")?.value);
   expect(rows.find(row => row.label === "Days 61–90")?.value).not.toBe(rows.find(row => row.label === "Days 31–60")?.value);
 });
@@ -4188,6 +4219,17 @@ it("marks the Final Chorus to Outro transition as human-reviewed, not DSP-classi
   expect(transitions[0]?.toLabel).not.toBe("Verse 3");
 });
 
+it("applies an audit-bound Phillo human ending review even when machine section detection returns one interval", () => {
+  const input = structuredClone(philloAuditInput) as any;
+  input.vocalAndSectionPageData = {
+    inferredSections: [
+      { label: "Intro", startSeconds: 0, endSeconds: 24, provisional: true, ...testSectionEvidence },
+    ],
+  };
+  const checks = reportV2Render.buildHumanListeningChecks(input).join(" ");
+  expect(checks).toMatch(/Closing sequence: Final Chorus .* Outro .* confirmed by user listening review/i);
+});
+
 it("does not apply the Phillo listening override to a same-ID fixture with a different master duration", () => {
   const input = structuredClone(philloAuditInput) as any;
   input.sonicDna = { ...input.sonicDna, durationSeconds: 40 };
@@ -4210,15 +4252,10 @@ it("does not apply the Phillo listening override to a same-ID fixture with a dif
 it("keeps Phillo positioning strategic, evidence-bounded and deliverable-led", () => {
   const lines = reportV2Render.buildMandatoryArAnswerLines(philloAuditInput).join(" ");
   expect(lines).toMatch(/starting point for track discovery/i);
-  expect(lines).toMatch(/Audience hypotheses, not analytics/i);
-  expect(lines).toMatch(/regional fit hypothesis|regional context/i);
-  expect(lines).not.toMatch(/West and Southern African/i);
-  expect(lines).toMatch(/Regional fit hypothesis: the Afro Soul\/Afro-R&B cue makes contemporary West African soul scenes/i);
-  expect(lines).toMatch(/not audience-demand evidence/i);
-  expect(lines).not.toMatch(/global Afro-fusion/i);
-  expect(lines).toMatch(/one-page EPK/i);
-  expect(lines).toMatch(/up to three short-form edits/i);
-  expect(lines).toMatch(/album\/version, rights, final master/i);
+  expect(lines).toMatch(/Audience and territory: NOT GENERATED|REGIONAL FIT: NOT GENERATED/i);
+  expect(lines).not.toMatch(/West and Southern African|contemporary West African soul scenes|global Afro-fusion/i);
+  expect(lines).not.toMatch(/Audience hypotheses, not analytics|one-page EPK|short-form edits/i);
+  expect(lines).toMatch(/recording identity|rights|master/i);
   expect(lines).not.toMatch(/\b\d+[,.]?\d*\s*(?:streams|listeners|playlist placements)\b/i);
 });
 

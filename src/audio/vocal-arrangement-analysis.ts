@@ -495,11 +495,16 @@ export interface ScoredVocalWindow {
     /** Diagnostic-only pitch excursion in semitones. Not jitter or shimmer. */
     localPitchRangeSemitones?: number; localPitchRangeProvenance?: "INTERNAL_DIAGNOSTIC_ONLY" };
   verdict: VocalWindowVerdict; instrumentOverlapRisk: boolean;
+  /** True only when the measured F0 contour has real local excursion, not just a stable carrier. */
+  pitchContourIndependent?: boolean;
+  /** False when the local F0 track repeatedly jumps by octave-sized intervals. */
+  pitchTrackStable?: boolean;
+  bandProfileModulation?: boolean;
 }
 export type VocalCueFamilyInput={
  stemEnergyRatio:number|null;instrumentalLeakageRatio:number|null;
  f0Track:number;formantMotion:number;syllabicModulation:number;consonantBursts:number;stereoCentering:number;
- quantizedPitch:boolean;instrumentCounterEvidence:number;
+ quantizedPitch:boolean;instrumentCounterEvidence:number;pitchContourIndependent?:boolean;pitchTrackStable?:boolean;bandProfileModulation?:boolean;
 };
 export type VocalCueFamilyResult={
  verdict:"NON_VOCAL"|"VOICE_LIKE"|"VOICE";status:"PROVISIONAL"|"CONFIRMED";
@@ -512,7 +517,7 @@ export function classifyVocalCueFamilies(input:VocalCueFamilyInput,stemAvailable
  const stemRaw=input.stemEnergyRatio===null?0:clamp01(input.stemEnergyRatio-(input.instrumentalLeakageRatio??0));
  // Counter-evidence lowers cue weight without erasing independent pitch/formant evidence.
  const corrected=(value:number)=>clamp01(value*(1-.25*counter));
- const independentArticulation=input.formantMotion>=.45||input.syllabicModulation>=.45||input.consonantBursts>=.45;
+ const independentArticulation=(input.formantMotion>=.45&&counter<.18)||input.syllabicModulation>=.5||input.consonantBursts>=.45;
  const contributions={
   stem:stemAvailable?stemRaw:0,
   f0:input.quantizedPitch&&!independentArticulation?Math.min(corrected(input.f0Track),.29):corrected(input.f0Track),
@@ -528,22 +533,84 @@ export function classifyVocalCueFamilies(input:VocalCueFamilyInput,stemAvailable
  if(contributions.formant>=.45)activeFamilies.push("formant");
  if(contributions.syllabic>=.45)activeFamilies.push("syllabic");
  if(contributions.consonant>=.45)activeFamilies.push("consonant");
- const independentCount=activeFamilies.filter(name=>name!=="stem").length;
  const stemQuantizedAmbiguity=contributions.stem>=.6&&!input.formantMotion&&input.quantizedPitch;
- // Cue-family fusion reports two independent non-stem families as VOICE.
- // Window-level adjudication below separately abstains when the only pair is
- // F0 plus shared envelope modulation, which sustained instruments can mimic.
- const verdict:VocalCueFamilyResult["verdict"]=independentCount>=2
+ // Use the same articulation and overlap rules as temporal smoothing.
+ const decision=deriveVocalEvidenceDecision({contributions,activeFamilies,pitchContourIndependent:input.pitchContourIndependent,pitchTrackStable:input.pitchTrackStable,bandProfileModulation:input.bandProfileModulation});
+ const pitchFormantOnlyWithoutArticulation=decision.pitchFormantOnlyWithoutArticulation;
+ const voiceConfirmed=decision.voiceConfirmed;
+ const verdict:VocalCueFamilyResult["verdict"]=voiceConfirmed
   ?"VOICE"
   :activeFamilies.length>=1||stemQuantizedAmbiguity
    ?"VOICE_LIKE":"NON_VOCAL";
  return {
   verdict,status:stemAvailable?"CONFIRMED":"PROVISIONAL",activeFamilies,contributions,
-  reason:independentCount>=2?"Two or more independent vocal cue families corroborate activity."
+  reason:voiceConfirmed?"Two or more independent vocal cue families corroborate activity."
+   :pitchFormantOnlyWithoutArticulation?"F0 and formant-like evidence lack independent articulation or vocal-stem support; retained as VOICE-LIKE, not VOICE."
    :activeFamilies.length===1||stemQuantizedAmbiguity?"Single-family or stem/pitch ambiguity; not sufficient for VOICE."
    :"No independent vocal cue family exceeded its threshold."
  };
 }
+type VocalCueContributions = Record<string, number>;
+
+/** Shared voice-versus-instrument decision rules for scoring and smoothing. */
+function deriveVocalEvidenceDecision(input: {
+  contributions: VocalCueContributions;
+  activeFamilies: string[];
+  score?: number;
+  verdict?: VocalWindowVerdict | "VOICE" | "VOICE_LIKE" | "NON_VOCAL";
+  instrumentOverlapRisk?: boolean;
+  pitchContourIndependent?: boolean;
+  pitchTrackStable?: boolean;
+  bandProfileModulation?: boolean;
+}) {
+  const acousticFamilies = input.activeFamilies.filter(name => name !== "stem");
+  const active = acousticFamilies.length;
+  const c = input.contributions;
+  const pitchContourIndependent = input.pitchContourIndependent ?? true;
+  const pitchTrackStable = input.pitchTrackStable ?? true;
+  const bandProfileModulation = input.bandProfileModulation ?? false;
+  // F0/formant resemblance is not articulation by itself. A syllabic cue can
+  // stand alone only when strong; weaker syllabic motion needs formant support.
+  const counterEvidence = c.instrumentCounterEvidence ?? 0;
+  const independentFormantSupport = (c.formant ?? 0) >= .45 &&
+    (c.syllabic ?? 0) >= .35 && counterEvidence < .18;
+  const strongSyllabicSupport = (c.syllabic ?? 0) >= .5;
+  const consonantSupport = (c.consonant ?? 0) >= .45;
+  // Formant movement alone can come from an instrument's harmonic envelope.
+  // It corroborates F0 only with at least a modest independent syllabic cue;
+  // strong syllabic modulation or consonant evidence can support voice directly.
+  const articulationSupport = independentFormantSupport || strongSyllabicSupport || consonantSupport;
+  const stemPlusIndependentCue = (c.stem ?? 0) >= .6 && active >= 1;
+  const pitchFormantOnlyWithoutArticulation = (c.f0 ?? 0) >= .3 &&
+    (c.formant ?? 0) >= .45 && !articulationSupport && (c.stem ?? 0) < .6;
+  const instrumentFormantOverlap = pitchFormantOnlyWithoutArticulation &&
+    (c.instrumentCounterEvidence ?? 0) >= .18;
+  // A strong syllabic envelope can corroborate a stable sung fundamental when
+  // no independent formant cue is present. If formant and syllabic envelopes
+  // rise together on a pitch-locked carrier, require an independent pitch
+  // contour, consonants, or stem corroboration before confirming voice.
+  const independentSyllabicContour = strongSyllabicSupport && !independentFormantSupport && pitchTrackStable;
+  const independentBandProfileSupport = bandProfileModulation && c.syllabic >= .55 && pitchTrackStable && counterEvidence < .75;
+  const independentArticulationContour = consonantSupport ||
+    (independentFormantSupport && pitchContourIndependent) ||
+    independentSyllabicContour || independentBandProfileSupport;
+  const multiCueVoice = active >= 2 && (input.score ?? 0) >= .6 &&
+    ((input.activeFamilies.includes("f0") && independentArticulationContour) ||
+      stemPlusIndependentCue) && !pitchFormantOnlyWithoutArticulation;
+  const singleCueVoiceLike = input.verdict === "voice_like" &&
+    input.activeFamilies.length >= 1 && (input.score ?? 0) >= .4 &&
+    !instrumentFormantOverlap;
+  const ambiguousEvidence = input.verdict === "ambiguous_instrument" ||
+    Boolean(input.instrumentOverlapRisk) || instrumentFormantOverlap;
+  const voiceConfirmed = (active >= 2 && input.activeFamilies.includes("f0") &&
+    independentArticulationContour && articulationSupport) || stemPlusIndependentCue;
+  return {
+    active, articulationSupport, stemPlusIndependentCue,
+    pitchFormantOnlyWithoutArticulation, instrumentFormantOverlap,
+    multiCueVoice, singleCueVoiceLike, ambiguousEvidence, voiceConfirmed
+  };
+}
+
 export interface VocalScoringOptions {
   vocalThreshold?: number; ambiguousThreshold?: number; minPitchMotionHz?: number;
   minF0Hz?: number; maxF0Hz?: number; minActiveRmsDb?: number; maxStepSemitones?: number;
@@ -588,18 +655,27 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const hasVibrato=vibratoHz!==null&&vibratoHz>=4&&vibratoHz<=8;
     // Adjacent FFT hops are only ~12 ms apart and understate a real sung
     // contour. Measure robust pitch excursion across a wider local context.
-    const pitchNeighborhood=windows.slice(Math.max(0,index-8),Math.min(windows.length,index+9))
-      .map(item=>finiteValue(item.f0Hz)&&item.f0Hz>=minF0Hz&&item.f0Hz<=maxF0Hz?midi(item.f0Hz):null)
-      .filter((value):value is number=>value!==null);
+    const pitchNeighborhoodEntries=windows.slice(Math.max(0,index-8),Math.min(windows.length,index+9))
+      .map((item,offset)=>({index:Math.max(0,index-8)+offset,midi:finiteValue(item.f0Hz)&&item.f0Hz>=minF0Hz&&item.f0Hz<=maxF0Hz?midi(item.f0Hz):null}))
+      .filter((item):item is {index:number;midi:number}=>item.midi!==null);
+    const pitchNeighborhood=pitchNeighborhoodEntries.map(item=>item.midi);
     const localPitchRange=pitchNeighborhood.length>=4
       ?(percentile(pitchNeighborhood,.9)??0)-(percentile(pitchNeighborhood,.1)??0):0;
+    const pitchJumps=pitchNeighborhoodEntries.slice(1).flatMap((item,position)=>{
+      const previous=pitchNeighborhoodEntries[position]!;
+      return item.index-previous.index<=2?[Math.abs(item.midi-previous.midi)]:[];
+    });
+    const octaveHopCount=pitchJumps.filter(step=>step>=6).length;
+    const octaveHopArtifact=localPitchRange>=6&&pitchJumps.length>=8&&octaveHopCount>=2&&octaveHopCount/pitchJumps.length>=.15;
+    const pitchTrackStable=!octaveHopArtifact;
     const f0Smoothness=f0InRegister
       ?pitchSteps.length?clamp((avgStep<=maxStepSemitones?1-(avgStep/(maxStepSemitones*1.35))*.45:Math.max(0,.55-(avgStep-maxStepSemitones)*.12))*(.5+.5*confidence),0,1)
       :.45*confidence
       :0;
     // Require a smooth, sustained pitch excursion (or detected 4–8 Hz vibrato);
     // isolated harmonic jumps are not an independent melodic-contour cue.
-    const coherentPitchMotion=hasVibrato||(localPitchRange>=.35&&f0Smoothness>=.7);
+    const pitchContourIndependent=localPitchRange>=.35&&f0Smoothness>=.7;
+    const coherentPitchMotion=(hasVibrato&&pitchTrackStable)||pitchContourIndependent;
     const flux=finiteValue(win.spectralFlux)?Math.max(0,win.spectralFlux):0;
     const fluxNorm=clamp(flux/.45,0,1);
     const deltaRms=Math.max(
@@ -651,8 +727,17 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const localArticulation=clamp(.2*fluxNorm+.15*clamp(deltaRms,0,1)+
       .15*clamp(deltaCentroid,0,1)+.3*localMidSwing+.2*localContrastMotion,0,1);
     const modulationHz=win.syllabicModulationHz,modulationDepth=clamp(finiteValue(win.syllabicModulationDepth)?win.syllabicModulationDepth:.5,0,1);
+    // A measured periodic envelope can be shallow in the full mix while the
+    // normalized spectral bands still show the same articulation coherently.
+    // Use that independent band-motion measurement as a depth corroborator,
+    // not as a standalone vocal cue.
+    const effectiveModulationDepth=clamp(Math.max(modulationDepth,spectralBandMotion),0,1);
     const directMod=finiteValue(modulationHz)&&modulationHz>=2&&modulationHz<=8
-      ?clamp(1-Math.abs(modulationHz-4.5)/3.5,0,1)*(.4+.6*modulationDepth):0;
+      ?clamp(1-Math.abs(modulationHz-4.5)/3.5,0,1)*(.4+.6*effectiveModulationDepth):0;
+    // A periodic 3–5 Hz envelope plus strong relative multi-band motion is
+    // an independent articulation contour when F0 remains stable. The band
+    // motion is not sufficient by itself and cannot override octave-hop guards.
+    const bandProfileModulation=finiteValue(modulationHz)&&modulationHz>=3&&modulationHz<=5&&spectralBandMotion>=.55;
     const syllabicScore=directMod>0?clamp(.65*directMod+.35*localArticulation,0,1):localArticulation;
     const harmonicity=clamp(finiteValue(win.harmonicity)?win.harmonicity:.5,0,1);
     const centroid=win.spectralCentroidHz;
@@ -676,10 +761,12 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     // than broadband RMS while remaining distinct from the contrast feature itself.
     const contrastFormantMotion=f0InRegister&&f0Smoothness>=.7&&
       coherentPitchMotion&&localContrastMotion>=.65&&flux>=.03&&
-      (directMod>=.18||localMidSwing>=.12)&&spectralBandMotion>=.25;
-    const pitchShapeCorroboration=f0InRegister&&coherentPitchMotion&&
-      (spectralShapeMotion>=.18||(spectralBandMotion>=.25&&(directMod>=.12||localMidSwing>=.12)));
-    const corroboratedArticulation=directMod>=.18||pitchShapeCorroboration||contrastFormantMotion;
+      directMod>=.18&&spectralBandMotion>=.25;
+    // Generic spectral-shape movement can be caused by F0 vibrato itself.
+    // It is not an independent formant/articulation cue and must not cancel
+    // the sustained-instrument penalty on bowed strings or choir-like pads.
+    const measuredFormantMotion=finiteValue(win.formantMotion)&&win.formantMotion>=.45;
+    const corroboratedArticulation=measuredFormantMotion||contrastFormantMotion;
     let instrumentPenalty=0;
     if(lowFlux&&lowModulation&&steadyEnvelope&&!corroboratedArticulation)instrumentPenalty+=.28*clamp(harmonicity+.25,0,1);
     // Preserve the bowed-string/synth-vibrato guard: periodic pitch motion alone
@@ -705,18 +792,21 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       instrumentalLeakageRatio:finiteValue(win.instrumentalLeakageRatio)?win.instrumentalLeakageRatio:null,
       f0Track:silent?0:Math.max(f0Smoothness,f0InRegister ? .7*confidence : 0,hasVibrato ? .8 : 0),
       formantMotion:silent?0:Math.max(finiteValue(win.formantMotion)?win.formantMotion:0,
-        spectralShapeMotion,pitchShapeCorroboration?.65:0),
+        contrastFormantMotion?.65:0),
       syllabicModulation:silent?0:syllabicScore,
       consonantBursts:silent?0:(finiteValue(win.consonantBurstScore)&&!f0InRegister?win.consonantBurstScore:0),
       stereoCentering:silent?0:(finiteValue(win.stereoCenteringScore)?win.stereoCenteringScore:0),
       quantizedPitch,
-      instrumentCounterEvidence:silent?0:instrumentPenalty
+      instrumentCounterEvidence:silent?0:instrumentPenalty,
+      pitchContourIndependent,pitchTrackStable,bandProfileModulation
     },finiteValue(win.stemEnergyRatio));
     // A stationary F0 plus shared envelope pulse is ambiguous (e.g. a pulsing chord).
     // A moving, continuous F0 contour plus measured 2–8 Hz articulation is two
     // independent cues and may remain VOICE under the provisional mixed-master rule.
-    const pitchAndEnvelopeOnly=cueResult.activeFamilies.includes("f0")&&cueResult.activeFamilies.includes("syllabic")&&
-      !coherentPitchMotion&&!cueResult.activeFamilies.includes("formant")&&!cueResult.activeFamilies.includes("consonant")&&cueResult.contributions.stem<.3;
+    const pitchAndEnvelopeOnly=octaveHopArtifact||(
+      cueResult.activeFamilies.includes("f0")&&cueResult.activeFamilies.includes("syllabic")&&
+      !coherentPitchMotion&&!cueResult.activeFamilies.includes("formant")&&!cueResult.activeFamilies.includes("consonant")&&
+      cueResult.contributions.syllabic<.55&&cueResult.contributions.stem<.3);
     let verdict:VocalWindowVerdict=pitchAndEnvelopeOnly?"ambiguous_instrument":
       cueResult.verdict==="VOICE"?"vocal_like":cueResult.verdict==="VOICE_LIKE"?
       (cueResult.contributions.stem>=.3||cueResult.activeFamilies.includes("formant")||
@@ -726,7 +816,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const rounded=(value:number)=>Number(value.toFixed(3));
     return {
       index,startSec:validTime?win.startSec:0,endSec:validTime?win.endSec:0,
-      vocalScore:rounded(fusedScore),score:rounded(fusedScore),verdict,classification:verdict,instrumentOverlapRisk,
+      vocalScore:rounded(fusedScore),score:rounded(fusedScore),verdict,classification:verdict,instrumentOverlapRisk,pitchContourIndependent,pitchTrackStable,bandProfileModulation,
       activeCueFamilies:cueResult.activeFamilies,
       cueContributions:{
         stem:rounded(cueResult.contributions.stem),f0:rounded(cueResult.contributions.f0),
@@ -764,25 +854,34 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
  // This is decided from evidence only, never from track duration, so a long
  // chord is rejected exactly like a short one. The 32-window minimum keeps the
  // guard off short synthetic windows that supply a lone F0/vibrato family.
- const vibratoWindows=windows.filter(item=>{
+ // Silence and non-pitched backing windows must not dilute the articulation
+ // statistics: doing so can make a short, genuinely modulated sung phrase look
+ // like a long beating chord when the master has a trailing silent section.
+ const pitchBearingWindows=windows.filter(item=>
+  (item.cueContributions.f0??0)>=.3||
+  (item.evidence.vibratoHz!==null&&item.evidence.vibratoHz>=4&&item.evidence.vibratoHz<=8));
+ const vibratoWindows=pitchBearingWindows.filter(item=>{
   const hz=item.evidence.vibratoHz;
   return hz!==null&&hz>=4&&hz<=8;
  }).length;
- const formantWindows=windows.filter(item=>
+ const formantWindows=pitchBearingWindows.filter(item=>
   (item.cueContributions.formant??0)>=.45||(item.cueContributions.consonant??0)>=.45).length;
- const meanSyllabic=windows.length
-  ?windows.reduce((sum,item)=>sum+(item.cueContributions.syllabic??0),0)/windows.length:0;
- const phantomVibrato=windows.length>=32&&vibratoWindows/windows.length>=.6&&
-  formantWindows/windows.length<.1&&meanSyllabic<.55;
+ const meanSyllabic=pitchBearingWindows.length
+  ?pitchBearingWindows.reduce((sum,item)=>sum+(item.cueContributions.syllabic??0),0)/pitchBearingWindows.length:0;
+ const phantomVibrato=pitchBearingWindows.length>=32&&vibratoWindows/pitchBearingWindows.length>=.6&&
+  formantWindows/pitchBearingWindows.length<.1&&meanSyllabic<.55;
  const states:VocalWindowVerdict[]=["non_vocal","ambiguous_instrument","voice_like","vocal_like"];
  const targets=[.12,.34,.5,.86];
  const costs:Array<number[]>=[];
  const back:Array<number[]>=[];
  for(let index=0;index<windows.length;index++){
-  const item=windows[index]!,active=item.activeCueFamilies.filter(name=>name!=="stem").length;
-  const multiCueVoice=active>=2&&item.score>=.6;
-  const singleCueVoiceLike=item.verdict==="voice_like"&&item.activeCueFamilies.length>=1&&item.score>=.4;
-  const ambiguousEvidence=item.verdict==="ambiguous_instrument"||item.instrumentOverlapRisk;
+  const item=windows[index]!;
+  const decision=deriveVocalEvidenceDecision({
+   contributions:item.cueContributions,activeFamilies:item.activeCueFamilies,
+   score:item.score,verdict:item.verdict,instrumentOverlapRisk:item.instrumentOverlapRisk,
+   pitchContourIndependent:item.pitchContourIndependent??true,pitchTrackStable:item.pitchTrackStable??true,bandProfileModulation:item.bandProfileModulation??false
+  });
+  const {active,instrumentFormantOverlap,multiCueVoice,singleCueVoiceLike,ambiguousEvidence}=decision;
   const row=states.map((state,stateIndex)=>{
    const thresholdPenalty=state==="vocal_like"&&!multiCueVoice?3.5:
     state==="voice_like"&&!singleCueVoiceLike?3.5:
@@ -808,8 +907,18 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
  const output=windows.map((item,index)=>{
   let state=states[path[index]!]!;
   const previous=index>0?states[path[index-1]!]!:"non_vocal";
-  const active=item.activeCueFamilies.filter(name=>name!=="stem").length;
-  if(previous==="vocal_like"&&item.score>=.6&&active>=2)state="vocal_like";
+  const decision=deriveVocalEvidenceDecision({
+   contributions:item.cueContributions,activeFamilies:item.activeCueFamilies,
+   score:item.score,verdict:item.verdict,instrumentOverlapRisk:item.instrumentOverlapRisk,
+   pitchContourIndependent:item.pitchContourIndependent??true,pitchTrackStable:item.pitchTrackStable??true,bandProfileModulation:item.bandProfileModulation??false
+  });
+  const {active,instrumentFormantOverlap,multiCueVoice}=decision;
+  if(instrumentFormantOverlap)state="ambiguous_instrument";
+  // Viterbi continuity may smooth a provisional window, but it must never
+  // manufacture confirmed voice when this window lacks the same independent
+  // articulation + pitch-contour (or stem-corroborated) evidence as the scorer.
+  else if(state==="vocal_like"&&!multiCueVoice)state="voice_like";
+  else if(previous==="vocal_like"&&multiCueVoice)state="vocal_like";
   else if(previous==="voice_like"&&item.verdict==="voice_like"&&item.score>=.4&&active>=1&&state!=="vocal_like")state="voice_like";
   if(phantomVibrato&&(state==="vocal_like"||state==="voice_like"))state="ambiguous_instrument";
   return {...item,verdict:state,classification:state};
@@ -831,21 +940,10 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
   if(classification!=="vocal_like"&&classification!=="voice_like"){start++;continue;}
   let end=start+1;
   while(end<output.length&&output[end]!.verdict===classification)end++;
-  const run=output.slice(start,end);
-  // A short VOICE run needs an alternative to duration as evidence: sustained
-  // formant/consonant motion. This keeps the documented 0.5 s floor as one
-  // qualifying path instead of a blanket gate, so:
-  //   - a long tonal master (4 Hz envelope, f0+syllabic only) still qualifies
-  //     by duration, as it did before;
-  //   - a masked voice qualifies by formant motion across its short bursts;
-  //   - a pure harmonic stack whose short flanks fire f0+syllabic at a 2 Hz
-  //     envelope has neither duration nor formant and stays uncertain.
-  const duration=output[end-1]!.endSec-output[start]!.startSec;
-  const timbralWindows=run.filter(item=>
-   (item.cueContributions.formant??0)>=.45||(item.cueContributions.consonant??0)>=.45).length;
-  const hasTimbralEvidence=timbralWindows>=Math.max(1,Math.ceil(run.length*.2));
-  const reject=end-start<MIN_DEFLICKER_WINDOWS||
-   (classification==="vocal_like"&&duration<.5&&!hasTimbralEvidence);
+  // Keep supported short runs until phrase refinement can bridge their gaps.
+  // The 0.5 s minimum belongs after merging; applying it here destroys the
+  // 0.14–0.33 s syllabic bursts that the phrase stage is designed to join.
+  const reject=end-start<MIN_DEFLICKER_WINDOWS;
   if(reject)for(let index=start;index<end;index++){output[index]!.verdict="ambiguous_instrument";output[index]!.classification="ambiguous_instrument";}
   start=end;
  }
@@ -865,8 +963,11 @@ export function refineVocalPhrases(
   const start=Math.max(0,item.startSec),end=Math.min(durationSeconds,item.endSec),previous=phrases[phrases.length-1];
   if(end<=start)continue;
   const classification=item.verdict==="vocal_like"?"VOICE":"VOICE_LIKE";
-  if(previous&&previous.classification===classification&&start-previous.endSeconds<=mergeGap)previous.endSeconds=Math.max(previous.endSeconds,end);
-  else phrases.push({startSeconds:start,endSeconds:end,classification,cueSums:{},cueCount:0});
+  if(previous&&start-previous.endSeconds<=mergeGap){
+   previous.endSeconds=Math.max(previous.endSeconds,end);
+   // A mixed-confidence phrase is retained as a candidate, never upgraded.
+   if(classification==="VOICE_LIKE")previous.classification="VOICE_LIKE";
+  }else phrases.push({startSeconds:start,endSeconds:end,classification,cueSums:{},cueCount:0});
   const target=phrases[phrases.length-1]!;
   for(const [key,value] of Object.entries(item.cueContributions??{}))target.cueSums[key]=(target.cueSums[key]??0)+value;
   target.cueCount++;
@@ -996,12 +1097,26 @@ function sectionSignature(windows:AnalysisWindow[]):number[]{
 }
 function sectionSimilarity(left:number[],right:number[]):number{
  if(!left.length||left.length!==right.length)return 0;
- let best=1-cosineDistance(left,right);
- // Chroma occupies signature bins 13..24. Rotate by ±1/±2 semitones to tolerate transposition.
+ const direct=1-cosineDistance(left,right);
+ if(left.length<33)return direct;
+ const leftChroma=left.slice(13,25),rightChroma=right.slice(13,25);
+ const leftContrast=left.slice(25,31),rightContrast=right.slice(25,31);
+ const leftNonChroma=[...left.slice(0,13),...left.slice(25)];
+ const rightNonChroma=[...right.slice(0,13),...right.slice(25)];
+ const contrastSimilarity=1-cosineDistance(leftContrast,rightContrast);
+ const nonChromaSimilarity=1-cosineDistance(leftNonChroma,rightNonChroma);
+ let best=direct;
+ // A transposed repeat is accepted only when the independent timbral/contrast
+ // profile also matches. Chroma rotation alone is not sufficient to create a
+ // Verse/Chorus family from unrelated passages.
  for(let shift=-2;shift<=2;shift++){
-  const rotated=[...right];
-  for(let index=0;index<12;index++)rotated[13+index]=right[13+((index-shift+12)%12)]!;
-  best=Math.max(best,1-cosineDistance(left,rotated));
+  if(!shift)continue;
+  const rotated=[...rightChroma];
+  for(let index=0;index<12;index++)rotated[index]=rightChroma[(index-shift+12)%12]!;
+  const chromaSimilarity=1-cosineDistance(leftChroma,rotated);
+  if(chromaSimilarity>=.9&&nonChromaSimilarity>=.96&&contrastSimilarity>=.8){
+   best=Math.max(best,.5*chromaSimilarity+.5*nonChromaSimilarity);
+  }
  }
  return best;
 }
@@ -1033,8 +1148,8 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
  const first=entries[0]!,second=entries[1]!,last=entries[entries.length-1]!,penultimate=entries[entries.length-2]!;
  const firstVocalOnset=windows.find(window=>window.vocalActivity)?.startSeconds??null;
  if(first.group.length>=3&&first.section.endSeconds-first.section.startSeconds>=3&&first.activity<=.1&&first.energy<=second.energy-3&&
-   (firstVocalOnset===null||firstVocalOnset>=first.section.endSeconds-.5))first.section.label="Intro";
- if(last.group.length>=3&&last.activity<=.1&&last.energy<=penultimate.energy-3)last.section.label="Outro";
+   firstVocalOnset!==null&&firstVocalOnset>=first.section.endSeconds-.5)first.section.label="Intro";
+ if(firstVocalOnset!==null&&last.group.length>=3&&last.activity<=.1&&last.energy<=penultimate.energy-3)last.section.label="Outro";
 
  const inner=entries.filter(item=>item.section.label!=="Intro"&&item.section.label!=="Outro");
  if(!inner.length){
@@ -1070,15 +1185,42 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
  }
  // A single family containing virtually every section is not meaningful
  // recurrence; it is usually a stable groove or missing discriminative data.
- const repeated=clusters.filter(cluster=>
-  cluster.items.length>=2&&cluster.items.length<inner.length*.8
- );
- const clusterMetrics=(cluster:{items:typeof inner})=>({
-  energy:median(cluster.items.map(item=>item.energy)),
-  activity:median(cluster.items.map(item=>item.activity)),
-  score:median(cluster.items.map(item=>item.energy))*.06+
-        median(cluster.items.map(item=>item.activity))*.8,
+ // Adjacent matching segments can be two analysis slices of one passage,
+ // not independent recurrences. Require at least one intervening section before
+ // a repeated family is eligible for Verse/Chorus labelling.
+ const occurrenceRepresentatives=(cluster:{id:string;items:typeof inner;centroid:number[]}):typeof inner=>{
+  const ordered=[...cluster.items].sort((a,b)=>a.index-b.index);
+  const representatives:typeof inner=[];
+  for(const item of ordered){
+   const previous=representatives.at(-1);
+   if(previous){
+    // A second chorus/verse pass needs a real intervening musical section,
+    // not a one-slice segmentation split or a short boundary fluctuation.
+    const intervening=inner.filter(entry=>entry.index>previous.index&&entry.index<item.index);
+    const separationSeconds=intervening.filter(entry=>entry.section.clusterId!==cluster.id).reduce((sum,entry)=>sum+Math.max(0,entry.section.endSeconds-entry.section.startSeconds),0);
+    const distinctIntervening=intervening.some(entry=>entry.section.clusterId!==cluster.id);
+    // One real non-family passage is enough to separate recurrences. Requiring
+    // a second spectral/energy contrast on that passage rejected valid four-bar
+    // verse/chorus forms when adjacent phrase slices had already been clustered.
+    if(item.index===previous.index+1||separationSeconds<4||!distinctIntervening)continue;
+   }
+   representatives.push(item);
+  }
+  return representatives;
+ };
+ const repeated=clusters.filter(cluster=>{
+  const occurrences=occurrenceRepresentatives(cluster);
+  return occurrences.length>=2&&occurrences.length<inner.length*.8;
  });
+ const clusterMetrics=(cluster:{id:string;items:typeof inner;centroid:number[]})=>{
+  const occurrences=occurrenceRepresentatives(cluster);
+  return {
+   energy:median(occurrences.map(item=>item.energy)),
+   activity:median(occurrences.map(item=>item.activity)),
+   score:median(occurrences.map(item=>item.energy))*.06+
+         median(occurrences.map(item=>item.activity))*.8,
+  };
+ };
  const ranked=[...repeated].map(cluster=>({cluster,...clusterMetrics(cluster)}))
   .sort((a,b)=>b.score-a.score);
  const top=ranked[0],runner=ranked[1];
@@ -1101,19 +1243,29 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   if(contrast)contrast.section.label="Bridge";
  }
 
- const numberRepeated=(cluster:{items:typeof inner},role:"chorus"|"verse")=>{
-  const ordered=[...cluster.items].sort((a,b)=>a.index-b.index);
-  ordered.forEach((item,index)=>{
+ const numberRepeated=(cluster:{id:string;items:typeof inner;centroid:number[]},role:"chorus"|"verse"):typeof inner=>{
+  const occurrences=occurrenceRepresentatives(cluster);
+  const occurrenceIndexes=new Set(occurrences.map(item=>item.index));
+  for(const item of cluster.items){
+   if(occurrenceIndexes.has(item.index))continue;
+   item.section.label="Section "+(item.index+1);
+   item.section.ruleFired="ADJACENT_SUBDIVISION_NOT_COUNTED_AS_RECURRENCE";
+   item.section.confidence=.56;
+   item.section.status="PROVISIONAL";
+   item.section.reason="This adjacent segment shares the same recurrence family as the preceding section and is retained as a subdivision, not counted as a separate verse or chorus occurrence.";
+  }
+  occurrences.forEach((item,index)=>{
    item.section.label=role==="chorus"?"Chorus "+(index+1):"Verse "+(index+1);
   });
+  return occurrences;
  };
- if(chorusCluster)numberRepeated(chorusCluster,"chorus");
+ const chorusOccurrences=chorusCluster?numberRepeated(chorusCluster,"chorus"):[];
  if(verseCluster)numberRepeated(verseCluster,"verse");
  // "Final Chorus" is a closing-form designation, not simply the last member
  // of any repeated timbral family. Require the last chorus to occupy the
  // closing structural slot (or immediately precede a separately detected Outro).
  if(chorusCluster){
-  const chorusItems=[...chorusCluster.items].sort((a,b)=>a.index-b.index);
+  const chorusItems=[...chorusOccurrences].sort((a,b)=>a.index-b.index);
   const finalItem=chorusItems.at(-1);
   const closingIndex=entries.length-1;
   const trailing=entries[closingIndex];
@@ -1133,14 +1285,17 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   const closingCandidates=entries.filter(item=>
     item.index> (finalItem?.index??-1) &&
     item.index>=Math.max(0,closingIndex-3) &&
-    item.section.label==="Section "+(item.index+1)
+    item.section.label==="Section "+(item.index+1)&&
+    item.section.clusterId!==chorusCluster.id
   ).sort((a,b)=>b.index-a.index);
   const finalChorusCandidate=closingCandidates.find(candidate=>{
     const similarity=chorusCluster?.centroid.length
       ? sectionSimilarity(candidate.signature,chorusCluster.centroid) : 0;
-    const chorusLike=similarity>=.5||(
-      candidate.energy>=top!.energy-3&&candidate.activity>=top!.activity-.12
-    );
+    const candidateDuration=candidate.section.endSeconds-candidate.section.startSeconds;
+    const chorusLike=similarity>=.68
+      &&candidateDuration>=8
+      &&candidate.energy>=top!.energy-2.5
+      &&candidate.activity>=top!.activity-.10;
     const trailing=entries.filter(item=>item.index>candidate.index);
     const quietTail=trailing.length===0||trailing.every(item=>
       item.section.label==="Outro"||item.activity<=.1||item.energy<=candidate.energy-3
@@ -1152,6 +1307,7 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
  }
 
  for(const item of inner){
+  if(item.section.ruleFired==="ADJACENT_SUBDIVISION_NOT_COUNTED_AS_RECURRENCE")continue;
   if(item.section.label!=="Section "+(item.index+1)||item.group.length===0)continue;
   const previous=entries[item.index-1],next=entries[item.index+1];
   const prevDistance=previous?.signature.length&&item.signature.length?1-sectionSimilarity(item.signature,previous.signature):0;
@@ -1171,18 +1327,14 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
    item.section.label="Pre-Chorus";
   }
  }
- // The final repeated chorus is labelled Final Chorus only when it occupies the closing
- // structural slot and its measured section mean is at least the strongest earlier chorus.
- const chorusEntries=entries.filter(item=>/^Chorus(?:\s|$)/i.test(item.section.label));
- if(chorusEntries.length>=3){
-  const lastChorus=chorusEntries[chorusEntries.length-1]!,earlierMax=Math.max(...chorusEntries.slice(0,-1).map(item=>item.energy));
-  if(lastChorus.index>=entries.length-3&&lastChorus.energy>=earlierMax)lastChorus.section.label="Final Chorus";
- }
  // Persist the exact rule, evidence strength and abstention reason with every section.
  for(const item of entries){
   const section=item.section,label=section.label,duration=section.endSeconds-section.startSeconds;
   let rule="NO_RULE_MET",confidence=.25,reason="No structural rule met the provisional evidence threshold.";
-  if(label==="Intro"){rule="INTRO_BEFORE_FIRST_VOCAL_ONSET";confidence=firstVocalOnset===null ? .56 : firstVocalOnset>=section.endSeconds-.5 ? .72 : .3;reason="Quiet opening precedes the first vocal-like onset.";}
+  if(section.ruleFired==="ADJACENT_SUBDIVISION_NOT_COUNTED_AS_RECURRENCE"){
+   rule=section.ruleFired??"ADJACENT_SUBDIVISION_NOT_COUNTED_AS_RECURRENCE";confidence=section.confidence??.25;reason=section.reason??"Adjacent subdivision was not counted as an independent recurrence.";
+  }
+  else if(label==="Intro"){rule="INTRO_BEFORE_FIRST_VOCAL_ONSET";confidence=firstVocalOnset!==null&&firstVocalOnset>=section.endSeconds-.5 ? .72 : .3;reason="Quiet opening precedes the first detected vocal-like onset.";}
   else if(label==="Outro"){rule="OUTRO_AFTER_LAST_CHORUS_FADING_OR_LOOPED";confidence=.66;reason="Closing section has lower energy or vocal density than the preceding section.";}
   else if(/^Final Chorus$/i.test(label)){rule="FINAL_CHORUS_AT_CLOSING_SLOT";confidence=.72;reason="Closing refrain matches the repeated high-energy vocal-dense chorus family.";}
   else if(/^Chorus(?:\s|$)/i.test(label)){rule="REPEATED_HIGH_ENERGY_VOCAL_DENSE_CLUSTER";confidence=.68;reason="Repeated cluster ranks highest on section energy and vocal-like density.";}
@@ -1433,7 +1585,6 @@ function analyzeWindow(samples:Float32Array,start:number,sampleRate:number,previ
 /** Estimate 2–8 Hz syllabic modulation from the measured 300–3400 Hz amplitude envelope. */
 function attachSyllabicModulation(windows:AnalysisWindow[],sampleRate:number,hopSize=HOP_SIZE):void {
   const hopSeconds=hopSize/sampleRate;
-  // Keep approximately two seconds of envelope context across supported sample rates.
   const halfWidth=Math.min(64,Math.max(16,Math.ceil(sampleRate/hopSize)));
   for(let index=0;index<windows.length;index++){
     const local=windows.slice(Math.max(0,index-halfWidth),Math.min(windows.length,index+halfWidth+1));
@@ -1454,10 +1605,12 @@ function attachSyllabicModulation(windows:AnalysisWindow[],sampleRate:number,hop
       if(amplitude>bestAmplitude){bestAmplitude=amplitude;bestHz=hz;}
     }
     const depth=clamp(bestAmplitude/mean,0,1);
-    if(depth>=.08){windows[index]!.syllabicModulationHz=Number(bestHz.toFixed(2));windows[index]!.syllabicModulationDepth=Number(depth.toFixed(3));}
+    if(depth>=.08){
+      windows[index]!.syllabicModulationHz=Number(bestHz.toFixed(2));
+      windows[index]!.syllabicModulationDepth=Number(depth.toFixed(3));
+    }
   }
 }
-
 /** Stable pipeline entry point for vocal/section report data; no stem or render worker is invoked. */
 export function buildVocalAndSectionPageData(samples: Float32Array, sampleRate: number, channels = 1, tempoBpm: number | null = null, downbeatOffsetSeconds = 0, genreHint?: string): VocalArrangementAnalysis {
   return analyzeVocalArrangement(samples, sampleRate, channels, tempoBpm, downbeatOffsetSeconds, true, undefined, genreHint);
@@ -1501,8 +1654,8 @@ export function evaluatePage3Subconditions(analysis:{
 }):Page3Subcondition[]{
  const conditions:Page3Subcondition[]=[];
  const intervals=analysis.vocalActivityIntervals;
- conditions.push({id:"interval_count_positive",label:"At least one confirmed VOICE interval",
-  passed:intervals.length>0,reason:intervals.length+" confirmed interval(s) persisted."});
+ conditions.push({id:"interval_count_positive",label:"At least one retained vocal candidate interval",
+  passed:intervals.length>0,reason:intervals.length+" candidate interval(s) persisted."});
  const chronological=intervals.every((item,index)=>index===0||item.startSeconds>=intervals[index-1]!.startSeconds);
  conditions.push({id:"interval_chronology",label:"Intervals are chronological",
   passed:chronological,reason:chronological?"Interval starts are non-decreasing.":"Interval starts are out of order."});
@@ -1690,6 +1843,7 @@ export function analyzeVocalArrangement(
       consonant:item.cueContributions.consonant,stem:item.cueContributions.stem,stereo:item.cueContributions.stereo,
       instrumentCounterEvidence:item.cueContributions.instrumentCounterEvidence,vocalScore:item.score,
       syllabicModulationHz:window.syllabicModulationHz??null,syllabicModulationDepth:window.syllabicModulationDepth??null,
+      bandProfileModulation:item.bandProfileModulation?1:0,
       spectralShapeMotion:item.components.spectralShapeMotion,spectralBandMotion:item.components.spectralBandMotion,
       instrumentPenalty:item.components.instrumentPenalty,spectralFlux:window.spectralFlux??null,midBandRatio:window.midBandRatio??null
      }
@@ -1698,15 +1852,23 @@ export function analyzeVocalArrangement(
   }
   for(let index=0;index<windows.length;index++)windows[index]!.vocalActivity=scored[index]!.verdict==="vocal_like"||scored[index]!.verdict==="voice_like";
   
-  const pitchTrack=[...pitchByIndex.entries()].filter(([index])=>scored[index]?.verdict==="vocal_like").map(([index,hz])=>({index,start:index*hopSize,hz}));
+  // Keep provisional F0 candidates for voice-like windows as well as confirmed
+  // vocal windows; the candidate range is useful evidence even when the
+  // instrument/voice decision correctly remains unconfirmed.
+  const pitchTrack=[...pitchByIndex.entries()].filter(([index])=>
+    scored[index]?.verdict==="vocal_like"||scored[index]?.verdict==="voice_like"
+  ).map(([index,hz])=>({index,start:index*hopSize,hz}));
   const stablePitchTrack=pitchTrack.filter(item=>pitchTrack.some(other=>other.index!==item.index&&Math.abs(other.index-item.index)<=48&&Math.abs(other.hz-item.hz)<=80));
   if(stablePitchTrack.length>=2)for(const item of stablePitchTrack)pitchStarts.push(item.start);
   // Observation-only: the phrase observer reports funnel counts; it cannot
   // change which phrases survive the minimum-duration filter.
   const phraseObserver:{value:{candidatePhrases:number;shortPhraseDrops:number;dropReasons:Record<string,number>}|null}={value:null};
-  const intervals=refineVocalPhrases(scored.filter(item=>item.verdict==="vocal_like"),durationSeconds,{mergeGapSeconds:.4,minimumPhraseSeconds:.5},
+  const candidateIntervals=refineVocalPhrases(scored.filter(item=>item.verdict==="vocal_like"||item.verdict==="voice_like"),durationSeconds,{mergeGapSeconds:.4,minimumPhraseSeconds:.5},
    trace=>{phraseObserver.value=trace;});
-  const uncertainIntervals=refineVocalPhrases(scored.filter(item=>item.verdict==="voice_like"||item.verdict==="ambiguous_instrument").map(item=>({...item,verdict:"voice_like" as const})),durationSeconds,{mergeGapSeconds:.4,minimumPhraseSeconds:.5});
+  const intervals=candidateIntervals;
+  const ambiguousOnlyIntervals=refineVocalPhrases(scored.filter(item=>item.verdict==="ambiguous_instrument").map(item=>({...item,verdict:"voice_like" as const})),durationSeconds,{mergeGapSeconds:.4,minimumPhraseSeconds:.5})
+   .filter(interval=>!candidateIntervals.some(candidate=>interval.startSeconds<candidate.endSeconds&&interval.endSeconds>candidate.startSeconds));
+  const uncertainIntervals=ambiguousOnlyIntervals;
   
   const cueFamilyFrameCounts={stem:0,f0:0,formant:0,syllabic:0,consonant:0,stereo:0};
   for(const item of scored)for(const family of item.activeCueFamilies){
@@ -1784,7 +1946,7 @@ export function analyzeVocalArrangement(
    preSmoothingActive:preSmoothingSnapshot.filter(item=>isActiveVerdict(item.verdict)).length,
    postSmoothingActive:scored.filter(item=>isActiveVerdict(item.verdict)).length,
    candidatePhrases:phraseObserver.value?.candidatePhrases??0,
-   refinedIntervals:intervals.length,
+   refinedIntervals:candidateIntervals.length,
    shortPhraseDrops:phraseObserver.value?.shortPhraseDrops??0,
    dropReasons:phraseObserver.value?.dropReasons??{},
    stageReasonCounts,

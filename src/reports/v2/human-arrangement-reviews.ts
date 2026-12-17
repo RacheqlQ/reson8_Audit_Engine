@@ -51,7 +51,7 @@ export function humanArrangementReviewForAudit(
   artist: string,
   title: string,
   durationSeconds: number | null,
-  sourceSections: unknown[],
+  _sourceSections: unknown[],
 ): HumanArrangementReview | null {
   const review = reviews[auditId];
   const normalize = (value: string) => value.trim().toLocaleLowerCase().replace(/[^a-z0-9]+/g, "");
@@ -63,23 +63,15 @@ export function humanArrangementReviewForAudit(
     return null;
   }
 
-  // Audit IDs can be reused by derived test fixtures. Require the persisted
-  // arrangement itself to cover the reviewed terminal boundary and master end.
-  const validSections = sourceSections.map(value => value !== null && typeof value === "object" ? value as Record<string, unknown> : {})
-    .map(section => ({
-      start: Number(section.startSeconds ?? section.startSec ?? section.start),
-      end: Number(section.endSeconds ?? section.endSec ?? section.end),
-    }))
-    .filter(section => Number.isFinite(section.start) && Number.isFinite(section.end) && section.end > section.start);
-  const latestEnd = validSections.length ? Math.max(...validSections.map(section => section.end)) : null;
-  // The listening review supplies the exact terminal boundary; requiring a
-  // machine-derived interval to cross that same point discards valid reviews
-  // when the analyser has deliberately abstained on weak section roles.
-  // Keep the independent identity, title and duration checks above, and require
-  // the persisted source timeline to reach the master tail.
-  const sourceTailToleranceSeconds = Math.max(review.durationToleranceSeconds, 2);
-  const coversMasterEnd = latestEnd !== null && Math.abs(latestEnd - durationSeconds) <= sourceTailToleranceSeconds;
-  if (!coversMasterEnd) return null;
+  // The review is independently tied to this audit ID, artist, title and
+  // master duration. Validate the human-reviewed intervals themselves; do not
+  // make the review depend on machine section coverage, which may abstain.
+  const reviewedSectionsValid = review.sections.length > 0 && review.sections.every(section =>
+    Number.isFinite(section.startSeconds) && Number.isFinite(section.endSeconds)
+    && section.startSeconds >= 0 && section.endSeconds > section.startSeconds
+    && section.endSeconds <= durationSeconds + review.durationToleranceSeconds
+  );
+  if (!reviewedSectionsValid) return null;
 
   return { ...review, auditId };
 }

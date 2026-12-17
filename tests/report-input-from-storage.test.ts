@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildStoredAuditReportInput } from "../src/reports/report-input-from-storage.js";
+import { buildStoredAuditReportInput, compactStoredReportReplayInput } from "../src/reports/report-input-from-storage.js";
 
 describe("stored audit report input recovery", () => {
   it("rebuilds a report input from persisted audio, identity, catalog and assessment records", () => {
@@ -189,4 +189,22 @@ describe("stored audit report input recovery", () => {
     });
     expect(result).toBeNull();
   });
+});
+
+
+it("keeps only replay-only evidence in the persisted Full-report snapshot", () => {
+  const externalResearch = { status: "completed", sources: [{ title: "Press source", url: "https://example.com", summary: "A short source-backed finding." }] };
+  const playlistDiscovery = { status: "available", playlists: [{ name: "Editorial playlist", url: "https://example.com/playlist" }] };
+  const providerOutcomes = [{ provider: "musicbrainz", status: "recognized" }];
+  const input = {
+    evidence: { externalResearch, playlistDiscovery, providerOutcomes, artist: "Michael Jackson" },
+    sonicDna: { rawFeatures: Array.from({ length: 20_000 }, (_, index) => ({ index, diagnostic: "signal-stage" })) },
+    vocalAndSectionPageData: { windowStages: Array.from({ length: 20_000 }, (_, index) => ({ index, cue: "measured" })) },
+    assessment: { executiveSummary: "Persisted assessment." },
+  } as any;
+  const compact = compactStoredReportReplayInput(input);
+  expect(compact).toEqual({ evidence: { externalResearch, playlistDiscovery, providerOutcomes } });
+  expect(JSON.stringify(compact).length).toBeLessThan(5_000);
+  expect(compact).not.toHaveProperty("sonicDna");
+  expect(compact).not.toHaveProperty("vocalAndSectionPageData");
 });

@@ -69,7 +69,7 @@ const jsonResponse = (value: unknown): Response => new Response(JSON.stringify({
 }), { status: 200 });
 
 describe("Gemini evidence-score adaptive completion recovery", () => {
-  it("increases bounded output headroom after threshold and malformed-JSON repairs", async () => {
+  it("increases bounded output headroom after truncation and malformed-JSON repairs", async () => {
     const scoreBudgets: number[] = [];
     let scoreCalls = 0;
     const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
@@ -79,9 +79,10 @@ describe("Gemini evidence-score adaptive completion recovery", () => {
         scoreCalls++;
         scoreBudgets.push(body.max_tokens);
         if (scoreCalls === 1) {
-          const short = section("evidence-score") as any;
-          short.scorecard.tempoLaneFit.rationale = words(15);
-          return jsonResponse(short);
+          return new Response(JSON.stringify({
+            choices: [{ finish_reason: "length", message: { content: "" } }],
+            usage: { prompt_tokens: 2500, completion_tokens: body.max_tokens, total_tokens: 2500 + body.max_tokens },
+          }), { status: 200 });
         }
         if (scoreCalls === 2) {
           return new Response(JSON.stringify({

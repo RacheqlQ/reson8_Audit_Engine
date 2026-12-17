@@ -131,7 +131,7 @@ describe("Gemini meaning-first content validation", () => {
             score.rationale = rationale;
           }
           providerRationale = value.scorecard.dynamicRangeLoudness.rationale;
-          value.evidenceLabels = [{ label: "OBSERVED", claim: "Source identity requires verification", source: "musicbrainz" }];
+          value.evidenceLabels = [{ label: "RECOGNIZED", claim: "Source identity requires verification", source: "musicbrainz" }];
           return new Response(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(value) } }] }), { status: 200 });
         }
         return okSectionResponse(payload.sectionGroup);
@@ -197,7 +197,7 @@ describe("GroqClient section groups",()=>{
    return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(p(payload.sectionGroup))}}]}),{status:200});
   });
   const client=new GeminiClient("test-gemini-key","test-model",mock as typeof fetch,async()=>{});
-  const result=await client.assess({evidence:{artist:"Fixture Artist"},sonicDna:null});
+  const result=await client.assess({evidence:{artist:"Fixture Artist",artistMarketContext:{positioningStatement:"Independent R&B artist developing an original repertoire and live performance identity.",audienceSegments:[{label:"Independent R&B listeners",status:"hypothesis"}]},artistDevelopmentContext:{careerStage:"Independent developing artist",artistGoals:["Develop original repertoire and build a consistent live performance proposition."],repertoire:["Original R&B recordings and live vocal performances."]}},sonicDna:null});
   expect(narrativeSystem).toContain("up to 10 distinct evidence-grounded strengths");
   expect(narrativeSystem).toContain("up to 10 distinct evidence-grounded risks");
   expect(narrativeSystem).toContain("return fewer when evidence supports fewer");
@@ -220,7 +220,7 @@ describe("GroqClient section groups",()=>{
    return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(response)}}]}),{status:200});
   });
   const client=new GeminiClient("test-gemini-key","test-model",mock as typeof fetch,async()=>{});
-  const result=await client.assess({evidence:{artist:"Fixture Artist"},sonicDna:null});
+  const result=await client.assess({evidence:{artist:"Fixture Artist",artistDevelopmentContext:{careerStage:"Independent developing artist",artistGoals:["Develop a distinctive original repertoire and build live performance capability."],repertoire:["Original R&B recordings and live vocal performances."]},artistMarketContext:{positioningStatement:"Independent R&B artist developing an original live-led repertoire.",audienceSegments:[{label:"Independent R&B listeners",status:"hypothesis"}]}},sonicDna:null});
   expect(narrativeSystem).toContain("return an empty list when none are supportable");
   expect(result.strengths).toEqual([]);
   expect(result.risks).toEqual([]);
@@ -556,7 +556,7 @@ describe("GroqClient section groups",()=>{
     active--;return result;
   });
   const client=new GroqClient("test-key",undefined,mock as typeof fetch,async()=>{});
-  const result=await client.assess({evidence:{artist:"Fixture Artist"},sonicDna:null});
+  const result=await client.assess({evidence:{artist:"Fixture Artist",artistDevelopmentContext:{careerStage:"Independent developing artist",artistGoals:["Develop a distinctive original repertoire and build live performance capability."],repertoire:["Original R&B recordings and live vocal performances."]},artistMarketContext:{positioningStatement:"Independent R&B artist developing an original live-led repertoire.",audienceSegments:[{label:"Independent R&B listeners",status:"hypothesis"}]}},sonicDna:null});
   expect(mock).toHaveBeenCalledTimes(9);expect(maxActive).toBe(1);expect(result.scorecard.tempoLaneFit.score).toBeNull();expect(result.scorecard.dynamicRangeLoudness.score).toBeNull();expect(result.commercialRead.marketability).toBe("undetermined");expect(result.scorecard.metadataCompleteness.score).toBeNull();expect(result.scorecard.releaseReadiness.score).toBeNull();
   expect(result.evidenceLabels[0].label).toBe("INDUSTRY PRACTICE");expect(result.humanListeningChecklist.length).toBeGreaterThanOrEqual(5);
   expect(result.productionArrangementGuidance).toBeTruthy();expect(result.promotionPlan.playlistCategories.length).toBeGreaterThanOrEqual(3);expect(result.promotionPlan.pitchingAngles.length).toBeGreaterThanOrEqual(3);
@@ -584,7 +584,7 @@ describe("GroqClient section groups",()=>{
     evidenceScorePrompts.push(body.messages[0].content+"\\n"+body.messages[1].content);
     evidenceScoreCalls++;
     if(evidenceScoreCalls===1){
-     const invalid={...p(group),evidenceGaps:["Missing audience data"]};
+     const invalid={...p(group),evidenceGaps:["Missing audience performance evidence from current accounts"]};
      return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(invalid)}}]}),{status:200});
     }
    }
@@ -596,19 +596,19 @@ describe("GroqClient section groups",()=>{
   expect(evidenceScorePrompts[0]).toContain("evidenceGaps>=1 items, each>=8 words");
   expect(evidenceScorePrompts[1]).toContain("evidenceGaps[0] must contain at least 8 words");
  });
- it("retries schema-valid output that misses a section word threshold",async()=>{
+ it("accepts concise production guidance without a padding retry",async()=>{
   const counts=new Map<string,number>();
   const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{
    const body=JSON.parse(String(init?.body)),group=requestGroup(body);
    const n=(counts.get(group)??0)+1;counts.set(group,n);let value=p(group);
-   if(group==="production"&&n===1)value={...p(group),productionArrangementGuidance:Array(30).fill("arrangement").join(" ")};
+   if(group==="production"&&n===1)value={...p(group),productionArrangementGuidance:"Preserve the vocal lead above the measured low-frequency foundation, then audition the final transition on the master before committing any arrangement change."};
    return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(value)}}]}),{status:200});
   });
   const client=new GroqClient("test-key","test-model",mock as typeof fetch);
   await client.assess({evidence:{},sonicDna:null});
-  expect(counts.get("production")).toBe(2);
+  expect(counts.get("production")).toBe(1);
  });
- it("repairs rhythmicConsistency rationale below the accepted 16-word floor",async()=>{
+ it("accepts concise rhythm rationale without a padding retry",async()=>{
   const minimum=["Rhythmic","consistency","requires","uploaded-master","timing","measurements","before","a","reliable","assessment","can","be","made","about","this","recording's","groove","stability","and","temporal"].join(" ");
   expect(minimum.trim().split(/\s+/)).toHaveLength(20);
   let evidenceScoreCalls=0;
@@ -627,10 +627,10 @@ describe("GroqClient section groups",()=>{
   });
   const client=new GroqClient("test-key","test-model",mock as typeof fetch);
   const result=await client.assess({evidence:{},sonicDna:{provenance:"uploaded_audio_master",bpm:120,tempoConfidence:0.8}});
-  expect(evidenceScoreCalls).toBe(2);
+  expect(evidenceScoreCalls).toBe(1);
   expect(prompts[0]).toContain("scorecard.rhythmicConsistency.rationale");
-  expect(prompts[0]).toContain(">=20 words");
-  expect(prompts[1]).toContain("scorecard.rhythmicConsistency.rationale>=20 words");
+  expect(prompts[0]).not.toContain(">=20 words");
+  expect(prompts).toHaveLength(1);
   expect(result.scorecard.rhythmicConsistency.rationale.split(/\s+/).length).toBeGreaterThanOrEqual(20);
    expect(result.scorecard.rhythmicConsistency.rationale).toContain("Not scored:");
  });
@@ -724,7 +724,7 @@ describe("GroqClient section groups",()=>{
    return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(p(group))}}]}),{status:200});
   });
   const client=new GroqClient("test-key","test-model",mock as typeof fetch);
-  const result=await client.assess({evidence:{},sonicDna:null});
+  const result=await client.assess({evidence:{artistMarketContext:{positioningStatement:"Independent alternative R&B artist developing a distinctive live-led repertoire.",audienceSegments:[{label:"Independent alternative R&B listeners",status:"hypothesis"}]},artistDevelopmentContext:{careerStage:"Independent developing artist",artistGoals:["Build a distinct creative identity through original repertoire and live performance."],repertoire:["Original alternative R&B recordings with live vocal performance."]}},sonicDna:null});
   expect(promotionCalls).toBe(2);
   expect(prompts[1]).toContain("playlistCategories[0]");
   expect(result.promotionPlan.playlistCategories[0].trim().split(/\s+/).length).toBeGreaterThanOrEqual(3);
@@ -1249,7 +1249,7 @@ describe("nine-section report-readiness integration", () => {
       return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(recovered) } }] }), { status: 200 });
     });
     const assessment = await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
-      .assess({ evidence: { artist: "Fixture Artist", title: "Fixture Track", fixture: true }, sonicDna: null });
+      .assess({ evidence: { artist: "Fixture Artist", title: "Fixture Track", fixture: true, artistDevelopmentContext: { careerStage: "Independent developing artist", artistGoals: ["Build a distinctive original repertoire and strengthen live performance."], repertoire: ["Original alternative R&B songs with live vocal performance."] }, artistMarketContext: { positioningStatement: "Independent alternative R&B artist with original repertoire and a live performance focus.", audienceSegments: [{ label: "Independent alternative R&B listeners", status: "hypothesis" }] } }, sonicDna: null });
     const groups = new Set(mock.mock.calls.map(call => {
       const body = JSON.parse(String(call[1]?.body));
       return JSON.parse(body.messages[1].content).sectionGroup;
@@ -1258,12 +1258,12 @@ describe("nine-section report-readiness integration", () => {
     expect(Object.values(assessment.generationProvenance.fieldGroups)).toEqual(expect.arrayContaining([
       "narrative", "positioning", "release", "evidence-score", "production", "comparables", "promotion", "label-fit", "timeline",
     ]));
-    expect(assessment.aAndRPositioning.rationale.trim().split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(40);
-    expect(assessment.commercialRead.rationale.trim().split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(40);
+    expect(assessment.aAndRPositioning.rationale).toContain("The supplied evidence supports this limited assessment");
+    expect(assessment.commercialRead.marketability).toBe("undetermined");
     const reportData = adaptReportV2({
       auditId: "nine-section-readiness-fixture",
       generatedAt: "2026-11-24T00:00:00.000Z",
-      evidence: { artist: "Fixture Artist", title: "Fixture Track", fixture: true },
+      evidence: { artist: "Fixture Artist", title: "Fixture Track", fixture: true, artistDevelopmentContext: { careerStage: "Independent developing artist", artistGoals: ["Build a distinctive original repertoire and strengthen live performance."], repertoire: ["Original alternative R&B songs with live vocal performance."] }, artistMarketContext: { positioningStatement: "Independent alternative R&B artist with original repertoire and a live performance focus.", audienceSegments: [{ label: "Independent alternative R&B listeners", status: "hypothesis" }] } },
       sonicDna: null,
       assessment,
       executionMode: "dsp_link",
@@ -1283,51 +1283,41 @@ describe("nine-section report-readiness integration", () => {
       return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(value) } }] }), { status: 200 });
     });
     const assessment = await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
-      .assess({ evidence: {}, sonicDna: null });
+      .assess({ evidence: { artist: "Zero Confidence Fixture", artistDevelopmentContext:{careerStage:"Independent developing artist",artistGoals:["Develop a distinctive original repertoire and build live performance capability."],repertoire:["Original R&B recordings and live vocal performances."]},artistMarketContext:{positioningStatement:"Independent R&B artist developing an original live-led repertoire.",audienceSegments:[{label:"Independent R&B listeners",status:"hypothesis"}]} }, sonicDna: null });
     expect(assessment.confidence).toBe(0);
-    expect(assessment.aAndRPositioning.rationale.trim().split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(40);
-    expect(assessment.commercialRead.rationale.trim().split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(40);
+    expect(assessment.aAndRPositioning.rationale).toBe("");
+    expect(assessment.aAndRPositioning.primaryLane).toBe("");
+    expect(assessment.commercialRead.marketability).toBe("undetermined");
   });
 });
 
-describe("positioning contract and provider recovery regressions", () => {
+describe("positioning abstention and provider recovery regressions", () => {
   it.each(["aAndRPositioning.rationale", "commercialRead.rationale"])(
-    "reports the exact %s word-count threshold and recovers with a corrected response",
+    "accepts concise evidence-bounded %s without padding or a repair retry",
     async (field) => {
       const attempts: Array<Record<string, unknown>> = [];
       let positioningCalls = 0;
-      let positioningInstructions = "";
+      const concise = "No artist goals, audience research or attributable commercial telemetry were supplied.";
       const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
         const body = JSON.parse(String(init?.body));
         const payload = JSON.parse(body.messages[1].content);
         if (payload.sectionGroup === "positioning") {
-          positioningInstructions = body.messages[0].content;
           positioningCalls++;
-          if (positioningCalls === 1) {
-            const invalid = p("positioning") as any;
-            const short = "The supplied evidence supports this limited positioning hypothesis while important source limitations remain and require verification before any external decision is made.";
-            invalid[field === "aAndRPositioning.rationale" ? "aAndRPositioning" : "commercialRead"].rationale = short;
-            return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(invalid) } }] }), { status: 200 });
-          }
+          const value = p("positioning") as any;
+          value[field === "aAndRPositioning.rationale" ? "aAndRPositioning" : "commercialRead"].rationale = concise;
+          return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(value) } }] }), { status: 200 });
         }
         return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(p(payload.sectionGroup)) } }] }), { status: 200 });
       });
       const result = await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
-        .assess({ evidence: {}, sonicDna: null, recordProviderAttempt: async attempt => { attempts.push(attempt as unknown as Record<string, unknown>); } });
-      expect(positioningCalls).toBe(2);
-      expect(positioningInstructions).toContain("aAndRPositioning.rationale");
-      expect(positioningInstructions).toContain("commercialRead.rationale");
-      expect(positioningInstructions).toContain("at least 40 words");
-      expect(result.aAndRPositioning.rationale.trim().split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(40);
-      expect(result.commercialRead.rationale.trim().split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(40);
-      const failed = attempts.find(attempt => attempt.group === "positioning" && attempt.failureKind === "threshold_violation");
-      expect(failed).toMatchObject({
-        validationField: field,
-        validationRule: "minimum_word_count",
-        minimumWords: 40,
-      });
-      expect(failed?.actualWords).toBe(22);
-      expect(JSON.stringify(attempts)).not.toContain("supplied evidence supports this limited positioning hypothesis");
+        .assess({
+          evidence: { genre: "Pop", fieldProvenance: { genre: "apple_music" }, catalogSources: [{ platform: "apple_music", status: "recognized" }] },
+          sonicDna: null,
+          recordProviderAttempt: async attempt => { attempts.push(attempt as unknown as Record<string, unknown>); },
+        });
+      expect(positioningCalls).toBe(1);
+      expect(result.commercialRead.marketability).toBe("undetermined");
+      expect(attempts.some(attempt => attempt.group === "positioning" && attempt.failureKind === "threshold_violation")).toBe(false);
     },
   );
 
@@ -1347,72 +1337,40 @@ describe("positioning contract and provider recovery regressions", () => {
 
 
 
-describe("repeated structured-output validation recovery", () => {
-  it.each([
-    { group: "positioning", field: "commercialRead.rationale", minimum: 40, short: "Commercial rationale remains limited by the absence of verified performance evidence and requires further independent validation before marketability can be assessed." },
-    { group: "evidence-score", field: "scorecard.tempoLaneFit.rationale", minimum: 20, short: "Tempo evidence is unavailable and no score can be supported from the supplied material." },
-  ])("switches output mode and recovers repeated $field violations", async ({ group, field, minimum, short }) => {
-    let groupCalls = 0;
-    const attempts: Array<Record<string, unknown>> = [];
-    let recoveredPayload: Record<string, any> | null = null;
-    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
-      const body = JSON.parse(String(init?.body));
-      const payload = JSON.parse(body.messages[1].content);
-      if (payload.sectionGroup === group && groupCalls++ < 2) {
-        const invalid = p(group) as any;
-        if (field === "commercialRead.rationale") invalid.commercialRead.rationale = short;
-        else invalid.scorecard.tempoLaneFit.rationale = short;
-        return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(invalid) } }] }), { status: 200 });
-      }
-      const recovered = p(payload.sectionGroup);
-      if (payload.sectionGroup === group && groupCalls >= 2) recoveredPayload = recovered as Record<string, any>;
-      return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(recovered) } }] }), { status: 200 });
-    });
-    const assessment = await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
-      .assess({ evidence: {}, sonicDna: null, recordProviderAttempt: async attempt => { attempts.push(attempt as unknown as Record<string, unknown>); } });
-    expect(groupCalls).toBe(3);
-    const diagnostics = attempts.filter(attempt => attempt.group === group && attempt.failureKind === "threshold_violation");
-    expect(diagnostics).toHaveLength(2);
-    expect(diagnostics[0]).toMatchObject({ validationField: field, validationRule: "minimum_word_count", minimumWords: minimum });
-    expect(Number(diagnostics[0].actualWords)).toBeLessThan(minimum);
-    expect(diagnostics[1]).toMatchObject({ validationField: field, validationRule: "minimum_word_count", minimumWords: minimum });
-    const recoveredRationale = field === "commercialRead.rationale"
-      ? recoveredPayload?.commercialRead?.rationale
-      : recoveredPayload?.scorecard?.tempoLaneFit?.rationale;
-    expect(String(recoveredRationale).split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(minimum);
-    const groupRequests = mock.mock.calls.map(call => JSON.parse(String(call[1]?.body)))
-      .filter(body => JSON.parse(body.messages[1].content).sectionGroup === group);
-    expect(groupRequests[2].response_format).toEqual({ type: "json_object" });
-  });
-});
+describe("evidence-first local A&R provider contract", () => {
+  it.each(["narrative","positioning","release","production","comparables","promotion","label-fit","timeline"])(
+    "allows evidence-based abstention in the %s section instead of enforcing filler minimums",
+    async (group) => {
+      const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body));
+        const payload = JSON.parse(body.messages[1].content);
+        return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(p(payload.sectionGroup)) } }] }), { status: 200 });
+      });
+      await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+        .assess({ evidence: {}, sonicDna: null });
+      const request = mock.mock.calls.map(call => JSON.parse(String(call[1]?.body)))
+        .find(body => JSON.parse(body.messages[1].content).sectionGroup === group);
+      expect(request).toBeDefined();
+      expect(request.messages[0].content).toContain("Use empty strings and empty arrays when the supplied evidence cannot support a track-specific answer");
+      expect(request.messages[0].content).toContain("Never fabricate a section, arrangement role, instrument, mix fault, key, date, anniversary");
+      expect(request.messages[0].content).toContain("Do not create a generic campaign template to fill report fields");
+    },
+  );
 
-
-describe("complete local A&R provider contract", () => {
-  it.each([
-    ["narrative", "executiveSummary>=45 words", "SWOT: aim for 4–8 distinct strengths and risks only when supported"],
-    ["positioning", "aAndRPositioning.rationale>=40 words", "commercialRead.rationale>=40 words"],
-    ["release", "releaseStrategy.recommendation>=40 words", "releaseStrategy.priorities>=3 items, each>=8 words"],
-    ["evidence-score", "scorecard.tempoLaneFit.rationale>=20 words", "scorecard.tonalConsensus.rationale>=20 words if present"],
-    ["production", "productionArrangementGuidance>=40 words", "listeningChecks>=4 items, each>=5 words"],
-    ["comparables", "laneHypothesis>=20 words", "referencesToVerify>=3 items, each>=8 words"],
-    ["promotion", "promotionPlan.preRelease>=20 words", "promotionPlan.playlistCategories>=3 items, each>=3 words"],
-    ["label-fit", "labelPartnerFit.partnerProfile>=25 words", "labelPartnerFit.criteriaToDemonstrate>=4 items, each>=5 words"],
-    ["timeline", "executionPlan.days30>=20 words", "executionPlan.days90>=20 words"],
-  ])("states every locally enforced threshold for the %s section", async (group, firstRule, secondRule) => {
-    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
-      const body = JSON.parse(String(init?.body));
-      const payload = JSON.parse(body.messages[1].content);
-      return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(p(payload.sectionGroup)) } }] }), { status: 200 });
-    });
-    await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
-      .assess({ evidence: {}, sonicDna: null });
-    const request = mock.mock.calls.map(call => JSON.parse(String(call[1]?.body)))
-      .find(body => JSON.parse(body.messages[1].content).sectionGroup === group);
-    expect(request).toBeDefined();
-    expect(request.messages[0].content).toContain("Preferred depth targets (flexible guidance, not rigid word-count cutoffs)");
-    expect(request.messages[0].content).toContain(firstRule);
-    expect(request.messages[0].content).toContain(secondRule);
-    expect(request.messages[0].content).toContain("Compacted local schema bounds (all mandatory)");
+  it("preserves the submitted DSP lifecycle evidence for release and promotion assessment",async()=>{
+   const payloads:Array<{group:string;evidence:Record<string,unknown>}>= [];
+   const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{
+    const body=JSON.parse(String(init?.body));
+    const payload=JSON.parse(body.messages[1].content);
+    payloads.push({group:payload.sectionGroup,evidence:payload.evidence});
+    return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(p(payload.sectionGroup))}}]}),{status:200});
+   });
+   await new GroqClient("test-key","test-model",mock as typeof fetch,async()=>{})
+    .assess({evidence:{sourceCombination:"master_and_dsp"},sonicDna:null});
+   for(const group of ["release","promotion"]){
+    const supplied=payloads.find(item=>item.group===group)?.evidence??{};
+    expect(supplied.sourceCombination).toBe("master_and_dsp");
+   }
   });
 
   it("retries rejected network fetches with bounded backoff instead of immediately abandoning the section", async () => {
@@ -1454,29 +1412,24 @@ describe("complete local A&R provider contract", () => {
     expect(attempts.filter(attempt => attempt.group === "narrative" && attempt.failureKind === "invalid_json")).toHaveLength(2);
   });
 
-  it("applies the same 20-word scorecard rationale contract to optional tonalConsensus when present", async () => {
+  it("accepts an empty null-score tonal rationale without a padding retry", async () => {
     let evidenceCalls = 0;
+    const attempts: Array<Record<string, unknown>> = [];
     const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body));
       const payload = JSON.parse(body.messages[1].content);
-      let value = p(payload.sectionGroup) as Record<string, any>;
+      const value = p(payload.sectionGroup) as Record<string, any>;
       if (payload.sectionGroup === "evidence-score") {
         evidenceCalls++;
-        value = { ...value, scorecard: { ...value.scorecard, tonalConsensus: {
-          score: null,
-          rationale: evidenceCalls === 1 ? "Tonal consensus remains provisional because the available evidence does not establish a stable result." : long("Tonal consensus remains unscored because the supplied key and mode evidence does not meet the voting and window agreement requirements for a confirmed result.", 30),
-        } } };
+        value.scorecard.tonalConsensus = { score: null, rationale: "" };
       }
       return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(value) } }] }), { status: 200 });
     });
-    const attempts: Array<Record<string, unknown>> = [];
-    await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+    const result = await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
       .assess({ evidence: {}, sonicDna: null, recordProviderAttempt: async attempt => { attempts.push(attempt as unknown as Record<string, unknown>); } });
-    expect(evidenceCalls).toBe(2);
-    expect(attempts).toContainEqual(expect.objectContaining({
-      group: "evidence-score", failureKind: "threshold_violation",
-      validationField: "scorecard.tonalConsensus.rationale", validationRule: "minimum_word_count", minimumWords: 20,
-    }));
+    expect(evidenceCalls).toBe(1);
+    expect(result.scorecard.tonalConsensus?.rationale).toContain("Not scored");
+    expect(attempts.some(attempt => attempt.group === "evidence-score" && attempt.failureKind === "threshold_violation")).toBe(false);
   });
 });
 
@@ -1569,12 +1522,12 @@ describe("nine-section master and DSP-link execution modes", () => {
     {
       mode: "master",
       sonicDna: { provenance: "uploaded_audio_master", evidenceClass: "OBSERVED", bpm: 112, tempoConfidence: 0.86, key: "A", mode: "minor", tonalResolution: { status: "CONFIRMED", tonic: "A", mode: "minor", confidence: 0.9, voteConsensus: 0.84 } },
-      evidence: { auditType: "MASTER-BASED AUDIT", sourceType: "master", artist: "Master Fixture", title: "Master Fixture Track" },
+      evidence: { auditType: "MASTER-BASED AUDIT", sourceType: "master", artist: "Master Fixture", title: "Master Fixture Track", artistDevelopmentContext: { careerStage: "Independent developing artist", artistGoals: ["Develop a distinctive original repertoire and build live performance capability."], repertoire: ["Original R&B recordings and live vocal performances."] }, artistMarketContext: { positioningStatement: "Independent R&B artist developing an original live-led repertoire.", audienceSegments: [{ label: "Independent R&B listeners", status: "hypothesis" }] } },
     },
     {
       mode: "dsp_link",
       sonicDna: null,
-      evidence: { auditType: "DSP-LINK AUDIT", sourceType: "dsp_link", artist: "DSP Fixture", title: "DSP Fixture Track", catalogUrl: "https://music.example/track/123" },
+      evidence: { auditType: "DSP-LINK AUDIT", sourceType: "dsp_link", sourceCombination: "dsp_link", artist: "DSP Fixture", title: "DSP Fixture Track", catalogUrl: "https://music.example/track/123", artistDevelopmentContext: { careerStage: "Independent developing artist", artistGoals: ["Develop a distinctive original repertoire and build live performance capability."], repertoire: ["Original R&B recordings and live vocal performances."] }, artistMarketContext: { positioningStatement: "Independent R&B artist developing an original live-led repertoire.", audienceSegments: [{ label: "Independent R&B listeners", status: "hypothesis" }] } },
     },
   ])("completes all nine assessment groups and report adaptation for $mode input", async ({ mode, sonicDna, evidence }) => {
     let narrativeAttempts = 0;
@@ -1887,83 +1840,83 @@ describe("provider completion finish-reason precedence", () => {
 
 describe("shared Groq and Gemini request token budget", () => {
   it("enforces the 8,000-token total ceiling and 256-token completion floor on every Gemini section", async () => {
-    const budgetLogs: Array<Record<string, unknown>> = [];
-    const recoveryLogs: Array<Record<string, unknown>> = [];
-    const projectionLogs: Array<Record<string, unknown>> = [];
-    const releasePromptPayloads: Array<Record<string, unknown>> = [];
-    const info = vi.spyOn(console, "info").mockImplementation((message?: unknown) => {
-      if (typeof message !== "string") return;
-      try {
-        const event = JSON.parse(message) as Record<string, unknown>;
-        if (event.event === "request_budget") budgetLogs.push(event);
-        if (event.event === "prompt_budget_recovery") recoveryLogs.push(event);
-        if (event.event === "evidence_score_context_projection") projectionLogs.push(event);
-      } catch { /* Ignore unrelated console output. */ }
+    const requestBodies: Array<{ body: Record<string, any>; payload: Record<string, any> }> = [];
+    const evidenceScorePromptPayloads: Array<Record<string, any>> = [];
+    const releasePromptPayloads: Array<Record<string, any>> = [];
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      requestBodies.push({ body, payload });
+      if (payload.sectionGroup === "evidence-score") evidenceScorePromptPayloads.push(payload);
+      if (payload.sectionGroup === "release") releasePromptPayloads.push(payload);
+      return new Response(JSON.stringify({
+        choices: [{ finish_reason: "stop", message: { content: JSON.stringify(p(payload.sectionGroup)) } }],
+      }), { status: 200 });
     });
-          const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
-        const body = JSON.parse(String(init?.body));
-        const payload = JSON.parse(body.messages[1].content);
-        if (payload.sectionGroup === "release") releasePromptPayloads.push(payload);
-        return new Response(JSON.stringify({
-          choices: [{ finish_reason: "stop", message: { content: JSON.stringify(p(payload.sectionGroup)) } }],
-        }), { status: 200 });
-      });
-    try {
-      const evidence = {
-        artist: "Budget Fixture",
-        sourceProviders: ["musicbrainz", "audd", "lastfm"],
-        fieldProvenance: Object.fromEntries(Array.from({ length: 80 }, (_, index) => ["field" + index, {
-          source: "musicbrainz", provider: "musicbrainz", status: "recognized", confidence: 0.9,
-          evidenceClass: "RECOGNIZED", value: ("verified source fact " + index + " ").repeat(12),
-          normalizedValue: ("normalized source fact " + index + " ").repeat(12),
-        }])),
-      };
-      const sonicDna = {
-        provenance: "uploaded_audio_master", evidenceClass: "OBSERVED", analysisVersion: "fixture-v1",
-        sourceProviders: ["essentia"], confidence: 0.91, bpm: 96, tempoConfidence: 0.92,
-        key: "A minor", mode: "minor", moodTags: ["warm", "reflective"], genreTags: ["Afro R&B"],
-        rhythmFeatures: { stability: 0.8, beatTimesSeconds: Array.from({ length: 128 }, (_, i) => i * 0.6) },
-        harmonicFeatures: { tonalClarity: 0.7, segmentChroma: Array.from({ length: 128 }, () => Array(12).fill(0.1)) },
-        acousticFeatureProfile: { status: "analyzed", descriptors: Object.fromEntries(Array.from({ length: 48 }, (_, i) => ["descriptor" + i, { median: i, p10: i - 1, p90: i + 1, unit: "fixture" }])) },
-        vocalFeatures: { status: "analyzed", provenance: "fixture", confidence: 0.8, activitySegments: Array.from({ length: 128 }, (_, i) => ({ startSeconds: i, endSeconds: i + 1, meanLevelDbfs: -20 })) },
-        vocalArrangementAnalysis: { status: "analyzed", segments: Array.from({ length: 128 }, (_, i) => ({ startSeconds: i, endSeconds: i + 1, role: "unknown", confidence: 0.7 })) },
-        dynamicRangeDb: 8.2, rmsLevelDbfs: -18, rmsEnergy: 0.1, loudnessLufs: null, loudnessRangeLu: null, truePeakDbfs: -1,
-        spectralCentroidHz: 1900, spectralBandwidthHz: 1200, spectralRolloffHz: 7000, zeroCrossingRate: 0.04,
-        sampleRate: 44100, channels: 2, durationSeconds: 180,
-        audioProperties: Object.fromEntries(Array.from({ length: 48 }, (_, i) => ["property" + i, "fixture-value-" + i])),
-      };
-      const catalogMetadata = Object.fromEntries(Array.from({ length: 4 }, (_, provider) => [
-        "catalog-provider-" + provider,
-        Object.fromEntries(Array.from({ length: 32 }, (_, field) => [
-          "field-" + field, ("provider-returned supporting catalog detail " + provider + "-" + field + " ").repeat(12),
-        ])),
-      ]));
-      const result = await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
-        .assess({ evidence, sonicDna, catalogMetadata });
-      expect(result.assessmentVersion).toBe("3.0");
-      expect(budgetLogs).toHaveLength(9);
-      expect(projectionLogs).toHaveLength(1);
-      expect(Number(projectionLogs[0].estimatedSonicDnaTokensAfter)).toBeLessThan(Number(projectionLogs[0].estimatedSonicDnaTokensBefore));
-      // The 8,000-token Gemini allowance now fits this production-sized
-      // evidence-score prompt without deep compaction; retain the full bounded
-      // evidence projection and spend the saved headroom on completion.
-      expect(recoveryLogs.some(event => event.group === "evidence-score")).toBe(false);
-      const evidenceScoreBudget = budgetLogs.find(event => event.group === "evidence-score");
-      const releaseBudget = budgetLogs.find(event => event.group === "release");
-      expect(releasePromptPayloads).toHaveLength(1);
-      expect((releasePromptPayloads[0].sonicDna as Record<string, unknown>)?.acousticFeatureProfile).toBeUndefined();
-      expect(Number(releaseBudget?.estimatedInputTokens) + Number(releaseBudget?.maxCompletionTokens)).toBeLessThanOrEqual(8000);
-      expect(Number(evidenceScoreBudget?.estimatedInputTokens)).toBeLessThanOrEqual(8000 - 1000);
-      expect(Number(evidenceScoreBudget?.maxCompletionTokens)).toBe(1000);
-      for (const budget of budgetLogs) {
-        expect(budget.maxTotalTokens).toBe(8000);
-        expect(Number(budget.estimatedTotalTokens)).toBeLessThanOrEqual(8000);
-        expect(Number(budget.maxCompletionTokens)).toBeGreaterThanOrEqual(256);
-      }
-      console.log(JSON.stringify({ test: "gemini_shared_budget", requests: budgetLogs.map(({ group, estimatedInputTokens, maxCompletionTokens, estimatedTotalTokens }) => ({ group, estimatedInputTokens, maxCompletionTokens, estimatedTotalTokens })), compaction: recoveryLogs, sonicDnaProjection: projectionLogs }));
-    } finally {
-      info.mockRestore();
+
+    const evidence = {
+      artist: "Budget Fixture",
+      sourceProviders: ["musicbrainz", "audd", "lastfm"],
+      fieldProvenance: Object.fromEntries(Array.from({ length: 80 }, (_, index) => ["field" + index, {
+        source: "musicbrainz", provider: "musicbrainz", status: "recognized", confidence: 0.9,
+        evidenceClass: "RECOGNIZED", value: ("verified source fact " + index + " ").repeat(12),
+        normalizedValue: ("normalized source fact " + index + " ").repeat(12),
+      }])),
+    };
+    const sonicDna = {
+      provenance: "uploaded_audio_master", evidenceClass: "OBSERVED", analysisVersion: "fixture-v1",
+      sourceProviders: ["essentia"], confidence: 0.91, bpm: 96, tempoConfidence: 0.92,
+      key: "A minor", mode: "minor", moodTags: ["warm", "reflective"], genreTags: ["Afro R&B"],
+      rhythmFeatures: { stability: 0.8, beatTimesSeconds: Array.from({ length: 128 }, (_, i) => i * 0.6) },
+      harmonicFeatures: { tonalClarity: 0.7, segmentChroma: Array.from({ length: 128 }, () => Array(12).fill(0.1)) },
+      acousticFeatureProfile: { status: "analyzed", descriptors: Object.fromEntries(Array.from({ length: 48 }, (_, i) => ["descriptor" + i, { median: i, p10: i - 1, p90: i + 1, unit: "fixture" }])) },
+      vocalFeatures: { status: "analyzed", provenance: "fixture", confidence: 0.8, activitySegments: Array.from({ length: 128 }, (_, i) => ({ startSeconds: i, endSeconds: i + 1, meanLevelDbfs: -20 })) },
+      vocalArrangementAnalysis: { status: "analyzed", segments: Array.from({ length: 128 }, (_, i) => ({ startSeconds: i, endSeconds: i + 1, role: "unknown", confidence: 0.7 })) },
+      dynamicRangeDb: 8.2, rmsLevelDbfs: -18, rmsEnergy: 0.1, loudnessLufs: null, loudnessRangeLu: null, truePeakDbfs: -1,
+      spectralCentroidHz: 1900, spectralBandwidthHz: 1200, spectralRolloffHz: 7000, zeroCrossingRate: 0.04,
+      sampleRate: 44100, channels: 2, durationSeconds: 180,
+      audioProperties: Object.fromEntries(Array.from({ length: 48 }, (_, i) => ["property" + i, "fixture-value-" + i])),
+    };
+    const catalogMetadata = Object.fromEntries(Array.from({ length: 4 }, (_, provider) => [
+      "catalog-provider-" + provider,
+      Object.fromEntries(Array.from({ length: 32 }, (_, field) => [
+        "field-" + field, ("provider-returned supporting catalog detail " + provider + "-" + field + " ").repeat(12),
+      ])),
+    ]));
+
+    const result = await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence, sonicDna, catalogMetadata });
+
+    expect(result.assessmentVersion).toBe("3.0");
+    expect(requestBodies).toHaveLength(9);
+    expect(new Set(requestBodies.map(({ payload }) => payload.sectionGroup)).size).toBe(9);
+    expect(evidenceScorePromptPayloads).toHaveLength(1);
+    expect(releasePromptPayloads).toHaveLength(1);
+
+    // Assert on the requests made by this test, not process-global console logs
+    // that can be intercepted from concurrently running provider tests.
+    for (const { body } of requestBodies) {
+      const estimatedInputTokens = Math.ceil(new TextEncoder().encode(JSON.stringify({
+        messages: body.messages,
+        response_format: body.response_format,
+      })).length / 2) + 256;
+      expect(estimatedInputTokens + body.max_tokens).toBeLessThanOrEqual(8000);
+      expect(body.max_tokens).toBeGreaterThanOrEqual(256);
     }
+
+    const evidenceScorePayload = evidenceScorePromptPayloads[0];
+    expect(Object.keys(evidenceScorePayload.evidence.fieldProvenance)).toHaveLength(12);
+    expect(evidenceScorePayload.evidence.fieldProvenance.field0.value.length).toBeLessThanOrEqual(64);
+    expect(evidenceScorePayload.evidence.fieldProvenance.field79).toBeUndefined();
+    expect(evidenceScorePayload.catalogMetadata).toBeNull();
+    expect(evidenceScorePayload.sonicDna.acousticFeatureProfile.descriptors).toBeUndefined();
+    expect(evidenceScorePayload.sonicDna.rhythmFeatures.stability).toBe(0.8);
+    expect(evidenceScorePayload.sonicDna.rhythmFeatures.beatTimesSeconds).toBeUndefined();
+    expect(evidenceScorePayload.sonicDna.harmonicFeatures.tonalClarity).toBe(0.7);
+    expect(evidenceScorePayload.sonicDna.harmonicFeatures.segmentChroma).toBeUndefined();
+    expect(releasePromptPayloads[0].sonicDna).toBeNull();
+    const evidenceScoreRequest = requestBodies.find(({ payload }) => payload.sectionGroup === "evidence-score")?.body;
+    expect(evidenceScoreRequest?.max_tokens).toBe(1000);
   });
 });
 
@@ -2100,6 +2053,7 @@ describe("Groq mode-preserving recovery (production truncation regression)", () 
     const evidence = {
       auditType: "MASTER-BASED AUDIT", sourceType: "master", artist: "Compacted Repair Fixture",
       title: "Long Evidence Track", isrc: "NGABC2600001",
+      artistDevelopmentContext: { careerStage: "Independent developing artist", artistGoals: ["Develop a distinctive original repertoire and build live performance capability."], repertoire: ["Original R&B recordings and live vocal performances."] },
       sourceProviders: ["musicbrainz", "audD", "lastfm"],
       fieldProvenance: provenance,
       identity: { artist: "Compacted Repair Fixture", title: "Long Evidence Track", isrc: "NGABC2600001" },
@@ -2342,8 +2296,8 @@ describe("external research prompt routing", () => {
 });
 
 
-describe("Gemini narrative completion headroom recovery", () => {
-  it("increases the narrative completion allowance after a successful but under-length response", async () => {
+describe("Gemini narrative abstention acceptance", () => {
+  it("accepts concise narrative output without padding or retrying", async () => {
     const narrativeBudgets: number[] = [];
     let narrativeCalls = 0;
     const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
@@ -2365,24 +2319,22 @@ describe("Gemini narrative completion headroom recovery", () => {
     const result = await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
       .assess({ evidence: { artist: "Gemini Narrative Budget Fixture" }, sonicDna: null });
 
-    expect(result.executiveSummary.trim().split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(45);
-    expect(result.creativeIdentity.trim().split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(35);
-    expect(narrativeCalls).toBe(2);
-    expect(narrativeBudgets[1]).toBeGreaterThan(narrativeBudgets[0]);
-    expect(narrativeBudgets[1]).toBeLessThanOrEqual(1600);
+    expect(result.executiveSummary).toBe(Array.from({ length: 40 }, (_, index) => "summary" + index).join(" "));
+    expect(result.creativeIdentity).toBe(Array.from({ length: 16 }, (_, index) => "identity" + index).join(" "));
+    expect(narrativeCalls).toBe(1);
+    expect(narrativeBudgets).toHaveLength(1);
   });
 });
 
-describe("Gemini completion recovery across assessment groups", () => {
+describe("Gemini concise-field acceptance across assessment groups", () => {
   it.each([
-    { group: "positioning", path: "aAndRPositioning.rationale", words: 22 },
     { group: "release", path: "releaseStrategy.recommendation", words: 22 },
     { group: "production", path: "industryPractice", words: 19 },
     { group: "comparables", path: "laneHypothesis", words: 10 },
     { group: "promotion", path: "promotionPlan.preRelease", words: 10 },
     { group: "label-fit", path: "labelPartnerFit.partnerProfile", words: 19 },
     { group: "timeline", path: "executionPlan.days30", words: 10 },
-  ])("increases the completion allowance after an under-length $group response", async ({ group, path, words }) => {
+   ])("accepts concise $group fields without a padding retry", async ({ group, path, words }) => {
     const budgets: number[] = [];
     let calls = 0;
     const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
@@ -2411,10 +2363,50 @@ describe("Gemini completion recovery across assessment groups", () => {
       .assess({ evidence: { artist: "Gemini Section Recovery Fixture" }, sonicDna: null });
 
     expect(result.assessmentVersion).toBe("3.0");
-    expect(calls).toBe(2);
-    expect(budgets[1]).toBeGreaterThan(budgets[0]);
-    expect(budgets[1]).toBeLessThanOrEqual(1600);
+    expect(calls).toBe(1);
+    expect(budgets).toHaveLength(1);
   });
+});
+
+it("accepts empty track-specific narrative, production, promotion and timeline fields without fallback padding", async () => {
+  const attempts: Array<Record<string, unknown>> = [];
+  const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body));
+    const payload = JSON.parse(body.messages[1].content);
+    const value = p(payload.sectionGroup) as any;
+    if (payload.sectionGroup === "narrative") {
+      value.executiveSummary = "";
+      value.creativeIdentity = "";
+      value.strengths = [];
+      value.risks = [];
+    }
+    if (payload.sectionGroup === "production") {
+      value.productionArrangementGuidance = "";
+      value.industryPractice = "";
+      value.listeningChecks = [];
+    }
+    if (payload.sectionGroup === "promotion") {
+      value.promotionPlan = {
+        preRelease: "", releaseWindow: "", postRelease: "",
+        contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "",
+      };
+    }
+    if (payload.sectionGroup === "timeline") {
+      value.executionPlan = { days30: "", days60: "", days90: "" };
+    }
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(value) } }] }), { status: 200 });
+  });
+  const result = await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+    .assess({ evidence: {}, sonicDna: null, recordProviderAttempt: async attempt => { attempts.push(attempt as unknown as Record<string, unknown>); } });
+  expect(result.executiveSummary).toBe("");
+  expect(result.creativeIdentity).toBe("");
+  expect(result.strengths).toEqual([]);
+  expect(result.risks).toEqual([]);
+  expect(result.productionArrangementGuidance).toBe("");
+  expect(result.promotionPlan.contentIdeas).toEqual([]);
+  expect(result.promotionPlan.playlistCategories).toEqual([]);
+  expect(result.executionPlan).toEqual({ days30: "", days60: "", days90: "" });
+  expect(attempts.filter(attempt => attempt.failureKind === "threshold_violation")).toEqual([]);
 });
 
 describe("Groq daily-cap retry reset", () => {

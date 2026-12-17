@@ -13,16 +13,20 @@ describe("zero-cost reconciled A&R intelligence", () => {
     expect(result.answers.find(item => /market|territor/i.test(item.question))?.answer).toMatch(/PRE-RELEASE|POST-RELEASE/);
   });
 
-  it("provides an evidence-safe working A&R direction when artist positioning is absent", () => {
+  it("withholds a next-market recommendation when artist positioning and market evidence are absent", () => {
     const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.currentCampaignBrief = {
+      objective: "Increase attendance at the artist's Port Harcourt live-session launch.",
+      targetAudience: "Existing engaged listeners and Port Harcourt alté-soul communities.",
+      resources: "One live band, two approved video assets and the artist's existing social channels."
+    };
     input.evidence.artistMarketContext = {};
     input.assessment.artistPositioning = null;
     input.assessment.aAndRPositioning = null;
     const answer = buildReconciledArIntelligence(input).answers[7].answer;
-    expect(answer).toMatch(/Working A&R direction/i);
-    expect(answer).toMatch(/source-returned genre/i);
-    expect(answer).toMatch(/human-approved hook/i);
-    expect(answer).toMatch(/audience and territory/i);
+    expect(answer).toMatch(/NOT GENERATED/i);
+    expect(answer).toMatch(/no artist positioning, audience evidence or source-backed market context/i);
+    expect(answer).not.toMatch(/Working A&R direction/i);
   });
 
   it("does not promote low-confidence tempo or key fields into confirmed A&R findings", () => {
@@ -103,12 +107,29 @@ describe("zero-cost reconciled A&R intelligence", () => {
     ]);
   });
 
-  it("provides complete SWOT and four fully specified SMART windows", () => {
+  it("withholds generic SMART windows when no executable campaign brief was supplied", () => {
     const result = buildReconciledArIntelligence(structuredClone(fullAudioFixture) as any);
     expect(result.swot.map(item => item.category)).toEqual(["Strengths", "Weaknesses", "Opportunities", "Threats"]);
     expect(result.swot.find(item => item.category === "Opportunities")?.items.every(item => item.startsWith("[PROPOSED"))).toBe(true);
     expect(result.smartActions.map(item => item.window)).toEqual(["Days 1–14", "Days 15–30", "Days 31–60", "Days 61–90"]);
+    expect(result.smartActions[2].specific).toMatch(/distributor delivery and DSP-pitch submission on hold/i);
+    expect(result.smartActions[3].specific).toMatch(/do not activate or scale/i);
+    expect(JSON.stringify(result.smartActions)).not.toMatch(/EPK|press release|playlist pitch targets|campaign asset production/i);
+  });
+
+  it("binds every SMART window to the supplied campaign objective, audience and resources", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.currentCampaignBrief = {
+      objective: "Increase attendance at the artist's Port Harcourt live-session launch.",
+      targetAudience: "Existing engaged listeners and Port Harcourt alté-soul communities.",
+      resources: "One live band, two approved video assets and the artist's existing social channels."
+    };
+    const result = buildReconciledArIntelligence(input);
+    expect(result.smartActions.map(item => item.window)).toEqual(["Days 1–14", "Days 15–30", "Days 31–60", "Days 61–90"]);
     for (const action of result.smartActions) {
+      expect(action.specific).toContain("Increase attendance");
+      expect(action.specific).toContain("Port Harcourt alté-soul communities");
+      expect(action.achievable).toContain("One live band");
       for (const field of ["specific", "measurable", "achievable", "relevant", "timeBound"] as const) {
         expect(action[field].trim().length).toBeGreaterThan(0);
       }
@@ -131,12 +152,8 @@ describe("zero-cost reconciled A&R intelligence", () => {
     expect(actions.join(" ")).toContain("THREATS:");
     expect(actions.join(" ")).not.toContain("Specific:");
     const intelligence = buildReconciledArIntelligence(input);
-    expect(intelligence.smartActions.map(action => action.window)).toEqual(["Days 1–14", "Days 15–30", "Days 31–60", "Days 61–90"]);
-    for (const action of intelligence.smartActions) {
-      for (const field of ["specific", "measurable", "achievable", "relevant", "timeBound"] as const) {
-        expect(action[field].trim().length).toBeGreaterThan(0);
-      }
-    }
+    expect(intelligence.smartActions).toHaveLength(4);
+    expect(intelligence.smartActions[2].specific).toMatch(/hold.*pitches|pitches.*on hold/i);
     input.marketPlacement = { commercialStrategy: { marketVerdict: "PROPOSED", releaseLifecycle: "PRE_RELEASE" } };
     const businessPlan = buildCommercialStrategyLines(input).join(" ");
     expect(businessPlan).toContain("marketability and campaign performance are not scored");
@@ -235,6 +252,11 @@ describe("DSP-aware marketing lifecycle decision tree", () => {
 describe("artist-led market strategy separation", () => {
   it("builds audience, territory and campaign recommendations from artist-market context, not Sonic DNA or reconciliation", () => {
     const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.currentCampaignBrief = {
+      objective: "Increase attendance at the artist's Port Harcourt live-session launch.",
+      targetAudience: "Existing engaged listeners and Port Harcourt alté-soul communities.",
+      resources: "One live band, two approved video assets and the artist's existing social channels."
+    };
     input.evidence.artistMarketContext = {
       positioningStatement: "Independent Port Harcourt alté-soul artist making reflective songs for young urban listeners.",
       audienceSegments: [{ label: "Existing engaged listeners", status: "observed" }, { label: "Alté-soul discovery communities", status: "hypothesis" }],
@@ -257,8 +279,8 @@ describe("artist-led market strategy separation", () => {
     expect(audienceAnswer).toContain("Independent Port Harcourt alté-soul artist");
     expect(audienceAnswer).toContain("Existing engaged listeners");
     expect(audienceAnswer).toContain("Nigeria");
-    expect(campaignAnswer).toContain("artist proposition");
-    expect(campaignAnswer).toContain("audience segments");
+    expect(campaignAnswer).toContain("Artist positioning:");
+    expect(campaignAnswer).toMatch(/audience segments/i);
     expect(swotText).toContain("live-session series");
     expect(swotText).not.toMatch(/173 BPM|F# major|aggressive|euphoric|loudness|truePeak|vocal-band|releaseDate|ISRC|metadata/i);
     expect(campaignAnswer).not.toMatch(/BPM|key|spectral|vocal activity|ISRC|metadata conflict|reconciliation/i);
@@ -371,13 +393,12 @@ describe("audio-led A&R interpretation without commercial telemetry", () => {
     expect(answer).not.toMatch(/market leader|high demand|strong streaming audience/i);
   });
 
-  it("uses a source-returned Afro Soul cue only to propose research contexts, not audience demand", () => {
+  it("does not infer regional fit from an Afro Soul genre cue alone", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.artistMarketContext = {};
     input.evidence.genre = "Afro Soul";
     const answer = buildReconciledArIntelligence(input).answers[4].answer;
-    expect(answer).toMatch(/Regional fit hypothesis:.*West African soul scenes/i);
-    expect(answer).toMatch(/not audience-demand evidence/i);
-    expect(answer).not.toMatch(/established audience|confirmed audience segment/i);
+    expect(answer).toMatch(/REGIONAL FIT: NOT GENERATED/i);
+    expect(answer).not.toMatch(/West African soul scenes|established audience|confirmed audience segment/i);
   });
 });

@@ -2,6 +2,7 @@ import { adjacentGenresFor, findGenre, GENRE_TAXONOMY } from "../genre/taxonomy.
 import { MIN_RELIABLE_KEY_CONFIDENCE, MIN_KEY_SEGMENT_AGREEMENT } from "../audio/key-estimation.js";
 import { MIN_RELIABLE_TEMPO_CONFIDENCE } from "../audio/sonic-dna.js";
 import { isReleaseDateIndependentlyReconciled } from "../strategy/release-lifecycle.js";
+import { hasSubmittedMasterAudio } from "../audio/master-audio-evidence.js";
 export { MIN_RELIABLE_KEY_CONFIDENCE, MIN_RELIABLE_TEMPO_CONFIDENCE };
 
 const SWOT_OUT_OF_SCOPE = /(?:\bBPM\b|tempo reading|musical key|key reading|tonal centre|LUFS|loudness|RMS|dBFS|true peak|sample rate|spectral|vocal-band|vocal-range activity|vocal feature detection|vocal presence|vocal-like activity|voice identity|singer count|stream(?:s|ing)? count|listener count|revenue|commercial metrics|\bISRC\b|\bUPC\b|territory audience|audience data|marketability(?:\s+(?:score|cannot be scored))?)/i;
@@ -164,9 +165,6 @@ function stripUnsupportedClaims(value: unknown, suppressTempo: boolean, suppress
 const TEMPO_UNAVAILABLE_RATIONALE = "Not scored: the uploaded-master tempo estimate could not be confirmed, so a numeric tempo-to-lane comparison would not be sufficiently supported for this release.";
 const RHYTHM_UNAVAILABLE_RATIONALE = "Not scored: a provisional beat guide is available, but its timing has not been confirmed by listening across the recording, so rhythmic consistency cannot yet be assessed reliably for this release.";
 
-const GENRE_UNCONFIRMED_RATIONALE =
-  "No definitive provider-backed primary genre is available because the supplied genre classification abstained or lacks a supported primary genre. Keep lane positioning unconfirmed until named source evidence supports a cautious hypothesis; adjacent lanes should remain unassigned pending corroboration from provider records and human listening.";
-
 const ALBUM_CONFLICT_RATIONALE =
  "Album metadata is present but conflicting across supplied sources. Preserve the source-specific values and reconcile them before treating the album field as complete; do not describe the field as missing.";
 
@@ -182,6 +180,9 @@ function stripUnsupportedTechnicalClaims(
    if (suppressLoudnessOptimisation && /\b(?:LUFS|loudness)\b/i.test(sentence)
      && /\b(?:optimis\w*|increas\w*|rais\w*|louder|target level|push the level)\b/i.test(sentence)) return [];
    if (suppressBrightTimbre && /\bbright(?:ness)?\b/i.test(sentence)) return [];
+   if (/spectral flatness/i.test(sentence) && /clean mix|limited harshness|mastering quality|diverse playback systems/i.test(sentence)) return [];
+   if (/\b(?:add(?:ing)?|introduc(?:e|ing)|layer(?:ing)?|replac(?:e|ing)|remov(?:e|ing)|increas(?:e|ing)|enhanc(?:e|ing)|boost(?:ing)?|reinforc(?:e|ing))\b.{0,120}\b(?:synth(?:esizer)?s?|pads?|cymbals?|strings?|guitars?|bass(?:line)?s?|drums?|percussion|pianos?|keyboards?|pedal tone|new (?:verse|chorus|bridge|outro|final chorus))\b/i.test(sentence)
+     && !/human[- ]reviewed|human listening review|multitrack|isolated stems|approved production notes/i.test(sentence)) return [];
    // The stored dynamicRangeDb field is an RMS-envelope proxy, not EBU LRA or mastering dynamic range.
    if (/\bdynamic range\b/i.test(sentence) && /\b\d+(?:\.\d+)?\s*dB\b/i.test(sentence)) {
     if (/\b(?:healthy|excellent|great|good|wide|strong|impressive)\b/i.test(sentence)) return [];
@@ -427,10 +428,10 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
       const genreReconciled = Boolean(genreValue) && reconciled.includes("genre") && !hasConflict("genre");
       if (!genreReconciled) {
         result = result
-          .replace(/First,\s*confirm that both providers independently assign[^.!?]*primary genre[^.!?]*[.!?]?/gi,
-            "Page 2 records genre as unavailable; provider genre tags have not been source-reconciled.")
-          .replace(/[^.!?]*\bstrong platform consensus\b[^.!?]*[.!?]?/gi,
-            "No platform genre consensus is established while Page 2 records genre as unavailable.");
+          .replace(/First,\s*confirm that both providers independently assign[^.!?]*primary genre[^.!?]*[.!?]?/gi, "")
+          .replace(/[^.!?]*\bstrong platform consensus\b[^.!?]*[.!?]?/gi, "")
+          // Genre-source disclosures belong in verificationMethod, never in creative strengths or risks.
+          .replace(/[^.!?]*(?:\bgenre\b|Apple Music|ID3|Deezer|Spotify|Tidal)[^.!?]*[.!?]?/gi, "");
       }
       return result;
     }
@@ -479,10 +480,62 @@ function reconcileProvisionalTonalCopy<T>(value:T,statement:string):T{
   return value;
 }
 
+function hasTrackSpecificCampaignContext(evidence:Record<string,unknown>):boolean{
+ const meaningful=(value:unknown):boolean=>{
+  if(typeof value==="string")return value.trim().length>=12&&!/(?:not supplied|not provided|not available|unknown|undetermined|pending|no .{0,30} supplied|not yet supplied|hypothesis pending)/i.test(value.trim());
+  if(Array.isArray(value))return value.some(meaningful);
+  if(value&&typeof value==="object"&&!Array.isArray(value))return Object.entries(value as Record<string,unknown>)
+   .some(([key,item])=>!/(?:status|source|confidence|provenance)/i.test(key)&&meaningful(item));
+  return false;
+ };
+ const hasAny=(value:unknown,keys:string[])=>{
+  const record=value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{};
+  return keys.some(key=>meaningful(record[key]));
+ };
+ const developmentKeys=["artistGoals","goals","repertoire","creativePriorities","careerStage","teamContext","artistStory","biography","bio","positioningStatement","campaignBrief","currentCampaignBrief"];
+ const marketKeys=["positioningStatement","audienceSegments","audienceStrategy","campaignBrief","currentCampaignBrief","creativePriorities","artistGoals","releaseGoals"];
+ const profileKeys=["artistStory","biography","bio","careerStage","artistGoals","repertoire","creativePriorities","positioningStatement"];
+ if(["campaignBrief","currentCampaignBrief","artistGoals","repertoire","creativePriorities","careerStage","teamContext","artistStory","positioningStatement"].some(key=>meaningful(evidence[key])))return true;
+ if(hasAny(evidence.artistDevelopmentContext,developmentKeys)||hasAny(evidence.artistProfile,profileKeys))return true;
+ if(hasAny(evidence.artistMarketContext,marketKeys)||hasAny(evidence.artistMarketPositioning,marketKeys))return true;
+ const research=evidence.externalResearch&&typeof evidence.externalResearch==="object"?evidence.externalResearch as Record<string,unknown>:{};
+ return (Array.isArray(research.items)?research.items:[]).some(item=>{
+  if(!item||typeof item!=="object"||Array.isArray(item))return false;
+  const row=item as Record<string,unknown>;
+  return ["primary","authoritative"].includes(String(row.sourceQuality??"").toLowerCase())
+   &&row.use!=="context_only"&&typeof row.sourceUrl==="string"&&Boolean(row.sourceUrl.trim());
+ });
+}
+
+function isEvidenceBackedGapText(value:unknown):boolean{
+ if(typeof value!=="string")return false;
+ const topic=/(?:release date|release details|release[- ]version|recording[- ]version|track[- ]version|album[- ]version|metadata|identity|identifier|\bISRC\b|\bUPC\b|genre|rights|clearance|delivery|master approval|source record|provider record|DSP record|vocal analysis|human listening review|platform[- ]native (?:performance|audience) data|audience telemetry|commercial (?:performance|metrics)|streaming analytics|listener analytics)/i;
+ const explicitGap=/(?:\b(?:missing|unavailable|not supplied|not provided|not available|not measured|not performed|not analysed|not analyzed|unverified|unconfirmed|unresolved|unreconciled|conflicting|conflict|pending|withheld|cannot be confirmed|could not be confirmed|not independently source-reconciled|not an independently reconciled|subject to independent source (?:review|reconciliation)|requires? (?:independent )?(?:review|confirmation|verification|reconciliation)|needs? (?:independent )?(?:review|confirmation|verification|reconciliation))\b|\bno .{0,80}(?:supplied|available|measured|provided|verified|confirmed)|\brequires? the actual master|\bupload the actual master|\bDSP metadata alone|\brequired next input)/i;
+ const specificGapAction=/\b(?:verify|confirm|reconcile|complete|collect|obtain|document|upload)\b.{0,140}\b(?:master (?:audio|approval|identity)|recording identity|recording identifiers|release identity|release[- ]version|recording[- ]version|track[- ]version|album[- ]version|source record|human listening review|platform[- ]native (?:performance|audience) data|audience telemetry|commercial (?:performance|metrics)|streaming analytics|listener analytics|rights clearance|delivery confirmation|genre source|genre lane)\b/i;
+ return topic.test(value)&&(explicitGap.test(value)||specificGapAction.test(value));
+}
+function retainEvidenceBackedGapCopy(value:unknown):string{
+ if(typeof value!=="string")return "";
+ return (value.match(/[^.!?]+[.!?]?/g)??[]).map(sentence=>sentence.trim())
+  .filter(sentence=>isEvidenceBackedGapText(sentence)).join(" ");
+}
+
+function deduplicateAssessmentFindings(value:unknown):unknown{
+ if(!Array.isArray(value))return value;
+ const seen=new Set<string>();
+ return value.filter(item=>{
+  if(typeof item!=="string")return false;
+  const normalized=item.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+  if(!normalized||seen.has(normalized))return false;
+  seen.add(normalized);return true;
+ });
+}
+
 export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   assessment: T,
   sonicDna: Record<string, unknown> | null | undefined,
   evidence?: Record<string,unknown> | null,
+  reviewedTonalResolution?: Record<string,unknown> | null,
 ): T {
   const reliableTempo = isReliableTempo(sonicDna as TempoEvidence);
   const classification = sonicDna?.genreClassification;
@@ -490,10 +543,22 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     ? classification as Record<string, unknown>
     : null;
   const sourceEvidence = evidence && typeof evidence === "object" ? evidence : {};
-  const sourceGenre = typeof sourceEvidence.genre === "string" ? sourceEvidence.genre.trim() : "";
+  const campaignContextAvailable=hasTrackSpecificCampaignContext(sourceEvidence);
   const fieldProvenance = sourceEvidence.fieldProvenance && typeof sourceEvidence.fieldProvenance === "object"
     ? sourceEvidence.fieldProvenance as Record<string, unknown> : {};
-  const genreProvider = typeof fieldProvenance.genre === "string" ? fieldProvenance.genre.trim().toLowerCase() : "";
+  const genreCandidates = Array.isArray(genre?.genres)
+    ? genre.genres.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object" && !Array.isArray(item)))
+    : [];
+  const classificationGenre = typeof genre?.primaryGenre === "string" && genre.primaryGenre.trim()
+    ? genre.primaryGenre.trim()
+    : typeof genreCandidates[0]?.label === "string" ? String(genreCandidates[0].label).trim() : "";
+  const classificationProviders = genreCandidates.flatMap(item => Array.isArray(item.sources)
+    ? item.sources.filter((value): value is string => typeof value === "string") : []);
+  const sourceGenre = typeof sourceEvidence.genre === "string" && sourceEvidence.genre.trim()
+    ? sourceEvidence.genre.trim() : classificationGenre;
+  const genreProvider = typeof fieldProvenance.genre === "string" && fieldProvenance.genre.trim()
+    ? fieldProvenance.genre.trim().toLowerCase()
+    : String(classificationProviders[0] ?? "").trim().toLowerCase();
   const sourceRows = [
     ...(Array.isArray(sourceEvidence.sources) ? sourceEvidence.sources : []),
     ...(Array.isArray(sourceEvidence.catalogSources) ? sourceEvidence.catalogSources : []),
@@ -504,11 +569,13 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     const status = String(row.status ?? "").trim().toLowerCase();
     return provider === genreProvider && (evidenceClass === "RECOGNIZED" || status === "recognized" || status === "matched" || status === "cross_checked");
   }));
-  const hasProviderGenre = Boolean(
-    (genre && typeof genre.primaryGenre === "string" && genre.primaryGenre.trim() && genre.abstained !== true)
-      || hasSourceReturnedGenre,
-  );
-  let result = stripUnsupportedClaims(assessment, !reliableTempo, !hasProviderGenre, !hasVerifiedCommercialMetrics(evidence), !hasVocalAnalysis(sonicDna), !isReliableKey(sonicDna)) as T;
+  const hasUserSuppliedGenre = Boolean(sourceEvidence.genre && sourceGenre
+    && /^(?:user|user_supplied|operator|intake|artist_supplied)$/i.test(String(fieldProvenance.genre ?? sourceEvidence.genreSource ?? "")));
+  const artistContextText=JSON.stringify([sourceEvidence.artistProfile,sourceEvidence.artistDevelopmentContext,sourceEvidence.artistMarketContext,sourceEvidence.artistMarketPositioning]).toLowerCase();
+  const hasArtistSuppliedGenre=GENRE_TAXONOMY.some(item=>item.label.length>=4&&artistContextText.includes(item.label.toLowerCase()));
+  const hasAudioGenreClassification=Boolean(genre&&typeof genre.primaryGenre==="string"&&genre.primaryGenre.trim()&&genre.abstained!==true&&typeof genre.confidence==="number"&&Number.isFinite(genre.confidence)&&genre.confidence>=0.38&&findGenre(genre.primaryGenre));
+  const hasGenreEvidence = hasSourceReturnedGenre||hasUserSuppliedGenre||hasArtistSuppliedGenre||hasAudioGenreClassification;
+  let result = stripUnsupportedClaims(assessment, !reliableTempo, !hasGenreEvidence, !hasVerifiedCommercialMetrics(evidence), !hasVocalAnalysis(sonicDna), !isReliableKey(sonicDna)) as T;
   const measuredLoudness = sonicDna?.loudnessLufs;
   const suppressLoudnessOptimisation = typeof measuredLoudness === "number" && Number.isFinite(measuredLoudness) && Math.abs(measuredLoudness + 11) <= 0.6;
   const measuredCentroid = sonicDna?.spectralCentroidHz;
@@ -516,6 +583,63 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   result = stripUnsupportedTechnicalClaims(result, suppressLoudnessOptimisation, suppressBrightTimbre, typeof sonicDna?.dynamicRangeDb === "number" ? sonicDna.dynamicRangeDb : undefined) as T;
   result = stripMismatchedMeasuredNumericClaims(result, sonicDna) as T;
   result = sanitizeUnreconciledIdentityClaims(result, evidence);
+  const identityEvidence=sourceEvidence.reconciliation&&typeof sourceEvidence.reconciliation==="object"
+    ?sourceEvidence.reconciliation as Record<string,unknown>:{};
+  const reconciledFields=Array.isArray(identityEvidence.reconciledFields)?identityEvidence.reconciledFields:[];
+  const requiredIdentityFields=["artist","title","album","releaseDate","isrc","upc","label"];
+  const conflicts=[...(Array.isArray(identityEvidence.conflicts)?identityEvidence.conflicts:[]),...(Array.isArray(identityEvidence.releaseContextDifferences)?identityEvidence.releaseContextDifferences:[])];
+  const hasIdentityConflict=(field:string)=>conflicts.some(item=>Boolean(item&&typeof item==="object"&&(item as Record<string,unknown>).field===field));
+  const identityFullyReconciled=requiredIdentityFields.every(field=>reconciledFields.includes(field)&&typeof sourceEvidence[field]==="string"&&String(sourceEvidence[field]).trim())&&!requiredIdentityFields.some(hasIdentityConflict);
+  const genreValue=sourceGenre;
+  const genreProviderValue=genreProvider;
+  const recognizedGenreSource=Boolean(genreProviderValue&&sourceRows.some(row=>String(row.provider??row.platform??"").trim().toLowerCase()===genreProviderValue.toLowerCase()&&["recognized","matched","cross_checked"].includes(String(row.status??"").trim().toLowerCase())));
+  const mutableAssessment=result as Record<string,any>;
+  if(hasSourceReturnedGenre&&typeof mutableAssessment.verificationMethod!=="string")mutableAssessment.verificationMethod="";
+  if(typeof mutableAssessment.verificationMethod==="string"){
+    const disclosures:string[]=[];
+    if(!identityFullyReconciled&&!/release details remain subject to independent source reconciliation/i.test(mutableAssessment.verificationMethod))disclosures.push("Release details remain subject to independent source reconciliation.");
+    if(!reconciledFields.includes("genre")&&!/(?:one source \(|genre (?:is not independently|tags have not been source-reconciled)|page 2 records genre as unavailable)/i.test(mutableAssessment.verificationMethod)){
+      disclosures.push(genreValue&&recognizedGenreSource
+        ?"One source ("+genreProviderValue+") lists "+genreValue+"; provider genre tags have not been independently source-reconciled."
+        :genreValue
+          ?"Genre is not independently source-reconciled; no audience, market-positioning or playlist-fit claim is established."
+          :"Page 2 records genre as unavailable; provider genre tags have not been source-reconciled.");
+    }
+    if(disclosures.length)mutableAssessment.verificationMethod=[mutableAssessment.verificationMethod.trim(),...disclosures].filter(Boolean).join(" ");
+  }
+  if(!campaignContextAvailable){
+    const promotion=mutableAssessment.promotionPlan&&typeof mutableAssessment.promotionPlan==="object"&&!Array.isArray(mutableAssessment.promotionPlan)
+      ?mutableAssessment.promotionPlan as Record<string,unknown>:{};
+    mutableAssessment.promotionPlan={
+      ...promotion,
+      preRelease:retainEvidenceBackedGapCopy(promotion.preRelease),
+      releaseWindow:retainEvidenceBackedGapCopy(promotion.releaseWindow),
+      postRelease:retainEvidenceBackedGapCopy(promotion.postRelease),
+      contentIdeas:[],pitchingAngles:[],playlistCategories:[],
+      industryPractice:retainEvidenceBackedGapCopy(promotion.industryPractice),
+    };
+    const execution=mutableAssessment.executionPlan&&typeof mutableAssessment.executionPlan==="object"&&!Array.isArray(mutableAssessment.executionPlan)
+      ?mutableAssessment.executionPlan as Record<string,unknown>:{};
+    mutableAssessment.executionPlan={
+      days30:retainEvidenceBackedGapCopy(execution.days30),
+      days60:retainEvidenceBackedGapCopy(execution.days60),
+      days90:retainEvidenceBackedGapCopy(execution.days90),
+    };
+    const release=mutableAssessment.releaseStrategy&&typeof mutableAssessment.releaseStrategy==="object"&&!Array.isArray(mutableAssessment.releaseStrategy)
+      ?mutableAssessment.releaseStrategy as Record<string,unknown>:{};
+    mutableAssessment.releaseStrategy={
+      recommendation:retainEvidenceBackedGapCopy(release.recommendation),
+      priorities:Array.isArray(release.priorities)?release.priorities.filter(isEvidenceBackedGapText):[],
+    };
+    const labelFit=mutableAssessment.labelPartnerFit&&typeof mutableAssessment.labelPartnerFit==="object"&&!Array.isArray(mutableAssessment.labelPartnerFit)
+      ?mutableAssessment.labelPartnerFit as Record<string,unknown>:{};
+    mutableAssessment.labelPartnerFit={...labelFit,partnerProfile:"",criteriaToDemonstrate:[],diligenceBeforeContact:"",industryPractice:""};
+    if (typeof mutableAssessment.industryPractice !== "string") mutableAssessment.industryPractice="";
+    mutableAssessment.laneHypothesis=retainEvidenceBackedGapCopy(mutableAssessment.laneHypothesis);
+    mutableAssessment.referencesToVerify=Array.isArray(mutableAssessment.referencesToVerify)?mutableAssessment.referencesToVerify.filter(isEvidenceBackedGapText):[];
+  }
+  if(Array.isArray(mutableAssessment.strengths))mutableAssessment.strengths=deduplicateAssessmentFindings(mutableAssessment.strengths);
+  if(Array.isArray(mutableAssessment.risks))mutableAssessment.risks=deduplicateAssessmentFindings(mutableAssessment.risks);
   // Catalogue identity and provider reconciliation are metadata diligence,
   // not artistic or recording-performance strengths. Keep those facts in the
   // identity section; never let them inflate SWOT or Page 4 creative findings.
@@ -523,7 +647,8 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   if (Array.isArray(sanitizedAssessment.strengths)) {
     sanitizedAssessment.strengths = sanitizedAssessment.strengths.filter((item: unknown) =>
       typeof item === "string" &&
-      !/\b(?:reconciled|cross-checked|matched|confirmed)\b.{0,100}\b(?:metadata|catalog(?:ue)?|artist identity|recording identity|ISRC|UPC|release date|provider|platform)\b|\b(?:metadata|catalog(?:ue)?|artist identity|recording identity|ISRC|UPC|release date|provider|platform)\b.{0,100}\b(?:reconciled|cross-checked|matched|confirmed)\b/i.test(item)
+      !(/\b(?:reconciled|cross-checked|matched|confirmed)\b.{0,100}\b(?:metadata|catalog(?:ue)? metadata|artist identity|recording identity|ISRC|UPC|release date|provider|platform)\b|\b(?:metadata|catalog(?:ue)? metadata|artist identity|recording identity|ISRC|UPC|release date|provider|platform)\b.{0,100}\b(?:reconciled|cross-checked|matched|confirmed)\b/i.test(item)
+        || (/\b(?:metadata|catalog(?:ue)? metadata|catalog(?:ue)? record|ISRC|UPC|release date|provider|platform)\b/i.test(item) && /\b(?:source|record|identity|reconciliation|confidence)\b/i.test(item)))
     );
   }
   const humanReview=result.humanVocalReview&&typeof result.humanVocalReview==="object"&&!Array.isArray(result.humanVocalReview)
@@ -552,7 +677,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   // genre assertions subject to the normal evidence sanitizer.
   const originalPromotion = assessment.promotionPlan && typeof assessment.promotionPlan === "object" && !Array.isArray(assessment.promotionPlan)
     ? assessment.promotionPlan as Record<string, unknown> : null;
-  if (Array.isArray(originalPromotion?.playlistCategories)) {
+  if (campaignContextAvailable && Array.isArray(originalPromotion?.playlistCategories)) {
     const promotion = mutable.promotionPlan && typeof mutable.promotionPlan === "object" && !Array.isArray(mutable.promotionPlan)
       ? mutable.promotionPlan as Record<string, unknown> : {};
     promotion.playlistCategories = originalPromotion.playlistCategories
@@ -563,6 +688,18 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       ))
       .filter((item: unknown): item is string => typeof item === "string" && item.trim().length > 0);
     mutable.promotionPlan = promotion;
+  }
+  const reviewedKeyRecord=reviewedTonalResolution&&typeof reviewedTonalResolution==="object"&&!Array.isArray(reviewedTonalResolution)
+    ?reviewedTonalResolution as Record<string,unknown>:{};
+  const humanKeyRecord=reviewedKeyRecord.humanReview&&typeof reviewedKeyRecord.humanReview==="object"&&!Array.isArray(reviewedKeyRecord.humanReview)
+    ?reviewedKeyRecord.humanReview as Record<string,unknown>:reviewedKeyRecord;
+  const reviewedTonic=typeof humanKeyRecord.tonic==="string"?humanKeyRecord.tonic.trim():"";
+  const reviewedMode=humanKeyRecord.mode==="major"||humanKeyRecord.mode==="minor"?humanKeyRecord.mode:"";
+  if(humanKeyRecord.source==="operator_review"&&reviewedTonic&&reviewedMode){
+    const reviewLine="Operator-reviewed song key: "+reviewedTonic+" "+reviewedMode+". The signal-only estimate remains provisional; this is a human-approved reference, not a machine-confirmed key.";
+    const checklist=Array.isArray(mutable.humanListeningChecklist)?mutable.humanListeningChecklist.filter((item:unknown)=>typeof item==="string") as string[]:[];
+    if(!checklist.some(item=>/operator-reviewed song key/i.test(item)))checklist.push(reviewLine);
+    mutable.humanListeningChecklist=checklist;
   }
   const scorecardDefaults = {
     tempoLaneFit: { score: null, rationale: TEMPO_UNAVAILABLE_RATIONALE },
@@ -576,7 +713,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   if (result.scorecard) {
     const tempoDimension = result.scorecard.tempoLaneFit;
     const rhythmDimension = result.scorecard.rhythmicConsistency;
-    const primaryGenre = hasProviderGenre && genre && typeof genre.primaryGenre === "string" ? findGenre(genre.primaryGenre) : null;
+    const primaryGenre = hasGenreEvidence && genre && typeof genre.primaryGenre === "string" ? findGenre(genre.primaryGenre) : null;
     const bpm = typeof sonicDna?.bpm === "number" && Number.isFinite(sonicDna.bpm) ? sonicDna.bpm : null;
     if (!reliableTempo || bpm === null) {
       if (tempoDimension) result.scorecard.tempoLaneFit = { score: null, rationale: TEMPO_UNAVAILABLE_RATIONALE };
@@ -665,7 +802,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       };
     }
   }
-  if (hasProviderGenre && result.aAndRPositioning && genre && typeof genre.primaryGenre === "string" && genre.primaryGenre.trim() && genre.abstained !== true) {
+  if (hasGenreEvidence && result.aAndRPositioning && genre && typeof genre.primaryGenre === "string" && genre.primaryGenre.trim() && genre.abstained !== true) {
     const primaryLane = findGenre(genre.primaryGenre)?.label ?? "Unconfirmed — no taxonomy-backed genre label";
     result.aAndRPositioning.primaryLane = primaryLane;
     result.aAndRPositioning.adjacentLanes = adjacentGenresFor(primaryLane);
@@ -684,10 +821,13 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   if (!isReliableKey(sonicDna as Record<string, unknown> | null | undefined) && Array.isArray(mutable.risks)) {
     mutable.risks = mutable.risks.filter((risk: unknown) => typeof risk !== "string" || !/key(?: and mode)? .*?(?:unverified|unknown|not determined|confidence)/i.test(risk));
   }
-  if (!hasProviderGenre && result.aAndRPositioning) {
-    result.aAndRPositioning.primaryLane = "Unconfirmed — insufficient provider-backed genre evidence";
+  if (!hasGenreEvidence && result.aAndRPositioning) {
+    // Genre taxonomy controls lane labels, not the artist's broader A&R
+    // proposition. Preserve a rationale grounded in supplied artist goals,
+    // repertoire or positioning context; only clear unsupported genre labels.
+    result.aAndRPositioning.primaryLane = "";
     result.aAndRPositioning.adjacentLanes = [];
-    result.aAndRPositioning.rationale = GENRE_UNCONFIRMED_RATIONALE;
+    if (!campaignContextAvailable) result.aAndRPositioning.rationale = "";
   }
   const dynamicRangeDimension = mutable.scorecard?.dynamicRangeLoudness;
   if (dynamicRangeDimension && typeof dynamicRangeDimension === "object") {
@@ -701,7 +841,15 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   const zeroConfidence = typeof assessment.confidence === "number"
     && Number.isFinite(assessment.confidence)
     && assessment.confidence <= 0;
-  const hasUploadedAudioMaster = sonicDna?.provenance === "uploaded_audio_master";
+  const lowConfidenceAandR = typeof assessment.confidence === "number"
+    && Number.isFinite(assessment.confidence)
+    && assessment.confidence > 0
+    && assessment.confidence < 0.5;
+  // Use the same canonical submission contract as report rendering. Intake may
+  // persist the OBSERVED master marker on evidence.masterAudio while the derived
+  // Sonic DNA record carries a different provenance label; that must not cause
+  // valid master-backed findings to be discarded.
+  const hasUploadedAudioMaster = hasSubmittedMasterAudio(sourceEvidence, sonicDna ?? null);
   if (!hasUploadedAudioMaster && Array.isArray(mutable.strengths)) {
     mutable.strengths = mutable.strengths.filter((strength: unknown) =>
       typeof strength !== "string" || !/\b(?:bpm|tempo|key|mode|loudness|lufs|rms|dynamic range|spectral|vocal|frequency|master-derived|audio measurement)\b/i.test(strength));
@@ -720,8 +868,8 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       return true;
     });
   }
-  if (!hasProviderGenre && typeof mutable.laneHypothesis === "string") {
-    mutable.laneHypothesis = GENRE_UNCONFIRMED_RATIONALE;
+  if (!hasGenreEvidence && typeof mutable.laneHypothesis === "string") {
+    mutable.laneHypothesis = "";
   }
   if (!hasVerifiedCommercialMetrics(evidence) && mutable.commercialRead) {
     mutable.commercialRead = {
@@ -730,123 +878,93 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     };
   }
   if (zeroConfidence) {
-    if (typeof mutable.executiveSummary === "string") {
-      mutable.executiveSummary = "The supplied evidence is insufficient; track-specific conclusions are withheld pending source reconciliation and human review.";
-    }
-    if (typeof mutable.creativeIdentity === "string") {
-      mutable.creativeIdentity = "Creative identity is unconfirmed because the supplied evidence is insufficient. Do not assign a genre, mood, vocal identity or audience position until source reconciliation and a human listening review are complete.";
-    }
+    mutable.executiveSummary = "";
+    mutable.creativeIdentity = "";
     mutable.strengths = [];
-    if (Array.isArray(mutable.risks)) {
-      mutable.risks = [...mutable.risks, "The supplied evidence is insufficient; track-specific creative strengths, positioning and commercial conclusions are withheld."];
-    }
-    if (Array.isArray(mutable.referencesToVerify)) {
-      mutable.referencesToVerify = ["No comparable recording is selected. After identity and musical lane are verified, choose references and document the exact musical dimension being compared."];
-    }
+    mutable.risks = Array.isArray(mutable.risks) ? mutable.risks : [];
+    if (Array.isArray(mutable.referencesToVerify)) mutable.referencesToVerify = [];
+    if (Array.isArray(mutable.humanListeningChecklist)) mutable.humanListeningChecklist = [];
     const dimensionAbstentionRationale = (dimension: string): string => {
       switch (dimension) {
         case "tempoLaneFit":
-          return "Not scored: the tempo cannot yet be confirmed, and no source-backed genre lane is available for a defensible tempo comparison."
+          return "Not scored: the tempo cannot yet be confirmed, and no source-backed genre lane is available for a defensible tempo comparison.";
         case "rhythmicConsistency":
-          return "Not scored: beat timing cannot yet be confirmed across the recording, so no numeric rhythm rating is issued."
+          return "Not scored: beat timing cannot yet be confirmed across the recording, so no numeric rhythm rating is issued.";
         case "dynamicRangeLoudness":
-          return "Not scored: RMS-envelope spread and signal level describe the recording but do not establish mastering readiness. No destination-specific loudness or peak targets were supplied for this release."
+          return "Not scored: RMS-envelope spread and signal level describe the recording but do not establish mastering readiness. No destination-specific loudness or peak targets were supplied for this release.";
         case "metadataCompleteness":
-          return "Not scored: identity fields and source conflicts are shown in the reconciliation section; the source records need review before a metadata-completeness rating can be issued."
+          return "Not scored: identity fields and source conflicts are shown in the reconciliation section; the source records need review before a metadata-completeness rating can be issued.";
         case "releaseReadiness":
-          return "Not scored: a release-readiness rating requires verified rights, delivery, release status and master approval."
+          return "Not scored: a release-readiness rating requires verified rights, delivery, release status and master approval.";
         default:
-          return "Not scored: the available evidence cannot support a numeric rating for this dimension; complete the listed evidence and human-review steps before assigning a score.";
+          return "Not scored: the available evidence cannot support a numeric rating for this dimension.";
       }
     };
-    if (!mutable.scorecard || typeof mutable.scorecard !== "object" || Array.isArray(mutable.scorecard)) {
-      mutable.scorecard = {};
-    }
+    if (!mutable.scorecard || typeof mutable.scorecard !== "object" || Array.isArray(mutable.scorecard)) mutable.scorecard = {};
     for (const [dimension, value] of Object.entries(mutable.scorecard as Record<string, unknown>)) {
-      const existing = value && typeof value === "object" && !Array.isArray(value)
-        ? value as Record<string, unknown>
-        : {};
-      mutable.scorecard[dimension] = {
-        ...existing,
-        score: null,
-        rationale: dimensionAbstentionRationale(dimension),
-      };
+      const existing = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+      mutable.scorecard[dimension] = { ...existing, score: null, rationale: dimensionAbstentionRationale(dimension) };
     }
     for (const dimension of ["tempoLaneFit", "rhythmicConsistency", "dynamicRangeLoudness", "metadataCompleteness", "releaseReadiness"]) {
       const existing = mutable.scorecard[dimension] && typeof mutable.scorecard[dimension] === "object"
-        ? mutable.scorecard[dimension] as Record<string, unknown>
-        : {};
-      mutable.scorecard[dimension] = {
-        ...existing,
-        score: null,
-        rationale: dimensionAbstentionRationale(dimension),
-      };
+        ? mutable.scorecard[dimension] as Record<string, unknown> : {};
+      mutable.scorecard[dimension] = { ...existing, score: null, rationale: dimensionAbstentionRationale(dimension) };
     }
-    if (mutable.commercialRead) {
-      mutable.commercialRead = {
-        marketability: "undetermined",
-        rationale: hasVerifiedCommercialMetrics(evidence)
-          ? "Verified commercial metrics are present, but the available evidence does not support a track-specific commercial verdict."
-          : "ISRC-linked catalogue evidence may support recording identity and release context, but no source-attributed DSP performance data was supplied. No source-attributed reporting was supplied for streams, listeners, saves, sales, revenue, playlist conversion or campaign outcomes; no commercial verdict can be issued.",
-      };
-    }
+    if (mutable.commercialRead) mutable.commercialRead = {
+      marketability: "undetermined",
+      rationale: "No source-attributed commercial performance evidence supports a marketability verdict.",
+    };
     if (mutable.aAndRPositioning) {
-      mutable.aAndRPositioning.primaryLane = "Unconfirmed — supporting evidence is incomplete";
+      mutable.aAndRPositioning.primaryLane = "";
       mutable.aAndRPositioning.adjacentLanes = [];
-      mutable.aAndRPositioning.rationale = "No track-specific genre or lane verdict is issued because supporting evidence is incomplete. Complete source reconciliation and a human listening review before assigning positioning.";
+      mutable.aAndRPositioning.rationale = "";
     }
-    if (typeof mutable.laneHypothesis === "string") {
-      mutable.laneHypothesis = "No comparable-lane hypothesis is issued because supporting evidence is incomplete. Verify identity and complete a human listening review before selecting references.";
-    }
-    if (mutable.releaseStrategy) {
-      mutable.releaseStrategy.recommendation = "No track-specific release recommendation is issued because supporting evidence is incomplete. Verify the recording identity, complete a human listening review, and obtain source-attributed release and audience evidence before selecting a release lane or campaign.";
-      mutable.releaseStrategy.priorities = [
-        "Verify artist, title, release version and ISRC against an authoritative DSP or distributor source.",
-        "Complete a human listening review covering hook recall, arrangement, vocal presence, mix translation and creative differentiation.",
-        "Confirm rights ownership, release status, master approval and distributor delivery with the rights holder.",
-        "Collect source-attributed audience and campaign baselines with a defined reporting period before recommending spend."
-      ];
-    }
-    if (mutable.promotionPlan) {
-      mutable.promotionPlan.preRelease = "No track-specific pre-release campaign is recommended until identity, genre, vocal status and release readiness have been verified.";
-      mutable.promotionPlan.releaseWindow = "No release window is recommended from the current evidence. Confirm the release date, distributor lead time, rights clearance and campaign capacity first.";
-      mutable.promotionPlan.postRelease = "No track-specific post-release sequence is recommended until the release is live and source-attributed performance data can establish a baseline.";
-      mutable.promotionPlan.pitchingAngles = ["No track-specific pitching angle is approved until a human listening review and verified identity record are available."];
-      mutable.promotionPlan.playlistCategories = ["Use only DSP playlist candidates returned from verified genre and adjacent-lane searches."];
-      mutable.promotionPlan.contentIdeas = ["Prepare a visual asset only after the artist confirms the creative identity and intended audience."];
-    }
-    if (mutable.labelPartnerFit) {
-      mutable.labelPartnerFit.partnerProfile = "No label or partner fit can be established from the current evidence. Verify the artist, release identity, genre and vocal profile before shortlisting any company or curator.";
-      mutable.labelPartnerFit.criteriaToDemonstrate = [
-        "A verified artist and release identity supported by an authoritative source.",
-        "A human-reviewed genre and vocal profile supported by the submitted master.",
-        "Documented rights ownership, release status and approved distribution materials.",
-        "Source-attributed audience and campaign performance with a defined reporting period."
-      ];
-      mutable.labelPartnerFit.diligenceBeforeContact = "Do not contact a label or curator on the basis of this assessment. First reconcile identity metadata, complete the listening review, confirm rights and delivery, and research current submission requirements from each target's official source.";
-    }
-    if (mutable.executionPlan) {
-      mutable.executionPlan.days30 = "Verify artist, title and release identity against authoritative DSP and distributor records. Complete a human listening review covering hook recall, arrangement, vocal presence, production choices and lane clarity. Confirm rights ownership, master approval and delivery status before making release recommendations.";
-      mutable.executionPlan.days60 = "Repeat the audio assessment, document its method and limitations, and reconcile metadata across independent providers. Build a shortlist of labels and curators only after the musical lane and submission eligibility are supported by evidence.";
-      mutable.executionPlan.days90 = "Create a release and promotion plan from verified release dates, confirmed partner requirements and source-attributed audience baselines. Record outreach, responses and campaign outcomes; do not assume placements, demand or commercial conversion.";
-    }
-    if (typeof mutable.productionArrangementGuidance === "string") {
-      mutable.productionArrangementGuidance = "No track-specific production changes are recommended because supporting evidence is incomplete. A qualified listener or mix engineer should review the full recording, identify audible arrangement or mix issues, and document time-coded observations before proposing edits. Measured signal values alone do not establish musical quality or justify changing the arrangement or loudness.";
-    }
+    mutable.laneHypothesis = "";
+    if (mutable.releaseStrategy) mutable.releaseStrategy = { recommendation: "", priorities: [] };
+    if (mutable.promotionPlan) mutable.promotionPlan = {
+      ...mutable.promotionPlan, preRelease: "", releaseWindow: "", postRelease: "",
+      contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "",
+    };
+    if (mutable.labelPartnerFit) mutable.labelPartnerFit = {
+      ...mutable.labelPartnerFit, partnerProfile: "", criteriaToDemonstrate: [],
+      diligenceBeforeContact: "", industryPractice: "",
+    };
+    if (mutable.executionPlan) mutable.executionPlan = { days30: "", days60: "", days90: "" };
+    if (typeof mutable.productionArrangementGuidance === "string") mutable.productionArrangementGuidance = "";
+    if (Array.isArray(mutable.listeningChecks)) mutable.listeningChecks = [];
   }
-  // Provider-level validation runs before this evidence sanitizer. Re-apply the
-  // positioning contract after every deterministic rewrite so genre, numeric-
-  // claim, and zero-confidence fallbacks cannot silently shorten either field.
-  const wordCount = (value: unknown): number => typeof value === "string" ? value.trim().split(/\s+/).filter(Boolean).length : 0;
-  if (mutable.aAndRPositioning && wordCount(mutable.aAndRPositioning.rationale) < 40) {
-    mutable.aAndRPositioning.rationale = hasSourceReturnedGenre
-      ? "The primary lane remains a source-returned genre cue; it is not a confirmed audience position and does not establish listener alignment or demand. Keep the primary lane and adjacent lanes provisional: adjacent lanes are creative, repertoire and listening-research hypotheses only, not evidence of audience demand or commercial performance. Reconcile recording identity, named provider records and human listening before making a definitive track-specific positioning decision."
-      : "The available evidence does not justify a definitive track-specific lane verdict. Keep the primary lane and adjacent lanes provisional, and make no stronger positioning claim until identity, genre sources and the uploaded recording have been reconciled and reviewed by a human listener against explicit audible evidence.";
-  }
-  if (mutable.commercialRead && wordCount(mutable.commercialRead.rationale) < 40) {
-    mutable.commercialRead.rationale = hasVerifiedCommercialMetrics(evidence)
-      ? "The available source-attributed commercial measurements should be interpreted only within their stated source, reporting period and method. They do not by themselves establish broader listener demand, revenue, playlist conversion or campaign effectiveness; no marketability claim should extend beyond the verified observations without independent corroboration."
-      : "No verified commercial-performance source was included in this assessment. The supplied metadata and Sonic DNA do not establish listener demand, streams, sales, revenue, playlist conversion, demographic reach or campaign outcomes. Marketability remains undetermined until source-attributed audience or campaign measurements with a defined reporting period and method are provided.";
+  // A low aggregate score is not a reason to discard master-backed findings.
+  // Without an uploaded master, however, retain only explicit evidence-gap
+  // actions; provider-authored creative and campaign claims are not publishable.
+  if (lowConfidenceAandR && !hasUploadedAudioMaster) {
+    mutable.executiveSummary = retainEvidenceBackedGapCopy(mutable.executiveSummary);
+    mutable.creativeIdentity = retainEvidenceBackedGapCopy(mutable.creativeIdentity);
+    mutable.strengths = [];
+    mutable.risks = Array.isArray(mutable.risks) ? mutable.risks.filter(isEvidenceBackedGapText) : [];
+    if (mutable.releaseStrategy) mutable.releaseStrategy = {
+      recommendation: retainEvidenceBackedGapCopy(mutable.releaseStrategy.recommendation),
+      priorities: Array.isArray(mutable.releaseStrategy.priorities) ? mutable.releaseStrategy.priorities.filter(isEvidenceBackedGapText) : [],
+    };
+    if (mutable.promotionPlan) mutable.promotionPlan = {
+      ...mutable.promotionPlan, preRelease: retainEvidenceBackedGapCopy(mutable.promotionPlan.preRelease),
+      releaseWindow: retainEvidenceBackedGapCopy(mutable.promotionPlan.releaseWindow),
+      postRelease: retainEvidenceBackedGapCopy(mutable.promotionPlan.postRelease),
+      contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "",
+    };
+    if (mutable.executionPlan) mutable.executionPlan = {
+      days30: retainEvidenceBackedGapCopy(mutable.executionPlan.days30),
+      days60: retainEvidenceBackedGapCopy(mutable.executionPlan.days60),
+      days90: retainEvidenceBackedGapCopy(mutable.executionPlan.days90),
+    };
+    if (mutable.labelPartnerFit) mutable.labelPartnerFit = {
+      ...mutable.labelPartnerFit, partnerProfile: "", criteriaToDemonstrate: [],
+      diligenceBeforeContact: "", industryPractice: "",
+    };
+    mutable.laneHypothesis = "";
+    mutable.referencesToVerify = Array.isArray(mutable.referencesToVerify) ? mutable.referencesToVerify.filter(isEvidenceBackedGapText) : [];
+    mutable.productionArrangementGuidance = "";
+    if (Array.isArray(mutable.listeningChecks)) mutable.listeningChecks = mutable.listeningChecks.filter(isEvidenceBackedGapText);
+    if (Array.isArray(mutable.humanListeningChecklist)) mutable.humanListeningChecklist = mutable.humanListeningChecklist.filter(isEvidenceBackedGapText);
   }
   const tonalResolution=provisionalTonalResolution(sonicDna);
   if(tonalResolution?.status==="PROVISIONAL"){
@@ -882,5 +1000,15 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     return value;
   };
   result=normalizeLegacyTempoKeyCopy(result) as T;
+  const reviewedKey=reviewedTonalResolution?.humanReview;
+  if(reviewedKey&&typeof reviewedKey==="object"&&!Array.isArray(reviewedKey)
+    &&(reviewedKey as Record<string,unknown>).source==="operator_review"){
+    const keyConflict=/(?:competing key readings|key (?:is|remains|could not|cannot|was) (?:unresolved|undetermined|provisional|uncertain)|tonal cent(?:re|er) remains provisional)/i;
+    const reviewed=result as Record<string,unknown>;
+    if(Array.isArray(reviewed.risks))reviewed.risks=reviewed.risks.filter(item=>typeof item!=="string"||!keyConflict.test(item));
+    if(typeof reviewed.productionArrangementGuidance==="string"&&keyConflict.test(reviewed.productionArrangementGuidance))reviewed.productionArrangementGuidance="";
+    if(typeof reviewed.industryPractice==="string"&&keyConflict.test(reviewed.industryPractice))reviewed.industryPractice="";
+    if(Array.isArray(reviewed.listeningChecks))reviewed.listeningChecks=reviewed.listeningChecks.filter(item=>typeof item!=="string"||!keyConflict.test(item));
+  }
   return result;
 }

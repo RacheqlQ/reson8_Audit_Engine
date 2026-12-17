@@ -10,7 +10,7 @@ export interface ChartRow {
   proportion?: number | null;
   group?: "strength" | "risk";
 }
-export type ChartKind = "bars" | "sonic" | "spectrum" | "constellation" | "layers" | "tension" | "timeline" | "chain" | "radar" | "signal" | "matrix";
+export type ChartKind = "bars" | "sonic" | "spectrum" | "constellation" | "layers" | "tension" | "timeline" | "chain" | "radar" | "signal" | "matrix" | "swot";
 export type ChartEvidenceClass = "measured" | "provider-recognized" | "inferred" | "assessment-derived" | "illustrative";
 export interface ChartPanelInput {
   title: string; rows: ChartRow[]; shows: string; cantShow: string; evidenceRefs?: string[];
@@ -109,7 +109,7 @@ function constellationLabelRowHeights(rows:ChartRow[],width:number):number[]{
 export function chartPanelHeight(kind:ChartKind="bars",rows:ChartRow[]=[],width=CARD_W):number{
  if(kind==="constellation")return 218+constellationLabelRowHeights(rows.slice(0,5),width).reduce((sum,height)=>sum+height,0);
  if(kind==="radar")return 345;
- if(kind==="layers")return 180;if(kind==="tension")return 175;
+ if(kind==="layers")return 180;if(kind==="tension")return 175;if(kind==="swot")return 176;
  if(kind==="sonic")return 340;
  if(kind==="spectrum")return 270;
  if(kind==="timeline")return 260;
@@ -149,7 +149,16 @@ export function chartPanelLayoutRects(kind:ChartKind,rows:ChartRow[],x=CARD_X,to
    result.push({x:cx+9,y:panelTop-54,width:colW-13,height:10,id:"shape-tension-count-bar-and-shadow-"+col});
    result.push({x:cx+9,y:panelTop-70,width:colW-18,height:10,id:"label-tension-detail-"+col});
   });
- }else if(kind==="spectrum"){
+ }
+ else if(kind==="swot"){
+  const rowGap=16,startY=contentTop-20,labelX=x+12,countX=x+112,barX=x+174,barW=width-194;
+  for(let index=0;index<4;index++){
+   const rowY=startY-index*rowGap;
+   result.push({x:labelX,y:rowY,width:94,height:10,id:"label-swot-category-"+index});
+   result.push({x:countX,y:rowY,width:52,height:10,id:"label-swot-count-"+index});
+   result.push({x:barX,y:rowY+1,width:barW,height:7,id:"shape-swot-count-track-"+index});
+  }
+ } else if(kind==="spectrum"){
   const trackX=x+170,trackW=240;
   rows.slice(0,3).forEach((row,index)=>{
    const labelY=contentTop-14-index*57,trackY=labelY-24;
@@ -298,7 +307,7 @@ export function chartEvidenceIntegrityErrors(input: Pick<ChartPanelInput, "evide
  const validPrefix = input.evidenceClass === "measured" ? refs.every((ref) => ref.startsWith("sonicDna"))
   : input.evidenceClass === "provider-recognized" ? refs.every((ref) => ref.startsWith("evidence."))
   : input.evidenceClass === "assessment-derived" ? refs.every((ref) => ref.startsWith("assessment.") || ref.startsWith("catalogue."))
-  : input.evidenceClass === "inferred" ? refs.every((ref) => ref.startsWith("assessment.") || ref.startsWith("marketPlacement."))
+  : input.evidenceClass === "inferred" ? refs.every((ref) => ref.startsWith("assessment.") || ref.startsWith("marketPlacement.") || ref.startsWith("evidence.artistMarketContext.") || ref === "evidence.artistMarketContext" || ref.startsWith("evidence.artistDevelopmentContext.") || ref === "evidence.artistDevelopmentContext" || ref.startsWith("evidence.reconciliation") || ref.startsWith("evidence.rightsClearanceVerified") || ref.startsWith("evidence.masterApprovalVerified") || ref.startsWith("evidence.humanListeningReview") || ref.startsWith("evidence.humanArrangementReview") || ref.startsWith("evidence.catalogSources") || ref.startsWith("evidence.fieldProvenance") || ref === "evidence.dspLink" || ref === "evidence.genre" || ref === "evidence.catalogMetadata.primaryGenreName")
   : input.evidenceClass === "illustrative" ? refs.every((ref) => ref.startsWith("reportTemplates."))
   : false;
  if (!validPrefix) errors.push("Chart evidence references do not match the declared evidence class.");
@@ -313,8 +322,8 @@ export function chartPanelDisplayStatus(input: Pick<ChartPanelInput, "fixture" |
  if(input.chartState==="PROPOSED")return "PROPOSED";
  if(input.chartState==="ENDPOINT_PENDING")return "ENDPOINT PENDING";
  if(input.evidenceClass==="illustrative")return "ILLUSTRATIVE";
- if(input.chartState==="UNAVAILABLE"||input.unavailable)return "NOT AVAILABLE";
  if(input.inferred||input.evidenceClass==="inferred")return "WORKING DIRECTION";
+ if(input.chartState==="UNAVAILABLE"||input.unavailable)return "NOT AVAILABLE";
  if(input.evidenceClass==="provider-recognized")return "MUSIC PLATFORM RESULTS";
  if(input.evidenceClass==="assessment-derived")return "A&R REVIEW";
  if(input.evidenceClass==="measured")return "MEASURED FROM RECORDING";
@@ -481,6 +490,25 @@ export function spectrumScaleForValue(label:string,value:ChartRow["value"]):Spec
  if(/TEMPO|BPM/.test(label)&&validNumber(value)===null)return null;
  return /TEMPO|BPM/.test(label)?{min:60,max:180,unit:"BPM"}:/RMS\s+ENERGY/.test(label)?{min:0,max:1,unit:""}:/RMS\s+ENVELOPE\s+SPREAD/.test(label)?{min:0,max:40,unit:"dB"}:{min:0,max:20,unit:"dB"};
 }
+
+function drawSwot(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
+ const accents=[C.teal,C.coral,C.gold,C.violet];
+ const labelX=g.x+12,countX=g.x+112,barX=g.x+174,barW=g.width-194;
+ const startY=g.contentTop-20,rowGap=16;
+ const counts=rows.slice(0,4).map(row=>validNumber(row.value)??0),maxCount=Math.max(1,...counts);
+ const labels=["STRENGTHS","WEAKNESSES","OPPORTUNITIES","THREATS"];
+ for(let index=0;index<4;index++){
+  const row=rows[index],accent=accents[index]!,y=startY-index*rowGap,count=counts[index]??0;
+  const label=String(row?.label??labels[index]).toUpperCase();
+  text(p,label,labelX,y+2,b,8.8,C.ink);
+  text(p,String(count)+" "+(count===1?"inference":"inferences"),countX,y+2,b,8.3,accent);
+  p.drawRectangle({x:barX,y:y+1,width:barW,height:8,color:C.line,opacity:.45});
+  const fillWidth=count===0?0:Math.max(2,barW*count/maxCount);
+  if(fillWidth>0)p.drawRectangle({x:barX,y:y+1,width:fillWidth,height:8,color:accent});
+ }
+ text(p,"Counts include only evidence-backed findings; proposed actions are excluded.",g.x+12,g.contentBottom+15,f,7.2,C.muted);
+}
+
 function drawSpectrum(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
  const trackX=g.x+170,trackW=240,trackH=8;
  rows.slice(0,3).forEach((row,index)=>{
@@ -593,7 +621,6 @@ function drawSignal(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<t
 }
 function drawChain(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
  const names=["CONTENT & HOOK CUTDOWN","DISCOVERY RESEARCH","LISTENER ACTION"];
- const fallback=["Prepare a rights-approved short-form excerpt.","Research relevant playlist categories and record source links.","Review attributable saves, visits and completion when platform reporting is available."];
  const y=g.contentBottom+128,nodes=[g.x+82,g.x+g.width/2,g.x+g.width-82];
  // Draw the horizontal path behind the three circles; each segment terminates
  // at the circle edge so neither labels nor nodes are struck by the connector.
@@ -604,14 +631,17 @@ function drawChain(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<ty
   const titleLines=wrap(name,b,5.1,118).slice(0,2);
   titleLines.forEach((part,j)=>text(p,part,x-b.widthOfTextAtSize(part,5.1)/2,y+35-j*7,b,5.1,C.ink));
   const step=String(i+1);text(p,step,x-b.widthOfTextAtSize(step,10)/2,y-3,b,10,C.white);
-  const value=shown(rows[i]?.value),copy=!value||/not available|not determined|not supplied/i.test(value)?fallback[i]!:value;
+  const value=shown(rows[i]?.value);
+  const copy=!value||/^(?:not available|not determined|not supplied|unavailable)$/i.test(value)
+   ?"No track-specific result is available from the supplied analysis."
+   :value;
   wrap(copy,f,5.4,118).slice(0,3).forEach((line,j)=>text(p,line,x-58,y-39-j*7,f,5.4,C.ink));
  });
  const tableTop=g.contentBottom+46;
  text(p,"POST-RELEASE CAMPAIGN DELIVERABLES",g.x+12,tableTop,b,5.7,C.teal);
  const columns=[g.x+12,g.x+145,g.x+290],headers=["DELIVERABLE","TARGET / GATE","REVIEW CHECK"];
  headers.forEach((label,i)=>text(p,label,columns[i]!,tableTop-10,b,4.7,C.muted));
- const deliverables=[["Short-form edits","3 approved edits","Rights + hook timestamps approved before use"],["Clean instrumental","1, if permitted","Production and rights approval"],["Artwork / release pack","1 source-checked pack","Artist, title and release fields aligned"]];
+ const deliverables=[["Short-form edits","Up to 3, after approval","Human-reviewed hook timestamps and rights clearance"],["Clean instrumental","Only if available and authorised","Separate mix confirmed; no stem-derived asset assumed"],["Artwork / release pack","1 source-checked pack, if authorised","Artist, title, release date, credits and rights aligned"]];
  deliverables.forEach((row,index)=>{const yy=tableTop-20-index*9;if(index%2===0)p.drawRectangle({x:g.x+9,y:yy-2,width:g.width-18,height:8,color:C.paper,opacity:.75});row.forEach((value,column)=>text(p,value,columns[column]!,yy,f,column===0?5.1:4.8,C.ink));});
 }
 export function drawChartPanel(page:PDFPage,input:ChartPanelInput,font:PDFFont,bold:PDFFont):void{
@@ -626,6 +656,7 @@ export function drawChartPanel(page:PDFPage,input:ChartPanelInput,font:PDFFont,b
   case "layers":drawLayers(page,cleanInput.rows,font,bold,g);break;
   case "radar":drawRadar(page,cleanInput.rows,font,bold,g);break;
   case "tension":drawTension(page,cleanInput.rows,font,bold,g);break;
+  case "swot":drawSwot(page,cleanInput.rows,font,bold,g);break;
   case "spectrum":drawSpectrum(page,cleanInput.rows,font,bold,g);break;
   case "constellation":drawConstellation(page,cleanInput.rows,font,bold,g);break;
   case "timeline":drawTimeline(page,cleanInput.rows,font,bold,g);break;

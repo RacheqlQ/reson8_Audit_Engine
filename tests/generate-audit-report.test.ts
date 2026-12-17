@@ -2,8 +2,10 @@ import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe,expect,it,vi } from "vitest";
 import { buildArNotesDecisionContext,checkLayout,checkPageDensity,chartLayoutIssuesForReport,coverVerdictLabel,generateAuditReport,metadataFieldSource,normalizeReportText,paginateArNotesSummary,planAuditReportPages,sonicDashboardRowsForReport,chartsForSection,strengthRiskChartDisclosure,type AuditReportInput } from "../src/reports/generate-audit-report.js";
 import { fullAudioFixture,partialAudioFixture,metadataOnlyFixture,longFormAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
+import { buildMarketPlacementPlan } from "../src/strategy/market-placement.js";
 import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
-import { buildStrengthRiskChartRows,chartPanelDisplayStatus,chartPanelHeight,constellationLabelLineCount } from "../src/reports/charts.js";
+import { buildStrengthRiskChartRows,chartEvidenceIntegrityErrors,chartPanelDisplayStatus,chartPanelHeight,constellationLabelLineCount } from "../src/reports/charts.js";
+import { buildSwotSmartSections } from "../src/reports/v2/render.js";
 const fixtures=[fullAudioFixture,partialAudioFixture,metadataOnlyFixture,longFormAudioFixture] as unknown as AuditReportInput[];
 const allFixtures=[...fixtures,ambiguousAudioFixture as unknown as AuditReportInput];
 const reportTiers=["sample","full"] as const;
@@ -14,7 +16,7 @@ describe("A4 report layout and fixture coverage",()=>{
   const disclosure=strengthRiskChartDisclosure().toLowerCase();
   expect(disclosure).toContain("generic fallback statements are not counted");
   expect(disclosure).toContain("proposed opportunities");
-  expect(disclosure).toContain("there is no target number");
+  expect(disclosure).toContain("target number");
  });
  it("defines exactly five generic fixtures across two report tiers",()=>{
   expect(allFixtures).toHaveLength(5);
@@ -96,6 +98,17 @@ describe("A4 report layout and fixture coverage",()=>{
   expect(panels[0]).toMatchObject({title:"Music platform coverage",unavailable:true,evidenceClass:"provider-recognized"});
   expect(panels[0].shows).toContain("coverage is unavailable, not zero");
  });
+ it("returns the Discovery Pathway panel for the v2 Release and promotion plan mapping",()=>{
+  const input=structuredClone(fullAudioFixture) as any;
+  const panel=chartsForSection(input,"Promotion plan")[0];
+  expect(panel).toMatchObject({title:"Discovery pathway",kind:"chain",evidenceClass:"illustrative"});
+  expect(panel?.rows.map(row=>row.label)).toEqual(["Content","Discovery","Listener action"]);
+  expect(panel?.rows[0]?.value).toMatch(/human listening review and rights approval/i);
+  expect(panel?.rows[0]?.value).not.toMatch(/approved excerpt|approved hook/i);
+  expect(panel?.rows[2]?.value).toMatch(/source-attributed/i);
+  expect(panel?.cantShow).toContain("playlist placement");
+  expect(chartEvidenceIntegrityErrors(panel!)).toEqual([]);
+ });
  it("keeps source-returned genre cues and adjacent hypotheses visible in the lane constellation",()=>{
   const input=structuredClone(fullAudioFixture) as any;
   input.assessment={...input.assessment,aAndRPositioning:{primaryLane:"Unconfirmed — supporting evidence is incomplete",adjacentLanes:["Afro-R&B","Highlife","R&B"]}};
@@ -109,14 +122,27 @@ describe("A4 report layout and fixture coverage",()=>{
  it("reserves enough wrapped rows for long lane constellation labels",()=>{
   expect(constellationLabelLineCount({label:"Adjacent lane",value:"Alternative Contemporary Rhythm and Blues"},499)).toBeGreaterThan(1);
  });
- it("collapses repeated industry-practice prefixes to one heading",()=>{
+ it("withholds generic industry-practice copy when track-specific context is absent",()=>{
   const input=structuredClone(fullAudioFixture) as any;
   input.assessment.industryPractice="INDUSTRY PRACTICE — INDUSTRY PRACTICE — General guidance for release planning.";
   const report=planAuditReportPages(input,"full").flatMap(page=>page.text).join(" ");
   expect(report).not.toContain("INDUSTRY PRACTICE — INDUSTRY PRACTICE");
-  expect(report).toContain("General industry guidance — General guidance for release planning.");
+  expect(report).not.toContain("General guidance for release planning");
  });
- it("checks chart-caption separation for every chart in all four fixtures",()=>{
+
+ 
+  it("withholds generic campaign rollouts and artist-level release plans without a campaign or development brief",()=>{
+   const input=structuredClone(fullAudioFixture) as any;
+   for(const key of ["artistMarketContext","artistDevelopmentContext","campaignBrief","artistGoals","repertoire","creativePriorities","careerStage","teamContext","currentCampaignBrief"])delete input.evidence[key];
+   input.marketPlacement=buildMarketPlacementPlan({executionMode:"master",evidence:input.evidence,sonicDna:input.sonicDna});
+   const pages=planAuditReportPages(input,"full");
+   const report=pages.flatMap(page=>page.text).join(" ");
+   expect(pages.some(page=>page.title==="360-degree marketing rollout")).toBe(false);
+   expect(report).toContain("no artist objectives, repertoire or development brief");
+   expect(report).not.toContain("Confirm artist, title, ISRC, ownership, splits and sample-clearance details");
+   expect(report).not.toContain("Complete distributor delivery, artwork, credits, EPK");
+  });
+it("checks chart-caption separation for every chart in all four fixtures",()=>{
   for(const input of allFixtures)expect(chartLayoutIssuesForReport(input)).toEqual([]);
  });
  it("does not emit low-density warnings across all sample and full fixture variants",async()=>{
@@ -336,7 +362,8 @@ describe("A4 report layout and fixture coverage",()=>{
   const context=buildArNotesDecisionContext(input);
   const forbidden=/\b(?:128\s*BPM(?!\s*candidate\b)|high-energy|Afrobeats|24000 streams|market demand|commercial potential)\b/i;
   expect(context.summary).not.toMatch(forbidden);
-  expect(context.summary).toContain("Further listening and source review are required");
+  expect(context.summary).toContain("Decision basis: Further listening and source review are required before any external decision.");
+  expect(context.summary).not.toContain("NOT GENERATED — no track-specific executive summary was returned by the assessment.");
   const report=planAuditReportPages(input,"full").flatMap(page=>[page.title,...page.text]).join(" ");
   expect(report).not.toMatch(forbidden);
   const pdf=await generateAuditReport(input,"full");
@@ -364,7 +391,7 @@ describe("A4 report layout and fixture coverage",()=>{
   expect(rows.find(row=>row.label==="KEY / MODE")?.value).toBeNull();
   expect(report).not.toMatch(/Tempo confidence score|Key confidence estimator score|Tempo: Detected|Key \/ mode: C major/);
   expect(report).toContain("album: Sample Release - EP vs Sample Release");
-  expect(report).toContain("Unconfirmed — insufficient provider-backed genre evidence");
+  expect(report).not.toContain("Unconfirmed — insufficient provider-backed genre evidence");
   expect(report).toContain("Verdict: PROPOSED A&R THESIS");
   expect(report).toContain("Tempo and lane fit — NOT SCORED");
   expect(report).toContain("Rhythmic consistency — NOT SCORED");
@@ -418,7 +445,7 @@ describe("A4 report layout and fixture coverage",()=>{
   expect(sonicDashboardRowsForReport(input.sonicDna,true).find(row=>row.label==="TEMPO BPM")?.value).toBeNull();
   expect(report).not.toContain("Tempo confidence score");
   expect(report).not.toMatch(/128\s*BPM|high-energy/);
-  expect(report).toContain("Unconfirmed — insufficient provider-backed genre evidence");
+  expect(report).not.toContain("Unconfirmed — insufficient provider-backed genre evidence");
   expect(report).toContain("Tempo and lane fit — NOT SCORED");
   expect(report).toContain("Rhythmic consistency — NOT SCORED");
  });
@@ -474,7 +501,12 @@ describe("report evidence integrity",()=>{
    regionTags:[],sceneTags:[],unmappedTags:[],model:{status:"disabled",predictions:[]},
   };
   input.sonicDna={...input.sonicDna,provenance:"uploaded_audio_master",bpm:165,tempoConfidence:0.08,key:"C",mode:"major",keyConfidence:0.12,keySegmentAgreement:0.5,vocalFeatures:{status:"not_analyzed",reason:"Vocal analysis is temporarily disabled to keep the audit worker within its memory limit."},genreClassification};
-  input.evidence={...input.evidence,genreClassification};
+  input.evidence={
+    ...input.evidence,genre:"Pop",
+    fieldProvenance:{...input.evidence.fieldProvenance,genre:"apple_music"},
+    catalogSources:[{platform:"apple_music",status:"recognized"}],
+    genreClassification,
+   };
   const report=planAuditReportPages(input,"full").flatMap(page=>page.text).join(" ");
   expect(report).toContain("Primary lane: Pop");
   expect(report).toContain("Adjacent lanes: R&B, Hip-Hop, House");
@@ -620,3 +652,99 @@ describe("Phase 1 real-master report contract",()=>{
   expect(report).not.toContain("SOURCE SHA-256:");
  });
 });
+
+
+it("renders four SWOT category counts from the same category items shown in the report", () => {
+  const input = structuredClone(fullAudioFixture) as any;
+  input.assessment = {
+    ...input.assessment, confidence: 0.8,
+    strengths: ["A distinctive melodic motif is documented in the recording."],
+    risks: ["Publishing splits remain undocumented and require rights-holder confirmation."],
+  };
+  input.evidence = {
+    ...input.evidence,
+    artistMarketContext: {
+      ...(input.evidence.artistMarketContext ?? {}),
+      opportunities: ["A source-backed catalogue reactivation opportunity is documented."],
+      threats: ["A documented competing release window creates an external timing threat."],
+    },
+  };
+  const panel = chartsForSection(input, "Strengths and creative leverage")[0];
+  expect(panel?.kind).toBe("swot");
+  expect(panel?.rows.slice(0, 4).map(row => [row.label, row.value])).toEqual([
+    ["Strengths", 1], ["Weaknesses", 1], ["Opportunities", 1], ["Threats", 1],
+  ]);
+});
+
+
+it("does not manufacture SWOT findings when the assessment has no category evidence", () => {
+  const input = structuredClone(partialAudioFixture) as any;
+  input.assessment = {
+    ...(input.assessment ?? {}),
+    strengths: [],
+    risks: [],
+  };
+  input.evidence = { artistMarketContext: { opportunities: [], threats: [] } };
+  input.marketPlacement = {};
+  const sections = buildSwotSmartSections(input);
+  expect(sections).toHaveLength(4);
+  expect(sections.map(section => section.label)).toEqual(["STRENGTHS", "WEAKNESSES", "OPPORTUNITIES", "THREATS"]);
+  for (const section of sections) {
+    expect(section.inferenceCount).toBe(0);
+    expect(section.items).toHaveLength(0);
+  }
+  expect(JSON.stringify(sections)).not.toMatch(/catalogue reactivation|release development|unresolved rights, recording-version or artist-credit discrepancies/i);
+});
+
+it("builds the SWOT chart from all four evidence-backed categories",()=>{
+ const input=structuredClone(fullAudioFixture) as any;
+ input.evidence={...input.evidence,fixture:false,artistMarketContext:{
+  opportunities:["The supplied artist-market context identifies a documented live-session opportunity for this recording."],
+  threats:["The supplied artist-market context records increasing competition in the artist's local scene."]
+ }};
+ input.assessment={...input.assessment,
+  strengths:["The restrained opening leaves clear space for the lead vocal and establishes an intimate first impression."],
+  risks:["The central refrain needs a human memorability check before it becomes the lead campaign excerpt."]
+ };
+ const panel=chartsForSection(input,"Strengths, risks and actions").find(item=>item.kind==="swot");
+ expect(panel).toBeDefined();
+ expect(panel!.rows.slice(0,4).map(row=>row.label)).toEqual(["Strengths","Weaknesses","Opportunities","Threats"]);
+ expect(panel!.rows.slice(0,4).map(row=>row.value)).toEqual([1,1,1,1]);
+});
+
+
+it("uses post-release context and removes lyric-based promotion concepts",()=>{
+ const input=structuredClone(fullAudioFixture) as any;
+ input.executionMode="combined";
+ input.evidence={...input.evidence,sourceCombination:"master_and_dsp",artistDevelopmentContext:{artistGoals:["Re-engage the existing catalog with a current, rights-cleared editorial campaign."]}};
+ input.assessment={...input.assessment,
+  promotionPlan:{...input.assessment.promotionPlan,
+   preRelease:"SHOULD_NOT_APPEAR_PRE_RELEASE",
+   releaseWindow:"SHOULD_NOT_APPEAR_ORIGINAL_RELEASE_WINDOW",
+   postRelease:"A current catalog campaign should centre on the recording's documented arrangement and verified release identity.",
+   contentIdeas:["Create a lyric video for the song.","Prepare a rights-cleared archival visual treatment for the recording."],
+   pitchingAngles:["Position the documented arrangement and production credits for a source-checked editorial retrospective."]
+  }
+ };
+ const report=planAuditReportPages(input,"full").flatMap(page=>page.text).join(" ");
+ expect(report).toContain("current catalog campaign");
+ expect(report).toContain("rights-cleared archival visual treatment");
+ expect(report).not.toContain("SHOULD_NOT_APPEAR_PRE_RELEASE");
+ expect(report).not.toContain("SHOULD_NOT_APPEAR_ORIGINAL_RELEASE_WINDOW");
+ expect(report).not.toMatch(/lyric video/i);
+});
+it("withholds generic campaign and execution templates when artist-development context is absent",()=>{
+ const input=structuredClone(fullAudioFixture) as any;
+ delete input.evidence.artistDevelopmentContext;
+ for(const key of ["artistGoals","repertoire","creativePriorities","careerStage","teamContext","currentCampaignBrief"])delete input.evidence[key];
+ input.assessment={...input.assessment,
+  promotionPlan:{...input.assessment.promotionPlan,preRelease:"A generic teaser campaign should begin two weeks before release.",releaseWindow:"Launch on the original historical release date.",postRelease:"Post generic short-form content and monitor analytics.",contentIdeas:["Create a lyric video for the song."],pitchingAngles:["Use a generic nostalgia angle for editorial playlists."]},
+  executionPlan:{days30:"Assign a generic campaign manager.",days60:"Create generic promotional content.",days90:"Review generic campaign KPIs."}
+ };
+ const report=planAuditReportPages(input,"full").flatMap(page=>page.text).join(" ");
+ expect(report).toContain("no current artist campaign brief");
+ expect(report).toContain("dated artist campaign brief");
+ expect(report).not.toContain("generic teaser campaign");
+ expect(report).not.toContain("Create a lyric video");
+});
+

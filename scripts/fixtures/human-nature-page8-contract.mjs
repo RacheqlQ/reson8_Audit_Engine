@@ -3,6 +3,7 @@ import { humanNatureAuditInput } from "./human-nature-audit-input.mjs";
 // Sanitized, synthetic report-contract fixture. It contains metadata and generated measurements only;
 // no copyrighted audio bytes, stems, lyrics or copied recording content are committed.
 const input=structuredClone(humanNatureAuditInput);
+const humanReviewedKey={tonic:"D",mode:"major",relativeMajor:null,relativeMinor:"B",source:"operator_review",reviewedAt:"2026-12-16T22:00:00.000Z"};
 const durationSeconds=247.6;
 const inferredSections=[
  {index:1,label:"Intro",startSeconds:0,endSeconds:8,clusterId:null,similarityScore:null,ruleFired:"INTRO_BEFORE_FIRST_VOCAL_ONSET",confidence:.72,status:"PROVISIONAL",reason:"Quiet opening before first vocal-like onset."},
@@ -57,8 +58,10 @@ input.vocalAndSectionPageData=vocalArrangementAnalysis;
 input.sonicDna={
  ...input.sonicDna,durationSeconds,tempoCandidateBpm:93,tempoConfidence:.92,
  keyCandidates:[{key:"E",mode:"minor",confidence:.82}],
- tonalResolution:{status:"PROVISIONAL",tonic:"E",mode:"minor",confidence:.82},
+ tonalResolution:{status:"PROVISIONAL",tonic:"E",mode:"minor",confidence:.82,humanReview:humanReviewedKey},
  vocalArrangementAnalysis
 };
+// Keep the explicit report-level resolution aligned with the audio payload so the operator review is not shadowed by stale top-level fixture data.
+input.tonalResolution=input.sonicDna.tonalResolution;
 export const humanNaturePage8ContractInput=input;
 export const humanNaturePage8ExpectedSections=inferredSections;
