@@ -565,17 +565,17 @@ function deriveVocalEvidenceDecision(input: {
   // F0/formant resemblance is not articulation by itself. A syllabic cue can
   // stand alone only when strong; weaker syllabic motion needs formant support.
   const counterEvidence = c.instrumentCounterEvidence ?? 0;
-  const articulationSupport = (c.syllabic ?? 0) >= .5 ||
-    (c.consonant ?? 0) >= .45 ||
-    ((c.formant ?? 0) >= .45 && (c.syllabic ?? 0) >= .35 && counterEvidence < .18);
+  const articulationSupport = ((c.formant ?? 0) >= .45 && counterEvidence < .18) ||
+    (c.syllabic ?? 0) >= .5 ||
+    (c.consonant ?? 0) >= .45;
   const stemPlusIndependentCue = (c.stem ?? 0) >= .6 && active >= 1;
   const pitchFormantOnlyWithoutArticulation = (c.f0 ?? 0) >= .3 &&
     (c.formant ?? 0) >= .45 && !articulationSupport && (c.stem ?? 0) < .6;
   const instrumentFormantOverlap = pitchFormantOnlyWithoutArticulation &&
     (c.instrumentCounterEvidence ?? 0) >= .18;
-  const multiCueVoice = active >= 2 && input.activeFamilies.includes("f0") && pitchContourIndependent &&
-    (input.score ?? 0) >= .6 && (articulationSupport || stemPlusIndependentCue) &&
-    !pitchFormantOnlyWithoutArticulation;
+  const multiCueVoice = active >= 2 && (input.score ?? 0) >= .6 &&
+    ((input.activeFamilies.includes("f0") && pitchContourIndependent && articulationSupport) ||
+      stemPlusIndependentCue) && !pitchFormantOnlyWithoutArticulation;
   const singleCueVoiceLike = input.verdict === "voice_like" &&
     input.activeFamilies.length >= 1 && (input.score ?? 0) >= .4 &&
     !instrumentFormantOverlap;
@@ -874,6 +874,10 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
   });
   const {active,instrumentFormantOverlap,multiCueVoice}=decision;
   if(instrumentFormantOverlap)state="ambiguous_instrument";
+  // Viterbi continuity may smooth a provisional window, but it must never
+  // manufacture confirmed voice when this window lacks the same independent
+  // articulation + pitch-contour (or stem-corroborated) evidence as the scorer.
+  else if(state==="vocal_like"&&!multiCueVoice)state="voice_like";
   else if(previous==="vocal_like"&&multiCueVoice)state="vocal_like";
   else if(previous==="voice_like"&&item.verdict==="voice_like"&&item.score>=.4&&active>=1&&state!=="vocal_like")state="voice_like";
   if(phantomVibrato&&(state==="vocal_like"||state==="voice_like"))state="ambiguous_instrument";
