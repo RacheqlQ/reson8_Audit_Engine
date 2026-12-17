@@ -593,20 +593,20 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   const genreValue=sourceGenre;
   const genreProviderValue=genreProvider;
   const recognizedGenreSource=Boolean(genreProviderValue&&sourceRows.some(row=>String(row.provider??row.platform??"").trim().toLowerCase()===genreProviderValue.toLowerCase()&&["recognized","matched","cross_checked"].includes(String(row.status??"").trim().toLowerCase())));
-  if(hasSourceReturnedGenre&&typeof result.verificationMethod!=="string")result.verificationMethod="";
-  if(typeof result.verificationMethod==="string"){
+  const mutableAssessment=result as Record<string,any>;
+  if(hasSourceReturnedGenre&&typeof mutableAssessment.verificationMethod!=="string")mutableAssessment.verificationMethod="";
+  if(typeof mutableAssessment.verificationMethod==="string"){
     const disclosures:string[]=[];
-    if(!identityFullyReconciled&&!/release details remain subject to independent source reconciliation/i.test(result.verificationMethod))disclosures.push("Release details remain subject to independent source reconciliation.");
-    if(!reconciledFields.includes("genre")&&!/(?:one source \(|genre (?:is not independently|tags have not been source-reconciled)|page 2 records genre as unavailable)/i.test(result.verificationMethod)){
+    if(!identityFullyReconciled&&!/release details remain subject to independent source reconciliation/i.test(mutableAssessment.verificationMethod))disclosures.push("Release details remain subject to independent source reconciliation.");
+    if(!reconciledFields.includes("genre")&&!/(?:one source \(|genre (?:is not independently|tags have not been source-reconciled)|page 2 records genre as unavailable)/i.test(mutableAssessment.verificationMethod)){
       disclosures.push(genreValue&&recognizedGenreSource
         ?"One source ("+genreProviderValue+") lists "+genreValue+"; provider genre tags have not been independently source-reconciled."
         :genreValue
           ?"Genre is not independently source-reconciled; no audience, market-positioning or playlist-fit claim is established."
           :"Page 2 records genre as unavailable; provider genre tags have not been source-reconciled.");
     }
-    if(disclosures.length)result.verificationMethod=[result.verificationMethod.trim(),...disclosures].filter(Boolean).join(" ");
+    if(disclosures.length)mutableAssessment.verificationMethod=[mutableAssessment.verificationMethod.trim(),...disclosures].filter(Boolean).join(" ");
   }
-  const mutableAssessment=result as Record<string,any>;
   if(!campaignContextAvailable){
     const promotion=mutableAssessment.promotionPlan&&typeof mutableAssessment.promotionPlan==="object"&&!Array.isArray(mutableAssessment.promotionPlan)
       ?mutableAssessment.promotionPlan as Record<string,unknown>:{};
