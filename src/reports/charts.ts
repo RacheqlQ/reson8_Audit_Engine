@@ -641,7 +641,7 @@ function drawChain(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<ty
  text(p,"POST-RELEASE CAMPAIGN DELIVERABLES",g.x+12,tableTop,b,5.7,C.teal);
  const columns=[g.x+12,g.x+145,g.x+290],headers=["DELIVERABLE","TARGET / GATE","REVIEW CHECK"];
  headers.forEach((label,i)=>text(p,label,columns[i]!,tableTop-10,b,4.7,C.muted));
- const deliverables=[["Short-form edits","3 approved edits","Rights + hook timestamps approved before use"],["Clean instrumental","1, if permitted","Production and rights approval"],["Artwork / release pack","1 source-checked pack","Artist, title and release fields aligned"]];
+ const deliverables=[["Short-form edits","Up to 3, after approval","Human-reviewed hook timestamps and rights clearance"],["Clean instrumental","Only if available and authorised","Separate mix confirmed; no stem-derived asset assumed"],["Artwork / release pack","1 source-checked pack, if authorised","Artist, title, release date, credits and rights aligned"]];
  deliverables.forEach((row,index)=>{const yy=tableTop-20-index*9;if(index%2===0)p.drawRectangle({x:g.x+9,y:yy-2,width:g.width-18,height:8,color:C.paper,opacity:.75});row.forEach((value,column)=>text(p,value,columns[column]!,yy,f,column===0?5.1:4.8,C.ink));});
 }
 export function drawChartPanel(page:PDFPage,input:ChartPanelInput,font:PDFFont,bold:PDFFont):void{
