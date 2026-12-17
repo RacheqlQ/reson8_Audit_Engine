@@ -73,6 +73,24 @@ describe("Sonic Journey Timeline semantics", () => {
     expect(result.segments[3]!.color).toBe("outro");
   });
 
+  it("prints the detected timestamped sequence and does not substitute generic creative-direction copy",()=>{
+    const input=structuredClone(philloAuditInput) as any;
+    input.vocalAndSectionPageData={inferredSections:[
+      {index:1,label:"Verse 1",startSeconds:0,endSeconds:12,provisional:true,...sectionEvidence},
+      {index:2,label:"Chorus 1",startSeconds:12,endSeconds:28,provisional:true,...sectionEvidence},
+      {index:3,label:"Bridge",startSeconds:28,endSeconds:36,provisional:true,...sectionEvidence},
+      {index:4,label:"Final Chorus",startSeconds:36,endSeconds:52,provisional:true,...sectionEvidence},
+    ],vocalActivityIntervals:[]};
+    input.sonicDna={...input.sonicDna,durationSeconds:52,energyOverTime:[
+      {timeSeconds:0,value:-22},{timeSeconds:12,value:-10},{timeSeconds:28,value:-18},{timeSeconds:36,value:-9},{timeSeconds:51,value:-20}
+    ]};
+    const result=buildProposedArrangement(input);
+    expect(result.summary).toContain("Audio-derived section sequence");
+    expect(result.summary).toContain("Verse 1 0.0–12.0s → Chorus 1 12.0–28.0s → Bridge 28.0–36.0s → Final Chorus 36.0–52.0s");
+    expect(result.summary).not.toContain("Shape section dynamics around the detected timeline");
+    expect(result.summary).toContain("remain provisional until human listening review");
+  });
+
   it("does not invent a genre-template section sequence when section evidence is absent", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.vocalAndSectionPageData = { inferredSections: [], vocalActivityIntervals: [] };
