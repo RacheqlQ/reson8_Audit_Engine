@@ -244,19 +244,28 @@ function hasPostReleaseSourceContext(input:AuditReportInput):boolean{
  const combination=String(input.evidence.sourceCombination??"").toLowerCase();
  return input.executionMode==="combined"||input.executionMode==="dsp_link"||combination==="master_and_dsp"||combination==="dsp_only";
 }
+function hasMeaningfulContextValue(value:unknown):boolean{
+ if(typeof value==="string")return value.trim().length>=8;
+ if(Array.isArray(value))return value.some(hasMeaningfulContextValue);
+ if(value&&typeof value==="object")return Object.entries(value as Record<string,unknown>)
+  .some(([key,item])=>!/(?:status|source|confidence|provenance|retrievedAt|updatedAt)/i.test(key)&&hasMeaningfulContextValue(item));
+ return value!==null&&value!==undefined&&typeof value==="number"&&Number.isFinite(value);
+}
 function hasArtistDevelopmentEvidence(evidence:Record<string,unknown>):boolean{
- const context=evidence.artistDevelopmentContext;
- if(context&&typeof context==="object"&&!Array.isArray(context)&&Object.keys(context as Record<string,unknown>).length>0)return true;
- return ["artistMarketContext","artistDevelopmentContext","campaignBrief","artistGoals","repertoire","creativePriorities","careerStage","teamContext","currentCampaignBrief"]
-  .some(key=>{const value=evidence[key];return Array.isArray(value)?value.length>0:typeof value==="string"?value.trim().length>0:value!==null&&value!==undefined;});
+ const contextKeys=["artistMarketContext","artistDevelopmentContext","artistGoals","repertoire","creativePriorities","careerStage","teamContext"];
+ return contextKeys.some(key=>hasMeaningfulContextValue(evidence[key]));
 }
 function hasCurrentCampaignBrief(evidence:Record<string,unknown>):boolean{
- const brief=evidence.currentCampaignBrief??evidence.campaignBrief;
- if(typeof brief==="string")return brief.trim().length>=24;
+ const context=rec(evidence.artistDevelopmentContext);
+ const brief=evidence.currentCampaignBrief??evidence.campaignBrief??context.currentCampaignBrief??context.campaignBrief;
  if(!brief||typeof brief!=="object"||Array.isArray(brief))return false;
- const record=brief as Record<string,unknown>;
- return Object.entries(record).some(([key,value])=>!/(?:status|source|confidence|provenance)/i.test(key)
-  &&(typeof value==="string"?value.trim().length>=12:Array.isArray(value)?value.length>0:value!==null&&value!==undefined));
+ const fields=Object.fromEntries(Object.entries(brief as Record<string,unknown>)
+  .filter(([key,value])=>!/(?:status|source|confidence|provenance|retrievedAt|updatedAt)/i.test(key)&&hasMeaningfulContextValue(value)));
+ const keys=Object.keys(fields).map(key=>key.toLowerCase());
+ const hasObjective=keys.some(key=>/(?:objective|goal|outcome|purpose)/i.test(key));
+ const hasAudience=keys.some(key=>/(?:audience|territory|market|demographic)/i.test(key));
+ const hasExecutionResource=keys.some(key=>/(?:asset|resource|budget|channel|platform|owner|timeline|schedule)/i.test(key));
+ return hasObjective&&hasAudience&&hasExecutionResource;
 }
 function isUnsupportedInstrumentPrescription(value:unknown):boolean{
  return typeof value==="string"&&/\b(?:add|introduce|layer|boost|enhance|bring in|use)\b.{0,90}\b(?:synth(?:esizer)?s?|pads?|cymbals?|drums?|guitars?|bass(?:es)?|pianos?|strings?|brass|woodwinds?)\b/i.test(value);
