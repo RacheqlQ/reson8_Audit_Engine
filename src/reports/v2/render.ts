@@ -3896,6 +3896,17 @@ export function resolveArrangementTimelineDuration(input:{
  ].filter((value):value is number=>finite(value)&&value>0);
  return candidates.length?Math.max(...candidates):1;
 }
+export function snapshotPage3StatusBadgeLayout(textWidthAtOne:number,maxWidth:number,preferredFontSize=5.8):{fontSize:number;textWidth:number;badgeWidth:number}{
+ const safeWidth=Math.max(10,maxWidth),safeTextWidth=Math.max(1,textWidthAtOne);
+ const fontSize=Math.min(preferredFontSize,(safeWidth-10)/safeTextWidth);
+ const textWidth=safeTextWidth*fontSize;
+ return {fontSize,textWidth,badgeWidth:Math.min(safeWidth,textWidth+10)};
+}
+export function snapshotPage3VocalMetricLayout(textWidthAtOne:number,left:number,right:number,preferredFontSize=5.1,minLeftOffset=108):{x:number;width:number;fontSize:number}{
+ const minX=left+minLeftOffset,available=Math.max(1,right-minX),safeTextWidth=Math.max(1,textWidthAtOne);
+ const fontSize=Math.min(preferredFontSize,available/safeTextWidth),width=safeTextWidth*fontSize;
+ return {x:right-width,width,fontSize};
+}
 export function snapshotPage3ChartNotesLayout(legendY:number,bottom:number=0):{headingY:number;firstNoteY:number;secondNoteY:number;registerBarY:number}{
  return {headingY:legendY-9,firstNoteY:legendY-14.5,secondNoteY:legendY-20.5,registerBarY:bottom+10};
 }
@@ -3936,8 +3947,9 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  page.drawRectangle({x,y:top-3,width,height:3,color:C.gold});
  drawPublicText(page,"SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY",{x:x+pad,y:top-16,size:7,font:fonts.bold,color:C.ink});
  const status=buildVocalConfirmationLabel(analysis,hasMasterAudio,rec(input.assessment).humanVocalReview);
- page.drawRectangle({x:x+pad,y:top-32,width:Math.min(width-20,fonts.bold.widthOfTextAtSize(status,5.2)+10),height:10,color:C.teal,borderColor:C.line,borderWidth:.4});
- drawPublicText(page,normalizePdfText(status),{x:x+pad+5,y:top-28.5,size:5.8,font:fonts.bold,color:C.white});
+ const statusBadge=snapshotPage3StatusBadgeLayout(fonts.bold.widthOfTextAtSize(normalizePdfText(status),1),width-20,5.8);
+ page.drawRectangle({x:x+pad,y:top-32,width:statusBadge.badgeWidth,height:10,color:C.teal,borderColor:C.line,borderWidth:.4});
+ drawPublicText(page,normalizePdfText(status),{x:x+pad+5,y:top-28.5,size:statusBadge.fontSize,font:fonts.bold,color:C.white});
  const headingY=top-38;
  drawPublicText(page,"SONG JOURNEY",{x:left,y:headingY,size:5.8,font:fonts.bold,color:C.label});
  drawPublicText(page,"SIGNAL-BASED OBSERVATIONS",{x:right-145,y:headingY,size:5.3,font:fonts.bold,color:C.amber});
@@ -4071,8 +4083,8 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  drawPublicText(page,"VOCAL-BAND ACTIVITY",{x:left,y:vocalY+8,size:5.8,font:fonts.bold,color:C.label});
  const coverageText=presence===null?"Not analysed":presence.toFixed(1)+"%",registerText=pitch===null?"Not available":pitch.toFixed(1)+" Hz";
  const vocalMetrics=buildVocalActivityMetricLine({transitionsCount:transitions.length,coveragePct:presence,medianRegisterHz:pitch,activeIntervalsCount:hasCanonicalBandProxy?bandProxyIntervals.length:intervals.length,canonical:hasCanonicalBandProxy});
- const vocalMetricsWidth=fonts.regular.widthOfTextAtSize(vocalMetrics,4.8);
- drawPublicText(page,vocalMetrics,{x:Math.max(left+108,right-vocalMetricsWidth),y:vocalY+8,size:5.1,font:fonts.regular,color:C.muted});
+ const vocalMetricLayout=snapshotPage3VocalMetricLayout(fonts.regular.widthOfTextAtSize(vocalMetrics,1),left,right,5.1,108);
+ drawPublicText(page,vocalMetrics,{x:vocalMetricLayout.x,y:vocalY+8,size:vocalMetricLayout.fontSize,font:fonts.regular,color:C.muted});
  const laneX=left+116,laneW=right-laneX,laneY=vocalY-7,laneHeight=28;
  page.drawRectangle({x:laneX,y:laneY,width:laneW,height:laneHeight,color:C.white,borderColor:C.line,borderWidth:.35});
  if(bandProxyIntervals.length||intervals.length||uncertainIntervals.length){
@@ -4157,7 +4169,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    ?"HUMAN VOCALS DETECTED · CONFIRMED. Timing and register remain estimates; review phrase placement against the recording."
    :"Vocal-range activity is measured from the full mix and may include instruments; confirm human-vocal identity by listening before assigning a vocal role.",
   {x:left,y:laneY-16,size:5.0,font:fonts.italic,color:C.muted});
- const legendY=laneY-26;
+ const legendY=laneY-20;
  const canonicalLegend:Array<[string,keyof typeof C]>=[
   ["Intro",SECTION_PALETTE.intro],["Verse",SECTION_PALETTE.verse],["Pre-Chorus",SECTION_PALETTE.preChorus],
   ["Chorus",SECTION_PALETTE.chorus],["Bridge",SECTION_PALETTE.bridge],["Instrumental/solo",SECTION_PALETTE.instrumental],
