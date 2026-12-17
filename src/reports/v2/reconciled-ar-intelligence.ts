@@ -320,8 +320,10 @@ function buildSmartActions(
     const releasePending = release.verdict !== "DETERMINED";
     const rightsPending = evidence.rightsClearanceVerified !== true || evidence.masterApprovalVerified !== true;
     const review = record(evidence.humanListeningReview ?? evidence.humanArrangementReview ?? evidence.listeningReview);
-    const listeningReviewSupplied = review.status === "confirmed" || review.status === "reviewed"
-      || review.source === "operator_review" || review.source === "user_review";
+    const reviewStatus = String(review.status ?? "").trim().toLowerCase();
+    const reviewSource = String(review.source ?? "").trim().toLowerCase();
+    const listeningReviewSupplied = reviewStatus === "confirmed" || reviewStatus === "reviewed"
+      || reviewSource === "operator_review" || reviewSource === "user_review";
     const conflictCount = Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts.length : 0;
     const gateOpen = identityPending || releasePending || conflictCount > 0 || rightsPending || !listeningReviewSupplied || genreLanePending;
     if (!gateOpen) return [];
@@ -340,8 +342,12 @@ function buildSmartActions(
       },
       {
         window: "Days 15–30",
-        specific: "Complete a human listening review of the submitted master; corroborate any supplied genre cue against independent catalogue sources and artist-approved repertoire, or leave the lane unclassified.",
-        measurable: "By day 30, record the listener decision and either a corroborated genre lane or an explicit decision not to assign one.",
+        specific: listeningReviewSupplied
+          ? "Use the existing human listening review to retain the reviewed section boundaries; corroborate any supplied genre cue against independent catalogue sources and artist-approved repertoire, or leave the lane unclassified."
+          : "Complete a human listening review of the submitted master; corroborate any supplied genre cue against independent catalogue sources and artist-approved repertoire, or leave the lane unclassified.",
+        measurable: listeningReviewSupplied
+          ? "By day 30, preserve the supplied listener decision and record either a corroborated genre lane or an explicit decision not to assign one."
+          : "By day 30, record the listener decision and either a corroborated genre lane or an explicit decision not to assign one.",
         achievable: "Use the submitted master and available catalogue records; reviewer assignment remains with the release team.",
         relevant: "Separates audible recording evidence from metadata labels and unsupported audience assumptions.",
         timeBound: "Complete the listening and lane review by day 30."
@@ -349,9 +355,9 @@ function buildSmartActions(
       {
         window: "Days 31–60",
         specific: postRelease
-          ? "For this released track, keep pitches and cutdown approvals on hold until recording identity, release version, genre/curator lane and human-listening gates are closed; collect an artist-approved campaign objective, audience and resources before activation."
-          : "Keep distributor delivery and DSP-pitch submission on hold until recording identity, rights, master approval and human-listening gates are closed; collect an artist-approved campaign objective, audience and resources before activation.",
-        measurable: "Keep pitches and cutdown approvals on hold until the identity, release-version, genre-lane and listening gates are closed; document the campaign brief before any activation.",
+          ? "For this released track, keep pitches and cutdown approvals on hold until recording identity, release version and genre/curator lane are corroborated"+(listeningReviewSupplied?" and the supplied listening review is retained":" and the human-listening gate is closed")+"; collect an artist-approved campaign objective, audience and resources before activation."
+          : "Keep distributor delivery and DSP-pitch submission on hold until recording identity, rights, master approval and"+(listeningReviewSupplied?" the supplied listening review is retained":" human-listening gates are closed")+"; collect an artist-approved campaign objective, audience and resources before activation.",
+        measurable: "Keep pitches and cutdown approvals on hold until identity, release-version, genre-lane and rights gates are closed"+(listeningReviewSupplied?"; retain the supplied human listening review":" and the human listening review is complete")+"; document the campaign brief before any activation.",
         achievable: "No campaign budget, channel or partner placement is assumed until the artist and release team approve the brief.",
         relevant: "Prevents generic promotion from being substituted for missing artist goals, audience evidence or release approvals.",
         timeBound: "Complete the readiness review and record a go / hold decision by day 60."
