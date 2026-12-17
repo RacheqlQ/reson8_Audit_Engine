@@ -3812,7 +3812,7 @@ describe("timestamped human section corrections", () => {
   it("does not promote rejected or point-only section annotations into arrangement labels", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.auditId = "human-review-rejection-test";
-    input.evidence = { ...input.evidence, humanListeningReview: { decisions: [
+    input.evidence = { ...input.evidence, masterAudio: { provenance: "uploaded_audio_master", evidenceClass: "OBSERVED" }, humanListeningReview: { decisions: [
       { timeSeconds: 77, category: "section", decision: "reject", automatedLabel: "Verse 2" },
       { timeSeconds: 110, category: "section", decision: "correct", correctedLabel: "Bridge" },
     ] } };
