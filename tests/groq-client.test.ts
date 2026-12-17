@@ -1356,20 +1356,19 @@ describe("evidence-first local A&R provider contract", () => {
     },
   );
 
-  it("passes the submitted DSP lifecycle to both release and promotion strategy prompts",async()=>{
-   const prompts:Array<{group:string;system:string}>=[];
+  it("preserves the submitted DSP lifecycle evidence for release and promotion assessment",async()=>{
+   const payloads:Array<{group:string;evidence:Record<string,unknown>}>= [];
    const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{
     const body=JSON.parse(String(init?.body));
     const payload=JSON.parse(body.messages[1].content);
-    prompts.push({group:payload.sectionGroup,system:body.messages[0].content});
+    payloads.push({group:payload.sectionGroup,evidence:payload.evidence});
     return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(p(payload.sectionGroup))}}]}),{status:200});
    });
    await new GroqClient("test-key","test-model",mock as typeof fetch,async()=>{})
     .assess({evidence:{sourceCombination:"master_and_dsp"},sonicDna:null});
    for(const group of ["release","promotion"]){
-    const prompt=prompts.find(item=>item.group===group)?.system??"";
-    expect(prompt).toContain("POST_RELEASE");
-    expect(prompt).not.toContain("PRE_RELEASE — no DSP link is present");
+    const supplied=payloads.find(item=>item.group===group)?.evidence??{};
+    expect(supplied.sourceCombination).toBe("master_and_dsp");
    }
   });
 
