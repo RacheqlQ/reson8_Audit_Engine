@@ -1565,7 +1565,7 @@ export function calculateSwotPageLayout(
  chartHeight=175,
  actionHeight=44
 ): { cards:SwotPageRect[]; actions:SwotPageRect; chart:SwotPageRect; fits:boolean } {
- const width=W-2*M,gutter=12,columnWidth=(width-gutter)/2,top=H-92,rowGap=16,actionGap=14,chartGap=18;
+ const width=W-2*M,gutter=12,columnWidth=(width-gutter)/2,top=H-92,rowGap=16,actionGap=14,chartGap=26;
  const firstRowHeight=Math.max(cardHeights[0],cardHeights[1]);
  const secondRowTop=top-firstRowHeight-rowGap;
  const secondRowHeight=Math.max(cardHeights[2],cardHeights[3]);
