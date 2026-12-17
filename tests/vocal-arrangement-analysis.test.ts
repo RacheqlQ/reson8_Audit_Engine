@@ -661,6 +661,13 @@ describe("composite vocal-window scoring", () => {
     expect(choirPad.verdict).toBe("VOICE_LIKE");
     expect(vocoderCarrier.verdict).toBe("VOICE_LIKE");
     expect(articulatedSungLine.verdict).toBe("VOICE");
+    const vocoderWithFormantLikeMotion = classifyVocalCueFamilies({
+      stemEnergyRatio: null, instrumentalLeakageRatio: null,
+      f0Track: 0.82, formantMotion: 0.49, syllabicModulation: 0.477,
+      consonantBursts: 0, stereoCentering: 1, quantizedPitch: false,
+      instrumentCounterEvidence: 0.21,
+    }, false);
+    expect(vocoderWithFormantLikeMotion.verdict).toBe("VOICE_LIKE");
   });
 
 
