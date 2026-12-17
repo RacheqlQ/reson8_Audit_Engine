@@ -273,11 +273,29 @@ function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord): SwotItem
     { category: "Threats", items: threats }
   ];
 }
+function hasExecutableCampaignBrief(evidence: UnknownRecord): boolean {
+  const development = record(evidence.artistDevelopmentContext);
+  const brief = record(evidence.currentCampaignBrief ?? evidence.campaignBrief
+    ?? development.currentCampaignBrief ?? development.campaignBrief);
+  const meaningful = (value: unknown): boolean => {
+    if (typeof value === "string") return value.trim().length >= 8;
+    if (Array.isArray(value)) return value.some(meaningful);
+    if (value && typeof value === "object") return Object.entries(value as UnknownRecord)
+      .some(([key, item]) => !/(?:status|source|confidence|provenance|updatedAt)/i.test(key) && meaningful(item));
+    return value !== null && value !== undefined && typeof value === "number" && Number.isFinite(value);
+  };
+  const objective = brief.objective ?? brief.objectives ?? brief.goal ?? brief.goals;
+  const audience = brief.targetAudience ?? brief.audience ?? brief.audienceSegments ?? brief.demographic;
+  const resources = brief.resources ?? brief.budget ?? brief.teamCapacity ?? brief.assets ?? brief.owner;
+  return meaningful(objective) && meaningful(audience) && meaningful(resources);
+}
+
 function buildSmartActions(
   release: ReleaseDateStatus,
   evidence: UnknownRecord,
   marketing: MarketingContext,
 ): SmartAction[] {
+  if (!hasExecutableCampaignBrief(evidence)) return [];
   const artistMarket = record(evidence.artistMarketContext);
   const positioning = text(artistMarket.positioningStatement);
   const audienceSegments = (Array.isArray(artistMarket.audienceSegments) ? artistMarket.audienceSegments : [])
