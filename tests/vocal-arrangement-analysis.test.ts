@@ -8,6 +8,7 @@ import {
   estimateF0Candidates,
   segmentArrangement,
   scoreVocalWindows,
+  smoothVocalStates,
   type AnalysisWindow,
 } from "../src/audio/vocal-arrangement-analysis.js";
 
@@ -362,6 +363,8 @@ describe("in-process vocal and arrangement signal analysis", () => {
     const scored = scoreVocalWindows(windows);
     expect(scored.every(window => window.pitchContourIndependent === false)).toBe(true);
     expect(scored.every(window => window.verdict !== "vocal_like")).toBe(true);
+    const smoothed = smoothVocalStates(scored);
+    expect(smoothed.every(window => window.verdict !== "vocal_like")).toBe(true);
   });
 
   it("retains a moving, articulated sung pitch contour as voice", () => {
