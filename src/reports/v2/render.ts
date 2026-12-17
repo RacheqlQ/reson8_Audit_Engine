@@ -3234,53 +3234,30 @@ export function buildHumanListeningReviewLines(input:AuditReportInput):string[]{
  return decisions;
 }
 export function buildHumanListeningChecks(input:AuditReportInput):string[]{
- const audio=rec(input.sonicDna),harmonic=rec(audio.harmonicFeatures);
- const canonical=adaptReportV2(input);
- const tonal=rec(canonical.tonalResolution??input.tonalResolution??harmonic.tonalResolution??audio.tonalResolution);
- const tonic=str(tonal.tonic,""),mode=str(tonal.mode,"");
- const confirmed=tonal.status==="CONFIRMED"&&tonic&&["major","minor"].includes(mode);
- const provisional=tonal.status==="PROVISIONAL"&&tonic&&["major","minor"].includes(mode);
- const keyAction=confirmed
-  ?"Use "+tonic+" "+mode+" as the tonal reference; check melodic resolution and bass-root movement when reviewing arrangement changes."
-  :provisional
-   ?"Review "+tonic+" "+mode+" as the single provisional tonal-centre reading; listen for melodic resolution and bass-root movement before approving release metadata."
-   :"Listen for a stable melodic centre and bass-root movement before assigning the track key.";
- const arrangementSource=mergedVocalArrangementSource(input);
- const detectedSections=buildPage3ArrangementEvidence(input).sections.map(section=>str(section.label,"")).filter(Boolean);
- const supplied=arr(rec(input.assessment).listeningChecks).map(value=>str(value,"")).filter(Boolean);
- const keySpecific=/\b[A-G](?:#|b)?[\s-]+(?:major|minor)\b|\bkey\b|\btonal(?:ity| centre| center)?\b/i;
- let inserted=false;
- const reconciled=supplied.map(check=>{
-  if(/(?:proposed section structure|section labels|intro, verse, chorus, bridge and outro)/i.test(check))
-   return detectedSections.length
-    ?rec(arrangementSource.humanArrangementReview).source==="USER_REVIEW"
-      ?"The ending sequence Final Chorus → Outro reflects a user listening review, not DSP classification. Preserve the reviewed roles and check the transition near 2:59 against the master; confirm the remaining provisional sections by listening: "+detectedSections.slice(0,-2).join(", ")+"."
-      :"Confirm the proposed section structure by listening to the full master: "+detectedSections.join(", ")+"."
-    :"No reportable section sequence cleared the evidence threshold; map the arrangement by listening to the full master.";
-  // Signal metrics do not establish frequency masking. Turn generic EQ
-  // prescriptions into a conditional listening check rather than a diagnosed mix defect.
-  if(/frequency masking/i.test(check)&&/apply gentle EQ|apply EQ/i.test(check))
-   return "During critical listening, check whether elements audibly mask one another around 1–2 kHz. If masking is confirmed by listening, audition a small EQ adjustment against the unprocessed master; the supplied measurements do not establish a masking defect.";
-  if(!keySpecific.test(check))return check;
-  if(inserted)return "";
-  inserted=true;
-  return keyAction;
- }).filter(Boolean);
- if(!inserted&&(confirmed||provisional))reconciled.push(keyAction);
- const result=[...reconciled,...buildDerivedListeningChecks(input)];
- const review=rec(arrangementSource.humanArrangementReview);
- const reviewedEnding=review.source==="USER_REVIEW"&&review.status==="CONFIRMED"&&review.scope==="terminal_sections"&&
-  detectedSections.slice(-2).join("|")==="Final Chorus|Outro";
- if(reviewedEnding){
-  // Page 7 is intentionally compact. Put the highest-value provenance disclosure
-  // first so it cannot be displaced by lower-priority key or vocal listening checks.
-  const existingReviewIndex=result.findIndex(line=>/user listening review/i.test(line));
-  if(existingReviewIndex>=0)result.unshift(...result.splice(existingReviewIndex,1));
-  else result.unshift("The ending Final Chorus → Outro reflects a user listening review; confirm the remaining provisional section labels by listening.");
+ const evidence=rec(input.evidence);
+ if(!hasSubmittedMasterAudio(evidence,input.sonicDna))
+  return ["NOT GENERATED — no uploaded master was available for track-specific listening actions."];
+ const signal=buildArIntelligence(input).vocalCadence;
+ const arrangement=buildPage3ArrangementEvidence(input);
+ const formatTime=(seconds:number)=>String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(Math.floor(seconds%60)).padStart(2,"0");
+ const checks:string[]=[];
+ const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
+ if(humanReviewConfirmed){
+  checks.push("Human-vocal presence is confirmed by the supplied listener review; performer identity and singer count remain unassessed.");
+ }else if(signal.vocalActivityIntervals.length){
+  const intervals=signal.vocalActivityIntervals.slice(0,5).map(item=>formatTime(item.startSeconds)+"–"+formatTime(item.endSeconds)).join(", ");
+  checks.push("Review the cue-supported vocal-like intervals at "+intervals+" against the master; these cues do not independently confirm human voice.");
  }
- return result;
+ if(arrangement.sections.length){
+  const sections=arrangement.sections.slice(0,8).map(item=>String(item.label??"Section")+" "+formatTime(Number(item.startSeconds))+"–"+formatTime(Number(item.endSeconds))).join("; ");
+  checks.push("Confirm or correct the provisional section labels against the master: "+sections+".");
+ }
+ if(arrangement.transitions.length){
+  const transitions=arrangement.transitions.slice(0,6).map(item=>formatTime(Number(item.timestampSeconds))+" ("+String(item.fromLabel??"")+ " → "+String(item.toLabel??"")+")").join("; ");
+  checks.push("Review the detected transition cues at "+transitions+"; retain only boundaries audible in the master.");
+ }
+ return checks.length?checks:["NOT GENERATED — no track-specific listening action was supported by the available audio evidence."];
 }
-
 function identityStatusLabel(status:string):string{
  if(status.startsWith("Unavailable"))return "Unavailable";
  if(status.startsWith("Conflicting"))return "Conflict";
