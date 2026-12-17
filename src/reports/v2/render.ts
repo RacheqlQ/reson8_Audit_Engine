@@ -2520,6 +2520,8 @@ export function buildReleasePrioritiesLine(input:AuditReportInput):string{
   .map(value=>str(value,"").trim()).filter(value=>value&&!/^(?:not supplied|not provided|not available)$/i.test(value)).slice(0,5);
  const identityRows=buildIdentityReconciliationRows(input);
  const albumConflict=identityRows.some(row=>/album/i.test(String(row.field??""))&&/Conflict|Release variant|Unconfirmed/i.test(String(row.status??"")));
+ const identifiersUnresolved=identityRows.some(row=>/ISRC|UPC|recording code|release code/i.test(String(row.field??""))&&!/^(?:Cross-checked|Matched|DETERMINED)$/i.test(String(row.status??"")));
+ if(identifiersUnresolved)priorities.unshift("Confirm the missing ISRC/UPC recording identifiers with the distributor before approving catalogue metadata or external campaign copy.");
  if(albumConflict)priorities.unshift("Resolve the EP/album version difference with the distributor before approving catalogue metadata or external campaign copy.");
  return priorities.length?priorities.slice(0,5).join(" "):"NOT GENERATED — no evidence-backed release priorities were returned.";
 }
@@ -2613,7 +2615,7 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
   return str(item.metric,"KPI")+" ["+(status==="actionable"?"action to complete":status==="verify_source"?"source check":"awaiting telemetry")+"]";
  }).filter(Boolean);
  const lines=[
-  "Commercial plan: "+str(strategy.marketVerdict,"PROPOSED")+" · "+lifecycle+" · release date "+releaseDateStatus+" · marketability and campaign performance are not scored without attributable telemetry.",
+  "Commercial plan: "+str(strategy.marketVerdict,"PROPOSED")+" · "+lifecycle+" · "+(syncStatus==="BLOCKED"?"SYNC BLOCKED":syncStatus==="READY"?"SYNC REVIEWED":"SYNC REVIEW REQUIRED")+" · release date "+releaseDateStatus+" · marketability and campaign performance are not scored without attributable telemetry.",
   commercialLaneSummary,
    "Audience: "+audienceLabel+". Artist proposition ("+positioningLabel+"): "+positioningStatement,
   territoryLine+" "+playlistLine,
@@ -2742,8 +2744,8 @@ export function buildNextActionLine(input: AuditReportInput): string {
  const unresolvedIdentity=identityRows.filter(row=>!/^(?:Cross-checked|Matched|DETERMINED)$/i.test(String(row.status??"")));
  const identityAction=!safeRecommendation&&!gapAction&&unresolvedIdentity.length
   ?(postRelease
-    ?"Confirm the correct released track version and recording identifiers with the distributor before approving catalogue metadata, reactivation or external campaign copy."
-    :"Confirm the correct master version and recording identifiers with the distributor before delivery or DSP pitch submission.")
+    ?"Confirm the recording identity and correct released track version and identifiers with the distributor before approving catalogue metadata, reactivation or external campaign copy."
+    :"Confirm the recording identity and correct master version and identifiers with the distributor before delivery or DSP pitch submission.")
   :"";
  const selected=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,lifecycle)?safeRecommendation:gapAction||identityAction;
  return selected
