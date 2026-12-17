@@ -651,8 +651,19 @@ describe("in-process vocal and arrangement signal analysis", () => {
       );
     }
     const mixedMaster = Float32Array.from(vocal, (value, index) => value + backing[index]!);
-    const result = analyzeVocalArrangement(mixedMaster, sampleRate, 1);
-    expect(result.vocalPresencePct).toBeGreaterThan(0);
+    const windowDiagnostics: Array<{
+      f0Hz: number | null; f0ModulationHz: number | null; cueValues: Record<string, number | null>;
+    }> = [];
+    const result = analyzeVocalArrangement(mixedMaster, sampleRate, 1, null, 0, false,
+      diagnostic => windowDiagnostics.push(diagnostic));
+    const f0Values = windowDiagnostics.map(item => item.f0Hz).filter((value): value is number => value !== null);
+    expect(result.vocalPresencePct, JSON.stringify({
+      f0Median: f0Values.length ? f0Values.sort((a, b) => a - b)[Math.floor(f0Values.length / 2)] : null,
+      f0ModulationRates: [...new Set(windowDiagnostics.map(item => item.f0ModulationHz))],
+      syllabicModulationRates: [...new Set(windowDiagnostics.map(item => item.cueValues.syllabicModulationHz))],
+      firstWindows: windowDiagnostics.slice(0, 12),
+      frameF0Candidates: result.diagnostics.frameF0Candidates.slice(0, 8),
+    })).toBeGreaterThan(0);
     expect(result.vocalActivityStatus).toBe("SIGNAL_ACTIVITY_DETECTED");
     expect(result.vocalActivityIntervals.length).toBeGreaterThan(0);
     expect(result.analysisReason).not.toMatch(/No windows crossed/i);
