@@ -351,7 +351,8 @@ it("checks chart-caption separation for every chart in all four fixtures",()=>{
   const context=buildArNotesDecisionContext(input);
   const forbidden=/\b(?:128\s*BPM(?!\s*candidate\b)|high-energy|Afrobeats|24000 streams|market demand|commercial potential)\b/i;
   expect(context.summary).not.toMatch(forbidden);
-  expect(context.summary).toContain("NOT GENERATED — no track-specific executive summary was returned by the assessment.");
+  expect(context.summary).toContain("Decision basis: Further listening and source review are required before any external decision.");
+  expect(context.summary).not.toContain("NOT GENERATED — no track-specific executive summary was returned by the assessment.");
   const report=planAuditReportPages(input,"full").flatMap(page=>[page.title,...page.text]).join(" ");
   expect(report).not.toMatch(forbidden);
   const pdf=await generateAuditReport(input,"full");
