@@ -723,8 +723,13 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const localArticulation=clamp(.2*fluxNorm+.15*clamp(deltaRms,0,1)+
       .15*clamp(deltaCentroid,0,1)+.3*localMidSwing+.2*localContrastMotion,0,1);
     const modulationHz=win.syllabicModulationHz,modulationDepth=clamp(finiteValue(win.syllabicModulationDepth)?win.syllabicModulationDepth:.5,0,1);
+    // A measured periodic envelope can be shallow in the full mix while the
+    // normalized spectral bands still show the same articulation coherently.
+    // Use that independent band-motion measurement as a depth corroborator,
+    // not as a standalone vocal cue.
+    const effectiveModulationDepth=clamp(Math.max(modulationDepth,spectralBandMotion),0,1);
     const directMod=finiteValue(modulationHz)&&modulationHz>=2&&modulationHz<=8
-      ?clamp(1-Math.abs(modulationHz-4.5)/3.5,0,1)*(.4+.6*modulationDepth):0;
+      ?clamp(1-Math.abs(modulationHz-4.5)/3.5,0,1)*(.4+.6*effectiveModulationDepth):0;
     const syllabicScore=directMod>0?clamp(.65*directMod+.35*localArticulation,0,1):localArticulation;
     const harmonicity=clamp(finiteValue(win.harmonicity)?win.harmonicity:.5,0,1);
     const centroid=win.spectralCentroidHz;
