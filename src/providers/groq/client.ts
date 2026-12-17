@@ -167,7 +167,7 @@ function hasArtistDevelopmentContext(evidence: Record<string, unknown> | undefin
   if (!evidence) return false;
   const context = evidence.artistDevelopmentContext;
   if (context && typeof context === "object" && !Array.isArray(context) && Object.keys(context).length > 0) return true;
-  return ["artistGoals", "repertoire", "creativePriorities", "careerStage", "teamContext"]
+  return ["artistMarketContext", "artistDevelopmentContext", "campaignBrief", "artistGoals", "repertoire", "creativePriorities", "careerStage", "teamContext", "currentCampaignBrief"]
     .some(key => {
       const value = evidence[key];
       return Array.isArray(value) ? value.length > 0
