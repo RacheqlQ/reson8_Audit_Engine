@@ -1,6 +1,6 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
-import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, calculatePage3GuideRowHeight, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, buildArrangementSectionStatusLabel, normalizeCircleNote, normalizePdfText, normalizePublicPdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
+import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, snapshotPage3StatusBadgeLayout, snapshotPage3VocalMetricLayout, calculatePage3GuideRowHeight, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, buildArrangementSectionStatusLabel, normalizeCircleNote, normalizePdfText, normalizePublicPdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { WORLD_COUNTRY_OUTLINES } from "../src/reports/v2/world-map-data.js";
 import { calculateSwotPageLayout } from "../src/reports/v2/render.js";
@@ -197,15 +197,29 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
     expect(layout.secondNoteY).toBeLessThan(layout.firstNoteY - 5);
   });
 
+  it("keeps the full vocal-status label inside its badge at the rendered font size", () => {
+    const layout = snapshotPage3StatusBadgeLayout(24, 180, 5.8);
+    expect(layout.fontSize).toBe(5.8);
+    expect(layout.badgeWidth).toBeGreaterThanOrEqual(layout.textWidth + 10);
+    expect(layout.badgeWidth).toBeLessThanOrEqual(180);
+  });
+
+  it("fits the vocal metric line within the chart bounds at its actual font size", () => {
+    const layout = snapshotPage3VocalMetricLayout(80, 600, 900, 5.1);
+    expect(layout.x).toBeGreaterThanOrEqual(188);
+    expect(layout.x + layout.width).toBeLessThanOrEqual(900);
+    expect(layout.fontSize).toBeLessThanOrEqual(5.1);
+  });
+
   it("keeps Page 3 chart notes clear of the register label and scale", () => {
     const geometry = reportV2Render.snapshotPage3LayoutContract();
     const guideY = geometry.vocalTop - 132;
     const guideRows = 11;
     const guideRowHeight = Math.min(20, 200 / guideRows);
     const vocalY = guideY - 33 - guideRows * guideRowHeight;
-    const legendY = vocalY - 7 - 26;
+    const legendY = vocalY - 7 - 20;
     const layout = snapshotPage3ChartNotesLayout(legendY, geometry.vocalBottom);
-    expect(layout.secondNoteY - layout.registerBarY).toBeGreaterThanOrEqual(6);
+    expect(layout.secondNoteY - layout.registerBarY).toBeGreaterThanOrEqual(10);
   });
 
   it("formats every timeline timestamp as mm:ss", () => {
