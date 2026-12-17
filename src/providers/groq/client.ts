@@ -4,7 +4,7 @@ import { GROQ_TPM_EFFECTIVE_BUDGET, GEMINI_TPM_EFFECTIVE_BUDGET, sharedGroqToken
 import { markAssessmentProviderUnavailable } from "../provider-policy.js";
 import { buildMarketPracticeContext } from "../../strategy/market-practice-context.js";
 
-export const GROQ_PROMPT_VERSION = "audit-ar-v21-evidence-provenance-publication-2026-12-17";
+export const GROQ_PROMPT_VERSION = "audit-ar-v22-promotion-page-contract-2026-12-17";
 export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 
 const EvidenceLabelSchema = z.object({
