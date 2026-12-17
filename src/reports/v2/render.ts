@@ -3033,6 +3033,7 @@ function hasExecutableCampaignBriefForReport(input:AuditReportInput):boolean{
 }
 export function assessmentExecutionPhase(input:AuditReportInput,phase:"days30"|"days60"|"days90"):string{
  if(!hasExecutableCampaignBriefForReport(input)){
+  const evidence=rec(input.evidence);
   const intelligence=buildArIntelligence(input);
   const windows=phase==="days30"?["Days 1–14","Days 15–30"]:phase==="days60"?["Days 31–60"]:["Days 61–90"];
   const actions=intelligence.smartActions.filter(action=>windows.includes(action.window));
