@@ -358,10 +358,12 @@ function thresholdViolations(group: string, value: unknown): ThresholdViolation[
         continue;
       }
       if (rule.itemMinWords !== undefined) {
-        // Item-level evidence requirements are hard minimums. The flexible
-        // tolerance applies only to optional narrative depth, never to a
-        // required evidence gap or checklist item.
-        const acceptedFloor = rule.itemMinWords;
+        // Evidence gaps are required source disclosures, so their eight-word
+        // minimum is exact. Other list items retain the existing concise-output
+        // tolerance; do not globally inflate unrelated report fields.
+        const acceptedFloor = group === "evidence-score" && rule.path === "evidenceGaps"
+          ? rule.itemMinWords
+          : flexibleWordFloor(rule.itemMinWords);
         items.forEach((item, index) => {
           const count = typeof item === "string" ? words(item) : 0;
           if (count < acceptedFloor) violations.push({
