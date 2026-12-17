@@ -123,8 +123,9 @@ describe("A&R report decision quality", () => {
       vocalArrangementAnalysis: { inferredSections: [], arrangementAnalysis: { sections: [], transitions: [] } },
     };
     const plan = buildDays130Plan(input);
-    expect(plan).toContain("NOT GENERATED");
-    expect(plan).not.toContain("Complete and record a human listening review");
+    expect(plan).toContain("Days 1–14");
+    expect(plan).toContain("Complete a human listening review");
+    expect(plan).not.toMatch(/user-reviewed ending|confirmed by user listening review/i);
   });
 
   it("does not let Page 7 publish a section sequence that Page 3 rejected", () => {
