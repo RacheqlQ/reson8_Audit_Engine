@@ -1056,7 +1056,7 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
     vocalDensityCompatible:Math.abs(item.activity-referenceActivity)<=.2};
   }).filter(candidate=>candidate.cluster.centroid.length>0&&candidate.durationCompatible&&candidate.energyCompatible&&candidate.vocalDensityCompatible)
     .sort((a,b)=>b.similarity-a.similarity)[0];
-  if(match&&match.similarity>=.88){
+  if(match&&match.similarity>=.92){
    match.cluster.items.push(item);
    item.section.clusterId=match.cluster.id;item.section.similarityScore=match.similarity;
    const vectors=match.cluster.items.map(entry=>entry.signature);
@@ -1083,12 +1083,11 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
     // not a one-slice segmentation split or a short boundary fluctuation.
     const intervening=inner.filter(entry=>entry.index>previous.index&&entry.index<item.index);
     const separationSeconds=intervening.filter(entry=>entry.section.clusterId!==cluster.id).reduce((sum,entry)=>sum+Math.max(0,entry.section.endSeconds-entry.section.startSeconds),0);
-    const distinctIntervening=intervening.some(entry=>
-     entry.section.clusterId!==cluster.id&&entry.signature.length>0
-     &&sectionSimilarity(entry.signature,cluster.centroid)<.82
-     &&(Math.abs(entry.energy-previous.energy)>=1.5||Math.abs(entry.activity-previous.activity)>=.12)
-    );
-    if(item.index===previous.index+1||separationSeconds<6||!distinctIntervening)continue;
+    const distinctIntervening=intervening.some(entry=>entry.section.clusterId!==cluster.id);
+    // One real non-family passage is enough to separate recurrences. Requiring
+    // a second spectral/energy contrast on that passage rejected valid four-bar
+    // verse/chorus forms when adjacent phrase slices had already been clustered.
+    if(item.index===previous.index+1||separationSeconds<4||!distinctIntervening)continue;
    }
    representatives.push(item);
   }
