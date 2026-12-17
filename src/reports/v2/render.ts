@@ -776,7 +776,7 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  const summary=segments.length
   ?"PROPOSED · Audio-derived section sequence: "+sequence+". Context: "+tempo+"; "+key+"; "+tonalContext+"."+laneContext+" "+cue+" "+energyCue+" "+moodCue+" Section roles remain provisional until human listening review; measured energy does not establish emotional intent."
   :energySeries.length&&hasMasterAudio
-   ?"PROPOSED · Measured energy contour supports an editorial arc proposal, but no reportable section sequence passed the evidence threshold; no Verse, Chorus, Bridge, Intro, Outro or Final Chorus is assigned. Context: "+tempo+"; "+key+"; "+tonalContext+". "+cue+" "+energyCue+" "+moodCue
+   ?"PROPOSED · Measured energy contour supports an editorial arc proposal, but no reportable section sequence passed the evidence threshold; no Verse, Chorus, Bridge, Intro, Outro or Final Chorus is assigned. Context: "+tempo+"; "+key+"; "+tonalContext+"."+laneContext+" "+cue+" "+energyCue+" "+moodCue
    :"NOT GENERATED — no reportable section sequence passed the evidence threshold. No Verse, Chorus, Bridge, Intro, Outro or Final Chorus is assigned. "+cue+" "+energyCue+" "+moodCue;
  return {summary,segments};
 }
@@ -3350,7 +3350,7 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
  if(hasHumanReviewedFinalChorusOutro(reviewedSections,arrangementReview)){
   const reviewed=reviewedSections.slice(-2);
   const ending=reviewed.map(item=>String(item.label??"Section")+" "+formatTime(Number(item.startSeconds))+"–"+formatTime(Number(item.endSeconds))).join(" → ");
-  checks.push("Closing sequence: "+ending+"; confirmed by user listening review. Preserve the reviewed boundaries rather than replacing them with inferred labels.");
+  checks.unshift("Closing sequence: "+ending+"; confirmed by user listening review. Preserve the reviewed boundaries rather than replacing them with inferred labels.");
  }
  const canonical=adaptReportV2(input);
  const tonal=rec(canonical.tonalResolution??input.tonalResolution??rec(rec(input.sonicDna).harmonicFeatures).tonalResolution??rec(input.sonicDna).tonalResolution);
