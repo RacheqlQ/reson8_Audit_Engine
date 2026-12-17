@@ -1447,7 +1447,7 @@ describe("v2 decision and date framing", () => {
     input.evidence.dspLink = "https://open.spotify.com/track/recommendation-fixture";
     input.assessment.releaseStrategy.recommendation = "";
     input.assessment.evidenceGaps = ["Confirm recording identifiers"];
-    expect(buildNextActionLine(input)).toContain("confirming the correct track version with the distributor");
+    expect(buildNextActionLine(input)).toMatch(/confirm the recording identity.*released track version.*distributor/i);
     expect(buildNextActionLine(input)).not.toContain("Confirm recording identifiers");
   });
 
@@ -1476,7 +1476,7 @@ describe("v2 decision and date framing", () => {
     input.assessment.releaseStrategy.recommendation = "";
     input.assessment.evidenceGaps = ["Align pre-release assets and schedule the release window."];
     const next = buildNextActionLine(input);
-    expect(next).toMatch(/bring the track back to listeners/i);
+    expect(next).toMatch(/recording identity|released track version|distributor/i);
     expect(next).not.toMatch(/pre-release|schedule the release window|release-day/i);
   });
 
@@ -1710,7 +1710,8 @@ describe("DSP playlist matrix evidence provenance", () => {
   it("keeps proposed matrix rows linked only to their declared assessment evidence", () => {
     const input = structuredClone(fullAudioFixture) as any;
     const panel = chartsForSection(input, "Promotion and campaign strategy")[0];
-    expect(panel).toMatchObject({ evidenceClass: "inferred", inferred: true });
+    expect(panel).toMatchObject({ evidenceClass: "inferred" });
+    expect(panel).not.toHaveProperty("inferred");
     expect(panel?.evidenceRefs?.every(ref => ref.startsWith("assessment.") || ref.startsWith("marketPlacement."))).toBe(true);
     expect(chartEvidenceIntegrityErrors(panel!)).toEqual([]);
     const timeline = chartsForSection(input, "30 / 60 / 90-day execution plan")[0];
@@ -1786,8 +1787,7 @@ it("makes the post-release priorities specific and dependent on approved evidenc
   expect(priorities).toMatch(/EP\/album version/i);
   expect(priorities).toMatch(/ISRC\/UPC/i);
   expect(priorities).toMatch(/rights, credits and master delivery/i);
-  expect(priorities).toMatch(/up to three hook-reviewed edits/i);
-  expect(priorities).toMatch(/sourced curator\/press shortlist/i);
+  expect(priorities).not.toMatch(/hook-reviewed edits|curator\/press shortlist/i);
 });
 
 describe("Phillo Page 6 lane constellation", () => {
@@ -1920,7 +1920,7 @@ describe("v2 DSP playlist provider diagnostics", () => {
     expect(disclosure).not.toContain("HTTP 403");
     expect(disclosure).not.toContain("developer token");
     const rendered = reportV2Render.buildPlaylistArchetypesDisclosureLine(input);
-    expect(rendered).toMatch(/^Illustrative playlist research directions \(not verified targets\):/i);
+    expect(rendered).toMatch(/^NOT GENERATED — no track-specific playlist categories/i);
     expect(rendered).not.toContain("A music-platform search could not be completed");
     expect(reportV2Render.completeCardCopy(rendered,200)).toBe(rendered);
     expect(rendered.length).toBeLessThanOrEqual(200);
@@ -2425,11 +2425,9 @@ describe("v2 report structure and release framing regressions", () => {
     input.assessment.executionPlan = { days30: "Review", days60: "Re-activate", days90: "" };
     const plan = reportV2Render.buildDays6190Plan(input);
     expect(plan).toMatch(/post-release/i);
-    expect(plan).toMatch(/curator|playlist/i);
-    expect(plan).toMatch(/creator|UGC/i);
-    expect(plan).toMatch(/ISRC|UPC|metadata/i);
-    expect(plan).toMatch(/go\/hold decision.*owner.*source evidence.*remaining blockers by day 90/i);
-    expect(plan).toMatch(/do not report campaign outcomes before approval/i);
+    expect(plan).toMatch(/do not activate or scale/i);
+    expect(plan).toMatch(/final go \/ hold decision/i);
+    expect(plan).not.toMatch(/creator|UGC|curator shortlist/i);
     expect(plan).not.toMatch(/performance review|compare.*baseline/i);
     expect(plan).not.toMatch(/not supplied/i);
   });
@@ -2477,7 +2475,7 @@ describe("v2 final-page and executive report contracts", () => {
     const summary = reportV2Render.buildExecutiveSummary(input);
     expect(summary).toContain("Release date: 2025-08-24");
     expect(summary).toMatch(/post-release/i);
-    expect(summary).toContain("audience strategy are recommendations");
+    expect(summary).not.toContain("audience strategy are recommendations");
     expect(summary).not.toMatch(/not supplied|not provided/i);
   });
 
