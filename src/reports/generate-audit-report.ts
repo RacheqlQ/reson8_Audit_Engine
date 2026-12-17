@@ -659,19 +659,25 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
  }
  if(title==="30 / 60 / 90-day execution plan"){
   const plan=a.executionPlan??{};
+  const smartActions=buildReconciledArIntelligence(i).smartActions??[];
+  const renderActions=(windows:string[])=>smartActions.filter(action=>windows.includes(action.window))
+   .map(action=>action.window+": "+action.specific+" Deliverable: "+action.measurable+" Owner / resources: "+action.achievable+" Exit: "+action.timeBound).join(" ");
   const phases=[
-   {label:"Days 1–30",value:String(plan.days30??"").trim()},
-   {label:"Days 31–60",value:String(plan.days60??"").trim()},
-   {label:"Days 61–90",value:String(plan.days90??"").trim()},
-  ];
+   {label:"Days 1–30",value:String(plan.days30??"").trim(),derived:renderActions(["Days 1–14","Days 15–30"])},
+   {label:"Days 31–60",value:String(plan.days60??"").trim(),derived:renderActions(["Days 31–60"])},
+   {label:"Days 61–90",value:String(plan.days90??"").trim(),derived:renderActions(["Days 61–90"])},
+  ].map(phase=>({...phase,usedDerived:!phase.value&&Boolean(phase.derived),resolved:phase.value||phase.derived}));
   const rows=phases.map(phase=>({
    label:phase.label,
-   value:phase.value||"NOT GENERATED — no track-specific milestone was returned for this phase."
+   value:phase.resolved||"NOT GENERATED — no track-specific milestone was returned for this phase."
   }));
-  return [{title:"30 / 60 / 90-day execution plan",kind:"timeline",evidenceClass:"assessment-derived",chartState:"PROPOSED",unavailable:!phases.some(phase=>Boolean(phase.value)),rows,
-   shows:"Only milestones returned in the A&R assessment; missing phases are marked NOT GENERATED.",
+  const usesDerivedActions=phases.some(phase=>phase.usedDerived);
+  return [{title:"30 / 60 / 90-day execution plan",kind:"timeline",evidenceClass:usesDerivedActions?"inferred":"assessment-derived",chartState:"PROPOSED",unavailable:!phases.some(phase=>Boolean(phase.resolved)),rows,
+   shows:"Assessment-supplied milestones and operational actions derived from the recording's outstanding identity, rights, listening and campaign-approval evidence gates.",
    cantShow:"Completed deliverables, confirmed owners, calendar commitments or guaranteed outcomes.",
-   evidenceRefs:["assessment.executionPlan.days30","assessment.executionPlan.days60","assessment.executionPlan.days90"]}];
+   evidenceRefs:usesDerivedActions
+    ?["assessment.executionPlan.days30","assessment.executionPlan.days60","assessment.executionPlan.days90","evidence.reconciliation","evidence.rightsClearanceVerified","evidence.masterApprovalVerified","evidence.humanListeningReview","evidence.artistDevelopmentContext","evidence.artistMarketContext","evidence.genre","evidence.catalogSources","evidence.dspLink"]
+    :["assessment.executionPlan.days30","assessment.executionPlan.days60","assessment.executionPlan.days90"]}];
  }
  return [];
 }
