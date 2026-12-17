@@ -279,11 +279,11 @@ function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, marketing
   const risks = [...new Set(list(assessment.risks).filter(cleanPlaceholder).filter(value => !technicalOrIdentity.test(value)))].slice(0, 10);
   const market = record(evidence.artistMarketContext);
   const opportunities = list(market.opportunities).filter(cleanPlaceholder).slice(0, 4);
+  const fixture = evidence.fixture === true;
   if (!fixture && marketing.lifecycle === "POST_RELEASE" && !hasExecutableCampaignBrief(evidence) && smartActions.length) {
     opportunities.push("Conditional post-release opportunity: only after recording identity, release version and genre lane are corroborated, assess whether a curator re-pitch is appropriate; no target playlist or audience outcome is inferred.");
   }
   const threats = list(market.threats).filter(cleanPlaceholder).slice(0, 4);
-  const fixture = evidence.fixture === true;
   return [
     { category: "Strengths", items: fixture ? [] : strengths },
     { category: "Weaknesses", items: fixture ? [] : risks },
