@@ -2,6 +2,7 @@ import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe,expect,it,vi } from "vitest";
 import { buildArNotesDecisionContext,checkLayout,checkPageDensity,chartLayoutIssuesForReport,coverVerdictLabel,generateAuditReport,metadataFieldSource,normalizeReportText,paginateArNotesSummary,planAuditReportPages,sonicDashboardRowsForReport,chartsForSection,strengthRiskChartDisclosure,type AuditReportInput } from "../src/reports/generate-audit-report.js";
 import { fullAudioFixture,partialAudioFixture,metadataOnlyFixture,longFormAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
+import { buildMarketPlacementPlan } from "../src/strategy/market-placement.js";
 import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
 import { buildStrengthRiskChartRows,chartPanelDisplayStatus,chartPanelHeight,constellationLabelLineCount } from "../src/reports/charts.js";
 import { buildSwotSmartSections } from "../src/reports/v2/render.js";
@@ -118,7 +119,19 @@ describe("A4 report layout and fixture coverage",()=>{
   expect(report).not.toContain("General guidance for release planning");
  });
 
- it("checks chart-caption separation for every chart in all four fixtures",()=>{
+ 
+  it("withholds generic campaign rollouts and artist-level release plans without a campaign or development brief",()=>{
+   const input=structuredClone(fullAudioFixture) as any;
+   for(const key of ["artistMarketContext","artistDevelopmentContext","campaignBrief","artistGoals","repertoire","creativePriorities","careerStage","teamContext","currentCampaignBrief"])delete input.evidence[key];
+   input.marketPlacement=buildMarketPlacementPlan({executionMode:"master",evidence:input.evidence,sonicDna:input.sonicDna});
+   const pages=planAuditReportPages(input,"full");
+   const report=pages.flatMap(page=>page.text).join(" ");
+   expect(pages.some(page=>page.title==="360-degree marketing rollout")).toBe(false);
+   expect(report).toContain("no artist objectives, repertoire or development brief");
+   expect(report).not.toContain("Confirm artist, title, ISRC, ownership, splits and sample-clearance details");
+   expect(report).not.toContain("Complete distributor delivery, artwork, credits, EPK");
+  });
+it("checks chart-caption separation for every chart in all four fixtures",()=>{
   for(const input of allFixtures)expect(chartLayoutIssuesForReport(input)).toEqual([]);
  });
  it("does not emit low-density warnings across all sample and full fixture variants",async()=>{
