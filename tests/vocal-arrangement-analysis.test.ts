@@ -848,3 +848,32 @@ it("does not promote a high-energy but structurally unrelated closing section to
  expect(sections.some(section=>section.label==="Final Chorus")).toBe(false);
 });
 
+
+it("abstains from conventional verse/chorus labels on an unfamiliar non-repeating form",()=>{
+ const profiles=[
+  {duration:7,energy:-17,pitch:0},{duration:11,energy:-12,pitch:3},
+  {duration:9,energy:-20,pitch:6},{duration:13,energy:-9,pitch:9},
+  {duration:8,energy:-15,pitch:2},{duration:12,energy:-11,pitch:7},
+  {duration:6,energy:-18,pitch:11},
+ ];
+ let cursor=0;
+ const sections=profiles.map((profile,index)=>{
+  const startSeconds=cursor;cursor+=profile.duration;
+  return {index,label:"Section "+(index+1),startSeconds,endSeconds:cursor,provisional:true as const};
+ });
+ const windows:AnalysisWindow[]=profiles.flatMap((profile,index)=>{
+  const start=sections[index]!.startSeconds;
+  return Array.from({length:profile.duration},(_,frame)=>({
+   startSeconds:start+frame,endSeconds:start+frame+1,rmsDbfs:profile.energy,
+   midBandRatio:.28,harmonicity:.65,spectralFlux:.04,
+   chroma:Array.from({length:12},(_,pitch)=>pitch===profile.pitch?1:0),
+   mfcc:Array.from({length:13},(_,coefficient)=>coefficient===profile.pitch?1:0),
+   spectralContrast:Array.from({length:6},(_,band)=>band===profile.pitch%6?1:0),
+   vocalActivity:true,
+  }));
+ });
+ assignSectionLabels(sections,windows);
+ expect(sections.every(section=>/^Section \\d+$/.test(section.label))).toBe(true);
+ expect(sections.every(section=>section.status==="ABSTAINED")).toBe(true);
+ expect(sections.some(section=>/^(?:Verse|Chorus|Final Chorus|Bridge|Intro|Outro)/i.test(section.label))).toBe(false);
+});
