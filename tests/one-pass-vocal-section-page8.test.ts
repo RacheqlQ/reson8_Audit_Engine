@@ -289,13 +289,13 @@ describe("conservative vocal cue-family fusion", () => {
     expect(result.activeFamilies).toContain("formant");
   });
 
-  it("preserves two independent pitch/formant cues under strong accompaniment counter-evidence", () => {
+  it("retains F0/formant overlap as voice-like when strong instrument counter-evidence lacks articulation support", () => {
     const result=classifyVocalCueFamilies({
       stemEnergyRatio:null,instrumentalLeakageRatio:null,
       f0Track:.7,formantMotion:.7,syllabicModulation:.1,consonantBursts:.1,
       stereoCentering:.1,quantizedPitch:false,instrumentCounterEvidence:.9
     },false);
-    expect(result.verdict).toBe("VOICE");
+    expect(result.verdict).toBe("VOICE_LIKE");
     expect(result.activeFamilies).toEqual(expect.arrayContaining(["f0","formant"]));
     expect(result.status).toBe("PROVISIONAL");
   });
