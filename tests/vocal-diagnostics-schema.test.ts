@@ -188,7 +188,15 @@ describe("cross-genre positive trace", () => {
     ["bowed-string-vibrato-instrument", "uncertain"],
   ])("%s reports %s as a structured diagnostic status", (name, expected) => {
     const result = run(name);
-    expect(result.diagnostics.presenceVerdict).toBe(expected);
+    expect(result.diagnostics.presenceVerdict, JSON.stringify({
+      name, expected, actual: result.diagnostics.presenceVerdict,
+      cueFamilyFrameCounts: result.cueFamilyFrameCounts,
+      vibrato: result.diagnostics.vibrato,
+      phraseFunnel: result.diagnostics.phraseFunnel,
+      stages: result.diagnostics.windowStages.slice(0, 8),
+      tailStages: result.diagnostics.windowStages.slice(-8),
+      frameCues: result.frameCueContributions.slice(0, 8),
+    })).toBe(expected);
     // Existing behavioural assertions must be unchanged alongside the trace.
     expect(result.provenance).toBe("SIGNAL_DERIVED_NO_STEM_WORKER");
     expect(result.analysisReason).toMatch(/PROVISIONAL/i);
