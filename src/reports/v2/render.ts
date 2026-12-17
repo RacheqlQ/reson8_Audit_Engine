@@ -1562,7 +1562,7 @@ export function calculateSwotPageLayout(
  chartHeight=175,
  actionHeight=44
 ): { cards:SwotPageRect[]; actions:SwotPageRect; chart:SwotPageRect; fits:boolean } {
- const width=W-2*M,gutter=12,columnWidth=(width-gutter)/2,top=H-92,rowGap=16,actionGap=14,chartGap=26;
+ const width=W-2*M,gutter=12,columnWidth=(width-gutter)/2,top=H-92,rowGap=12,actionGap=10,chartGap=18;
  const firstRowHeight=Math.max(cardHeights[0],cardHeights[1]);
  const secondRowTop=top-firstRowHeight-rowGap;
  const secondRowHeight=Math.max(cardHeights[2],cardHeights[3]);
@@ -4713,21 +4713,31 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
   }else if(spec.title==="Strengths, risks and actions"){
    const sections=spec.blocks.slice(0,4),width=(W-2*M-12)/2;
    if(sections.length!==4)throw new Error("The reviewer-facing SWOT page requires four distinct categories.");
-   const compactOptions={compact:true,bodyFontSize:7.1,bodyLineHeight:9.0,bodyGap:2.4};
    const bodies=sections.map(block=>block.value.split(/\s*\|\|\|\s*/g).filter(Boolean));
-   const heights=sections.map((block,index)=>cardHeightFor(width,bodies[index]!,fonts,compactOptions));
    const actionBody=(spec.lines??[]).filter(Boolean);
-   const actionHeight=cardHeightFor(W-2*M,actionBody,fonts,{compact:true,bodyFontSize:6.6,bodyLineHeight:8.5,bodyGap:2.2});
    const panel=chartsForSection(input,"Strengths and creative leverage",safeAssessment as AuditReportInput["assessment"])[0];
    const panelHeight=chartPanelHeight(panel?.kind??"tension",panel?.rows??[],W-2*M);
-   const layout=calculateSwotPageLayout(heights as [number,number,number,number],panelHeight,actionHeight);
-   if(!layout.fits)throw new Error("The complete SWOT findings and separate comparison chart cannot fit safely on the A&R page.");
+   // Preserve every evidence-backed finding while adapting typography to the
+   // actual content. The first successful candidate is the largest readable
+   // type size that keeps all four cards, actions and the chart inside the page.
+   let compactOptions={compact:true,bodyFontSize:7.1,bodyLineHeight:8.8,bodyGap:1.4};
+   let actionOptions={compact:true,bodyFontSize:6.2,bodyLineHeight:7.4,bodyGap:1.2};
+   let layout:ReturnType<typeof calculateSwotPageLayout>|null=null;
+   for(const bodyFontSize of [7.1,6.8,6.5,6.2]){
+    const candidateOptions={compact:true,bodyFontSize,bodyLineHeight:Number((bodyFontSize*1.24).toFixed(2)),bodyGap:1.2};
+    const candidateActionOptions={compact:true,bodyFontSize:Math.max(5.6,bodyFontSize-.7),bodyLineHeight:Number((Math.max(5.6,bodyFontSize-.7)*1.2).toFixed(2)),bodyGap:1.1};
+    const heights=sections.map((block,index)=>cardHeightFor(width,bodies[index]!,fonts,candidateOptions));
+    const actionHeight=cardHeightFor(W-2*M,actionBody,fonts,candidateActionOptions);
+    const candidateLayout=calculateSwotPageLayout(heights as [number,number,number,number],panelHeight,actionHeight);
+    if(candidateLayout.fits){compactOptions=candidateOptions;actionOptions=candidateActionOptions;layout=candidateLayout;break;}
+   }
+   if(!layout)throw new Error("The complete SWOT findings and separate comparison chart cannot fit safely on the A&R page.");
    const accents=[C.teal,C.coral,C.gold,C.violet];
    sections.forEach((block,index)=>{
     const rect=layout.cards[index]!;
     card(page,rect.x,rect.y+rect.height,rect.width,block.label,bodies[index]!,fonts,{...compactOptions,accent:accents[index]});
    });
-   card(page,layout.actions.x,layout.actions.y+layout.actions.height,layout.actions.width,"NEXT ACTIONS",actionBody,fonts,{compact:true,bodyFontSize:5.6,bodyLineHeight:6.5,bodyGap:1.2,accent:C.gold});
+   card(page,layout.actions.x,layout.actions.y+layout.actions.height,layout.actions.width,"NEXT ACTIONS",actionBody,fonts,{...actionOptions,accent:C.gold});
    chartCursor=layout.chart.y+layout.chart.height;
   }else{
    let y=H-92;
