@@ -2964,7 +2964,23 @@ export function isPostReleaseCampaignReady(input:AuditReportInput):boolean{
   &&listeningReviewComplete;
 }
 
+function hasExecutableCampaignBriefForReport(input:AuditReportInput):boolean{
+ const evidence=rec(input.evidence),development=rec(evidence.artistDevelopmentContext);
+ const brief=rec(evidence.currentCampaignBrief??evidence.campaignBrief??development.currentCampaignBrief??development.campaignBrief);
+ const meaningful=(value:unknown):boolean=>{
+  if(typeof value==="string")return value.trim().length>=8;
+  if(Array.isArray(value))return value.some(meaningful);
+  if(value&&typeof value==="object")return Object.entries(value as Record<string,unknown>)
+   .some(([key,item])=>!/(?:status|source|confidence|provenance|updatedAt)/i.test(key)&&meaningful(item));
+  return value!==null&&value!==undefined&&typeof value==="number"&&Number.isFinite(value);
+ };
+ return meaningful(brief.objective??brief.objectives??brief.goal??brief.goals)
+  &&meaningful(brief.targetAudience??brief.audience??brief.audienceSegments??brief.demographic)
+  &&meaningful(brief.resources??brief.budget??brief.teamCapacity??brief.assets??brief.owner);
+}
 export function assessmentExecutionPhase(input:AuditReportInput,phase:"days30"|"days60"|"days90"):string{
+ if(!hasExecutableCampaignBriefForReport(input))
+  return "NOT GENERATED — no structured campaign objective, target audience and execution resources were supplied; no generic 30/60/90-day plan is issued.";
  const assessment=rec(input.assessment);
  const execution=rec(assessment.executionPlan);
  const release=rec(assessment.releaseStrategy);
