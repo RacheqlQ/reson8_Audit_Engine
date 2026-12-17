@@ -4061,9 +4061,9 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    drawPublicText(page,durationLabel,{x:gx+194,y:gy,size:timeSize,font:fonts.regular,color:C.muted});
   });
  }else{
-  drawPublicText(page,"NOT GENERATED — no section roles or timestamped song-form sequence passed the evidence threshold.",{x:left+9,y:guideY-15,size:7.0,font:fonts.regular,color:C.muted});
+  drawPublicText(page,"NOT GENERATED — no reliable section sequence.",{x:left+9,y:guideY-15,size:6.0,font:fonts.regular,color:C.muted});
  }
- const vocalY=guideY-33-guideRows*guideRowHeight;
+ const vocalY=guideY-33-guideRows*guideRowHeight-(sections.length?0:8);
  drawPublicText(page,"VOCAL-BAND ACTIVITY",{x:left,y:vocalY+8,size:5.8,font:fonts.bold,color:C.label});
  const coverageText=presence===null?"Not analysed":presence.toFixed(1)+"%",registerText=pitch===null?"Not available":pitch.toFixed(1)+" Hz";
  const vocalMetrics=buildVocalActivityMetricLine({transitionsCount:transitions.length,coveragePct:presence,medianRegisterHz:pitch,activeIntervalsCount:hasCanonicalBandProxy?bandProxyIntervals.length:intervals.length,canonical:hasCanonicalBandProxy});
