@@ -3825,11 +3825,13 @@ describe("timestamped human section corrections", () => {
       arrangementAnalysis: {
         ...input.vocalAndSectionPageData.arrangementAnalysis,
         sections: [
+          { label: "Verse 1", startSeconds: 18, endSeconds: 57, provisional: true, ...testSectionEvidence },
           { label: "Verse 2", startSeconds: 76, endSeconds: 105, provisional: true, ...testSectionEvidence },
           { label: "Chorus", startSeconds: 105, endSeconds: 130, provisional: true, ...testSectionEvidence },
         ],
       },
       inferredSections: [
+        { label: "Verse 1", startSeconds: 18, endSeconds: 57, provisional: true, ...testSectionEvidence },
         { label: "Verse 2", startSeconds: 76, endSeconds: 105, provisional: true, ...testSectionEvidence },
         { label: "Chorus", startSeconds: 105, endSeconds: 130, provisional: true, ...testSectionEvidence },
       ],
@@ -3837,6 +3839,7 @@ describe("timestamped human section corrections", () => {
     input.sonicDna = { ...input.sonicDna, durationSeconds: 180, vocalArrangementAnalysis: {
       ...input.sonicDna.vocalArrangementAnalysis,
       arrangementAnalysis: { ...input.sonicDna.vocalArrangementAnalysis.arrangementAnalysis, sections: [
+        { label: "Verse 1", startSeconds: 18, endSeconds: 57, provisional: true, ...testSectionEvidence },
         { label: "Verse 2", startSeconds: 76, endSeconds: 105, provisional: true, ...testSectionEvidence },
         { label: "Chorus", startSeconds: 105, endSeconds: 130, provisional: true, ...testSectionEvidence },
       ] },
