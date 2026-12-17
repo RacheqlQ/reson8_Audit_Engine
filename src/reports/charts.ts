@@ -307,7 +307,7 @@ export function chartEvidenceIntegrityErrors(input: Pick<ChartPanelInput, "evide
  const validPrefix = input.evidenceClass === "measured" ? refs.every((ref) => ref.startsWith("sonicDna"))
   : input.evidenceClass === "provider-recognized" ? refs.every((ref) => ref.startsWith("evidence."))
   : input.evidenceClass === "assessment-derived" ? refs.every((ref) => ref.startsWith("assessment.") || ref.startsWith("catalogue."))
-  : input.evidenceClass === "inferred" ? refs.every((ref) => ref.startsWith("assessment.") || ref.startsWith("marketPlacement.") || ref.startsWith("evidence.artistMarketContext.") || ref === "evidence.genre" || ref === "evidence.catalogMetadata.primaryGenreName")
+  : input.evidenceClass === "inferred" ? refs.every((ref) => ref.startsWith("assessment.") || ref.startsWith("marketPlacement.") || ref.startsWith("evidence.artistMarketContext.") || ref.startsWith("evidence.artistDevelopmentContext.") || ref.startsWith("evidence.reconciliation") || ref.startsWith("evidence.rightsClearanceVerified") || ref.startsWith("evidence.masterApprovalVerified") || ref.startsWith("evidence.humanListeningReview") || ref.startsWith("evidence.humanArrangementReview") || ref.startsWith("evidence.catalogSources") || ref.startsWith("evidence.fieldProvenance") || ref === "evidence.dspLink" || ref === "evidence.genre" || ref === "evidence.catalogMetadata.primaryGenreName")
   : input.evidenceClass === "illustrative" ? refs.every((ref) => ref.startsWith("reportTemplates."))
   : false;
  if (!validPrefix) errors.push("Chart evidence references do not match the declared evidence class.");
