@@ -1864,15 +1864,15 @@ function drawAandRRecommendationsPanel(page:PDFPage, block:Block, x:number, top:
   return {heading:hasHeading?paragraph.slice(0,colon+1):"",body:hasHeading?paragraph.slice(colon+1).trim():paragraph};
  });
  const availableHeight=top-46-(bottom+19);
- let bodySize=5.15;
- let lineStep=bodySize*1.17;
+ let bodySize=8.0;
+ let lineStep=bodySize*1.2;
  let laidOut=paragraphs.map(item=>({...item,lines:wrap(item.body,fonts.regular,bodySize,width-30)}));
  const requiredHeight=()=>laidOut.reduce((sum,item)=>sum+(item.heading?bodySize*1.3:0)+item.lines.length*lineStep+bodySize*.3,0);
  // Never silently drop the final A&R workstreams. Reduce typography only as
  // much as needed to fit the complete recommendation set inside its panel.
- while(requiredHeight()>availableHeight&&bodySize>3.35){
-  bodySize=Math.max(3.35,bodySize-.15);
-  lineStep=bodySize*1.17;
+ while(requiredHeight()>availableHeight&&bodySize>7.0){
+  bodySize=Math.max(7.0,bodySize-.2);
+  lineStep=bodySize*1.2;
   laidOut=paragraphs.map(item=>({...item,lines:wrap(item.body,fonts.regular,bodySize,width-30)}));
  }
  if(requiredHeight()>availableHeight){
@@ -2285,10 +2285,12 @@ export function buildRegionalFitHypothesisLine(input:AuditReportInput):string{
  const sourceAnswer=buildArIntelligence(input).answers[4]?.answer??"";
  const matches=[...sourceAnswer.matchAll(/Regional fit hypothesis[^.]*\./g)];
  const sourceLine=matches[matches.length-1]?.[0]??"";
- const context=rec(rec(input.evidence).artistMarketContext);
- const origins=[str(context.artistOrigin,""),str(context.baseCity,""),str(context.homeTerritory,"")].filter(Boolean);
- const languages=arr(context.languages??context.language).map(value=>str(value,"")).filter(Boolean).slice(0,2);
- const cultures=arr(context.culturalContext??context.culturalReferences).map(value=>str(value,"")).filter(Boolean).slice(0,1);
+ const evidence=rec(input.evidence);
+ const context=rec(evidence.artistMarketContext);
+ const profile=rec(evidence.artistDevelopmentContext??evidence.artistProfile);
+ const origins=[str(context.artistOrigin,""),str(context.baseCity,""),str(context.homeTerritory,""),str(profile.nationality,""),str(profile.countryOfOrigin,""),str(profile.artistOrigin,"")].filter(Boolean);
+ const languages=arr(context.languages??context.language??profile.languages??profile.language??evidence.language).map(value=>str(value,"")).filter(Boolean).slice(0,2);
+ const cultures=arr(context.culturalContext??context.culturalReferences??profile.culturalBackground??profile.heritage).map(value=>str(value,"")).filter(Boolean).slice(0,1);
  const scenes=arr(context.sceneAffiliations??context.localScenes).map(value=>str(value,"")).filter(Boolean).slice(0,1);
  const anchors=[...origins,...scenes,...languages,...cultures].filter(Boolean).slice(0,2).map(value=>value.slice(0,36));
  if(anchors.length){
