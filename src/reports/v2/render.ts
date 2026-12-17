@@ -723,8 +723,8 @@ export function metricBlock(data:ReportV2Data,input:AuditReportInput):Block[]{
  ];
 }
 export function buildProposedArrangement(input:AuditReportInput,chartSeries?:TimedPoint[]|null):{summary:string;segments:ProposedArrangementSegment[]}{
- const evidence=rec(input.evidence),assessment=rec(input.assessment),position=rec(assessment.aAndRPositioning),audio=rec(input.sonicDna),hasMasterAudio=hasSubmittedMasterAudio(evidence,audio),dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??"")),data=adaptReportV2(input);
- const suppliedGenre=str(evidence.genre,"").trim();\n const genreSource=str(rec(evidence.fieldProvenance).genre,str(evidence.genreSource,"")).trim();\n const lane=suppliedGenre&&/^(?:user|user_supplied|operator|artist_supplied|spotify|apple_music|tidal|deezer|musicbrainz)$/i.test(genreSource)?suppliedGenre:"";
+ const evidence=rec(input.evidence),audio=rec(input.sonicDna),hasMasterAudio=hasSubmittedMasterAudio(evidence,audio),dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??"")),data=adaptReportV2(input);
+ const suppliedGenre=str(evidence.genre,"").trim();\n const genreSource=str(rec(evidence.fieldProvenance).genre,str(evidence.genreSource,"")).trim();\n const lane=suppliedGenre&&/^(?:user|user_supplied|operator|artist_supplied|spotify|apple_music|tidal|deezer|musicbrainz)$/i.test(genreSource)?suppliedGenre:"";\n const laneContext=lane?" Supplied recording genre cue: "+lane+".":"";
  let cursor=0;
  const duration=hasMasterAudio&&finite(audio.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:null;
  const vocalPageData=rec(input.vocalAndSectionPageData),persistedVocal=rec(audio.vocalArrangementAnalysis),legacyVocal=rec(audio.vocalFeatures);
@@ -771,7 +771,7 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  const moodCue=mood.length?"Provisional mood tags for human review only: "+mood.join(", ")+".":"Emotional intent remains a human-listening decision.";
  const sequence=segments.map(segment=>segment.label+" "+segment.startSeconds.toFixed(1)+"–"+segment.endSeconds.toFixed(1)+"s").join(" → ");
  const summary=segments.length
-  ?"PROPOSED · Audio-derived section sequence: "+sequence+". Context: "+tempo+"; "+key+"; "+tonalContext+". "+cue+" "+energyCue+" "+moodCue+" Section roles remain provisional until human listening review; measured energy does not establish emotional intent."
+  ?"PROPOSED · Audio-derived section sequence: "+sequence+". Context: "+tempo+"; "+key+"; "+tonalContext+"."+laneContext+" "+cue+" "+energyCue+" "+moodCue+" Section roles remain provisional until human listening review; measured energy does not establish emotional intent."
   :energySeries.length&&hasMasterAudio
    ?"PROPOSED · Measured energy contour supports an editorial arc proposal, but no reportable section sequence passed the evidence threshold; no Verse, Chorus, Bridge, Intro, Outro or Final Chorus is assigned. Context: "+tempo+"; "+key+"; "+tonalContext+". "+cue+" "+energyCue+" "+moodCue
    :"NOT GENERATED — no reportable section sequence passed the evidence threshold. No Verse, Chorus, Bridge, Intro, Outro or Final Chorus is assigned. "+cue+" "+energyCue+" "+moodCue;
@@ -2494,7 +2494,6 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const intelligence=buildArIntelligence(input);
  const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution)));
  const strengths=uniqueFindingLines(creative.strengths.map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input)));
- const genreDisclosure=singleProviderGenreDisclosure(input);
  const weaknesses=uniqueFindingLines(creative.risks);
  const existingOpportunities=uniqueFindingLines(intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items.filter(isReportableSwotItem)??[]);
  const opportunities=existingOpportunities;
