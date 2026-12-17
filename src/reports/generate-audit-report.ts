@@ -624,7 +624,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
  if(title==="Promotion plan"){
   return [{title:"Discovery pathway",kind:"chain",evidenceClass:"illustrative",rows:[
    {label:"Content",value:"Select a short-form excerpt only after human listening review and rights approval; no hook is pre-approved."},
-   {label:"Discovery",value:"Research DSP playlist archetypes against the supported genre and proposed lane hypotheses; verify current eligibility and official submission routes."},
+   {label:"Discovery",value:"Research DSP playlist archetypes for the supported genre and proposed lanes; verify eligibility and submission routes."},
    {label:"Listener action",value:"Review source-attributed saves, completion and referral responses only when platform reporting is available."}
   ],shows:"Conditional post-release research and asset-approval steps; not a campaign commitment, placement forecast or evidence of listener demand.",cantShow:"Approved assets, curator interest, playlist placement, audience size or commercial performance.",evidenceRefs:["reportTemplates.discoveryPathway","reportTemplates.postReleaseDeliverables"]}];
  }
