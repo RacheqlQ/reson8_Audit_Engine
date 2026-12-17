@@ -1416,8 +1416,9 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         // estimated input tokens vs the 5,744 ceiling). Without this fallback
         // the section is rejected by preflight before any provider call. The
         // ladder only runs when normal compaction fails to reach its target,
-        // shortens verbose free-form values in bounded steps, keeps every key,
-        // source label, status, measured scalar and exact field minimum, and
+        // shortens verbose free-form values in bounded steps, keeps every source
+        // field, label, status, measured scalar and exact field minimum; narrative
+        // omits only the duplicate normalizedValue already represented canonically.
         // Large uploaded-master sections can otherwise be rejected by
         // preflight before either provider receives a request. Apply the same
         // bounded serialization-only ladder to Groq and Gemini; it shortens
