@@ -258,6 +258,17 @@ const adversarialFixtures = [
 const adversarialResults = adversarialFixtures.map(fixture =>
   evaluateVocalFixture(fixture.name, fixture.samples, fixture.intervals, fixture.expectedClass)
 );
+const instrumentVoiceFalsePositives = adversarialResults.filter(result =>
+  ["vibrato-violin", "choir-pad"].includes(result.name) && result.predictedClass === "voice"
+);
+if (instrumentVoiceFalsePositives.length) {
+  throw new Error("Instrument-only vibrato/choir fixtures were promoted to voice: " +
+    instrumentVoiceFalsePositives.map(result => result.name).join(", "));
+}
+const sungLine = adversarialResults.find(result => result.name === "synthetic-sung-line");
+if (sungLine?.predictedClass !== "voice") {
+  throw new Error("The articulated synthetic sung-line fixture was not retained as voice.");
+}
 const arrangement = makeArrangementFixture();
 const arrangementResult = evaluateVocalFixture("six-section-arrangement", arrangement.samples, [[8, 40]], "mixed");
 const codecLikeInputs = [
