@@ -268,6 +268,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
   it("shows only source-backed cultural-fit markers for Pop when artist identity and language match", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence = { ...input.evidence, fixture: false, genre: "Pop", artist: "Michael Jackson", title: "Human Nature", language: "English", artistDevelopmentContext: undefined, artistProfile: undefined, artistMarketContext: undefined };
+    input.assessment = { ...input.assessment, artistDevelopmentContext: undefined, artistProfile: undefined, artistMarketContext: undefined };
     input.sonicDna = { ...input.sonicDna, genreContext: ["K-pop"], languages: [] };
     const blocks = buildPredictiveOutlookBlocks(input);
     const territories = blocks[0]?.marketVisuals?.map(item => item.territory) ?? [];
