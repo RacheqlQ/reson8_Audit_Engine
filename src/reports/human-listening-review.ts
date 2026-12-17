@@ -1,8 +1,10 @@
-export type HumanListeningCategory = "vocal" | "key" | "tempo" | "section" | "transition" | "mix" | "other";
+export type HumanListeningCategory = "vocal" | "key" | "tempo" | "section" | "transition" | "mix" | "instrumentation" | "rhythm" | "dynamics" | "stereo" | "other";
 export type HumanListeningDecision = "confirm" | "correct" | "reject";
 
 export interface HumanListeningDecisionRecord {
   timeSeconds: number;
+  startSeconds?: number;
+  endSeconds?: number;
   category: HumanListeningCategory;
   decision: HumanListeningDecision;
   automatedLabel?: string;
@@ -18,7 +20,7 @@ export interface HumanListeningReview {
   contributeToEngineLearning: boolean;
 }
 
-const categories = new Set<HumanListeningCategory>(["vocal", "key", "tempo", "section", "transition", "mix", "other"]);
+const categories = new Set<HumanListeningCategory>(["vocal", "key", "tempo", "section", "transition", "mix", "instrumentation", "rhythm", "dynamics", "stereo", "other"]);
 const decisions = new Set<HumanListeningDecision>(["confirm", "correct", "reject"]);
 const boundedText = (value: unknown, field: string, max: number): string => {
   if (value === undefined || value === null) return "";
@@ -43,16 +45,18 @@ export function validateHumanListeningReview(value: unknown, durationSeconds: nu
   if (!Array.isArray(input.decisions) || input.decisions.length < 1) {
     throw new Error("At least one timestamped listening decision is required");
   }
-  if (input.decisions.length > 100) throw new Error("A listening review may contain at most 100 decisions");
+  if (input.decisions.length > 500) throw new Error("A listening review may contain at most 500 decisions");
   const normalized = input.decisions.map((entry, index): HumanListeningDecisionRecord => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
       throw new Error(`Invalid listening decision ${index + 1}`);
     }
     const item = entry as Record<string, unknown>;
-    const timeSeconds = item.timeSeconds;
+    const timeSeconds = item.startSeconds ?? item.timeSeconds;
+    const endSeconds = item.endSeconds;
     if (typeof timeSeconds !== "number" || !Number.isFinite(timeSeconds) || timeSeconds < 0 || timeSeconds > durationSeconds) {
       throw new Error(`Listening decision ${index + 1} timestamp must be within the measured master duration`);
     }
+    if (endSeconds !== undefined && (typeof endSeconds !== "number" || !Number.isFinite(endSeconds) || endSeconds < timeSeconds || endSeconds > durationSeconds)) throw new Error(`Listening decision ${index + 1} range end must be after its start and within the measured master duration`);
     if (typeof item.category !== "string" || !categories.has(item.category as HumanListeningCategory)) {
       throw new Error(`Invalid listening decision ${index + 1} category`);
     }
@@ -67,6 +71,7 @@ export function validateHumanListeningReview(value: unknown, durationSeconds: nu
     }
     return {
       timeSeconds: Math.round(timeSeconds * 100) / 100,
+      ...(endSeconds !== undefined ? { startSeconds: Math.round(timeSeconds * 100) / 100, endSeconds: Math.round(endSeconds * 100) / 100 } : {}),
       category: item.category as HumanListeningCategory,
       decision: item.decision as HumanListeningDecision,
       ...(automatedLabel ? { automatedLabel } : {}),
