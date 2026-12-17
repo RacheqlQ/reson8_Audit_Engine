@@ -220,7 +220,7 @@ describe("GroqClient section groups",()=>{
    return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(response)}}]}),{status:200});
   });
   const client=new GeminiClient("test-gemini-key","test-model",mock as typeof fetch,async()=>{});
-  const result=await client.assess({evidence:{artist:"Fixture Artist"},sonicDna:null});
+  const result=await client.assess({evidence:{artist:"Fixture Artist",artistDevelopmentContext:{careerStage:"Independent developing artist",artistGoals:["Develop a distinctive original repertoire and build live performance capability."],repertoire:["Original R&B recordings and live vocal performances."]},artistMarketContext:{positioningStatement:"Independent R&B artist developing an original live-led repertoire.",audienceSegments:[{label:"Independent R&B listeners",status:"hypothesis"}]}},sonicDna:null});
   expect(narrativeSystem).toContain("return an empty list when none are supportable");
   expect(result.strengths).toEqual([]);
   expect(result.risks).toEqual([]);
@@ -1283,7 +1283,7 @@ describe("nine-section report-readiness integration", () => {
       return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(value) } }] }), { status: 200 });
     });
     const assessment = await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
-      .assess({ evidence: {}, sonicDna: null });
+      .assess({ evidence: { artist: "Zero Confidence Fixture", artistDevelopmentContext:{careerStage:"Independent developing artist",artistGoals:["Develop a distinctive original repertoire and build live performance capability."],repertoire:["Original R&B recordings and live vocal performances."]},artistMarketContext:{positioningStatement:"Independent R&B artist developing an original live-led repertoire.",audienceSegments:[{label:"Independent R&B listeners",status:"hypothesis"}]} }, sonicDna: null });
     expect(assessment.confidence).toBe(0);
     expect(assessment.aAndRPositioning.rationale.trim().split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(40);
     expect(assessment.commercialRead.rationale.trim().split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(40);
