@@ -69,4 +69,31 @@ describe("consent-based listening calibration", () => {
     });
   });
 
+  it("surfaces a corrected label only after it recurs across five independent audits", () => {
+    const reviews = Array.from({ length: 5 }, (_, index) => ({
+      auditJobId: "audit-" + index,
+      review: {
+        contributeToEngineLearning: true,
+        decisions: [{ category: "vocal", decision: "correct", correctedLabel: "Lead Vocal", note: "private listening note" }],
+      },
+    }));
+    const profile = buildListeningCalibrationProfile(reviews);
+    expect(profile.categories.vocal.eligible).toBe(false);
+    expect(profile.recurringCorrections.vocal).toEqual([{ correctedLabel: "lead vocal", independentAudits: 5 }]);
+    expect(formatListeningCalibrationContext(profile)).toContain("lead vocal (5 independent audits)");
+    expect(formatListeningCalibrationContext(profile)).toContain("never copy a label automatically");
+    expect(JSON.stringify(profile)).not.toContain("private listening note");
+  });
+
+  it("does not surface a correction label seen on fewer than five independent audits", () => {
+    const reviews = Array.from({ length: 4 }, (_, index) => ({
+      auditJobId: "audit-" + index,
+      review: {
+        contributeToEngineLearning: true,
+        decisions: [{ category: "section", decision: "correct", correctedLabel: "pre-chorus" }],
+      },
+    }));
+    expect(buildListeningCalibrationProfile(reviews).recurringCorrections.section).toEqual([]);
+  });
+
 });
