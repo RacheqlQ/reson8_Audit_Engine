@@ -156,7 +156,7 @@ const MARKET_SYSTEM_PROMPT = [
   "Do not create a generic campaign template to fill report fields. Never fabricate a section, arrangement role, instrument, mix fault, key, date, anniversary, audience, campaign concept, partner, playlist, target, KPI or owner. For released tracks, do not propose pre-release activity or obsolete release-window campaigns. Use empty strings and empty arrays when the supplied evidence cannot support a track-specific answer; name only the actual evidence gap. RELEASE DEVELOPMENT must respect the supplied PRE_RELEASE or POST_RELEASE lifecycle.",
   "Never infer ethnicity, nationality, religion, gender, heritage or cultural belonging from names, appearance, sound or genre. Distinguish origin, language, scene, diaspora and identity; use artist-approved context and credible local sources or abstain. Apply equal standards across markets.",
   "Identifiers do not prove rights. Do not infer rights, ownership or clearance. No external stem, separation or render workers. No lyric analysis, lyric-based content or lyric-video recommendations.",
-  "PROMOTION FIELD CONTRACT: put press and DSP pitch angles in pitchingAngles; playlist research directions in playlistCategories; supported visual/editorial concepts in contentIdeas; and lifecycle-specific actions in preRelease, releaseWindow or postRelease. Put track-specific release priorities in releaseStrategy.priorities. Use empty fields when evidence does not support the content; never pad with generic campaign copy. Do not create 30/60/90-day execution milestones without a documented objective, audience and accountable resources.",
+  "PROMOTION FIELD CONTRACT: put press and DSP pitch angles in pitchingAngles; playlist research directions in playlistCategories; supported visual/editorial concepts in contentIdeas; lifecycle-specific actions in preRelease, releaseWindow or postRelease; track-specific priorities in releaseStrategy.priorities; and only documented, objective-led 30/60/90-day milestones in executionPlan.days30, executionPlan.days60 and executionPlan.days90. Use empty fields when evidence does not support the content; never pad with generic campaign copy.",
   "Use existing schema fields only; no duplicate sections or pages. The six-page Sample, eleven-page Full report and 8,000-token ceiling are fixed. Return one complete JSON object only, obey the supplied schema and mandatory local validation."
 ].join(" ");
 const A_AND_R_DEVELOPMENT_CONTEXT = [
@@ -209,8 +209,8 @@ type SectionWordRule = {
 
 const SECTION_WORD_RULES: Record<string, SectionWordRule[]> = {
   narrative: [
-    // Narrative depth targets are advisory; concise complete identity statements are valid.
-    { path: "executiveSummary", minWords: 0 }, { path: "creativeIdentity", minWords: 0, optional: true },
+    // Empty identity is allowed when unsupported; non-empty identity must meet the minimum quality floor.
+    { path: "executiveSummary", minWords: 0 }, { path: "creativeIdentity", minWords: 35, optional: true },
     { path: "strengths", minItems: 0, itemMinWords: 10 }, { path: "risks", minItems: 0, itemMinWords: 10 },
   ],
   positioning: [
