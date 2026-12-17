@@ -556,7 +556,7 @@ describe("GroqClient section groups",()=>{
     active--;return result;
   });
   const client=new GroqClient("test-key",undefined,mock as typeof fetch,async()=>{});
-  const result=await client.assess({evidence:{artist:"Fixture Artist"},sonicDna:null});
+  const result=await client.assess({evidence:{artist:"Fixture Artist",artistDevelopmentContext:{careerStage:"Independent developing artist",artistGoals:["Develop a distinctive original repertoire and build live performance capability."],repertoire:["Original R&B recordings and live vocal performances."]},artistMarketContext:{positioningStatement:"Independent R&B artist developing an original live-led repertoire.",audienceSegments:[{label:"Independent R&B listeners",status:"hypothesis"}]}},sonicDna:null});
   expect(mock).toHaveBeenCalledTimes(9);expect(maxActive).toBe(1);expect(result.scorecard.tempoLaneFit.score).toBeNull();expect(result.scorecard.dynamicRangeLoudness.score).toBeNull();expect(result.commercialRead.marketability).toBe("undetermined");expect(result.scorecard.metadataCompleteness.score).toBeNull();expect(result.scorecard.releaseReadiness.score).toBeNull();
   expect(result.evidenceLabels[0].label).toBe("INDUSTRY PRACTICE");expect(result.humanListeningChecklist.length).toBeGreaterThanOrEqual(5);
   expect(result.productionArrangementGuidance).toBeTruthy();expect(result.promotionPlan.playlistCategories.length).toBeGreaterThanOrEqual(3);expect(result.promotionPlan.pitchingAngles.length).toBeGreaterThanOrEqual(3);
