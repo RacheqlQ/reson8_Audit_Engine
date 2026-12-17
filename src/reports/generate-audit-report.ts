@@ -174,7 +174,7 @@ export function buildArNotesDecisionContext(input:AuditReportInput):ArNotesDecis
   .map((item)=>item.length>105?item.slice(0,102)+"...":item);
  const fullSummary=professionalEvidenceLanguage(val(safeAssessment.executiveSummary,"NOT GENERATED — no track-specific executive summary was returned by the assessment."));
  const safeSummary=fullSummary.length>180?fullSummary.slice(0,177)+"...":fullSummary;
- const nextAction=val(safeAssessment.nextAction,"NOT GENERATED — no track-specific next action was returned by the assessment.");
+ const nextAction=val((safeAssessment as unknown as Record<string,unknown>).nextAction,"NOT GENERATED — no track-specific next action was returned by the assessment.");
  return {
   heading:"DECISION CONTEXT",
   verdict:coverVerdictLabel(input).toUpperCase(),
@@ -218,7 +218,7 @@ export function buildArNotesDecisionContextFull(input:AuditReportInput):ArNotesD
  const openDiligence=selectedOpenItems.join(" ")+(openItems.length>selectedOpenItems.length?" "+(openItems.length-selectedOpenItems.length)+" additional diligence item(s) are detailed in the evidence and action sections.":"");
  const rawSummary=professionalEvidenceLanguage(val(safeAssessment.executiveSummary,"NOT GENERATED — no track-specific executive summary was returned by the assessment."));
  const fullSummary=boundedSentences(rawSummary,480,"NOT GENERATED — no track-specific executive summary was returned by the assessment.");
- const nextAction=val(safeAssessment.nextAction,"NOT GENERATED — no track-specific next action was returned by the assessment.");
+ const nextAction=val((safeAssessment as unknown as Record<string,unknown>).nextAction,"NOT GENERATED — no track-specific next action was returned by the assessment.");
  const sampleContext=buildArNotesDecisionContext(input);
  const summary=rawSummary.length>480
   ?sampleContext.summary.split("...").join("")+(selectedOpenItems[1]?" Additional diligence: "+selectedOpenItems[1]:"")+(openItems.length>2?" "+(openItems.length-2)+" further diligence item(s) are detailed in the evidence and action sections.":"")
@@ -549,7 +549,7 @@ export function signalDashboardRowsForReport(s:Record<string,unknown>|null,hasAu
 const reportRecord=(value:unknown):Record<string,unknown>=>value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{};
 const reportArray=(value:unknown):unknown[]=>Array.isArray(value)?value:[];
 export function chartsForSection(i:AuditReportInput,title:string,assessmentOverride?:AuditReportInput["assessment"]):ChartPanelInput[]{
- const rawAssessment=reportRecord(assessmentOverride??i.assessment),a=assessmentOverride??sanitizeAssessmentForEvidence(i.assessment,i.sonicDna,i.evidence,i.tonalResolution as unknown as Record<string,unknown>),e=i.evidence,s=i.sonicDna,hasAudio=hasSubmittedMasterAudio(e,s),dspOnly=i.executionMode==="dsp_link"||e.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(e.auditType??"")),noAudioLabel=dspOnly?"Not measured":"Not analysed",counts=countEvidenceLayers(a.evidenceLabels);
+ const rawAssessment=reportRecord(assessmentOverride??i.assessment),a=assessmentOverride??sanitizeAssessmentForEvidence(i.assessment,i.sonicDna,i.evidence,i.tonalResolution as unknown as Record<string,unknown>),e=i.evidence,s=i.sonicDna,hasAudio=hasSubmittedMasterAudio(e,s),dspOnly=i.executionMode==="dsp_link"||e.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(e.auditType??"")),noAudioLabel=dspOnly?"Not measured":"Not analysed",counts=countEvidenceLayers(Array.isArray(a.evidenceLabels)?a.evidenceLabels:[]);
 
  if(title==="Evidence ledger and provenance")return [{title:"Evidence layers",kind:"layers",evidenceClass:"assessment-derived",rows:[{label:"Measured",value:counts.OBSERVED},{label:"Source matches",value:counts.RECOGNIZED},{label:"Matched",value:counts.RECONCILED},{label:"Hypotheses",value:counts.INFERRED}],shows:"Counts of claims carrying each evidence label in this assessment.",cantShow:"Whether a claim is true, complete or commercially meaningful.",evidenceRefs:["assessment.evidenceLabels"]}];
  if(title==="Recording identity and source details"){
