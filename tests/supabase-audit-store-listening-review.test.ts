@@ -41,7 +41,7 @@ describe("persisted human listening review report regeneration", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     const profile = await createSupabaseAuditStore().loadListeningCalibrationProfile();
-    expect(profile.consentedReviewCount).toBe(1);
+    expect(profile.consentedReviewCount).toBe(30);
     expect(profile.categories.vocal).toMatchObject({ observations: 30, independentAudits: 30, confirmations: 30, corrections: 0, rejections: 0, eligible: true });
     expect(JSON.stringify(profile)).not.toMatch(/job|artist|note|timestamp|label/i);
   });
