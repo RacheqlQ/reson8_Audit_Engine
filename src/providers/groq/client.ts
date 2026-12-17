@@ -163,18 +163,19 @@ function releaseLifecyclePromptContext(evidence:Record<string,unknown>):string{
   ?"POST_RELEASE — a DSP/catalogue link is present. Do not propose pre-release or original-release-window activity; recommend only current, evidence-supported post-release/catalogue actions."
   :"PRE_RELEASE — no DSP link is present. Use pre-release planning only where the supplied artist brief, goals and resources support it; do not invent release dates or campaign assets.";
 }
-function hasArtistDevelopmentContext(evidence: Record<string, unknown> | undefined): boolean {
-  if (!evidence) return false;
-  const context = evidence.artistDevelopmentContext;
-  if (context && typeof context === "object" && !Array.isArray(context) && Object.keys(context).length > 0) return true;
-  return ["artistMarketContext", "artistDevelopmentContext", "campaignBrief", "artistGoals", "repertoire", "creativePriorities", "careerStage", "teamContext", "currentCampaignBrief"]
-    .some(key => {
-      const value = evidence[key];
-      return Array.isArray(value) ? value.length > 0
-        : typeof value === "string" ? value.trim().length > 0
-        : value !== null && value !== undefined;
-    });
+function hasMeaningfulArtistContext(value:unknown):boolean{
+ if(typeof value==="string")return value.trim().length>=8;
+ if(Array.isArray(value))return value.some(hasMeaningfulArtistContext);
+ if(value&&typeof value==="object")return Object.entries(value as Record<string,unknown>)
+  .some(([key,item])=>!/(?:status|source|confidence|provenance|retrievedAt|updatedAt)/i.test(key)&&hasMeaningfulArtistContext(item));
+ return value!==null&&value!==undefined&&typeof value==="number"&&Number.isFinite(value);
 }
+function hasArtistDevelopmentContext(evidence: Record<string, unknown> | undefined): boolean {
+ if(!evidence)return false;
+ return ["artistMarketContext","artistDevelopmentContext","campaignBrief","artistGoals","repertoire","creativePriorities","careerStage","teamContext","currentCampaignBrief"]
+  .some(key=>hasMeaningfulArtistContext(evidence[key]));
+}
+
 const NARRATIVE_SYSTEM_PROMPT = SYSTEM_PROMPT + " Return up to 10 distinct evidence-grounded strengths and up to 10 distinct evidence-grounded risks. Include only findings directly supported by the supplied recording analysis, artist context or cited records; return fewer when evidence supports fewer, and return an empty list when none are supportable. Never pad, speculate, convert missing telemetry into a risk, or repeat the same observation in different wording. Each finding must be specific, independently useful and traceable to its evidence. Keep executiveSummary to 45–60 words and creativeIdentity to 35–50 words. Use one concise sentence per strength and risk; omit preambles, repetition and commentary outside the requested JSON fields.";
 const POSITIONING_INSTRUCTIONS = "Treat aAndRPositioning as a proposed creative/catalogue lane descriptor only, not an artist market position. Do not use audio measurements, signal features or reconciliation conflicts to determine positioning. Use artist story, repertoire, goals, career stage, cultural/scene context, comparable research and artist-owned audience evidence only where supplied. commercialRead.marketability must remain undetermined without verified commercial telemetry. Keep rationales concise and evidence-specific; leave them empty when the supplied context cannot support a track-specific statement. Name evidence gaps plainly; never pad or infer demand.";
 
