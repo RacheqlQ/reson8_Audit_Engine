@@ -335,7 +335,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(recommendations).toContain("ROLL-OUT: NOT GENERATED");
     expect(recommendations).toContain("COMMERCIAL EVIDENCE BOUNDARY");
     expect(recommendations).toContain("RIGHTS / DELIVERY: NOT GENERATED");
-    expect(recommendations).toMatch(/COMMERCIAL EVIDENCE BOUNDARY:.*commercial audience and territory-performance data were not supplied/i);
+    expect(recommendations).toMatch(/COMMERCIAL EVIDENCE BOUNDARY:.*No attributable commercial-performance, audience or territory telemetry was supplied/i);
     expect(recommendations).not.toMatch(/confirmed audience demand|guaranteed placement|breakout probability/i);
   });
 
