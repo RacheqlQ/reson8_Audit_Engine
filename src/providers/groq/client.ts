@@ -30,7 +30,7 @@ const PositioningSchema = z.object({
   }),
 });
 const EvidenceScoreSchema = z.object({
-  evidenceGaps: z.array(z.string().min(12)).min(0).max(12),
+  evidenceGaps: z.array(z.string().min(12)).min(1).max(12),
   confidence: z.number().min(0).max(1),
   limitations: z.array(z.string().min(12)).min(0).max(12),
   scorecard: z.object({
@@ -220,7 +220,7 @@ const SECTION_WORD_RULES: Record<string, SectionWordRule[]> = {
     { path: "releaseStrategy.priorities", minItems: 0, itemMinWords: 8 },
   ],
   "evidence-score": [
-    { path: "evidenceGaps", minItems: 0, itemMinWords: 8 },
+    { path: "evidenceGaps", minItems: 1, itemMinWords: 8 },
     { path: "limitations", minItems: 0, itemMinWords: 8 },
     { path: "scorecard.tempoLaneFit.rationale", minWords: 0 },
     { path: "scorecard.rhythmicConsistency.rationale", minWords: 0 },
