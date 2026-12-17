@@ -4395,12 +4395,12 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
  const platformCount=platformPanel?.rows.reduce((sum,row)=>sum+(typeof row.value==="number"?row.value:0),0)??0;
  const evidenceCounts=countEvidenceLayers(arr(safeAssessment.evidenceLabels).map(value=>rec(value) as {label:string}));
  const evidenceCount=Object.values(evidenceCounts).reduce((sum,value)=>sum+value,0);
- const strengths=buildStrengthRiskSummary(input,safeAssessment);
+ const swotCounts=buildSwotSmartSections(input,safeAssessment);
  const consistencyErrors=reconcileChartCrossChecks({
   platformLookupCount:catalogSources.length,platformChartCount:platformCount,
   evidenceClaimCount:evidenceCount,evidenceChartCount:evidencePanel?.rows.reduce((sum,row)=>sum+(typeof row.value==="number"?row.value:0),0)??0,
-  strengthCount:strengths.strengthCount,strengthChartCount:typeof strengthPanel?.rows[0]?.value==="number"?strengthPanel.rows[0].value:undefined,
-  riskCount:strengths.riskCount,riskChartCount:typeof strengthPanel?.rows[1]?.value==="number"?strengthPanel.rows[1].value:undefined,
+  strengthCount:swotCounts[0]?.inferenceCount,strengthChartCount:typeof strengthPanel?.rows[0]?.value==="number"?strengthPanel.rows[0].value:undefined,
+  riskCount:swotCounts[1]?.inferenceCount,riskChartCount:typeof strengthPanel?.rows[1]?.value==="number"?strengthPanel.rows[1].value:undefined,
   executionLabels:executionPanel?.rows.map(row=>row.label)
  });
  if(consistencyErrors.length)throw new Error("Chart data reconciliation failed: "+consistencyErrors.join(" "));
