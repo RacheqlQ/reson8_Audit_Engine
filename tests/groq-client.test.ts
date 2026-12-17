@@ -1258,7 +1258,7 @@ describe("nine-section report-readiness integration", () => {
     expect(Object.values(assessment.generationProvenance.fieldGroups)).toEqual(expect.arrayContaining([
       "narrative", "positioning", "release", "evidence-score", "production", "comparables", "promotion", "label-fit", "timeline",
     ]));
-    expect(assessment.aAndRPositioning.rationale).toBe("");
+    expect(assessment.aAndRPositioning.rationale).toContain("The supplied evidence supports this limited assessment");
     expect(assessment.commercialRead.marketability).toBe("undetermined");
     const reportData = adaptReportV2({
       auditId: "nine-section-readiness-fixture",
