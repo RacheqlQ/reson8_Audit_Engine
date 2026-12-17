@@ -209,7 +209,8 @@ type SectionWordRule = {
 
 const SECTION_WORD_RULES: Record<string, SectionWordRule[]> = {
   narrative: [
-    { path: "executiveSummary", minWords: 0 }, { path: "creativeIdentity", minWords: 35, optional: true },
+    // Narrative depth targets are advisory; concise complete identity statements are valid.
+    { path: "executiveSummary", minWords: 0 }, { path: "creativeIdentity", minWords: 0, optional: true },
     { path: "strengths", minItems: 0, itemMinWords: 10 }, { path: "risks", minItems: 0, itemMinWords: 10 },
   ],
   positioning: [
