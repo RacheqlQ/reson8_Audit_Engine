@@ -23,9 +23,12 @@ describe("persisted human listening review report regeneration", () => {
     process.env.SUPABASE_URL = "https://reson8-test.supabase.co";
     process.env.SUPABASE_SECRET_KEY = "test-service-role-key";
     const events = [
-      { audit_job_id: "job-a", payload: { review: { contributeToEngineLearning: true, decisions: Array.from({ length: 30 }, () => ({ category: "vocal", decision: "confirm" })) } } },
-      { audit_job_id: "job-b", payload: { review: { contributeToEngineLearning: false, decisions: [{ category: "vocal", decision: "correct" }] } } },
-      { audit_job_id: "job-c", payload: { review: { decisions: [{ category: "vocal", decision: "reject" }] } } },
+      ...Array.from({ length: 30 }, (_, index) => ({
+        audit_job_id: "job-" + index,
+        payload: { review: { contributeToEngineLearning: true, decisions: [{ category: "vocal", decision: "confirm" }] } },
+      })),
+      { audit_job_id: "job-no-consent", payload: { review: { contributeToEngineLearning: false, decisions: [{ category: "vocal", decision: "correct" }] } } },
+      { audit_job_id: "job-missing-consent", payload: { review: { decisions: [{ category: "vocal", decision: "reject" }] } } },
     ];
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
@@ -38,7 +41,7 @@ describe("persisted human listening review report regeneration", () => {
     vi.stubGlobal("fetch", fetchMock);
     const profile = await createSupabaseAuditStore().loadListeningCalibrationProfile();
     expect(profile.consentedReviewCount).toBe(1);
-    expect(profile.categories.vocal).toMatchObject({ observations: 30, confirmations: 30, corrections: 0, rejections: 0, eligible: true });
+    expect(profile.categories.vocal).toMatchObject({ observations: 30, independentAudits: 30, confirmations: 30, corrections: 0, rejections: 0, eligible: true });
     expect(JSON.stringify(profile)).not.toMatch(/job|artist|note|timestamp|label/i);
   });
 
