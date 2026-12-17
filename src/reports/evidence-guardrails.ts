@@ -593,6 +593,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   const genreValue=sourceGenre;
   const genreProviderValue=genreProvider;
   const recognizedGenreSource=Boolean(genreProviderValue&&sourceRows.some(row=>String(row.provider??row.platform??"").trim().toLowerCase()===genreProviderValue.toLowerCase()&&["recognized","matched","cross_checked"].includes(String(row.status??"").trim().toLowerCase())));
+  if(hasSourceReturnedGenre&&typeof result.verificationMethod!=="string")result.verificationMethod="";
   if(typeof result.verificationMethod==="string"){
     const disclosures:string[]=[];
     if(!identityFullyReconciled&&!/release details remain subject to independent source reconciliation/i.test(result.verificationMethod))disclosures.push("Release details remain subject to independent source reconciliation.");
@@ -633,6 +634,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     const labelFit=mutableAssessment.labelPartnerFit&&typeof mutableAssessment.labelPartnerFit==="object"&&!Array.isArray(mutableAssessment.labelPartnerFit)
       ?mutableAssessment.labelPartnerFit as Record<string,unknown>:{};
     mutableAssessment.labelPartnerFit={...labelFit,partnerProfile:"",criteriaToDemonstrate:[],diligenceBeforeContact:"",industryPractice:""};
+    if(!hasUploadedAudioMaster)mutableAssessment.industryPractice="";
     mutableAssessment.laneHypothesis=retainEvidenceBackedGapCopy(mutableAssessment.laneHypothesis);
     mutableAssessment.referencesToVerify=Array.isArray(mutableAssessment.referencesToVerify)?mutableAssessment.referencesToVerify.filter(isEvidenceBackedGapText):[];
     mutableAssessment.verificationMethod=retainEvidenceBackedGapCopy(mutableAssessment.verificationMethod);
