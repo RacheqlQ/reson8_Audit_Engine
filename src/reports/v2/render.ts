@@ -766,12 +766,13 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  const presence=hasMasterAudio?buildVocalActivityCoveragePct(input):null;
  const uncertainPresence=hasMasterAudio&&hasPersistedVocalCueEvidence(vocal)&&finite(vocal.uncertainPresencePct)?vocal.uncertainPresencePct:null;
  const mood=hasMasterAudio?arr(audio.moodTags).map(value=>str(value,"")).filter(Boolean).slice(0,2):[];
- const cue=intervals.length?"Use "+intervals.length+" confirmed-by-cue vocal-like interval(s) to guide human-reviewed vocal-entry timing and hook focus.":uncertainPresence!==null&&uncertainPresence>0?"Vocal presence is uncertain in "+uncertainPresence.toFixed(1)+"% of windows; do not assign vocal-led sections without human listening.":presence===null?"Place lead-vocal entry and hook through human listening.":"No vocal-like windows were confirmed by the mixed-master cue gate; verify by listening.";
+ const cue=intervals.length?intervals.length+" cue-supported vocal-like interval(s) were detected; timestamps remain provisional pending listening.":uncertainPresence!==null&&uncertainPresence>0?"Vocal presence is uncertain in "+uncertainPresence.toFixed(1)+"% of windows; vocal-led section assignments are withheld pending listening.":presence===null?"Vocal entry and hook timing were not assessed because no uploaded master was available.":"No vocal-like windows passed the mixed-master cue threshold; vocal presence is not confirmed.";
  const energyCue=energySeries.length?"Section intensity follows the measured energy pattern across the recording; it is relative to this master, not LUFS, and is not automated emotion recognition or a quality score.":"The intensity arc is not calculated because no timestamped measured master-energy series was supplied.";
  const moodCue=mood.length?"Provisional mood tags for human review only: "+mood.join(", ")+".":"Emotional intent remains a human-listening decision.";
+ const sequence=segments.map(segment=>segment.label+" "+segment.startSeconds.toFixed(1)+"–"+segment.endSeconds.toFixed(1)+"s").join(" → ");
  const summary=segments.length
-  ?"PROPOSED · "+lane+" arrangement. Context: "+tempo+"; "+key+"; "+tonalContext+". Shape section dynamics around the detected timeline rather than a fixed genre template. "+cue+" "+energyCue+" "+moodCue+" Creative guidance only; measured energy is not proof of emotional intent, and section labels remain provisional."
-  :"PROPOSED · "+lane+" creative direction. Context: "+tempo+"; "+key+"; "+tonalContext+". No reliable section sequence is available to map; confirm the structure by listening before assigning section-specific edits. "+cue+" "+energyCue+" "+moodCue+" Creative guidance only; measured energy is not proof of emotional intent.";
+  ?"PROVISIONAL · Audio-derived section sequence: "+sequence+". Context: "+tempo+"; "+key+"; "+tonalContext+". "+cue+" "+energyCue+" "+moodCue+" Section roles remain provisional until human listening review; measured energy does not establish emotional intent."
+  :"NOT GENERATED — no reportable section sequence passed the evidence threshold. No Verse, Chorus, Bridge, Intro, Outro or Final Chorus is assigned. "+cue+" "+energyCue+" "+moodCue;
  return {summary,segments};
 }
 
