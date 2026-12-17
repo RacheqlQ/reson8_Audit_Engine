@@ -43,7 +43,7 @@ describe("consent-based listening calibration", () => {
     const profile = buildListeningCalibrationProfile([{
       review: { contributeToEngineLearning: true, decisions: [{ category: "vocal", decision: "confirm" }] },
     }]);
-    expect(formatListeningCalibrationContext(profile)).toContain("Not enough explicitly opted-in review observations");
+    expect(formatListeningCalibrationContext(profile)).toContain("Not enough explicitly opted-in, independently reviewed and regenerated audits");
   });
   it("includes the full listening workstation taxonomy without weakening the sample threshold", () => {
     const profile = buildListeningCalibrationProfile([{
