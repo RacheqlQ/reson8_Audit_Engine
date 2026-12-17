@@ -71,20 +71,28 @@ export function buildMarketPracticeContext(group: MarketPracticeGroup): string {
   const library = loadPracticeLibrary();
   if (!library) {
     return [
-      "MARKET STRATEGY PLAYBOOK — reviewed practice context unavailable. Do not invent artist facts, audience demand, commercial performance, territory demand, partner interest or campaign results.",
-      "Keep artist/market strategy separate from audio measurement, recording identity and metadata reconciliation.",
-      "Distinguish observed audience evidence from hypotheses; label proposed tactics and define a measurable review method.",
+      "MARKET STRATEGY PLAYBOOK — reviewed practice context unavailable.",
+      "Do not invent artist facts, audience demand, commercial performance, territory demand, partner interest or campaign results.",
+      "Separate artist/market strategy from audio measurements and metadata; distinguish observed audience evidence from hypotheses.",
     ].join("\n");
   }
   const selected = library.practiceAreas.filter(area => AREAS_BY_GROUP[group].includes(area.id));
-  const sourceIds = [...new Set(selected.flatMap(area => area.sourceIds))];
-  const sources = sourceIds.map(id => library.sources.find(source => source.id === id)).filter((source): source is PracticeSource => Boolean(source));
+  const clip = (value: string, limit = 190) =>
+    value.length <= limit ? value : value.slice(0, limit - 1).trimEnd() + "…";
+  const principles = selected.flatMap(area =>
+    area.principles.slice(0, 2).map(principle => area.name + ": " + clip(principle))
+  ).slice(0, 7);
+  const sourceIds = [...new Set(selected.flatMap(area => area.sourceIds))].slice(0, 4);
+  const sources = sourceIds
+    .map(id => library.sources.find(source => source.id === id))
+    .filter((source): source is PracticeSource => Boolean(source))
+    .map(source => source.title + " (" + source.publisher + ")");
   return [
-    "MARKET STRATEGY PLAYBOOK — " + library.version + " (reviewed " + library.reviewedAt + "). General industry practice, not artist-specific evidence.",
+    "MARKET PRACTICE — " + library.version + "; reviewed " + library.reviewedAt + ". General industry practice, not artist-specific evidence.",
     ...GROUP_RULES[group],
-    ...library.usageRules.map(rule => "- " + rule),
-    ...selected.map(area => "PRACTICE AREA — " + area.name + "\n" + area.principles.map(principle => "- " + principle).join("\n")),
-    "SOURCE REGISTER — " + sources.map(source => source.title + " (" + source.publisher + ")" + (source.url ? " " + source.url : "")).join("; "),
-    "Use source names as industry-practice context only. Never convert a practice principle into a claim about this artist or recording.",
-  ].join("\n");
+    ...library.usageRules.slice(0, 2).map(rule => clip(rule, 210)),
+    ...principles,
+    sources.length ? "Practice references: " + sources.join("; ") + "." : "",
+    "Never convert a practice principle into a claim about this artist or recording. Use a named source only when it is present in the supplied evidence.",
+  ].filter(Boolean).join("\n");
 }
