@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   analyzeVocalArrangement,
   assignSectionLabels,
+  classifyVocalCueFamilies,
   buildVocalAndSectionPageData,
   detectVocalActivityIntervals,
   estimateF0Candidates,
@@ -629,6 +630,32 @@ describe("in-process vocal and arrangement signal analysis", () => {
 });
 
 describe("composite vocal-window scoring", () => {
+  it("downgrades F0/formant-only evidence when instrument counter-evidence is strong", () => {
+    const vibratoViolin = classifyVocalCueFamilies({
+      stemEnergyRatio: null, instrumentalLeakageRatio: null,
+      f0Track: 0.771, formantMotion: 0.629, syllabicModulation: 0.263,
+      consonantBursts: 0, stereoCentering: 1, quantizedPitch: false,
+      instrumentCounterEvidence: 0.234,
+    }, false);
+    const choirPad = classifyVocalCueFamilies({
+      stemEnergyRatio: null, instrumentalLeakageRatio: null,
+      f0Track: 0.766, formantMotion: 0.605, syllabicModulation: 0.219,
+      consonantBursts: 0, stereoCentering: 1, quantizedPitch: false,
+      instrumentCounterEvidence: 0.278,
+    }, false);
+    const articulatedSungLine = classifyVocalCueFamilies({
+      stemEnergyRatio: null, instrumentalLeakageRatio: null,
+      f0Track: 0.82, formantMotion: 0.649, syllabicModulation: 0.556,
+      consonantBursts: 0, stereoCentering: 1, quantizedPitch: false,
+      instrumentCounterEvidence: 0.003,
+    }, false);
+
+    expect(vibratoViolin.verdict).toBe("VOICE_LIKE");
+    expect(choirPad.verdict).toBe("VOICE_LIKE");
+    expect(articulatedSungLine.verdict).toBe("VOICE");
+  });
+
+
   it("distinguishes syllabically modulated vocal-like windows from static harmonic sustain", async () => {
     const { scoreVocalWindows } = await import("../src/audio/vocal-arrangement-analysis.js");
     const vocal = Array.from({ length: 5 }, (_, index) => ({
