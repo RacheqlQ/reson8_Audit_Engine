@@ -2495,7 +2495,7 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution)));
  const strengths=uniqueFindingLines(creative.strengths.map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input)));
  const genreDisclosure=singleProviderGenreDisclosure(input);
- const weaknesses=uniqueFindingLines([...creative.risks,...(genreDisclosure?[genreDisclosure]:[])]);
+ const weaknesses=uniqueFindingLines(creative.risks);
  const existingOpportunities=uniqueFindingLines(intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items.filter(isReportableSwotItem)??[]);
  const opportunities=existingOpportunities;
  const existingThreats=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="threats")?.items??[])
@@ -2549,6 +2549,9 @@ export function buildReleasePrioritiesLine(input:AuditReportInput):string{
  const identifiersUnresolved=identityRows.some(row=>/ISRC|UPC|recording code|release code/i.test(String(row.field??""))&&!/^(?:Cross-checked|Matched|DETERMINED)$/i.test(String(row.status??"")));
  if(identifiersUnresolved)priorities.unshift("Confirm the missing ISRC/UPC recording identifiers with the distributor before approving catalogue metadata or external campaign copy.");
  if(albumConflict)priorities.unshift("Resolve the EP/album version difference with the distributor before approving catalogue metadata or external campaign copy.");
+ const evidence=rec(input.evidence);
+ if(evidence.rightsClearanceVerified!==true||evidence.masterApprovalVerified!==true)
+  priorities.unshift("Confirm rights, credits, master ownership, composition splits, sample clearance and delivery approvals before external use.");
  return priorities.length?priorities.slice(0,5).join(" "):"NOT GENERATED — no evidence-backed release priorities were returned.";
 }
 export function buildPublishingRolesLine(input:AuditReportInput):string{
@@ -3493,14 +3496,11 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
 }
 function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:string[];risks:string[]}{
  const rows=buildIdentityReconciliationRows(input);
- const providerFields=rows.filter(row=>["Artist","Track","Release date"].includes(row.field)&&
-  ["Cross-checked","Matched","DETERMINED","Source-returned"].includes(row.status)&&row.source==="Apple Music");
  const releaseDate=rows.find(row=>row.field==="Release date");
  const rightsGates=arr(rec(rec(input.marketPlacement).commercialStrategy).catalogueAndRightsGates)
   .map(value=>str(value,"")).filter(value=>Boolean(value)&&!(/\bUPC\b|audience|territory|commercial performance|marketability/i.test(value)));
- const strengths=providerFields.length>=2
-  ?["Apple Music returns artist, track and release-date metadata for this submission; cross-platform field parity is not established."]
-  :[];
+ // Catalogue source coverage belongs on the identity page, not in creative SWOT strengths.
+ const strengths:string[]=[];
  const risks:string[]=[];
  const coverage=buildVocalActivityCoveragePct(input);
  if(coverage!==null&&!hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview))
