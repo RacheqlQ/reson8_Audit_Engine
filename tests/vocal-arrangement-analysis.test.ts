@@ -575,9 +575,26 @@ describe("in-process vocal and arrangement signal analysis", () => {
       );
     }
     const masked = Float32Array.from(vocal, (value, index) => value + backing[index]!);
-    const maskedResult = analyzeVocalArrangement(masked, sampleRate, 1);
+    const maskedDiagnostics: Array<{ f0Hz: number | null; f0ModulationHz: number | null; cueValues: Record<string, number | null> }> = [];
+    const maskedResult = analyzeVocalArrangement(masked, sampleRate, 1, null, 0, false,
+      diagnostic => maskedDiagnostics.push(diagnostic));
     expect(maskedResult.vocalActivityIntervals.length).toBeGreaterThan(0);
-    expect(maskedResult.vocalPresencePct).toBeGreaterThan(20);
+    const modulationDepths = maskedDiagnostics.map(item => item.cueValues.syllabicModulationDepth)
+      .filter((value): value is number => typeof value === "number").sort((x, y) => x - y);
+    const bandMotion = maskedDiagnostics.map(item => item.cueValues.spectralBandMotion)
+      .filter((value): value is number => typeof value === "number").sort((x, y) => x - y);
+    expect(maskedResult.vocalPresencePct, JSON.stringify({
+      cueFamilyFrameCounts: maskedResult.cueFamilyFrameCounts,
+      verdictCounts: maskedResult.frameCueContributions.reduce((counts, frame) => {
+        counts[frame.verdict] = (counts[frame.verdict] ?? 0) + 1;
+        return counts;
+      }, {} as Record<string, number>),
+      modulationWindowCount: modulationDepths.length,
+      modulationDepthP50: modulationDepths[Math.floor(modulationDepths.length / 2)] ?? null,
+      bandMotionP50: bandMotion[Math.floor(bandMotion.length / 2)] ?? null,
+      cueSyllabicP50: [...maskedResult.frameCueContributions.map(frame => frame.cues.syllabic ?? 0)]
+        .sort((x, y) => x - y)[Math.floor(maskedResult.frameCueContributions.length / 2)] ?? null,
+    })).toBeGreaterThan(20);
 
     // The pre-merge de-flicker must not promote isolated single-window chord
     // activations into phrases.
