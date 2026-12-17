@@ -3958,7 +3958,8 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    const confidence=buildArrangementSectionStatusLabel(section);
    page.drawRectangle({x:gx,y:gy-1,width:6,height:6,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
    const guideLabel=String(section.label??"Section "+(index+1))+" · "+confidence+(section.boundaryReviewRequired?" · BOUNDARY":"");
-   const guideLabelSize=Math.max(5.8,Math.min(8.0,98/Math.max(1,fonts.bold.widthOfTextAtSize(8.0))*8.0));
+   const guideLabelWidth=fonts.bold.widthOfTextAtSize(guideLabel,8.0);
+   const guideLabelSize=Math.max(5.8,Math.min(8.0,8.0*98/Math.max(1,guideLabelWidth)));
    drawPublicText(page,guideLabel,{x:gx+9,y:gy,size:guideLabelSize,font:fonts.bold,color:C.ink});
    const timeSize=Math.max(5.8,Math.min(7.0,guideRowHeight*.82));
    drawPublicText(page,formatArrangementTimelineTime(start)+"–"+formatArrangementTimelineTime(end),{x:gx+112,y:gy,size:timeSize,font:fonts.regular,color:C.muted});
