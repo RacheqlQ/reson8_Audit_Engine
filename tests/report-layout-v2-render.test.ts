@@ -213,13 +213,13 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
 
   it("keeps Page 3 chart notes clear of the register label and scale", () => {
     const geometry = reportV2Render.snapshotPage3LayoutContract();
-    const guideY = geometry.vocalTop - 132;
+    const guideY = geometry.vocalTop - 124;
     const guideRows = 11;
     const guideRowHeight = Math.min(20, 200 / guideRows);
     const vocalY = guideY - 33 - guideRows * guideRowHeight;
-    const legendY = vocalY - 7 - 20;
+    const legendY = vocalY - 7 - 26;
     const layout = snapshotPage3ChartNotesLayout(legendY, geometry.vocalBottom);
-    expect(layout.secondNoteY - layout.registerBarY).toBeGreaterThanOrEqual(10);
+    expect(layout.secondNoteY - layout.registerBarY).toBeGreaterThanOrEqual(14);
   });
 
   it("formats every timeline timestamp as mm:ss", () => {
