@@ -273,12 +273,15 @@ function isTrackSpecificCampaignCopy(value: string): boolean {
   ];
   return value.trim().length > 0 && !generic.some(pattern => pattern.test(value.trim()));
 }
-function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord): SwotItem[] {
+function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, marketing: MarketingContext, smartActions: SmartAction[]): SwotItem[] {
   const technicalOrIdentity = /(?:\bBPM\b|tempo|tonal centre|key reading|spectral|loudness|RMS|vocal-band|signal-derived|ISRC|UPC|metadata parity|reconciliation|release date conflict)/i;
   const strengths = [...new Set(list(assessment.strengths).filter(cleanPlaceholder).filter(value => !technicalOrIdentity.test(value)))].slice(0, 10);
   const risks = [...new Set(list(assessment.risks).filter(cleanPlaceholder).filter(value => !technicalOrIdentity.test(value)))].slice(0, 10);
   const market = record(evidence.artistMarketContext);
   const opportunities = list(market.opportunities).filter(cleanPlaceholder).slice(0, 4);
+  if (!fixture && marketing.lifecycle === "POST_RELEASE" && !hasExecutableCampaignBrief(evidence) && smartActions.length) {
+    opportunities.push("Conditional post-release opportunity: only after recording identity, release version and genre lane are corroborated, assess whether a curator re-pitch is appropriate; no target playlist or audience outcome is inferred.");
+  }
   const threats = list(market.threats).filter(cleanPlaceholder).slice(0, 4);
   const fixture = evidence.fixture === true;
   return [
@@ -578,5 +581,6 @@ export function buildReconciledArIntelligence(input: {
          : "NOT GENERATED — no artist positioning, audience evidence or source-backed market context supports a next market-strategy decision.";
      })() }
   ];
-  return { answers, releaseDate: release, marketingContext, marketVerdict: commercial ? "PERFORMANCE VERIFIED" : "PROPOSED", vocalCadence: signal, swot: buildSwot(assessment, evidence), smartActions: buildSmartActions(release, evidence, marketingContext, !genreMatched) };
+  const smartActions = buildSmartActions(release, evidence, marketingContext, !genreMatched);
+  return { answers, releaseDate: release, marketingContext, marketVerdict: commercial ? "PERFORMANCE VERIFIED" : "PROPOSED", vocalCadence: signal, swot: buildSwot(assessment, evidence, marketingContext, smartActions), smartActions };
 }
