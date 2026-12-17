@@ -512,7 +512,7 @@ export function classifyVocalCueFamilies(input:VocalCueFamilyInput,stemAvailable
  const stemRaw=input.stemEnergyRatio===null?0:clamp01(input.stemEnergyRatio-(input.instrumentalLeakageRatio??0));
  // Counter-evidence lowers cue weight without erasing independent pitch/formant evidence.
  const corrected=(value:number)=>clamp01(value*(1-.25*counter));
- const independentArticulation=input.syllabicModulation>=.5||input.consonantBursts>=.45;
+ const independentArticulation=(input.formantMotion>=.45&&counter<.18)||input.syllabicModulation>=.5||input.consonantBursts>=.45;
  const contributions={
   stem:stemAvailable?stemRaw:0,
   f0:input.quantizedPitch&&!independentArticulation?Math.min(corrected(input.f0Track),.29):corrected(input.f0Track),
@@ -530,14 +530,14 @@ export function classifyVocalCueFamilies(input:VocalCueFamilyInput,stemAvailable
  if(contributions.consonant>=.45)activeFamilies.push("consonant");
  const independentCount=activeFamilies.filter(name=>name!=="stem").length;
  const stemQuantizedAmbiguity=contributions.stem>=.6&&!input.formantMotion&&input.quantizedPitch;
- const articulationSupport=contributions.syllabic>=.5||contributions.consonant>=.45;
+ const articulationSupport=contributions.syllabic>=.5||contributions.consonant>=.45||
+  (contributions.formant>=.45&&counter<.18);
  // F0 plus formant-like spectral movement is not enough to establish a human
  // voice in a mixed master: bowed strings, choir pads and vocoders can produce
  // the same pair. Require independent articulation or vocal-stem support.
  // This remains conservative even when the generic instrument penalty is zero.
  const pitchFormantOnlyWithoutArticulation=contributions.stem<.6&&
   contributions.f0>=.3&&contributions.formant>=.45&&!articulationSupport;
- const instrumentOverlapWithoutArticulation=pitchFormantOnlyWithoutArticulation&&counter>=.18;
  const voiceConfirmed=independentCount>=2&&!pitchFormantOnlyWithoutArticulation;
  const verdict:VocalCueFamilyResult["verdict"]=voiceConfirmed
   ?"VOICE"
@@ -683,11 +683,12 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     // than broadband RMS while remaining distinct from the contrast feature itself.
     const contrastFormantMotion=f0InRegister&&f0Smoothness>=.7&&
       coherentPitchMotion&&localContrastMotion>=.65&&flux>=.03&&
-      (directMod>=.18||localMidSwing>=.12)&&spectralBandMotion>=.25;
+      directMod>=.18&&spectralBandMotion>=.25;
     // Generic spectral-shape movement can be caused by F0 vibrato itself.
     // It is not an independent formant/articulation cue and must not cancel
     // the sustained-instrument penalty on bowed strings or choir-like pads.
-    const corroboratedArticulation=directMod>=.18||contrastFormantMotion;
+    const measuredFormantMotion=finiteValue(win.formantMotion)&&win.formantMotion>=.45;
+    const corroboratedArticulation=measuredFormantMotion||contrastFormantMotion;
     let instrumentPenalty=0;
     if(lowFlux&&lowModulation&&steadyEnvelope&&!corroboratedArticulation)instrumentPenalty+=.28*clamp(harmonicity+.25,0,1);
     // Preserve the bowed-string/synth-vibrato guard: periodic pitch motion alone
@@ -788,12 +789,15 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
  const back:Array<number[]>=[];
  for(let index=0;index<windows.length;index++){
   const item=windows[index]!,active=item.activeCueFamilies.filter(name=>name!=="stem").length;
+  const articulationSupport=item.cueContributions.syllabic>=.5||
+   item.cueContributions.consonant>=.45||
+   (item.cueContributions.formant>=.45&&item.cueContributions.instrumentCounterEvidence<.18);
+  const stemPlusIndependentCue=item.cueContributions.stem>=.6&&active>=1;
   const pitchFormantOnlyWithoutArticulation=item.cueContributions.f0>=.3&&
-   item.cueContributions.formant>=.45&&item.cueContributions.syllabic<.5&&
-   item.cueContributions.consonant<.45&&item.cueContributions.stem<.6;
+   item.cueContributions.formant>=.45&&!articulationSupport&&item.cueContributions.stem<.6;
   const instrumentFormantOverlap=pitchFormantOnlyWithoutArticulation&&
     item.cueContributions.instrumentCounterEvidence>=.18;
-  const multiCueVoice=active>=2&&item.score>=.6&&!pitchFormantOnlyWithoutArticulation;
+  const multiCueVoice=active>=2&&item.score>=.6&&(articulationSupport||stemPlusIndependentCue)&&!pitchFormantOnlyWithoutArticulation;
   const singleCueVoiceLike=item.verdict==="voice_like"&&item.activeCueFamilies.length>=1&&item.score>=.4&&!instrumentFormantOverlap;
   const ambiguousEvidence=item.verdict==="ambiguous_instrument"||item.instrumentOverlapRisk||instrumentFormantOverlap;
   const row=states.map((state,stateIndex)=>{
@@ -822,13 +826,17 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
   let state=states[path[index]!]!;
   const previous=index>0?states[path[index-1]!]!:"non_vocal";
   const active=item.activeCueFamilies.filter(name=>name!=="stem").length;
+  const articulationSupport=item.cueContributions.syllabic>=.5||
+   item.cueContributions.consonant>=.45||
+   (item.cueContributions.formant>=.45&&item.cueContributions.instrumentCounterEvidence<.18);
+  const stemPlusIndependentCue=item.cueContributions.stem>=.6&&active>=1;
   const pitchFormantOnlyWithoutArticulation=item.cueContributions.f0>=.3&&
-   item.cueContributions.formant>=.45&&item.cueContributions.syllabic<.5&&
-   item.cueContributions.consonant<.45&&item.cueContributions.stem<.6;
+   item.cueContributions.formant>=.45&&!articulationSupport&&item.cueContributions.stem<.6;
   const instrumentFormantOverlap=pitchFormantOnlyWithoutArticulation&&
     item.cueContributions.instrumentCounterEvidence>=.18;
+  const multiCueVoice=active>=2&&item.score>=.6&&(articulationSupport||stemPlusIndependentCue)&&!pitchFormantOnlyWithoutArticulation;
   if(instrumentFormantOverlap)state="ambiguous_instrument";
-  else if(previous==="vocal_like"&&item.score>=.6&&active>=2)state="vocal_like";
+  else if(previous==="vocal_like"&&multiCueVoice)state="vocal_like";
   else if(previous==="voice_like"&&item.verdict==="voice_like"&&item.score>=.4&&active>=1&&state!=="vocal_like")state="voice_like";
   if(phantomVibrato&&(state==="vocal_like"||state==="voice_like"))state="ambiguous_instrument";
   return {...item,verdict:state,classification:state};
