@@ -309,6 +309,7 @@ function buildSmartActions(
   release: ReleaseDateStatus,
   evidence: UnknownRecord,
   marketing: MarketingContext,
+  genreLanePending = false,
 ): SmartAction[] {
   if (!hasExecutableCampaignBrief(evidence)) {
     const reconciliation = record(evidence.reconciliation);
@@ -319,7 +320,7 @@ function buildSmartActions(
     const listeningReviewSupplied = review.status === "confirmed" || review.status === "reviewed"
       || review.source === "operator_review" || review.source === "user_review";
     const conflictCount = Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts.length : 0;
-    const gateOpen = identityPending || releasePending || conflictCount > 0 || rightsPending || !listeningReviewSupplied;
+    const gateOpen = identityPending || releasePending || conflictCount > 0 || rightsPending || !listeningReviewSupplied || genreLanePending;
     if (!gateOpen) return [];
     const postRelease = marketing.lifecycle === "POST_RELEASE";
     const identityAction = identityPending || conflictCount > 0
@@ -354,7 +355,9 @@ function buildSmartActions(
       },
       {
         window: "Days 61–90",
-        specific: "Do not activate or scale playlist pitching, cutdowns, partner outreach or any campaign until the artist-approved brief, rights approvals and recording-evidence gates are complete; use only approved resources and attributable measurement.",
+        specific: postRelease
+          ? "For this post-release review, do not activate or scale playlist pitching, cutdowns, partner outreach or any campaign until the artist-approved brief, rights approvals and recording-evidence gates are complete; use only approved resources and attributable measurement."
+          : "For this pre-release review, do not activate or scale playlist pitching, cutdowns, partner outreach or any campaign until the artist-approved brief, rights approvals and recording-evidence gates are complete; use only approved resources and attributable measurement.",
         measurable: "Record a final go / hold decision; do not report campaign outcomes without platform-native, source-attributed performance data.",
         achievable: "Activation owner and resources must be approved by the release team; no spend is inferred.",
         relevant: "Keeps campaign activity and executive reporting tied to confirmed evidence and approved objectives.",
@@ -575,5 +578,5 @@ export function buildReconciledArIntelligence(input: {
          : "NOT GENERATED — no artist positioning, audience evidence or source-backed market context supports a next market-strategy decision.";
      })() }
   ];
-  return { answers, releaseDate: release, marketingContext, marketVerdict: commercial ? "PERFORMANCE VERIFIED" : "PROPOSED", vocalCadence: signal, swot: buildSwot(assessment, evidence), smartActions: buildSmartActions(release, evidence, marketingContext) };
+  return { answers, releaseDate: release, marketingContext, marketVerdict: commercial ? "PERFORMANCE VERIFIED" : "PROPOSED", vocalCadence: signal, swot: buildSwot(assessment, evidence), smartActions: buildSmartActions(release, evidence, marketingContext, !genreMatched) };
 }
