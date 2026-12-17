@@ -344,8 +344,8 @@ function buildSmartActions(
       {
         window: "Days 15–30",
         specific: listeningReviewSupplied
-          ? "Use the existing human listening review to retain the reviewed section boundaries; corroborate any supplied genre cue against independent catalogue sources and artist-approved repertoire, or leave the lane unclassified."
-          : "Complete a human listening review of the submitted master; corroborate any supplied genre cue against independent catalogue sources and artist-approved repertoire, or leave the lane unclassified.",
+          ? "Use the existing human listening review to retain the reviewed section boundaries. Then corroborate any supplied genre cue against independent catalogue sources and artist-approved repertoire, or leave the lane unclassified."
+          : "Complete a human listening review of the submitted master. Then corroborate any supplied genre cue against independent catalogue sources and artist-approved repertoire, or leave the lane unclassified.",
         measurable: listeningReviewSupplied
           ? "By day 30, preserve the supplied listener decision and record either a corroborated genre lane or an explicit decision not to assign one."
           : "By day 30, record the listener decision and either a corroborated genre lane or an explicit decision not to assign one.",
