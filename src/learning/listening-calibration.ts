@@ -1,4 +1,4 @@
-export const LISTENING_LEARNING_CATEGORIES = ["vocal", "key", "tempo", "section", "transition", "mix", "other"] as const;
+export const LISTENING_LEARNING_CATEGORIES = ["vocal", "key", "tempo", "section", "transition", "mix", "instrumentation", "rhythm", "dynamics", "stereo", "other"] as const;
 export type ListeningLearningCategory = typeof LISTENING_LEARNING_CATEGORIES[number];
 
 export interface ListeningCalibrationCategory {
