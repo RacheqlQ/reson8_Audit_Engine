@@ -158,6 +158,7 @@ const MARKET_SYSTEM_PROMPT = [
   "Never infer ethnicity, nationality, religion, gender, heritage or cultural belonging from names, appearance, sound or genre. Distinguish origin, language, scene, diaspora and identity; use artist-approved context and credible local sources or abstain. Apply equal standards across markets.",
   "Identifiers do not prove rights. Do not infer rights, ownership or clearance. No external stem, separation or render workers. No lyric analysis, lyric-based content or lyric-video recommendations.",
   "PROMOTION FIELD CONTRACT: put press and DSP pitch angles in pitchingAngles; playlist research directions in playlistCategories; supported visual/editorial concepts in contentIdeas; lifecycle-specific actions in preRelease, releaseWindow or postRelease; track-specific priorities in releaseStrategy.priorities; and only documented, objective-led 30/60/90-day milestones in executionPlan.days30, executionPlan.days60 and executionPlan.days90. Use empty fields when evidence does not support the content; never pad with generic campaign copy.",
+  "Use the existing Promotion and campaign strategy page; keep visual direction in contentIdeas and playlist research in playlistCategories. Do not create new report sections.",
   "Use existing schema fields only; no duplicate sections or pages. The six-page Sample, eleven-page Full report and 8,000-token ceiling are fixed. Return one complete JSON object only, obey the supplied schema and mandatory local validation."
 ].join(" ");
 const A_AND_R_DEVELOPMENT_CONTEXT = [
@@ -205,59 +206,65 @@ type SectionWordRule = {
   minWords?: number;
   minItems?: number;
   itemMinWords?: number;
+  conciseMinWords?: number;
   conciseMaxWords?: number;
   optional?: boolean;
 };
 
 const SECTION_WORD_RULES: Record<string, SectionWordRule[]> = {
   narrative: [
-    // Empty identity is allowed when unsupported; non-empty identity must meet the minimum quality floor.
-    { path: "executiveSummary", minWords: 0 }, { path: "creativeIdentity", minWords: 35, conciseMaxWords: 20, optional: true },
+    { path: "executiveSummary", minWords: 45, optional: true },
+    { path: "creativeIdentity", minWords: 35, conciseMinWords: 15, conciseMaxWords: 20, optional: true },
     { path: "strengths", minItems: 0, itemMinWords: 10 }, { path: "risks", minItems: 0, itemMinWords: 10 },
   ],
   positioning: [
-    { path: "aAndRPositioning.rationale", minWords: 0 },
-    { path: "commercialRead.rationale", minWords: 0 },
+    { path: "aAndRPositioning.rationale", minWords: 40, optional: true },
+    { path: "commercialRead.rationale", minWords: 40, optional: true },
   ],
   release: [
-    { path: "releaseStrategy.recommendation", minWords: 0 },
+    { path: "releaseStrategy.recommendation", minWords: 40, optional: true },
     { path: "releaseStrategy.priorities", minItems: 0, itemMinWords: 8 },
   ],
   "evidence-score": [
-    { path: "evidenceGaps", minItems: 1, itemMinWords: 8 },
+    { path: "evidenceGaps", minItems: 0, itemMinWords: 8 },
     { path: "limitations", minItems: 0, itemMinWords: 8 },
-    { path: "scorecard.tempoLaneFit.rationale", minWords: 0 },
-    { path: "scorecard.rhythmicConsistency.rationale", minWords: 0 },
-    { path: "scorecard.tonalConsensus.rationale", minWords: 0, optional: true },
-    { path: "scorecard.dynamicRangeLoudness.rationale", minWords: 0 },
-    { path: "scorecard.metadataCompleteness.rationale", minWords: 0 },
-    { path: "scorecard.releaseReadiness.rationale", minWords: 0 },
+    { path: "scorecard.tempoLaneFit.rationale", minWords: 20, optional: true },
+    { path: "scorecard.rhythmicConsistency.rationale", minWords: 20, optional: true },
+    { path: "scorecard.tonalConsensus.rationale", minWords: 20, optional: true },
+    { path: "scorecard.dynamicRangeLoudness.rationale", minWords: 20, optional: true },
+    { path: "scorecard.metadataCompleteness.rationale", minWords: 20, optional: true },
+    { path: "scorecard.releaseReadiness.rationale", minWords: 20, optional: true },
     { path: "humanListeningChecklist", minItems: 0, itemMinWords: 5 },
   ],
   production: [
-    { path: "productionArrangementGuidance", minWords: 0 }, { path: "industryPractice", minWords: 0 },
+    { path: "productionArrangementGuidance", minWords: 40, optional: true },
+    { path: "industryPractice", minWords: 25, optional: true },
     { path: "listeningChecks", minItems: 0, itemMinWords: 5 },
   ],
   comparables: [
-    { path: "laneHypothesis", minWords: 0 }, { path: "referencesToVerify", minItems: 0, itemMinWords: 8 },
-    { path: "verificationMethod", minWords: 0 },
+    { path: "laneHypothesis", minWords: 20, optional: true },
+    { path: "referencesToVerify", minItems: 0, itemMinWords: 8 },
+    { path: "verificationMethod", minWords: 20, optional: true },
   ],
   promotion: [
-    { path: "promotionPlan.preRelease", minWords: 0 }, { path: "promotionPlan.releaseWindow", minWords: 0 },
-    { path: "promotionPlan.postRelease", minWords: 0 }, { path: "promotionPlan.contentIdeas", minItems: 0, itemMinWords: 5 },
+    { path: "promotionPlan.preRelease", minWords: 20, optional: true },
+    { path: "promotionPlan.releaseWindow", minWords: 20, optional: true },
+    { path: "promotionPlan.postRelease", minWords: 20, optional: true },
+    { path: "promotionPlan.contentIdeas", minItems: 0, itemMinWords: 5 },
     { path: "promotionPlan.pitchingAngles", minItems: 0, itemMinWords: 5 },
     { path: "promotionPlan.playlistCategories", minItems: 0, itemMinWords: 3 },
-    { path: "promotionPlan.industryPractice", minWords: 0 },
+    { path: "promotionPlan.industryPractice", minWords: 20, optional: true },
   ],
   "label-fit": [
-    { path: "labelPartnerFit.partnerProfile", minWords: 0 },
+    { path: "labelPartnerFit.partnerProfile", minWords: 25, optional: true },
     { path: "labelPartnerFit.criteriaToDemonstrate", minItems: 0, itemMinWords: 5 },
-    { path: "labelPartnerFit.diligenceBeforeContact", minWords: 0 },
-    { path: "labelPartnerFit.industryPractice", minWords: 0 },
+    { path: "labelPartnerFit.diligenceBeforeContact", minWords: 20, optional: true },
+    { path: "labelPartnerFit.industryPractice", minWords: 20, optional: true },
   ],
   timeline: [
-    { path: "executionPlan.days30", minWords: 0 }, { path: "executionPlan.days60", minWords: 0 },
-    { path: "executionPlan.days90", minWords: 0 },
+    { path: "executionPlan.days30", minWords: 20, optional: true },
+    { path: "executionPlan.days60", minWords: 20, optional: true },
+    { path: "executionPlan.days90", minWords: 20, optional: true },
   ],
 };
 
@@ -361,8 +368,9 @@ function thresholdViolations(group: string, value: unknown): ThresholdViolation[
       continue;
     }
     const count = typeof actual === "string" ? words(actual) : 0;
-    // A genuinely concise one-line identity (<=20 words) is acceptable; mid-length copy must meet the fuller 35-word standard.
-    if (rule.conciseMaxWords !== undefined && count > 0 && count <= rule.conciseMaxWords) continue;
+    // Allow a concise identity only inside its explicit lower/upper band; one- or two-word fragments still fail.
+    if (rule.conciseMinWords !== undefined && rule.conciseMaxWords !== undefined
+        && count >= rule.conciseMinWords && count <= rule.conciseMaxWords) continue;
     if (rule.minWords !== undefined && count < flexibleWordFloor(rule.minWords)) violations.push({
       validationField: rule.path, validationRule: "minimum_word_count",
       minimumWords: rule.minWords, actualWords: count,
@@ -382,7 +390,7 @@ function thresholdContractInstructions(group: string): string {
   const rules = SECTION_WORD_RULES[group] ?? [];
   const limits = rules.map(rule => rule.minItems !== undefined
     ? rule.path + ">=" + rule.minItems + " items" + (rule.itemMinWords !== undefined ? ", each>=" + rule.itemMinWords + " words" : "")
-    : rule.path + ">=" + rule.minWords + " words" + (rule.conciseMaxWords !== undefined ? " or concise<=" + rule.conciseMaxWords + " words" : "") + (rule.optional ? " if present" : ""));
+    : rule.path + ">=" + rule.minWords + " words" + (rule.conciseMinWords !== undefined && rule.conciseMaxWords !== undefined ? " or concise " + rule.conciseMinWords + "-" + rule.conciseMaxWords + " words" : "") + (rule.optional ? " if present" : ""));
   const variableSwot = group === "narrative" ? " SWOT: aim for 4–8 distinct strengths and risks only when supported by supplied recording, catalogue, artist, rights or arrangement facts. Each names the finding, basis, A&R implication and action. Quantify only measured or source-backed facts. No padding or duplication; return fewer when warranted. Keep opportunities and threats separate." : "";
   return (limits.length ? "Preferred depth targets (flexible guidance, not rigid word-count cutoffs): " + limits.join("; ") + ". Completeness, clarity, specificity and evidence quality take priority; never pad a complete thought just to reach a count." : "") + variableSwot;
 }
@@ -1427,7 +1435,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       const usageCalibratedEstimate = Math.ceil(
         (serializedPromptBytes / Math.max(1, lastReportedPromptBytes)) * lastReportedPromptTokens * 1.25,
       ) + 128;
-      estimatedInputTokens = Math.min(estimatedInputTokens, usageCalibratedEstimate);
+      estimatedInputTokens = Math.max(estimatedInputTokens, usageCalibratedEstimate);
     }
     // The provider-specific total-token ceiling is defined against the conservative production
     // estimator (serialized bytes / 2 + 256 framing tokens). Provider usage
