@@ -19,6 +19,19 @@ const testSectionEvidence = {
 const testTransitionEvidence = {
   ruleFired: "TEST_TRANSITION_RULE", evidenceRef: "test:transition", confidence: 0.7, status: "PROVISIONAL",
 };
+describe("human listening review report time ranges", () => {
+  it("prints the full start-to-end range for ranged annotations while preserving point timestamps", () => {
+    const lines = reportV2Render.buildHumanListeningReviewLines({
+      evidence: { humanListeningReview: { decisions: [
+        { timeSeconds: 18, startSeconds: 18, endSeconds: 42.5, category: "instrumentation", decision: "correct", correctedLabel: "muted guitar" },
+        { timeSeconds: 64, category: "vocal", decision: "confirm" },
+      ] } },
+    } as any);
+    expect(lines[0]).toContain("00:18–00:42 - instrumentation");
+    expect(lines[1]).toContain("01:04 - vocal");
+  });
+});
+
 describe("reviewer-facing SWOT page geometry", () => {
   it("keeps four distinct SWOT cards above a separate full-width chart with clear gutters", () => {
     const layout = calculateSwotPageLayout([108, 116, 96, 104], 175);
