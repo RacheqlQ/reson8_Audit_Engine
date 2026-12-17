@@ -2522,7 +2522,7 @@ export function buildReleasePrioritiesLine(input:AuditReportInput):string{
   .map(value=>str(value,"").trim()).filter(value=>value&&!/^(?:not supplied|not provided|not available)$/i.test(value)).slice(0,5);
  const identityRows=buildIdentityReconciliationRows(input);
  const albumConflict=identityRows.some(row=>/album/i.test(String(row.field??""))&&/Conflict|Release variant|Unconfirmed/i.test(String(row.status??"")));
- const identifiersUnresolved=identityRows.some(row=>/ISRC|UPC|recording code|release code/i.test(String(row.field??""))&&!/^(?:Cross-checked|Matched|DETERMINED)$/i.test(String(row.status??"")));
+ const identifiersUnresolved=identityRows.some(row=>/ISRC|UPC|recording code|release code/i.test(String(row.field??""))&&!/^(?:Cross-checked|DETERMINED)$/i.test(String(row.status??"")));
  if(identifiersUnresolved)priorities.unshift("Confirm the missing ISRC/UPC recording identifiers with the distributor before approving catalogue metadata or external campaign copy.");
  if(albumConflict)priorities.unshift("Resolve the EP/album version difference with the distributor before approving catalogue metadata or external campaign copy.");
  const evidence=rec(input.evidence);
@@ -2734,7 +2734,7 @@ export function buildNextActionLine(input: AuditReportInput): string {
  const albumRow=identityRows.find(row=>row.field==="Album");
  const criticalIdentityPending=identityRows.some(row=>
   ["Artist","Track","Album","Release date","Recording code","Release code","Label"].includes(row.field)
-  && !/^(?:Cross-checked|Matched|DETERMINED)$/i.test(String(row.status??"")));
+  && !/^(?:Cross-checked|DETERMINED)$/i.test(String(row.status??"")));
  const conflictingAlbumValues=albumIdentityConflict?str(albumRow?.value,"").split(/\s+vs\s+/i).map(value=>value.trim()).filter(value=>value.length>2):[];
  const namesUnresolvedAlbum=conflictingAlbumValues.some(value=>guardedRecommendation.toLowerCase().includes(value.toLowerCase()));
  const unsupportedAlbumStatement=albumIdentityConflict&&(/\b(?:as part of|from)\b[^.!?]{0,100}\b(?:EP|album)\b/i.test(guardedRecommendation)||namesUnresolvedAlbum);
