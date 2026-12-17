@@ -1127,6 +1127,7 @@ function compactCatalogMetadataForGroup(
   evidence: Record<string, unknown>,
 ): Record<string, unknown> | null {
   if (!value || !["narrative", "evidence-score", "label-fit"].includes(group)) return null;
+  if (group === "evidence-score") return null;
   if (["evidence-score", "narrative", "positioning"].includes(group)) {
     const hasNormalizedCatalogEvidence = Boolean(
       evidence.identity && typeof evidence.identity === "object"
@@ -1147,9 +1148,6 @@ function compactCatalogMetadataForGroup(
   const compactEvidenceScoreProviders = group === "evidence-score";
   const metadataBytes = new TextEncoder().encode(JSON.stringify(value)).length;
   const oversizedMetadata = metadataBytes > 1200;
-  // Preserve compact source records when useful, but drop oversized catalogue
-  // payloads from measurement scoring; canonical field provenance remains in evidence.
-  if (group === "evidence-score" && oversizedMetadata) return null;
   const providerLimit = oversizedMetadata && (compactNarrativeProviderRecords || compactEvidenceScoreProviders) ? 1 : 4;
   const valueLimit = oversizedMetadata && (compactNarrativeProviderRecords || compactEvidenceScoreProviders) ? 32 : 72;
   const arrayLimit = oversizedMetadata && (compactNarrativeProviderRecords || compactEvidenceScoreProviders) ? 2 : 3;
