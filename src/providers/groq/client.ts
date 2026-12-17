@@ -156,13 +156,6 @@ const A_AND_R_DEVELOPMENT_CONTEXT = [
 ].join(" ");
 const A_AND_R_DEVELOPMENT_SUMMARY = "A&R DEVELOPMENT: assess repertoire and songwriting, artistic identity, live/performance capability, career stage, team and rights only where evidence is supplied. Separate development potential from commercial/deal readiness; mark missing facts as missing rather than filling them with generic tasks.";
 const RELEASE_DEVELOPMENT_CONTEXT = "RELEASE DEVELOPMENT — Give track-specific A&R strategy only where the supplied artist context, recording analysis or dated research supports it. Follow the actual PRE_RELEASE / POST_RELEASE lifecycle. Do not create a generic campaign template to fill report fields. Do not invent dates, anniversary windows, historical campaign timing, content concepts, press hooks, playlist categories, partner targets, KPIs, owners, budgets, clearances or audience outcomes. Do not recycle historical release dates as future campaign dates. When artist goals, audience evidence, research or rights information are absent, leave the corresponding strategy field empty and report the actual gap; do not convert missing information into an invented action plan. Do not duplicate recommendations across fields. No lyric-based concepts or lyric-video suggestions.";
-function releaseLifecyclePromptContext(evidence:Record<string,unknown>):string{
- const combination=String(evidence.sourceCombination??"").toLowerCase();
- const hasDspLink=combination==="master_and_dsp"||combination==="dsp_only";
- return hasDspLink
-  ?"LIFECYCLE=POST_RELEASE; exclude pre-release and original-release-window actions."
-  :"LIFECYCLE=PRE_RELEASE; no DSP link is present.";
-}
 function hasMeaningfulArtistContext(value:unknown):boolean{
  if(typeof value==="string")return value.trim().length>=8;
  if(Array.isArray(value))return value.some(hasMeaningfulArtistContext);
@@ -172,7 +165,7 @@ function hasMeaningfulArtistContext(value:unknown):boolean{
 }
 function hasArtistDevelopmentContext(evidence: Record<string, unknown> | undefined): boolean {
  if(!evidence)return false;
- return ["artistMarketContext","artistDevelopmentContext","campaignBrief","artistGoals","repertoire","creativePriorities","careerStage","teamContext","currentCampaignBrief"]
+ return ["artistGoals","repertoire","creativePriorities","careerStage","teamContext"]
   .some(key=>hasMeaningfulArtistContext(evidence[key]));
 }
 
@@ -1951,7 +1944,7 @@ export class GroqClient implements GroqAssessmentClient {
     const tasks=[
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"narrative","Write the executive assessment, identity, strengths and risks. Keep executiveSummary 45–60 words and creativeIdentity 35–50 words. Aim for 4–8 distinct strengths and 4–8 distinct risks only when supported by supplied recording analysis, artist context or cited records. Return fewer when warranted; never pad, duplicate, speculate or treat missing commercial results as a recording risk.\n" + aAndRContext,NarrativeSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"positioning",POSITIONING_INSTRUCTIONS + "\n" + buildMarketPracticeContext("positioning"),PositioningSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
-      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"release","Write a specific A&R NOW recommendation for this track and its lifecycle: one clear next move, then practical priorities in order. Use plain artist/manager language; no audit jargon, status labels or generic caveats.\n" + RELEASE_DEVELOPMENT_CONTEXT + "\n" + releaseLifecyclePromptContext(promptInput.evidence) + "\n" + buildMarketPracticeContext("release"),ReleaseSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
+      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"release","Write a specific A&R NOW recommendation for this track and its lifecycle: one clear next move, then practical priorities in order. Use plain artist/manager language; no audit jargon, status labels or generic caveats.\n" + RELEASE_DEVELOPMENT_CONTEXT + "\n" + buildMarketPracticeContext("release"),ReleaseSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"evidence-score","Score only evidence-derivable dimensions; preserve evidence meaning. Repair only named fields.",EvidenceScoreSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"production","Give actionable production and arrangement guidance. Separate lane-general craft as INDUSTRY PRACTICE.",ProductionSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"comparables","Build a competitive research brief from artist identity, repertoire, goals, cultural context and market research. Identify the criteria for selecting genuine comparables and whitespace; do not invent named artists, audience overlap or market performance.\\n" + buildMarketPracticeContext("comparables"),ComparableSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
