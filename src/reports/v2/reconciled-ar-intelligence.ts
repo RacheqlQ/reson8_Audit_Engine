@@ -353,7 +353,7 @@ function buildSmartActions(
       window: "Days 31–60",
       specific: postRelease
         ? "Test the supplied campaign objective (" + objective + ") with the stated audience (" + intendedAudience + ") using only approved assets and channels in the brief. Before pitching or cutdown approval, complete recording identity, release-version, genre-lane and human-listening reviews."
-        : "Execute only the briefed pre-release and release-window actions for " + intendedAudience + " against the objective: " + objective + "; do not add unbudgeted channels or assets.",
+        : "Execute only the briefed pre-release and release-window campaign actions for " + intendedAudience + " against the objective: " + objective + "; do not add unbudgeted channels or assets.",
       measurable: "Log each activation and attributable response against (" + objective + ") for (" + intendedAudience + "); compare with the supplied baseline and do not equate reach or placement with conversion." + (postRelease && marketing.identityConfidence !== "MATCHED" ? " Keep pitches and cutdown approvals on hold until recording identity, release version, genre lane and human listening review are complete." : ""),
       achievable: resources,
       relevant: "Tests whether the approved campaign actions advance the supplied objective with the intended audience; it does not infer demand from audio or metadata.",
