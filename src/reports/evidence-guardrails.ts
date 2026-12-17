@@ -527,7 +527,8 @@ function isEvidenceBackedGapText(value:unknown):boolean{
  if(typeof value!=="string")return false;
  const topic=/(?:release date|metadata|identity|\bISRC\b|\bUPC\b|rights|clearance|delivery|master approval|source record|provider record|DSP record|vocal analysis|human listening review|platform[- ]native (?:performance|audience) data|audience telemetry|commercial (?:performance|metrics)|streaming analytics|listener analytics)/i;
  const explicitGap=/(?:\b(?:missing|unavailable|not supplied|not provided|not available|not measured|not performed|not analysed|not analyzed|unverified|unconfirmed|unresolved|unreconciled|conflicting|conflict|pending|withheld|cannot be confirmed|could not be confirmed|requires? (?:independent )?(?:review|confirmation|verification|reconciliation)|needs? (?:independent )?(?:review|confirmation|verification|reconciliation))\b|\bno .{0,80}(?:supplied|available|measured|provided|verified|confirmed)|\brequires? the actual master|\bupload the actual master|\bDSP metadata alone|\brequired next input)/i;
- return topic.test(value)&&explicitGap.test(value);
+ const specificGapAction=/\b(?:verify|confirm|reconcile|complete|collect|obtain|document|upload)\b.{0,120}\b(?:master (?:audio|approval|identity)|release identity|source record|human listening review|platform[- ]native (?:performance|audience) data|audience telemetry|commercial (?:performance|metrics)|streaming analytics|listener analytics|rights clearance|delivery confirmation)\b/i;
+ return topic.test(value)&&(explicitGap.test(value)||specificGapAction.test(value));
 }
 function retainEvidenceBackedGapCopy(value:unknown):string{
  if(typeof value!=="string")return "";
@@ -916,7 +917,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       rationale: "No source-attributed commercial performance evidence supports a marketability verdict.",
     };
     if (mutable.aAndRPositioning) {
-      mutable.aAndRPositioning.primaryLane = "Unconfirmed — no taxonomy-backed genre label";
+      mutable.aAndRPositioning.primaryLane = "";
       mutable.aAndRPositioning.adjacentLanes = [];
       mutable.aAndRPositioning.rationale = "";
     }
