@@ -296,21 +296,28 @@ function buildSmartActions(
   marketing: MarketingContext,
 ): SmartAction[] {
   if (!hasExecutableCampaignBrief(evidence)) return [];
+  const development = record(evidence.artistDevelopmentContext);
+  const brief = record(evidence.currentCampaignBrief ?? evidence.campaignBrief
+    ?? development.currentCampaignBrief ?? development.campaignBrief);
+  const objective = text(brief.objective ?? brief.goal) ?? list(brief.objectives ?? brief.goals)[0] ?? "";
+  const intendedAudience = text(brief.targetAudience ?? brief.audience) ?? list(brief.audienceSegments)[0] ?? "";
+  const campaignResources = text(brief.resources ?? brief.teamCapacity ?? brief.assets ?? brief.owner)
+    ?? (finite(brief.budget) ? "Budget: " + brief.budget : "");
   const artistMarket = record(evidence.artistMarketContext);
   const positioning = text(artistMarket.positioningStatement);
   const audienceSegments = (Array.isArray(artistMarket.audienceSegments) ? artistMarket.audienceSegments : [])
     .map(value => record(value)).map(item => text(item.label ?? item.segment)).filter((value): value is string => Boolean(value)).slice(0, 5);
   const differentiators = list(artistMarket.differentiators).filter(cleanPlaceholder).slice(0, 5);
   const goals = list(artistMarket.goals ?? artistMarket.objectives).filter(cleanPlaceholder).slice(0, 4);
-  const resources = text(artistMarket.resources) ?? "Use only confirmed team capacity, approved assets and available campaign resources; do not assume a budget.";
+  const resources = campaignResources;
   const postRelease = marketing.lifecycle === "POST_RELEASE";
   const releaseAnchor = release.verdict === "DETERMINED" ? "the documented release schedule" : "the release schedule once confirmed";
   return [
     {
       window: "Days 1–14",
-      specific: (positioning
-        ? "Validate the supplied artist proposition against repertoire, artist goals, audience evidence and the competitive scene; sharpen the differentiators and agree the campaign objective."
-        : "Develop the artist proposition from the artist's story, repertoire, point of view, career goals and cultural/scene context; define primary and secondary audience hypotheses before choosing campaign tactics.")
+      specific: "Campaign objective: " + objective + ". Intended audience: " + intendedAudience + ". " + (positioning
+        ? "Validate the supplied artist proposition against the supplied objective and audience; sharpen only the differentiators supported by repertoire and source-backed research."
+        : "Develop the artist proposition from the supplied artist story and repertoire in service of the stated objective; do not invent a different audience or campaign goal.")
         + (audienceSegments.length ? " Validate these audience segments and their evidence status: " + audienceSegments.join("; ") + "." : "")
         + (differentiators.length ? " Test these proposed differentiators against researched peers: " + differentiators.join("; ") + "." : "")
         + (goals.length ? " Align the proposition to these stated goals: " + goals.join("; ") + "." : ""),
@@ -321,7 +328,7 @@ function buildSmartActions(
     },
     {
       window: "Days 15–30",
-      specific: "Translate the positioning into a channel plan: artist biography and EPK, visual direction, content pillars, DSP/press pitch narrative, creator/community targets and relevant live or partner opportunities. Confirm rights and approvals before external use.",
+      specific: "Translate the approved positioning into a channel plan for the stated audience and objective: " + intendedAudience + "; prepare only the assets and channels listed in the campaign brief (" + campaignResources + "). Confirm rights and approvals before external use.",
       measurable: "Prepare an approved EPK and visual brief, 3 repeatable content pillars, a researched and individually qualified partner/media/creator shortlist, platform-specific pitch copy and a KPI baseline plan.",
       achievable: resources,
       relevant: "Connects the artist's differentiators to the audiences and channels most likely to understand the proposition; campaign scale must match confirmed capacity.",
@@ -330,8 +337,8 @@ function buildSmartActions(
     {
       window: "Days 31–60",
       specific: postRelease
-        ? "Run a focused post-release positioning test: activate the strongest approved narrative and platform-native content, re-engage existing listeners, and test a small number of researched creator, media, live or curator relationships. Before any pitching or cutdown approval, complete recording identity review, release-version review, genre-lane corroboration and human listening review."
-        : "Execute the pre-release and release-window campaign: sequence artist-story content, platform-native assets, eligible DSP submissions, press/creator outreach and direct fan communication around " + releaseAnchor + ".",
+        ? "Test the supplied campaign objective (" + objective + ") with the stated audience (" + intendedAudience + ") using only approved assets and channels in the brief. Before pitching or cutdown approval, complete recording identity, release-version, genre-lane and human-listening reviews."
+        : "Execute only the briefed pre-release and release-window actions for " + intendedAudience + " against the objective: " + objective + "; do not add unbudgeted channels or assets.",
       measurable: "Log each activation, audience segment, channel, asset, cost if supplied, partner response and attributable outcome. Compare observed engagement with the dated baseline; do not report reach or placement as conversion." + (postRelease && marketing.identityConfidence !== "MATCHED" ? " Keep pitches and cutdown approvals on hold until recording identity, release version, genre lane and human listening review are complete." : ""),
       achievable: "Use approved assets, existing channels and confirmed team capacity; expand only when a relevant audience response is documented.",
       relevant: "Tests whether the positioning and campaign message connect with the intended audience, rather than treating signal measurements or metadata matches as evidence of demand.",
@@ -340,8 +347,8 @@ function buildSmartActions(
     {
       window: "Days 61–90",
       specific: postRelease && marketing.identityConfidence !== "MATCHED"
-        ? "Do not activate or scale external pitching, cutdowns or partner outreach until recording identity, release version, genre lane and human listening review are complete; continue only low-risk audience and positioning research."
-        : "Review campaign and audience evidence, refine the artist proposition and channel mix, deepen the strongest fan/community relationships, and pursue only the partner or territory opportunities supported by the results.",
+        ? "Hold external pitching, cutdowns and partner outreach for the objective " + objective + " until recording identity, release version, genre lane and human-listening reviews are complete; use only the briefed resources for evidence gathering."
+        : "Review results against the stated objective (" + objective + ") and intended audience (" + intendedAudience + "); retain only the channels, assets and partner opportunities supported by measured responses.",
       measurable: "Deliver a post-campaign review covering audience growth and engagement by source, content performance, partner responses, territory evidence, rights/asset status and the next-cycle decisions. Record a final go / hold decision before expanding any external activity; keep missing metrics unavailable.",
       achievable: "Use platform-native analytics, artist-owned records and documented partner responses; do not estimate missing results or assume commercial conversion.",
       relevant: "Turns campaign learning into a repeatable artist-development and market-entry plan, with decisions tied to observed audience behaviour and the artist's goals.",
