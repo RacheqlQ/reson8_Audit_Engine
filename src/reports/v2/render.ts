@@ -724,7 +724,7 @@ export function metricBlock(data:ReportV2Data,input:AuditReportInput):Block[]{
 }
 export function buildProposedArrangement(input:AuditReportInput,chartSeries?:TimedPoint[]|null):{summary:string;segments:ProposedArrangementSegment[]}{
  const evidence=rec(input.evidence),assessment=rec(input.assessment),position=rec(assessment.aAndRPositioning),audio=rec(input.sonicDna),hasMasterAudio=hasSubmittedMasterAudio(evidence,audio),dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??"")),data=adaptReportV2(input);
- const lane=str(evidence.genre,str(position.primaryLane,"genre lane to validate"));
+ const suppliedGenre=str(evidence.genre,"").trim();\n const genreSource=str(rec(evidence.fieldProvenance).genre,str(evidence.genreSource,"")).trim();\n const lane=suppliedGenre&&/^(?:user|user_supplied|operator|artist_supplied|spotify|apple_music|tidal|deezer|musicbrainz)$/i.test(genreSource)?suppliedGenre:"";
  let cursor=0;
  const duration=hasMasterAudio&&finite(audio.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:null;
  const vocalPageData=rec(input.vocalAndSectionPageData),persistedVocal=rec(audio.vocalArrangementAnalysis),legacyVocal=rec(audio.vocalFeatures);
@@ -1562,7 +1562,7 @@ export function calculateSwotPageLayout(
  chartHeight=175,
  actionHeight=44
 ): { cards:SwotPageRect[]; actions:SwotPageRect; chart:SwotPageRect; fits:boolean } {
- const width=W-2*M,gutter=12,columnWidth=(width-gutter)/2,top=H-92,rowGap=16,actionGap=10,chartGap=18;
+ const width=W-2*M,gutter=12,columnWidth=(width-gutter)/2,top=H-92,rowGap=16,actionGap=14,chartGap=18;
  const firstRowHeight=Math.max(cardHeights[0],cardHeights[1]);
  const secondRowTop=top-firstRowHeight-rowGap;
  const secondRowHeight=Math.max(cardHeights[2],cardHeights[3]);
@@ -2768,7 +2768,7 @@ export function buildNextActionLine(input: AuditReportInput): string {
  const gapAction=!safeRecommendation&&firstGap?buildNextActionFromEvidenceGap(firstGap,postRelease):"";
  const identityRows=buildIdentityReconciliationRows(input);
  const unresolvedIdentity=identityRows.filter(row=>!/^(?:Cross-checked|Matched|DETERMINED)$/i.test(String(row.status??"")));
- const identityAction=!safeRecommendation&&!gapAction&&unresolvedIdentity.length
+ const identityAction=!safeRecommendation&&unresolvedIdentity.length
   ?(postRelease
     ?"Confirm the recording identity and correct released track version and identifiers with the distributor before approving catalogue metadata, reactivation or external campaign copy."
     :"Confirm the recording identity and correct master version and identifiers with the distributor before delivery or DSP pitch submission.")
