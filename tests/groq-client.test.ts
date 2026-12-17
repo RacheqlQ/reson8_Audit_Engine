@@ -1840,84 +1840,79 @@ describe("provider completion finish-reason precedence", () => {
 
 describe("shared Groq and Gemini request token budget", () => {
   it("enforces the 8,000-token total ceiling and 256-token completion floor on every Gemini section", async () => {
-    const budgetLogs: Array<Record<string, unknown>> = [];
-    const recoveryLogs: Array<Record<string, unknown>> = [];
-    const projectionLogs: Array<Record<string, unknown>> = [];
-    const releasePromptPayloads: Array<Record<string, unknown>> = [];
-    const info = vi.spyOn(console, "info").mockImplementation((message?: unknown) => {
-      if (typeof message !== "string") return;
-      try {
-        const event = JSON.parse(message) as Record<string, unknown>;
-        if (event.event === "request_budget") budgetLogs.push(event);
-        // Isolate Gemini: Vitest files run concurrently and console.info is process-global.
-        if (event.event === "prompt_budget_recovery" && event.provider === "gemini") recoveryLogs.push(event);
-        if (event.event === "evidence_score_context_projection") projectionLogs.push(event);
-      } catch { /* Ignore unrelated console output. */ }
+    const requestBodies: Array<{ body: Record<string, any>; payload: Record<string, any> }> = [];
+    const evidenceScorePromptPayloads: Array<Record<string, any>> = [];
+    const releasePromptPayloads: Array<Record<string, any>> = [];
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      requestBodies.push({ body, payload });
+      if (payload.sectionGroup === "evidence-score") evidenceScorePromptPayloads.push(payload);
+      if (payload.sectionGroup === "release") releasePromptPayloads.push(payload);
+      return new Response(JSON.stringify({
+        choices: [{ finish_reason: "stop", message: { content: JSON.stringify(p(payload.sectionGroup)) } }],
+      }), { status: 200 });
     });
-          const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
-        const body = JSON.parse(String(init?.body));
-        const payload = JSON.parse(body.messages[1].content);
-        if (payload.sectionGroup === "release") releasePromptPayloads.push(payload);
-        return new Response(JSON.stringify({
-          choices: [{ finish_reason: "stop", message: { content: JSON.stringify(p(payload.sectionGroup)) } }],
-        }), { status: 200 });
-      });
-    try {
-      const evidence = {
-        artist: "Budget Fixture",
-        sourceProviders: ["musicbrainz", "audd", "lastfm"],
-        fieldProvenance: Object.fromEntries(Array.from({ length: 80 }, (_, index) => ["field" + index, {
-          source: "musicbrainz", provider: "musicbrainz", status: "recognized", confidence: 0.9,
-          evidenceClass: "RECOGNIZED", value: ("verified source fact " + index + " ").repeat(12),
-          normalizedValue: ("normalized source fact " + index + " ").repeat(12),
-        }])),
-      };
-      const sonicDna = {
-        provenance: "uploaded_audio_master", evidenceClass: "OBSERVED", analysisVersion: "fixture-v1",
-        sourceProviders: ["essentia"], confidence: 0.91, bpm: 96, tempoConfidence: 0.92,
-        key: "A minor", mode: "minor", moodTags: ["warm", "reflective"], genreTags: ["Afro R&B"],
-        rhythmFeatures: { stability: 0.8, beatTimesSeconds: Array.from({ length: 128 }, (_, i) => i * 0.6) },
-        harmonicFeatures: { tonalClarity: 0.7, segmentChroma: Array.from({ length: 128 }, () => Array(12).fill(0.1)) },
-        acousticFeatureProfile: { status: "analyzed", descriptors: Object.fromEntries(Array.from({ length: 48 }, (_, i) => ["descriptor" + i, { median: i, p10: i - 1, p90: i + 1, unit: "fixture" }])) },
-        vocalFeatures: { status: "analyzed", provenance: "fixture", confidence: 0.8, activitySegments: Array.from({ length: 128 }, (_, i) => ({ startSeconds: i, endSeconds: i + 1, meanLevelDbfs: -20 })) },
-        vocalArrangementAnalysis: { status: "analyzed", segments: Array.from({ length: 128 }, (_, i) => ({ startSeconds: i, endSeconds: i + 1, role: "unknown", confidence: 0.7 })) },
-        dynamicRangeDb: 8.2, rmsLevelDbfs: -18, rmsEnergy: 0.1, loudnessLufs: null, loudnessRangeLu: null, truePeakDbfs: -1,
-        spectralCentroidHz: 1900, spectralBandwidthHz: 1200, spectralRolloffHz: 7000, zeroCrossingRate: 0.04,
-        sampleRate: 44100, channels: 2, durationSeconds: 180,
-        audioProperties: Object.fromEntries(Array.from({ length: 48 }, (_, i) => ["property" + i, "fixture-value-" + i])),
-      };
-      const catalogMetadata = Object.fromEntries(Array.from({ length: 4 }, (_, provider) => [
-        "catalog-provider-" + provider,
-        Object.fromEntries(Array.from({ length: 32 }, (_, field) => [
-          "field-" + field, ("provider-returned supporting catalog detail " + provider + "-" + field + " ").repeat(12),
-        ])),
-      ]));
-      const result = await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
-        .assess({ evidence, sonicDna, catalogMetadata });
-      expect(result.assessmentVersion).toBe("3.0");
-      expect(budgetLogs).toHaveLength(9);
-      expect(projectionLogs).toHaveLength(1);
-      expect(Number(projectionLogs[0].estimatedSonicDnaTokensAfter)).toBeLessThan(Number(projectionLogs[0].estimatedSonicDnaTokensBefore));
-      // The 8,000-token Gemini allowance now fits this production-sized
-      // evidence-score prompt without deep compaction; retain the full bounded
-      // evidence projection and spend the saved headroom on completion.
-      expect(recoveryLogs.some(event => event.provider === "gemini" && event.group === "evidence-score")).toBe(false);
-      const evidenceScoreBudget = budgetLogs.find(event => event.group === "evidence-score");
-      const releaseBudget = budgetLogs.find(event => event.group === "release");
-      expect(releasePromptPayloads).toHaveLength(1);
-      expect((releasePromptPayloads[0].sonicDna as Record<string, unknown>)?.acousticFeatureProfile).toBeUndefined();
-      expect(Number(releaseBudget?.estimatedInputTokens) + Number(releaseBudget?.maxCompletionTokens)).toBeLessThanOrEqual(8000);
-      expect(Number(evidenceScoreBudget?.estimatedInputTokens)).toBeLessThanOrEqual(8000 - 1000);
-      expect(Number(evidenceScoreBudget?.maxCompletionTokens)).toBe(1000);
-      for (const budget of budgetLogs) {
-        expect(budget.maxTotalTokens).toBe(8000);
-        expect(Number(budget.estimatedTotalTokens)).toBeLessThanOrEqual(8000);
-        expect(Number(budget.maxCompletionTokens)).toBeGreaterThanOrEqual(256);
-      }
-      console.log(JSON.stringify({ test: "gemini_shared_budget", requests: budgetLogs.map(({ group, estimatedInputTokens, maxCompletionTokens, estimatedTotalTokens }) => ({ group, estimatedInputTokens, maxCompletionTokens, estimatedTotalTokens })), compaction: recoveryLogs, sonicDnaProjection: projectionLogs }));
-    } finally {
-      info.mockRestore();
+
+    const evidence = {
+      artist: "Budget Fixture",
+      sourceProviders: ["musicbrainz", "audd", "lastfm"],
+      fieldProvenance: Object.fromEntries(Array.from({ length: 80 }, (_, index) => ["field" + index, {
+        source: "musicbrainz", provider: "musicbrainz", status: "recognized", confidence: 0.9,
+        evidenceClass: "RECOGNIZED", value: ("verified source fact " + index + " ").repeat(12),
+        normalizedValue: ("normalized source fact " + index + " ").repeat(12),
+      }])),
+    };
+    const sonicDna = {
+      provenance: "uploaded_audio_master", evidenceClass: "OBSERVED", analysisVersion: "fixture-v1",
+      sourceProviders: ["essentia"], confidence: 0.91, bpm: 96, tempoConfidence: 0.92,
+      key: "A minor", mode: "minor", moodTags: ["warm", "reflective"], genreTags: ["Afro R&B"],
+      rhythmFeatures: { stability: 0.8, beatTimesSeconds: Array.from({ length: 128 }, (_, i) => i * 0.6) },
+      harmonicFeatures: { tonalClarity: 0.7, segmentChroma: Array.from({ length: 128 }, () => Array(12).fill(0.1)) },
+      acousticFeatureProfile: { status: "analyzed", descriptors: Object.fromEntries(Array.from({ length: 48 }, (_, i) => ["descriptor" + i, { median: i, p10: i - 1, p90: i + 1, unit: "fixture" }])) },
+      vocalFeatures: { status: "analyzed", provenance: "fixture", confidence: 0.8, activitySegments: Array.from({ length: 128 }, (_, i) => ({ startSeconds: i, endSeconds: i + 1, meanLevelDbfs: -20 })) },
+      vocalArrangementAnalysis: { status: "analyzed", segments: Array.from({ length: 128 }, (_, i) => ({ startSeconds: i, endSeconds: i + 1, role: "unknown", confidence: 0.7 })) },
+      dynamicRangeDb: 8.2, rmsLevelDbfs: -18, rmsEnergy: 0.1, loudnessLufs: null, loudnessRangeLu: null, truePeakDbfs: -1,
+      spectralCentroidHz: 1900, spectralBandwidthHz: 1200, spectralRolloffHz: 7000, zeroCrossingRate: 0.04,
+      sampleRate: 44100, channels: 2, durationSeconds: 180,
+      audioProperties: Object.fromEntries(Array.from({ length: 48 }, (_, i) => ["property" + i, "fixture-value-" + i])),
+    };
+    const catalogMetadata = Object.fromEntries(Array.from({ length: 4 }, (_, provider) => [
+      "catalog-provider-" + provider,
+      Object.fromEntries(Array.from({ length: 32 }, (_, field) => [
+        "field-" + field, ("provider-returned supporting catalog detail " + provider + "-" + field + " ").repeat(12),
+      ])),
+    ]));
+
+    const result = await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence, sonicDna, catalogMetadata });
+
+    expect(result.assessmentVersion).toBe("3.0");
+    expect(requestBodies).toHaveLength(9);
+    expect(new Set(requestBodies.map(({ payload }) => payload.sectionGroup)).size).toBe(9);
+    expect(evidenceScorePromptPayloads).toHaveLength(1);
+    expect(releasePromptPayloads).toHaveLength(1);
+
+    // Assert on the requests made by this test, not process-global console logs
+    // that can be intercepted from concurrently running provider tests.
+    for (const { body } of requestBodies) {
+      const estimatedInputTokens = Math.ceil(new TextEncoder().encode(JSON.stringify({
+        messages: body.messages,
+        response_format: body.response_format,
+      })).length / 2) + 256;
+      expect(estimatedInputTokens + body.max_tokens).toBeLessThanOrEqual(8000);
+      expect(body.max_tokens).toBeGreaterThanOrEqual(256);
     }
+
+    const evidenceScorePayload = evidenceScorePromptPayloads[0];
+    expect(Object.keys(evidenceScorePayload.evidence.fieldProvenance)).toHaveLength(80);
+    expect(evidenceScorePayload.evidence.fieldProvenance.field79.value.length).toBeGreaterThan(100);
+    expect(Object.keys(evidenceScorePayload.catalogMetadata)).toHaveLength(4);
+    expect(evidenceScorePayload.sonicDna.acousticFeatureProfile.descriptors).toBeUndefined();
+    expect(evidenceScorePayload.sonicDna.rhythmFeatures.beatTimesSeconds).toHaveLength(128);
+    expect(releasePromptPayloads[0].sonicDna.acousticFeatureProfile).toBeUndefined();
+    const evidenceScoreRequest = requestBodies.find(({ payload }) => payload.sectionGroup === "evidence-score")?.body;
+    expect(evidenceScoreRequest?.max_tokens).toBe(1000);
   });
 });
 
