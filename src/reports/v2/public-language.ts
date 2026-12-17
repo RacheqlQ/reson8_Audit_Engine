@@ -28,7 +28,7 @@ export function sanitizePublicReportLine(value: string): string {
   if (/\b(?:Error|TypeError|RangeError|ReferenceError|SyntaxError):|\bat\s+[\w.$]+\s*\(|\b(?:stackFingerprint|stackFrames|errorName|errorCode|failureClass|failureKind|providerErrorCode|validationField|validationRule|retryable|completionTokenBudget|estimatedInputTokens)\b|\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*(?:_ERROR|_FAILED|_FAILURE|_INVALID(?:ATED)?|_VIOLATION|_UNAVAILABLE|_TRUNCATED|_ABORTED|_TIMEOUT|_EXCEPTION|_REJECTED|_CANCELLED|_CANCELED|_NOT_FOUND|_MISSING|_UNSUPPORTED|_CORRUPT|_CONFLICT|_DUPLICATE|_STALE|_EXPIRED|_LOCKED|_OVERFLOW|_LIMIT_EXCEEDED|_RETRY_EXHAUSTED|_EXCEEDED|_BLOCKED|_DENIED|_BREACHED|_RATE_LIMITED|_RATE_LIMIT)\b|\b(?:malformed_output|threshold_violation|completion_truncated|capacity_or_503|provider_unavailable|invalid_request_error|json_validate_failed|database unavailable)\b/i.test(line)) return "";
   if (!line || INTERNAL_LINE.test(line) || /\bconfidence.{0,30}\d/i.test(line) || /\bconfidence score\b/i.test(line)) return "";
 
-  if (/^playlist discovery not run:/i.test(line)) return "Use proposed genre and mood playlist archetypes for research; confirm current playlist fit and submission routes before pitching.";
+  if (/^playlist discovery not run:/i.test(line)) return "NOT GENERATED — playlist discovery was not run because no normalized ISRC or persisted provider outcome was available; no playlist target is asserted.";
   if (/^required environment variables?:/i.test(line)) return "";
   // Never expose credentials, private access material, internal database details,
   // or implementation/dependency diagnostics in reader-facing report copy.
