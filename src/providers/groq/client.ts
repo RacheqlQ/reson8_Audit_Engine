@@ -4,7 +4,7 @@ import { GROQ_TPM_EFFECTIVE_BUDGET, GEMINI_TPM_EFFECTIVE_BUDGET, sharedGroqToken
 import { markAssessmentProviderUnavailable } from "../provider-policy.js";
 import { buildMarketPracticeContext } from "../../strategy/market-practice-context.js";
 
-export const GROQ_PROMPT_VERSION = "audit-ar-v20-evidence-guardrails-lifecycle-2026-12-17";
+export const GROQ_PROMPT_VERSION = "audit-ar-v21-evidence-provenance-publication-2026-12-17";
 export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 
 const EvidenceLabelSchema = z.object({
@@ -204,13 +204,14 @@ type SectionWordRule = {
   minWords?: number;
   minItems?: number;
   itemMinWords?: number;
+  conciseMaxWords?: number;
   optional?: boolean;
 };
 
 const SECTION_WORD_RULES: Record<string, SectionWordRule[]> = {
   narrative: [
     // Empty identity is allowed when unsupported; non-empty identity must meet the minimum quality floor.
-    { path: "executiveSummary", minWords: 0 }, { path: "creativeIdentity", minWords: 35, optional: true },
+    { path: "executiveSummary", minWords: 0 }, { path: "creativeIdentity", minWords: 35, conciseMaxWords: 20, optional: true },
     { path: "strengths", minItems: 0, itemMinWords: 10 }, { path: "risks", minItems: 0, itemMinWords: 10 },
   ],
   positioning: [
@@ -359,6 +360,8 @@ function thresholdViolations(group: string, value: unknown): ThresholdViolation[
       continue;
     }
     const count = typeof actual === "string" ? words(actual) : 0;
+    // A genuinely concise one-line identity (<=20 words) is acceptable; mid-length copy must meet the fuller 35-word standard.
+    if (rule.conciseMaxWords !== undefined && count > 0 && count <= rule.conciseMaxWords) continue;
     if (rule.minWords !== undefined && count < flexibleWordFloor(rule.minWords)) violations.push({
       validationField: rule.path, validationRule: "minimum_word_count",
       minimumWords: rule.minWords, actualWords: count,
@@ -378,7 +381,7 @@ function thresholdContractInstructions(group: string): string {
   const rules = SECTION_WORD_RULES[group] ?? [];
   const limits = rules.map(rule => rule.minItems !== undefined
     ? rule.path + ">=" + rule.minItems + " items" + (rule.itemMinWords !== undefined ? ", each>=" + rule.itemMinWords + " words" : "")
-    : rule.path + ">=" + rule.minWords + " words" + (rule.optional ? " if present" : ""));
+    : rule.path + ">=" + rule.minWords + " words" + (rule.conciseMaxWords !== undefined ? " or concise<=" + rule.conciseMaxWords + " words" : "") + (rule.optional ? " if present" : ""));
   const variableSwot = group === "narrative" ? " SWOT: aim for 4–8 distinct strengths and risks only when supported by supplied recording, catalogue, artist, rights or arrangement facts. Each names the finding, basis, A&R implication and action. Quantify only measured or source-backed facts. No padding or duplication; return fewer when warranted. Keep opportunities and threats separate." : "";
   return (limits.length ? "Preferred depth targets (flexible guidance, not rigid word-count cutoffs): " + limits.join("; ") + ". Completeness, clarity, specificity and evidence quality take priority; never pad a complete thought just to reach a count." : "") + variableSwot;
 }
