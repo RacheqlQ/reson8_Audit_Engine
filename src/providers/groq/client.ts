@@ -889,8 +889,14 @@ function compactProviderPromptForBudget(
 }
 
 function compactPreviousAttempt(value: unknown): unknown {
-  if (typeof value !== "string" || value.length <= 1800) return compactPromptValue(value);
-  return value.slice(0, 850) + "\n...[middle of previous partial candidate omitted to preserve the shared token budget]...\n" + value.slice(-850);
+  if (typeof value !== "string") return compactPromptValue(value);
+  // Previous candidates are context, not source evidence. Keep their opening
+  // and closing structure but cap them tightly so retries can spend the recovered
+  // headroom on a complete response rather than replaying a large partial body.
+  const maxChars = 900;
+  if (value.length <= maxChars) return value;
+  const half = Math.floor((maxChars - 86) / 2);
+  return value.slice(0, half) + "\n...[middle of previous partial candidate omitted to preserve the shared token budget]...\n" + value.slice(-half);
 }
 
 function compactPromptValue(value: unknown, depth = 0, fieldName = ""): unknown {
