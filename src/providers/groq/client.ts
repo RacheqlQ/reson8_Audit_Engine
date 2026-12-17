@@ -1441,7 +1441,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     if ((providerName === "groq" || providerName === "gemini")
         && lastReportedPromptTokens !== null && lastReportedPromptBytes !== null) {
       const usageCalibratedEstimate = Math.ceil(
-        (serializedPromptBytes / Math.max(1, lastReportedPromptBytes)) * lastReportedPromptTokens * 1.15,
+        (serializedPromptBytes / Math.max(1, lastReportedPromptBytes)) * lastReportedPromptTokens * 1.13,
       );
       estimatedInputTokens = Math.min(estimatedInputTokens, usageCalibratedEstimate);
     }
