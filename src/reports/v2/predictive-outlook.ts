@@ -454,7 +454,7 @@ function recommendationsBlock(
     rightsGates.join(" "),partnerCriteria.join(" ")
   ].filter(Boolean).length;
   if(!specificCount){
-    return "NOT GENERATED — no track-specific A&R finding or recommendation passed the evidence checks. This is a single-recording review; artist career, live capability, audience demand and deal readiness are not inferred without an approved artist profile and source-backed market context.";
+    return "NOT GENERATED — no track-specific A&R finding or recommendation passed the evidence checks. This is a single-recording review; artist story, career stage, live capability, audience demand and deal readiness are not inferred without an approved artist profile, wider repertoire and source-backed market context.";
   }
   if(creativeIdentity)lines.push("A&R CREATIVE READ: "+creativeIdentity);
   if(recordingOpportunity)lines.push(recordingOpportunity);
