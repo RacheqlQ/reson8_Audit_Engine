@@ -159,7 +159,7 @@ describe("V-15 Page 3 subcondition ledger", () => {
     const intervalCondition = result.diagnostics.page3Subconditions
       .find((condition) => condition.id === "interval_count_positive");
     expect(intervalCondition?.passed).toBe(false);
-    expect(intervalCondition?.reason).toMatch(/0 confirmed interval/i);
+    expect(intervalCondition?.reason).toMatch(/0 candidate interval/i);
   });
 
   it("can be evaluated against an external object for interval-count assertions", () => {
