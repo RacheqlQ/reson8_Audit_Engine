@@ -1579,8 +1579,11 @@ function attachSyllabicModulation(windows:AnalysisWindow[],sampleRate:number,hop
     // The upper-mid harmonic envelope retains changing lead harmonics when the
     // bass/guitar/keys mask the full mid-band amplitude contour.
     const envelope=local.map(window=>{
-      const level=finiteValue(window.syllabicBandRmsDbfs)?window.syllabicBandRmsDbfs:
-        finiteValue(window.midBandRmsDbfs)?window.midBandRmsDbfs:-120;
+      const upper=window.syllabicBandRmsDbfs,mid=window.midBandRmsDbfs;
+      // If the upper band has negligible energy, retain the original mid-band
+      // measurement so low-register voices are not discarded by the masking fix.
+      const upperIsUsable=finiteValue(upper)&&(!finiteValue(mid)||upper>=mid-18);
+      const level=upperIsUsable?upper:finiteValue(mid)?mid:-120;
       return Math.pow(10,level/20);
     });
     const mean=envelope.reduce((sum,value)=>sum+value,0)/envelope.length;
