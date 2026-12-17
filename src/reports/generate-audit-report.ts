@@ -659,7 +659,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
  }
  if(title==="30 / 60 / 90-day execution plan"){
   const hasBrief=hasExecutableCampaignBrief(i.evidence as Record<string,unknown>);
-  const plan=hasBrief?(a.executionPlan??{}):{};
+  const plan:Record<string,unknown>=hasBrief&&a.executionPlan&&typeof a.executionPlan==="object"?(a.executionPlan as Record<string,unknown>):{};
   const smartActions=buildReconciledArIntelligence(i).smartActions??[];
   const renderActions=(windows:string[])=>smartActions.filter(action=>windows.includes(action.window))
    .map(action=>action.window+": "+action.specific+" Deliverable: "+action.measurable+" Owner / resources: "+action.achievable+" Exit: "+action.timeBound).join(" ");
