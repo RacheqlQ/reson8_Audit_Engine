@@ -19,7 +19,7 @@ import { humanArrangementReviewForAudit } from "./human-arrangement-reviews.js";
 
 const W=595.28,H=841.89,M=42;
 const SNAPSHOT_METRIC_CARD_HEIGHT=104,SNAPSHOT_KEY_MAP_HEIGHT=164,SNAPSHOT_VOCAL_MODULE_HEIGHT=435,SNAPSHOT_OVERVIEW_HEIGHT=58;
-export const PAGE4_REGIONAL_MAP_HEIGHT=330;
+export const PAGE4_REGIONAL_MAP_HEIGHT=260;
 export const PAGE8_CONTOUR_PALETTE={
  measured:[67,145,177] as const,
  proposed:[126,94,176] as const,
@@ -1875,13 +1875,13 @@ function drawAandRRecommendationsPanel(page:PDFPage, block:Block, x:number, top:
  const requiredHeight=()=>laidOut.reduce((sum,item)=>sum+(item.heading?bodySize*1.3:0)+item.lines.length*lineStep+bodySize*.3,0);
  // Never silently drop the final A&R workstreams. Reduce typography only as
  // much as needed to fit the complete recommendation set inside its panel.
- while(requiredHeight()>availableHeight&&bodySize>6.2){
-  bodySize=Math.max(6.2,bodySize-.2);
+ while(requiredHeight()>availableHeight&&bodySize>6.6){
+  bodySize=Math.max(6.6,bodySize-.2);
   lineStep=bodySize*1.2;
   laidOut=paragraphs.map(item=>({...item,lines:wrap(item.body,fonts.regular,bodySize,width-30)}));
  }
  if(requiredHeight()>availableHeight){
-  throw new Error("Page 4 A&R recommendations exceed the available panel height; preserve the complete recommendation set instead of truncating it.");
+  throw new Error(`Page 4 A&R recommendations exceed the available panel height (${requiredHeight().toFixed(1)}pt required, ${availableHeight.toFixed(1)}pt available at ${bodySize.toFixed(1)}pt); preserve the complete recommendation set instead of truncating it.`);
  }
  let y=top-46;
  for(const item of laidOut){
