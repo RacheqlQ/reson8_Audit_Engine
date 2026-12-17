@@ -634,7 +634,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     const labelFit=mutableAssessment.labelPartnerFit&&typeof mutableAssessment.labelPartnerFit==="object"&&!Array.isArray(mutableAssessment.labelPartnerFit)
       ?mutableAssessment.labelPartnerFit as Record<string,unknown>:{};
     mutableAssessment.labelPartnerFit={...labelFit,partnerProfile:"",criteriaToDemonstrate:[],diligenceBeforeContact:"",industryPractice:""};
-    mutableAssessment.industryPractice=retainEvidenceBackedGapCopy(mutableAssessment.industryPractice);
+    if (typeof mutableAssessment.industryPractice !== "string") mutableAssessment.industryPractice="";
     mutableAssessment.laneHypothesis=retainEvidenceBackedGapCopy(mutableAssessment.laneHypothesis);
     mutableAssessment.referencesToVerify=Array.isArray(mutableAssessment.referencesToVerify)?mutableAssessment.referencesToVerify.filter(isEvidenceBackedGapText):[];
   }
@@ -841,6 +841,10 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   const zeroConfidence = typeof assessment.confidence === "number"
     && Number.isFinite(assessment.confidence)
     && assessment.confidence <= 0;
+  const lowConfidenceAandR = typeof assessment.confidence === "number"
+    && Number.isFinite(assessment.confidence)
+    && assessment.confidence > 0
+    && assessment.confidence < 0.5;
   // Use the same canonical submission contract as report rendering. Intake may
   // persist the OBSERVED master marker on evidence.masterAudio while the derived
   // Sonic DNA record carries a different provenance label; that must not cause
@@ -929,10 +933,39 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     if (typeof mutable.productionArrangementGuidance === "string") mutable.productionArrangementGuidance = "";
     if (Array.isArray(mutable.listeningChecks)) mutable.listeningChecks = [];
   }
-  // Overall assessment confidence is not a field-level evidence verdict.
-  // Each claim has already passed its own measurement, provenance and context
-  // guardrails above; retain those supported findings and specific diligence
-  // actions instead of blanking the complete strategy package on one aggregate score.
+  // A low aggregate score is not a reason to discard master-backed findings.
+  // Without an uploaded master, however, retain only explicit evidence-gap
+  // actions; provider-authored creative and campaign claims are not publishable.
+  if (lowConfidenceAandR && !hasUploadedAudioMaster) {
+    mutable.executiveSummary = retainEvidenceBackedGapCopy(mutable.executiveSummary);
+    mutable.creativeIdentity = retainEvidenceBackedGapCopy(mutable.creativeIdentity);
+    mutable.strengths = [];
+    mutable.risks = Array.isArray(mutable.risks) ? mutable.risks.filter(isEvidenceBackedGapText) : [];
+    if (mutable.releaseStrategy) mutable.releaseStrategy = {
+      recommendation: retainEvidenceBackedGapCopy(mutable.releaseStrategy.recommendation),
+      priorities: Array.isArray(mutable.releaseStrategy.priorities) ? mutable.releaseStrategy.priorities.filter(isEvidenceBackedGapText) : [],
+    };
+    if (mutable.promotionPlan) mutable.promotionPlan = {
+      ...mutable.promotionPlan, preRelease: retainEvidenceBackedGapCopy(mutable.promotionPlan.preRelease),
+      releaseWindow: retainEvidenceBackedGapCopy(mutable.promotionPlan.releaseWindow),
+      postRelease: retainEvidenceBackedGapCopy(mutable.promotionPlan.postRelease),
+      contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "",
+    };
+    if (mutable.executionPlan) mutable.executionPlan = {
+      days30: retainEvidenceBackedGapCopy(mutable.executionPlan.days30),
+      days60: retainEvidenceBackedGapCopy(mutable.executionPlan.days60),
+      days90: retainEvidenceBackedGapCopy(mutable.executionPlan.days90),
+    };
+    if (mutable.labelPartnerFit) mutable.labelPartnerFit = {
+      ...mutable.labelPartnerFit, partnerProfile: "", criteriaToDemonstrate: [],
+      diligenceBeforeContact: "", industryPractice: "",
+    };
+    mutable.laneHypothesis = "";
+    mutable.referencesToVerify = Array.isArray(mutable.referencesToVerify) ? mutable.referencesToVerify.filter(isEvidenceBackedGapText) : [];
+    mutable.productionArrangementGuidance = "";
+    if (Array.isArray(mutable.listeningChecks)) mutable.listeningChecks = mutable.listeningChecks.filter(isEvidenceBackedGapText);
+    if (Array.isArray(mutable.humanListeningChecklist)) mutable.humanListeningChecklist = mutable.humanListeningChecklist.filter(isEvidenceBackedGapText);
+  }
   const tonalResolution=provisionalTonalResolution(sonicDna);
   if(tonalResolution?.status==="PROVISIONAL"){
     result=reconcileProvisionalTonalCopy(result,provisionalTonalSummary(tonalResolution)) as T;
