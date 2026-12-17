@@ -276,14 +276,14 @@ describe("conservative vocal cue-family fusion", () => {
     expect(result.verdict).toBe("VOICE_LIKE");
   });
 
-  it("does not confirm F0/formant-only evidence without articulation or a vocal stem", () => {
+  it("allows independent formant motion to corroborate F0 without a stem when counter-evidence is low", () => {
     const result = classifyVocalCueFamilies({
       stemEnergyRatio: null, instrumentalLeakageRatio: null,
       f0Track: 0.9, formantMotion: 0.85, syllabicModulation: 0.1,
       consonantBursts: 0.1, stereoCentering: 0.1,
       quantizedPitch: false, instrumentCounterEvidence: 0.05,
     }, false);
-    expect(result.verdict).toBe("VOICE_LIKE");
+    expect(result.verdict).toBe("VOICE");
     expect(result.status).toBe("PROVISIONAL");
     expect(result.activeFamilies).toContain("f0");
     expect(result.activeFamilies).toContain("formant");
