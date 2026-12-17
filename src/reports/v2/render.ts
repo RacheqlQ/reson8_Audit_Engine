@@ -4179,7 +4179,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections,mergedVocalArrangementSource(input).humanArrangementReview);
  const humanReviewedCount=sections.filter(section=>String(section.status??"").toUpperCase()==="HUMAN_REVIEWED").length;
  const chartNoteOne=(sections.length
-  ? "Sections: "+sections.length+" candidate blocks."+(humanReviewedCount?" "+humanReviewedCount+" terminal roles human-reviewed; remaining labels provisional.":"")
+  ? "Sections: "+sections.length+" blocks."+(humanReviewedCount?" "+humanReviewedCount+" terminal roles human-reviewed; remaining labels candidate.":" Roles are candidate labels pending listening review.")
   : "Sections: no reportable song-form sequence; no roles assigned.")+
   "  "+(energyPoints.length>=2
    ? "Energy: relative whole-master RMS, not LUFS."
@@ -4188,7 +4188,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   ? "Vocal band: "+presence.toFixed(1)+"% in 70–500 Hz;"
   : "Vocal band: no reliable 70–500 Hz coverage;")+
   (pitch!==null
-   ? " register estimate "+pitch.toFixed(1)+" Hz is provisional."
+   ? " register estimate "+pitch.toFixed(1)+" Hz is candidate."
    : " register: not generated.");
  const notesLayout=snapshotPage3ChartNotesLayout(legendY,bottom);
  drawPublicText(page,"CHART NOTES",{x:left,y:notesLayout.headingY,size:6.3,font:fonts.bold,color:C.label});
