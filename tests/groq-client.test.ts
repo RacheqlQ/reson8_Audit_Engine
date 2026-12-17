@@ -584,7 +584,7 @@ describe("GroqClient section groups",()=>{
     evidenceScorePrompts.push(body.messages[0].content+"\\n"+body.messages[1].content);
     evidenceScoreCalls++;
     if(evidenceScoreCalls===1){
-     const invalid={...p(group),evidenceGaps:["Missing audience data"]};
+     const invalid={...p(group),evidenceGaps:["Missing audience performance evidence from current accounts"]};
      return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(invalid)}}]}),{status:200});
     }
    }
@@ -1849,7 +1849,8 @@ describe("shared Groq and Gemini request token budget", () => {
       try {
         const event = JSON.parse(message) as Record<string, unknown>;
         if (event.event === "request_budget") budgetLogs.push(event);
-        if (event.event === "prompt_budget_recovery") recoveryLogs.push(event);
+        // Isolate Gemini: Vitest files run concurrently and console.info is process-global.
+        if (event.event === "prompt_budget_recovery" && event.provider === "gemini") recoveryLogs.push(event);
         if (event.event === "evidence_score_context_projection") projectionLogs.push(event);
       } catch { /* Ignore unrelated console output. */ }
     });
