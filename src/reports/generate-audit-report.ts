@@ -623,11 +623,12 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
   const assessmentPosition=reportRecord(rawAssessment.aAndRPositioning);
   const assessmentAdjacent=reportArray(assessmentPosition.adjacentLanes);
   const adjacentSource=marketAdjacent.length?marketAdjacent:assessmentAdjacent.length?assessmentAdjacent:reportArray(genreClassification.adjacentLanes);
-  const adjacentLanes=adjacentSource.map(value=>typeof value==="string"?value.trim():String(reportRecord(value).label??"").trim()).filter(Boolean).slice(0,4);
-  if(sourceGenre||adjacentLanes.length){
-   const primaryLane=String(primaryMarketLane.label??"").trim()||sourceGenre;
+  const assessmentPrimaryLane=String(assessmentPosition.primaryLane??"").trim();
+  const adjacentLanes=adjacentSource.map(value=>typeof value==="string"?value.trim():String(reportRecord(value).label??"").trim())
+   .filter(Boolean).filter(lane=>lane.toLowerCase()!==sourceGenre.toLowerCase()&&lane.toLowerCase()!==assessmentPrimaryLane.toLowerCase()).slice(0,4);
+  if(sourceGenre){
    const rows:ChartRow[]=[
-    ...(sourceGenre?[{label:"Source-returned genre cue",value:sourceGenre}]:primaryLane?[{label:"Primary market lane",value:primaryLane}]:[]),
+    {label:"Source-returned genre cue",value:sourceGenre},
     ...adjacentLanes.map((lane,index)=>({label:"Adjacent lane "+(index+1),value:lane}))
    ];
    return [{title:"Lane constellation",kind:"constellation",evidenceClass:"inferred",rows,
