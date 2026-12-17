@@ -9,7 +9,7 @@ import { renumberArrangementSectionLabels } from "../../audio/arrangement-labels
 import { hasMultipleTuningWindows, hasReportableKeyCandidates, hasVerifiedCommercialMetrics, isReliableKey, isReliableTempo, isReportableSwotItem } from "../evidence-guardrails.js";
 import { sanitizeAssessmentForEvidence } from "../evidence-guardrails.js";
 import { sanitizePublicReportLines, sanitizePublicReportLine, sanitizePublicReportText } from "./public-language.js";
-import { buildReconciledArIntelligence } from "./reconciled-ar-intelligence.js";
+import { buildReconciledArIntelligence, hasExecutableCampaignBrief } from "./reconciled-ar-intelligence.js";
 import { BLACKBEARD_BRANDMARK_PNG } from "./brandmark-asset.js";
 import { WORLD_COUNTRY_OUTLINES } from "./world-map-data.js";
 import { buildPredictiveOutlookBlocks, ensurePredictiveOutlookBlocks, type RegionalMarketVisual } from "./predictive-outlook.js";
@@ -3034,18 +3034,7 @@ export function isPostReleaseCampaignReady(input:AuditReportInput):boolean{
 }
 
 function hasExecutableCampaignBriefForReport(input:AuditReportInput):boolean{
- const evidence=rec(input.evidence),development=rec(evidence.artistDevelopmentContext);
- const brief=rec(evidence.currentCampaignBrief??evidence.campaignBrief??development.currentCampaignBrief??development.campaignBrief);
- const meaningful=(value:unknown):boolean=>{
-  if(typeof value==="string")return value.trim().length>=8;
-  if(Array.isArray(value))return value.some(meaningful);
-  if(value&&typeof value==="object")return Object.entries(value as Record<string,unknown>)
-   .some(([key,item])=>!/(?:status|source|confidence|provenance|updatedAt)/i.test(key)&&meaningful(item));
-  return value!==null&&value!==undefined&&typeof value==="number"&&Number.isFinite(value);
- };
- return meaningful(brief.objective??brief.objectives??brief.goal??brief.goals)
-  &&meaningful(brief.targetAudience??brief.audience??brief.audienceSegments??brief.demographic)
-  &&meaningful(brief.resources??brief.budget??brief.teamCapacity??brief.assets??brief.owner);
+ return hasExecutableCampaignBrief(rec(input.evidence));
 }
 export function assessmentExecutionPhase(input:AuditReportInput,phase:"days30"|"days60"|"days90"):string{
  if(!hasExecutableCampaignBriefForReport(input)){
