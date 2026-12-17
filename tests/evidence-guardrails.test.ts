@@ -870,3 +870,26 @@ describe("low-confidence executive publication gate", () => {
   });
 });
 
+
+
+describe("canonical uploaded-master evidence gate", () => {
+  it("retains master-grounded A&R findings when the submission marker is present but Sonic DNA provenance is provider_metadata", () => {
+    const result = sanitizeAssessmentForEvidence({
+      ...structuredClone(baseAssessment),
+      confidence: 0.45,
+      strengths: ["The recording sustains a distinctive melodic motif across its central passage."],
+      risks: [],
+      humanListeningChecklist: ["Review the transition into the final passage against the uploaded master."],
+    }, {
+      provenance: "provider_metadata",
+      durationSeconds: 180,
+      bpm: 100,
+      tempoConfidence: 0.9,
+    }, {
+      masterAudio: { provenance: "uploaded_audio_master", evidenceClass: "OBSERVED" },
+    }) as any;
+
+    expect(result.strengths).toContain("The recording sustains a distinctive melodic motif across its central passage.");
+    expect(result.humanListeningChecklist).toContain("Review the transition into the final passage against the uploaded master.");
+  });
+});
