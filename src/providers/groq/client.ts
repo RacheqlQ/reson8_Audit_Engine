@@ -1274,11 +1274,13 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     // A provider finish_reason=length proves that the allowance actually sent was
     // insufficient. Jump to Gemini's bounded section ceiling on the next attempt;
     // other validation repairs use a smaller step-up to avoid needless token spend.
+    // Grow in bounded steps rather than jumping straight to the ceiling. A
+    // malformed-but-not-truncated response can then receive one further increase;
+    // a second actual length finish is terminal because another retry would
+    // repeat a known truncation failure at an already increased allowance.
     const nextBudget = Math.min(
       maxCompletionTokens,
-      completionTruncated
-        ? maxCompletionTokens
-        : Math.max(adaptiveCompletionTokenBudget + MIN_COMPLETION_TOKENS, Math.ceil(adaptiveCompletionTokenBudget * 1.5)),
+      Math.max(adaptiveCompletionTokenBudget + MIN_COMPLETION_TOKENS, Math.ceil(adaptiveCompletionTokenBudget * 1.5)),
     );
     if (nextBudget <= adaptiveCompletionTokenBudget) return;
     const previousBudget = adaptiveCompletionTokenBudget;
@@ -1771,6 +1773,11 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       }
       // Groq keeps strict JSON-schema mode across truncation retries. Gemini
       // deliberately retains its existing recovery ladder (out of scope here).
+      if (providerName === "gemini" && truncationRecoveryPending) {
+        lastError = "AI_PROVIDER_COMPLETION_TRUNCATED: Gemini " + groupName
+          + " remained truncated after a bounded completion increase.";
+        break;
+      }
       if (scheduleCorrection(conciseRecovery, providerName === "groq")) {
         escalateGeminiStructuredSectionCompletionBudget(true);
         // A length finish proves the allowance ACTUALLY SENT was too small.
@@ -1795,7 +1802,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
           // The helper above has already raised this Gemini section to its bounded
           // ceiling. Remember the target so repeated truncation fails fast instead
           // of repeating an identical request.
-          lastTruncatedCompletionAllowance = adaptiveCompletionTokenBudget;
+          lastTruncatedCompletionAllowance = completionTokenBudget;
           truncationRecoveryPending = true;
         }
         continue;
