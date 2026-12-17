@@ -15,7 +15,8 @@ describe("intake result disclosures", () => {
   });
 
   it("exposes full-song navigation, range capture, speed, looping and edit history", () => {
-    const review = html.match(/<section class="listening-review[\\s\\S]*?<\\/section>/)?.[0] ?? "";
+    const start = html.indexOf('<section class="listening-review');
+    const review = html.slice(start, html.indexOf("</section>", start) + "</section>".length);
     for (const id of ["reviewLaneFilter","reviewImpactPreview","reviewReviewSummary","reviewBackLarge","reviewBack","reviewForward","reviewForwardLarge","reviewPreviousMarker","reviewNextMarker","reviewPlaybackRate","reviewLoopToggle","reviewRangeStart","reviewRangeEnd","setRangeStart","setRangeEnd","reviewUndo","reviewRedo","reviewClearRange"]) expect(review).toContain(`id="${id}"`);
   });
 
