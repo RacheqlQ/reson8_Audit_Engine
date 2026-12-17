@@ -64,6 +64,8 @@ export type AnalysisWindow = {
   transientRatio?: number;
   syllabicModulationHz?: number;
   syllabicModulationDepth?: number;
+  /** Coherent 2–8 Hz motion was independently observed in two populated spectral bands. */
+  bandProfileModulation?: boolean;
   stemEnergyRatio?: number | null;
   instrumentalLeakageRatio?: number | null;
   formantMotion?: number | null;
@@ -499,11 +501,12 @@ export interface ScoredVocalWindow {
   pitchContourIndependent?: boolean;
   /** False when the local F0 track repeatedly jumps by octave-sized intervals. */
   pitchTrackStable?: boolean;
+  bandProfileModulation?: boolean;
 }
 export type VocalCueFamilyInput={
  stemEnergyRatio:number|null;instrumentalLeakageRatio:number|null;
  f0Track:number;formantMotion:number;syllabicModulation:number;consonantBursts:number;stereoCentering:number;
- quantizedPitch:boolean;instrumentCounterEvidence:number;pitchContourIndependent?:boolean;pitchTrackStable?:boolean;
+ quantizedPitch:boolean;instrumentCounterEvidence:number;pitchContourIndependent?:boolean;pitchTrackStable?:boolean;bandProfileModulation?:boolean;
 };
 export type VocalCueFamilyResult={
  verdict:"NON_VOCAL"|"VOICE_LIKE"|"VOICE";status:"PROVISIONAL"|"CONFIRMED";
@@ -534,7 +537,7 @@ export function classifyVocalCueFamilies(input:VocalCueFamilyInput,stemAvailable
  if(contributions.consonant>=.45)activeFamilies.push("consonant");
  const stemQuantizedAmbiguity=contributions.stem>=.6&&!input.formantMotion&&input.quantizedPitch;
  // Use the same articulation and overlap rules as temporal smoothing.
- const decision=deriveVocalEvidenceDecision({contributions,activeFamilies,pitchContourIndependent:input.pitchContourIndependent,pitchTrackStable:input.pitchTrackStable});
+ const decision=deriveVocalEvidenceDecision({contributions,activeFamilies,pitchContourIndependent:input.pitchContourIndependent,pitchTrackStable:input.pitchTrackStable,bandProfileModulation:input.bandProfileModulation});
  const pitchFormantOnlyWithoutArticulation=decision.pitchFormantOnlyWithoutArticulation;
  const voiceConfirmed=decision.voiceConfirmed;
  const verdict:VocalCueFamilyResult["verdict"]=voiceConfirmed
@@ -560,12 +563,14 @@ function deriveVocalEvidenceDecision(input: {
   instrumentOverlapRisk?: boolean;
   pitchContourIndependent?: boolean;
   pitchTrackStable?: boolean;
+  bandProfileModulation?: boolean;
 }) {
   const acousticFamilies = input.activeFamilies.filter(name => name !== "stem");
   const active = acousticFamilies.length;
   const c = input.contributions;
   const pitchContourIndependent = input.pitchContourIndependent ?? true;
   const pitchTrackStable = input.pitchTrackStable ?? true;
+  const bandProfileModulation = input.bandProfileModulation ?? false;
   // F0/formant resemblance is not articulation by itself. A syllabic cue can
   // stand alone only when strong; weaker syllabic motion needs formant support.
   const counterEvidence = c.instrumentCounterEvidence ?? 0;
@@ -587,9 +592,10 @@ function deriveVocalEvidenceDecision(input: {
   // rise together on a pitch-locked carrier, require an independent pitch
   // contour, consonants, or stem corroboration before confirming voice.
   const independentSyllabicContour = strongSyllabicSupport && !independentFormantSupport && pitchTrackStable;
+  const independentBandProfileSupport = bandProfileModulation && c.syllabic >= .55 && pitchTrackStable && counterEvidence < .75;
   const independentArticulationContour = consonantSupport ||
     (independentFormantSupport && pitchContourIndependent) ||
-    independentSyllabicContour;
+    independentSyllabicContour || independentBandProfileSupport;
   const multiCueVoice = active >= 2 && (input.score ?? 0) >= .6 &&
     ((input.activeFamilies.includes("f0") && independentArticulationContour) ||
       stemPlusIndependentCue) && !pitchFormantOnlyWithoutArticulation;
@@ -790,7 +796,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       stereoCentering:silent?0:(finiteValue(win.stereoCenteringScore)?win.stereoCenteringScore:0),
       quantizedPitch,
       instrumentCounterEvidence:silent?0:instrumentPenalty,
-      pitchContourIndependent,pitchTrackStable
+      pitchContourIndependent,pitchTrackStable,bandProfileModulation:win.bandProfileModulation??false
     },finiteValue(win.stemEnergyRatio));
     // A stationary F0 plus shared envelope pulse is ambiguous (e.g. a pulsing chord).
     // A moving, continuous F0 contour plus measured 2–8 Hz articulation is two
@@ -808,7 +814,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const rounded=(value:number)=>Number(value.toFixed(3));
     return {
       index,startSec:validTime?win.startSec:0,endSec:validTime?win.endSec:0,
-      vocalScore:rounded(fusedScore),score:rounded(fusedScore),verdict,classification:verdict,instrumentOverlapRisk,pitchContourIndependent,pitchTrackStable,
+      vocalScore:rounded(fusedScore),score:rounded(fusedScore),verdict,classification:verdict,instrumentOverlapRisk,pitchContourIndependent,pitchTrackStable,bandProfileModulation:win.bandProfileModulation??false,
       activeCueFamilies:cueResult.activeFamilies,
       cueContributions:{
         stem:rounded(cueResult.contributions.stem),f0:rounded(cueResult.contributions.f0),
@@ -871,7 +877,7 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
   const decision=deriveVocalEvidenceDecision({
    contributions:item.cueContributions,activeFamilies:item.activeCueFamilies,
    score:item.score,verdict:item.verdict,instrumentOverlapRisk:item.instrumentOverlapRisk,
-   pitchContourIndependent:item.pitchContourIndependent??true,pitchTrackStable:item.pitchTrackStable??true
+   pitchContourIndependent:item.pitchContourIndependent??true,pitchTrackStable:item.pitchTrackStable??true,bandProfileModulation:item.bandProfileModulation??false
   });
   const {active,instrumentFormantOverlap,multiCueVoice,singleCueVoiceLike,ambiguousEvidence}=decision;
   const row=states.map((state,stateIndex)=>{
@@ -902,7 +908,7 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
   const decision=deriveVocalEvidenceDecision({
    contributions:item.cueContributions,activeFamilies:item.activeCueFamilies,
    score:item.score,verdict:item.verdict,instrumentOverlapRisk:item.instrumentOverlapRisk,
-   pitchContourIndependent:item.pitchContourIndependent??true,pitchTrackStable:item.pitchTrackStable??true
+   pitchContourIndependent:item.pitchContourIndependent??true,pitchTrackStable:item.pitchTrackStable??true,bandProfileModulation:item.bandProfileModulation??false
   });
   const {active,instrumentFormantOverlap,multiCueVoice}=decision;
   if(instrumentFormantOverlap)state="ambiguous_instrument";
@@ -1574,7 +1580,7 @@ function analyzeWindow(samples:Float32Array,start:number,sampleRate:number,previ
  const consonantBurstScore=clamp(Math.max(0,highBandRatio-previousHighBandRatio)*8,0,1);
  return {window:{startSeconds:start/sampleRate,endSeconds:(start+N)/sampleRate,rmsDbfs,midBandRatio,lowBandRatio:totalPower>EPSILON?lowBandPower/totalPower:0,harmonicity,spectralFlux,chroma:normalizedChroma,vocalActivity,midBandRmsDbfs:midRmsDbfs,spectralCentroidHz,spectralRolloffHz:rolloffHz,mfcc,spectralContrast,spectralBandEnergy,hnrDb,consonantBurstScore,transientRatio:totalPower+percussivePower>EPSILON?percussivePower/(totalPower+percussivePower):0},midRmsDbfs,magnitudes};
 }
-/** Estimate 2–8 Hz syllabic modulation from the mid-band envelope and coherent relative spectral-band motion. */
+/** Estimate 2–8 Hz syllabic modulation from mid-band amplitude and coherent relative spectral-band motion. */
 function attachSyllabicModulation(windows:AnalysisWindow[],sampleRate:number,hopSize=HOP_SIZE):void {
   const hopSeconds=hopSize/sampleRate;
   const halfWidth=Math.min(64,Math.max(16,Math.ceil(sampleRate/hopSize)));
@@ -1595,35 +1601,36 @@ function attachSyllabicModulation(windows:AnalysisWindow[],sampleRate:number,hop
     }
     return {hz:bestHz,depth:clamp(bestAmplitude/mean,0,1),mean};
   };
+  // First pass: per-window full-band envelope estimate.
   for(let index=0;index<windows.length;index++){
     const local=windows.slice(Math.max(0,index-halfWidth),Math.min(windows.length,index+halfWidth+1));
     if(local.length*hopSeconds<1.25)continue;
-    const midEnvelope=local.map(window=>Math.pow(10,(finiteValue(window.midBandRmsDbfs)?window.midBandRmsDbfs:-120)/20));
-    const mid=measure(midEnvelope);
-    // A steady accompaniment can mask whole-band loudness pulses while the
-    // vocal partials still modulate their share of the normalized spectral bands.
-    // Require two populated bands with the same 2–8 Hz rate; a single fluctuating
-    // band, a static chord, or weak bowed-string vibrato is not sufficient.
-    const bandMeasures=Array.from({length:6},(_,band)=>{
-      const envelope=local.map(window=>window.spectralBandEnergy?.[band]??0);
-      const measured=measure(envelope);
-      return measured&&measured.mean>=.0015&&measured.depth>=.15?measured:null;
-    }).filter((value):value is {hz:number;depth:number;mean:number}=>value!==null);
-    let bandModulation:{hz:number;depth:number}|null=null,bestBandScore=0;
-    for(let hz=1.8;hz<=7.5001;hz+=.25){
-      const supporting=bandMeasures.filter(item=>Math.abs(item.hz-hz)<=.5);
-      if(supporting.length<2)continue;
-      const depth=percentile(supporting.map(item=>item.depth),.5)??0;
-      const score=supporting.length*depth;
-      if(score>bestBandScore){bestBandScore=score;bandModulation={hz,depth};}
+    const envelope=local.map(window=>Math.pow(10,(finiteValue(window.midBandRmsDbfs)?window.midBandRmsDbfs:-120)/20));
+    const measured=measure(envelope);
+    if(measured&&measured.depth>=.08){
+      windows[index]!.syllabicModulationHz=Number(measured.hz.toFixed(2));
+      windows[index]!.syllabicModulationDepth=Number(measured.depth.toFixed(3));
     }
-    let selected=mid&&mid.depth>=.08?{hz:mid.hz,depth:mid.depth}:null;
-    if(bandModulation&&(!selected||Math.abs(bandModulation.hz-selected.hz)<=.5)){
-      selected={hz:bandModulation.hz,depth:Math.max(selected?.depth??0,bandModulation.depth)};
-    }
-    if(selected&&selected.depth>=.08){
-      windows[index]!.syllabicModulationHz=Number(selected.hz.toFixed(2));
-      windows[index]!.syllabicModulationDepth=Number(clamp(selected.depth,0,1).toFixed(3));
+  }
+  // Second pass: every eighth hop, compare two populated lower-mid bands.
+  // The local estimate is stable across neighbouring hops; two bands must
+  // independently share the same 2–8 Hz rate.
+  for(let center=0;center<windows.length;center+=8){
+    const local=windows.slice(Math.max(0,center-halfWidth),Math.min(windows.length,center+halfWidth+1));
+    if(local.length*hopSeconds<1.25)continue;
+    const band0=measure(local.map(window=>window.spectralBandEnergy?.[0]??0));
+    const band1=measure(local.map(window=>window.spectralBandEnergy?.[1]??0));
+    if(!band0||!band1||band0.mean<.0015||band1.mean<.0015||
+       band0.depth<.15||band1.depth<.15||Math.abs(band0.hz-band1.hz)>.5)continue;
+    const hz=(band0.hz+band1.hz)/2;
+    const depth=clamp(percentile([band0.depth,band1.depth],.5)??0,0,1);
+    for(let target=Math.max(0,center-4);target<=Math.min(windows.length-1,center+4);target++){
+      const window=windows[target]!;
+      if(window.syllabicModulationHz===undefined||Math.abs(window.syllabicModulationHz-hz)<=.5){
+        window.syllabicModulationHz=Number(hz.toFixed(2));
+        window.syllabicModulationDepth=Number(Math.max(window.syllabicModulationDepth??0,depth).toFixed(3));
+        window.bandProfileModulation=true;
+      }
     }
   }
 }
@@ -1823,6 +1830,7 @@ export function analyzeVocalArrangement(
     spectralCentroidHz:window.spectralCentroidHz,spectralRolloffHz:window.spectralRolloffHz,
     spectralFlux:window.spectralFlux,transientRatio:window.transientRatio,
     syllabicModulationHz:window.syllabicModulationHz,syllabicModulationDepth:window.syllabicModulationDepth,
+    bandProfileModulation:window.bandProfileModulation??false,
     spectralContrast:window.spectralContrast?.length?median(window.spectralContrast):null,
     spectralContrastSpread:window.spectralContrast?.length?Math.max(...window.spectralContrast)-Math.min(...window.spectralContrast):null,
     spectralBandEnergy:window.spectralBandEnergy??null,
@@ -1859,6 +1867,7 @@ export function analyzeVocalArrangement(
       consonant:item.cueContributions.consonant,stem:item.cueContributions.stem,stereo:item.cueContributions.stereo,
       instrumentCounterEvidence:item.cueContributions.instrumentCounterEvidence,vocalScore:item.score,
       syllabicModulationHz:window.syllabicModulationHz??null,syllabicModulationDepth:window.syllabicModulationDepth??null,
+      bandProfileModulation:window.bandProfileModulation?1:0,
       spectralShapeMotion:item.components.spectralShapeMotion,spectralBandMotion:item.components.spectralBandMotion,
       instrumentPenalty:item.components.instrumentPenalty,spectralFlux:window.spectralFlux??null,midBandRatio:window.midBandRatio??null
      }
