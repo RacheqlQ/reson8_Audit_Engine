@@ -357,7 +357,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
     expect(result.provenance).toBe("SIGNAL_DERIVED_NO_STEM_WORKER");
     expect(result.vocalPresencePct).toBeGreaterThanOrEqual(0);
     expect(result.vocalPresencePct).toBeLessThanOrEqual(5);
-    expect(result.vocalActivityIntervals.length + result.uncertainIntervals.length).toBeGreaterThan(0);
+    expect(result.vocalActivityIntervals.length + result.uncertainActivityIntervals.length).toBeGreaterThan(0);
     expect(result.vocalConfidenceStatus).toBe("PROVISIONAL");
     expect(result.vocalMedianF0Hz).not.toBeNull();
     expect(result.vocalF0RangeHz).not.toBeNull();
