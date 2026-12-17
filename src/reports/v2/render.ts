@@ -3642,7 +3642,11 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
         :"HOLD — campaign activation is blocked by the unresolved gates recorded in this report."
       :compact(promotion.postRelease,360)),
     ...(isPostRelease&&!campaignReady
-      ?[paragraph("Excerpt approval","Select an excerpt only after a human listening review confirms the hook and its timestamps.")]
+      ?[
+       paragraph("Excerpt approval","Select an excerpt only after a human listening review confirms the hook and its timestamps."),
+       paragraph("Creator cutdowns","HOLD: do not commission or publish creator cutdowns until the excerpt, rights and asset approvals are confirmed."),
+       paragraph("Curator pitching","HOLD: keep curator pitching on hold until recording identity, rights, genre lane and human-listening gates are cleared.")
+      ]
       :[]),
     list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100))),
     list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),
