@@ -3615,8 +3615,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     const items=value.map(item=>normalizeTempoKeyCopy(sanitizePublicReportLine(sanitizeCampaignIdentityClaims(str(item,""),input)),input,data)).filter(line=>line&&!/^(?:not supplied|not provided|not available)(?: in the assessment)?\.?$/i.test(line));
     return {label,value:items.join("\n\n")||missingSpecificResult};
    };
-   const executionFallback=(_phase:string)=>missingSpecificResult;
-   const postReleasePhase=(label:string,value:unknown,_fallback:string):Block=>{
+   const postReleasePhase=(label:string,value:unknown):Block=>{
     const safeFallback=missingSpecificResult;
     const block=paragraph(label,value,safeFallback);
     const lifecycleSafe=sanitizeCampaignPhaseCopy(block.value,isPostRelease?"POST_RELEASE":"PRE_RELEASE",safeFallback,releaseStatus.verdict==="DETERMINED");
@@ -3701,8 +3700,8 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     // Integrated loudness and other measured signal values already appear in the cover and track snapshot; avoid duplicating them on this dense listening-notes page.
    ],kind:"narrative"},
    {title:"30 / 60 / 90-day execution plan",blocks:[
-    postReleasePhase(campaignLabels.first30,days30Plan,executionFallback("reconcile ISRC, UPC, artist/title spelling, EP-versus-album release mapping, rights splits and approved master; prepare a post-release positioning brief and verify the first curator/creator target list")),
-    postReleasePhase(campaignLabels.days3160,days60Plan,executionFallback("complete identity, rights, genre and listening-review gates; keep curator pitching and creator activation on hold until the go decision is documented")),
+    postReleasePhase(campaignLabels.first30,days30Plan),
+    postReleasePhase(campaignLabels.days3160,days60Plan),
     postReleasePhase(campaignLabels.days6190,days90Plan,buildDays6190Plan(input)),
  
    ],kind:"narrative"}
