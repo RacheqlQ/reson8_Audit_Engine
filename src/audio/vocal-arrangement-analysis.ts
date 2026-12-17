@@ -51,8 +51,6 @@ export type AnalysisWindow = {
   chroma: number[];
   vocalActivity: boolean;
   midBandRmsDbfs?: number;
-  /** Upper-mid harmonic RMS (500–3500 Hz), used to retain lead articulation under low-mid accompaniment. */
-  syllabicBandRmsDbfs?: number;
   spectralCentroidHz?: number;
   spectralRolloffHz?: number;
   mfcc?: number[];
@@ -480,7 +478,6 @@ export interface AudioAnalysisWindow {
   spectralCentroidHz?: number | null; spectralRolloffHz?: number | null;
   spectralFlux?: number | null; spectralContrast?: number | null; spectralContrastSpread?: number | null; spectralBandEnergy?: number[] | null; mfcc?: number[] | null; f0Hz?: number | null;
   f0Confidence?: number | null; syllabicModulationHz?: number | null;
-  syllabicBandRmsDbfs?: number | null;
   syllabicModulationDepth?: number | null; transientRatio?: number | null;
   stemEnergyRatio?: number | null; instrumentalLeakageRatio?: number | null;
   formantMotion?: number | null; consonantBurstScore?: number | null;
@@ -1524,7 +1521,7 @@ function analyzeWindow(samples:Float32Array,start:number,sampleRate:number,previ
  fft(real,imag);
  const magnitudes:number[]=[];for(let bin=1;bin<=N/2;bin++)magnitudes.push(Math.hypot(real[bin]!,imag[bin]!));
  const median3=(a:number,b:number,c:number)=>a>b?(b>c?b:Math.min(a,c)):(a>c?a:Math.min(b,c));
- let totalPower=0,percussivePower=0,midPower=0,upperMidPower=0,lowBandPower=0,flatnessLog=0,flatnessArithmetic=0,bandMagnitude=0,bandWeighted=0,bandPower=0,bandCumulative=0,rolloffHz=3500;
+ let totalPower=0,percussivePower=0,midPower=0,lowBandPower=0,flatnessLog=0,flatnessArithmetic=0,bandMagnitude=0,bandWeighted=0,bandPower=0,bandCumulative=0,rolloffHz=3500;
  const chroma=new Array<number>(12).fill(0),harmonicMagnitudes=new Array<number>(magnitudes.length).fill(0);
  for(let index=0;index<magnitudes.length;index++){
   const magnitude=magnitudes[index]!,temporal=median3(magnitude,previousMagnitudes?.[index]??magnitude,previousPreviousMagnitudes?.[index]??magnitude);
@@ -1532,12 +1529,12 @@ function analyzeWindow(samples:Float32Array,start:number,sampleRate:number,previ
   const hMask=temporal*temporal/(temporal*temporal+percussive*percussive+EPSILON),harmonic=magnitude*Math.sqrt(Math.max(0,Math.min(1,hMask)));
   harmonicMagnitudes[index]=harmonic;const hz=(index+1)*sampleRate/N,power=harmonic*harmonic,rawPower=magnitude*magnitude;
   totalPower+=power;if(hz<250)lowBandPower+=power;percussivePower+=Math.max(0,rawPower-power);
-  if(hz>=250&&hz<=3500){midPower+=power;if(hz>=500)upperMidPower+=power;flatnessLog+=Math.log(Math.max(EPSILON,harmonic));flatnessArithmetic+=harmonic;const midi=69+12*Math.log2(hz/440),pitchClass=((Math.round(midi)%12)+12)%12;chroma[pitchClass]=(chroma[pitchClass]??0)+power;bandMagnitude+=harmonic;bandWeighted+=hz*harmonic;bandPower+=power;}
+  if(hz>=250&&hz<=3500){midPower+=power;flatnessLog+=Math.log(Math.max(EPSILON,harmonic));flatnessArithmetic+=harmonic;const midi=69+12*Math.log2(hz/440),pitchClass=((Math.round(midi)%12)+12)%12;chroma[pitchClass]=(chroma[pitchClass]??0)+power;bandMagnitude+=harmonic;bandWeighted+=hz*harmonic;bandPower+=power;}
  }
  const binsInBand=Math.max(1,Math.floor(3500/(sampleRate/N))-Math.ceil(250/(sampleRate/N)));
  const flatness=flatnessArithmetic>EPSILON?Math.exp(flatnessLog/binsInBand)/(flatnessArithmetic/binsInBand):1;
  const harmonicity=Math.max(0,Math.min(1,1-flatness)),midBandRatio=totalPower>EPSILON?midPower/totalPower:0,hnrDb=10*Math.log10(Math.max(EPSILON,totalPower)/Math.max(EPSILON,percussivePower));
- const rms=Math.sqrt(sumSquares/N),midRms=rms*Math.sqrt(midBandRatio),midRmsDbfs=20*Math.log10(Math.max(EPSILON,midRms)),syllabicBandRmsDbfs=20*Math.log10(Math.max(EPSILON,Math.sqrt(2*upperMidPower)/N)),rmsDbfs=20*Math.log10(Math.max(EPSILON,rms));
+ const rms=Math.sqrt(sumSquares/N),midRms=rms*Math.sqrt(midBandRatio),midRmsDbfs=20*Math.log10(Math.max(EPSILON,midRms)),rmsDbfs=20*Math.log10(Math.max(EPSILON,rms));
  const spectralCentroidHz=bandMagnitude>EPSILON?bandWeighted/bandMagnitude:0;
  for(let index=0;index<harmonicMagnitudes.length;index++){const hz=(index+1)*sampleRate/N;if(hz<250||hz>3500)continue;bandCumulative+=harmonicMagnitudes[index]!**2;if(bandCumulative>=bandPower*.85){rolloffHz=hz;break;}}
  const spectralFlux=previousMagnitudes&&previousMagnitudes.length===magnitudes.length?magnitudes.reduce((sum,value,index)=>sum+Math.max(0,value-previousMagnitudes[index]!),0)/Math.max(EPSILON,magnitudes.reduce((sum,value)=>sum+value,0)):0;
@@ -1565,7 +1562,7 @@ function analyzeWindow(samples:Float32Array,start:number,sampleRate:number,previ
  const highBandRatio=highBandPower/Math.max(EPSILON,totalPower+percussivePower);
  const previousHighBandRatio=previousHighBandPower/Math.max(EPSILON,(previousMagnitudes??[]).reduce((sum,value)=>sum+value*value,0));
  const consonantBurstScore=clamp(Math.max(0,highBandRatio-previousHighBandRatio)*8,0,1);
- return {window:{startSeconds:start/sampleRate,endSeconds:(start+N)/sampleRate,rmsDbfs,midBandRatio,lowBandRatio:totalPower>EPSILON?lowBandPower/totalPower:0,harmonicity,spectralFlux,chroma:normalizedChroma,vocalActivity,midBandRmsDbfs:midRmsDbfs,syllabicBandRmsDbfs,spectralCentroidHz,spectralRolloffHz:rolloffHz,mfcc,spectralContrast,spectralBandEnergy,hnrDb,consonantBurstScore,transientRatio:totalPower+percussivePower>EPSILON?percussivePower/(totalPower+percussivePower):0},midRmsDbfs,magnitudes};
+ return {window:{startSeconds:start/sampleRate,endSeconds:(start+N)/sampleRate,rmsDbfs,midBandRatio,lowBandRatio:totalPower>EPSILON?lowBandPower/totalPower:0,harmonicity,spectralFlux,chroma:normalizedChroma,vocalActivity,midBandRmsDbfs:midRmsDbfs,spectralCentroidHz,spectralRolloffHz:rolloffHz,mfcc,spectralContrast,spectralBandEnergy,hnrDb,consonantBurstScore,transientRatio:totalPower+percussivePower>EPSILON?percussivePower/(totalPower+percussivePower):0},midRmsDbfs,magnitudes};
 }
 /** Estimate 2–8 Hz syllabic modulation from the measured 300–3400 Hz amplitude envelope. */
 function attachSyllabicModulation(windows:AnalysisWindow[],sampleRate:number,hopSize=HOP_SIZE):void {
@@ -1575,19 +1572,7 @@ function attachSyllabicModulation(windows:AnalysisWindow[],sampleRate:number,hop
   for(let index=0;index<windows.length;index++){
     const local=windows.slice(Math.max(0,index-halfWidth),Math.min(windows.length,index+halfWidth+1));
     if(local.length*hopSeconds<1.25)continue;
-    // Whole 250–3500 Hz energy is easily dominated by low-mid accompaniment.
-    // The upper-mid harmonic envelope retains changing lead harmonics when the
-    // bass/guitar/keys mask the full mid-band amplitude contour.
-    const envelope=local.map(window=>{
-      const upper=window.syllabicBandRmsDbfs,mid=window.midBandRmsDbfs;
-      // If the upper band is at the noise floor, retain the original mid-band
-      // measurement so low-register voices without upper harmonics are not discarded.
-      // This is an absolute measured-energy floor, not a comparison with the masked
-      // whole mid-band (which is intentionally allowed to dominate in dense mixes).
-      const upperIsUsable=finiteValue(upper)&&upper>-72;
-      const level=upperIsUsable?upper:finiteValue(mid)?mid:-120;
-      return Math.pow(10,level/20);
-    });
+    const envelope=local.map(window=>Math.pow(10,(finiteValue(window.midBandRmsDbfs)?window.midBandRmsDbfs:-120)/20));
     const mean=envelope.reduce((sum,value)=>sum+value,0)/envelope.length;
     if(mean<=EPSILON)continue;
     const centered=envelope.map(value=>value-mean);
@@ -1606,7 +1591,6 @@ function attachSyllabicModulation(windows:AnalysisWindow[],sampleRate:number,hop
     if(depth>=.08){windows[index]!.syllabicModulationHz=Number(bestHz.toFixed(2));windows[index]!.syllabicModulationDepth=Number(depth.toFixed(3));}
   }
 }
-
 /** Stable pipeline entry point for vocal/section report data; no stem or render worker is invoked. */
 export function buildVocalAndSectionPageData(samples: Float32Array, sampleRate: number, channels = 1, tempoBpm: number | null = null, downbeatOffsetSeconds = 0, genreHint?: string): VocalArrangementAnalysis {
   return analyzeVocalArrangement(samples, sampleRate, channels, tempoBpm, downbeatOffsetSeconds, true, undefined, genreHint);
@@ -1798,7 +1782,7 @@ export function analyzeVocalArrangement(
   }
   let scored=scoreVocalWindows(windows.map((window,index)=>({
     startSec:window.startSeconds,endSec:window.endSeconds,rmsDb:window.rmsDbfs,
-    midBandEnergyRatio:window.midBandRatio,midBandRmsDb:window.midBandRmsDbfs,syllabicBandRmsDbfs:window.syllabicBandRmsDbfs,
+    midBandEnergyRatio:window.midBandRatio,midBandRmsDb:window.midBandRmsDbfs,
     harmonicity:window.harmonicity,hnrDb:window.hnrDb,
     spectralCentroidHz:window.spectralCentroidHz,spectralRolloffHz:window.spectralRolloffHz,
     spectralFlux:window.spectralFlux,transientRatio:window.transientRatio,
