@@ -261,7 +261,7 @@ describe("Phillo evidence guardrails", () => {
 
   it("forces marketability to undetermined without verified source-attributed commercial metrics", () => {
     const result = sanitizeAssessmentForEvidence(baseAssessment, {
-      genreClassification: { primaryGenre: "Afrobeats", abstained: false },
+      genreClassification: { primaryGenre: "Afrobeats", confidence: 0.9, abstained: false },
     });
     expect(result.commercialRead.marketability).toBe("undetermined");
     expect(result.commercialRead.rationale).toContain("ISRC-linked catalogue evidence");
@@ -291,7 +291,7 @@ describe("Phillo evidence guardrails", () => {
 
   it("retains a model marketability verdict only when verified source-attributed metrics and a reporting period exist", () => {
     const result = sanitizeAssessmentForEvidence(baseAssessment, {
-      genreClassification: { primaryGenre: "Afrobeats", abstained: false },
+      genreClassification: { primaryGenre: "Afrobeats", confidence: 0.9, abstained: false },
     }, {
       commercialEvidence: {
         verified: true,
@@ -393,7 +393,7 @@ describe("Phillo evidence guardrails", () => {
       provenance: "uploaded_audio_master",
       bpm: 120,
       tempoConfidence: 0.82,
-      genreClassification: { primaryGenre: "Afrobeats", abstained: false },
+      genreClassification: { primaryGenre: "Afrobeats", confidence: 0.9, abstained: false },
     });
     expect(result.scorecard.tempoLaneFit.score).toBe(100);
     expect(result.aAndRPositioning.primaryLane).toBe("Afrobeats");
@@ -441,7 +441,7 @@ describe("Phillo evidence guardrails", () => {
       bpm: 120,
       tempoConfidence: 0.95,
       rhythmFeatures: { status: "measured" },
-      genreClassification: { primaryGenre: "Afrobeats", abstained: false },
+      genreClassification: { primaryGenre: "Afrobeats", confidence: 0.9, abstained: false },
     });
     expect(result.creativeIdentity).toBe("");
     expect(result.strengths.join(" ")).not.toMatch(/Afrobeats|strong audience lane/i);
