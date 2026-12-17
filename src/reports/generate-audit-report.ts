@@ -250,6 +250,14 @@ function hasArtistDevelopmentEvidence(evidence:Record<string,unknown>):boolean{
  return ["artistMarketContext","artistDevelopmentContext","campaignBrief","artistGoals","repertoire","creativePriorities","careerStage","teamContext","currentCampaignBrief"]
   .some(key=>{const value=evidence[key];return Array.isArray(value)?value.length>0:typeof value==="string"?value.trim().length>0:value!==null&&value!==undefined;});
 }
+function hasCurrentCampaignBrief(evidence:Record<string,unknown>):boolean{
+ const brief=evidence.currentCampaignBrief??evidence.campaignBrief;
+ if(typeof brief==="string")return brief.trim().length>=24;
+ if(!brief||typeof brief!=="object"||Array.isArray(brief))return false;
+ const record=brief as Record<string,unknown>;
+ return Object.entries(record).some(([key,value])=>!/(?:status|source|confidence|provenance)/i.test(key)
+  &&(typeof value==="string"?value.trim().length>=12:Array.isArray(value)?value.length>0:value!==null&&value!==undefined));
+}
 function isUnsupportedInstrumentPrescription(value:unknown):boolean{
  return typeof value==="string"&&/\b(?:add|introduce|layer|boost|enhance|bring in|use)\b.{0,90}\b(?:synth(?:esizer)?s?|pads?|cymbals?|drums?|guitars?|bass(?:es)?|pianos?|strings?|brass|woodwinds?)\b/i.test(value);
 }
@@ -929,12 +937,16 @@ const curatorCampaignBody=[
   ...i.marketPlacement.positioning.sync.basis.map((item)=>"Sync gate: "+item),
   ...i.marketPlacement.positioning.sync.limitations
  ]},
- {title:"360-degree marketing rollout",accent:"blue" as const,body:[
+ ...(hasCurrentCampaignBrief(e)?[{title:"360-degree marketing rollout",accent:"blue" as const,body:[
   ...i.marketPlacement.rollout.flatMap((phase)=>[phase.phase.replace(/_/g," ").toUpperCase(),...phase.actions,...phase.gates.map((gate)=>"GATE: "+gate)]),
   ...i.marketPlacement.globalLimitations
- ]}
+ ]}]:[])
  ]:[]),
- {title:"Commercial evidence, measurement and decision gates",accent:"blue",body:["Catalog popularity: "+val(e.catalogPopularity),"Audience telemetry: "+val(e.audienceTelemetry),"DECISION RECORD",a.releaseStrategy.recommendation,...a.releaseStrategy.priorities.map((p,n)=>"Priority "+(n+1)+": "+p),"Evidence gaps: "+a.evidenceGaps.join(" "),"Limitations: "+a.limitations.join(" ")]}
+ {title:"Commercial evidence, measurement and decision gates",accent:"blue",body:[
+   "Catalog popularity: "+val(e.catalogPopularity),"Audience telemetry: "+val(e.audienceTelemetry),
+   ...(hasArtistDevelopmentEvidence(e)?["DECISION RECORD",...(a.releaseStrategy.recommendation.trim()?[a.releaseStrategy.recommendation]:[]),...a.releaseStrategy.priorities.map((p,n)=>"Priority "+(n+1)+": "+p)]:["NOT GENERATED — no artist objectives, repertoire or development brief was supplied to support an artist-level release strategy."]),
+   "Evidence gaps: "+a.evidenceGaps.join(" "),"Limitations: "+a.limitations.join(" ")
+  ]}
  ];
  return output.map((section)=>({...section,body:section.body.map(professionalEvidenceLanguage).filter((paragraph)=>paragraph.trim().length>0)}));
 }
