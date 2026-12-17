@@ -2813,8 +2813,10 @@ function buildArIntelligence(input: AuditReportInput) {
   });
  }
  const sonicDna={...audio,vocalArrangementAnalysis};
+ const humanListeningReview=rec(vocalArrangementAnalysis.humanArrangementReview);
+ const evidenceForArIntelligence={...enrichedEvidence,humanListeningReview};
  const canonicalReportData=adaptReportV2(input);
- const result=buildReconciledArIntelligence({evidence:enrichedEvidence,sonicDna,assessment:rec(input.assessment),tonalResolution:rec(input.tonalResolution),tempoResolution:canonicalReportData.tempo as unknown as Record<string,unknown>,generatedAt:input.generatedAt});
+ const result=buildReconciledArIntelligence({evidence:evidenceForArIntelligence,sonicDna,assessment:rec(input.assessment),tonalResolution:rec(input.tonalResolution),tempoResolution:canonicalReportData.tempo as unknown as Record<string,unknown>,generatedAt:input.generatedAt});
  const sourceAlignedResult={...result,releaseDate:{...result.releaseDate,source:humanizeSource(str(result.releaseDate?.source,resolvedSource))}};
  const lifecycleAlignedResult=hasSubmittedDspDestination(evidence)
   ?{...sourceAlignedResult,marketingContext:{...sourceAlignedResult.marketingContext,lifecycle:"POST_RELEASE" as const}}
@@ -3031,11 +3033,7 @@ function hasExecutableCampaignBriefForReport(input:AuditReportInput):boolean{
 }
 export function assessmentExecutionPhase(input:AuditReportInput,phase:"days30"|"days60"|"days90"):string{
  if(!hasExecutableCampaignBriefForReport(input)){
-  const evidence=rec(input.evidence);
-  const intelligence=buildReconciledArIntelligence({
-   evidence,sonicDna:rec(input.sonicDna),assessment:rec(input.assessment),
-   generatedAt:typeof input.generatedAt==="string"?input.generatedAt:undefined
-  });
+  const intelligence=buildArIntelligence(input);
   const windows=phase==="days30"?["Days 1–14","Days 15–30"]:phase==="days60"?["Days 31–60"]:["Days 61–90"];
   const actions=intelligence.smartActions.filter(action=>windows.includes(action.window));
   if(actions.length){
