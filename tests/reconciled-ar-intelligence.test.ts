@@ -394,8 +394,7 @@ describe("audio-led A&R interpretation without commercial telemetry", () => {
     input.evidence.artistMarketContext = {};
     input.evidence.genre = "Afro Soul";
     const answer = buildReconciledArIntelligence(input).answers[4].answer;
-    expect(answer).toMatch(/Regional fit hypothesis:.*West African soul scenes/i);
-    expect(answer).toMatch(/not audience-demand evidence/i);
-    expect(answer).not.toMatch(/established audience|confirmed audience segment/i);
+    expect(answer).toMatch(/REGIONAL FIT: NOT GENERATED/i);
+    expect(answer).not.toMatch(/West African soul scenes|established audience|confirmed audience segment/i);
   });
 });
