@@ -152,7 +152,7 @@ describe("Groq truncation escalation on production-sized evidence", () => {
 describe("Groq field-level narrative repair under compaction", () => {
   it("keeps the full nested field path and every exact minimum in a compacted word-count repair", async () => {
     const retries: Array<Record<string, unknown>> = [];
-    const retrySystemPrompts: string[] = [];
+    const retryCorrections: string[] = [];
     const retryFormats: string[] = [];
     let scoreCalls = 0;
     const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
@@ -175,7 +175,7 @@ describe("Groq field-level narrative repair under compaction", () => {
           }), { status: 200 });
         }
         retries.push(payload);
-        retrySystemPrompts.push(String(body.messages[0].content));
+        retryCorrections.push(String(payload.correction ?? ""));
         retryFormats.push(body.response_format?.type);
       }
       return okResponse(payload.sectionGroup, 3800);
@@ -186,7 +186,7 @@ describe("Groq field-level narrative repair under compaction", () => {
 
     expect(result.assessmentVersion).toBe("3.0");
     expect(retries.length).toBeGreaterThan(0);
-    const correction = retrySystemPrompts[0] ?? "";
+    const correction = retryCorrections[0] ?? "";
     // Full dotted paths must survive compaction (a `[^.]*` match used to reduce
     // "scorecard.tempoLaneFit.rationale" to just "rationale").
     expect(correction).toContain("scorecard.tempoLaneFit.rationale must contain at least 20 words");
@@ -200,7 +200,7 @@ describe("Groq field-level narrative repair under compaction", () => {
 
   it("retains every simultaneous field minimum rather than truncating the correction at 360 characters", async () => {
     const retries: Array<Record<string, unknown>> = [];
-    const retrySystemPrompts: string[] = [];
+    const retryCorrections: string[] = [];
     let scoreCalls = 0;
     const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body));
@@ -219,13 +219,13 @@ describe("Groq field-level narrative repair under compaction", () => {
           }), { status: 200 });
         }
         retries.push(payload);
-        retrySystemPrompts.push(String(body.messages[0].content));
+        retryCorrections.push(String(payload.correction ?? ""));
       }
       return okResponse(payload.sectionGroup, 3800);
     });
     await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
       .assess({ evidence: productionEvidence(), sonicDna: null });
-    const correction = retrySystemPrompts[0] ?? "";
+    const correction = retryCorrections[0] ?? "";
     for (const key of ["tempoLaneFit", "rhythmicConsistency", "dynamicRangeLoudness", "metadataCompleteness", "releaseReadiness"]) {
       expect(correction).toContain("scorecard." + key + ".rationale must contain at least 20 words");
     }
