@@ -131,6 +131,7 @@ describe("A&R report decision quality", () => {
 
   it("does not let Page 7 publish a section sequence that Page 3 rejected", () => {
     const input = structuredClone(philloAuditInput) as any;
+    input.auditId = "unregistered-machine-only-fixture";
     const oneCandidate = [{ label: "Verse", startSeconds: 0, endSeconds: 42, provisional: true }];
     input.vocalAndSectionPageData = { inferredSections: oneCandidate, arrangementAnalysis: { sections: [], transitions: [] } };
     input.sonicDna = {
