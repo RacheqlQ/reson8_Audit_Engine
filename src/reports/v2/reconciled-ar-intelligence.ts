@@ -512,9 +512,17 @@ export function buildReconciledArIntelligence(input: {
       list(record(assessment.promotionPlan).pitchingAngles).filter(isTrackSpecificCampaignCopy).length ? "Pitching angles: " + list(record(assessment.promotionPlan).pitchingAngles).filter(isTrackSpecificCampaignCopy).join("; ") + "." : "",
       list(record(assessment.promotionPlan).contentIdeas).filter(isTrackSpecificCampaignCopy).length ? "Content concepts: " + list(record(assessment.promotionPlan).contentIdeas).filter(isTrackSpecificCampaignCopy).join("; ") + "." : ""
     ].filter(Boolean).join(" ") || "NOT GENERATED — no track-specific positioning-led marketing plan was returned." },
-     { question: "8. What is the next market-strategy decision?", answer:
-       text(assessment.nextAction) || text(record(assessment.releaseStrategy).recommendation) ||
-       "NOT GENERATED — the assessment did not return a track-specific next market decision." }
+     { question: "8. What is the next market-strategy decision?", answer: (() => {
+       const market=record(evidence.artistMarketContext);
+       const hasArtistMarketEvidence=[
+         market.positioningStatement,market.audienceSegments,market.differentiators,
+         market.goals,market.objectives,market.territoryResearch,market.sceneAffiliations
+       ].some(value=>Array.isArray(value)?value.some(item=>Boolean(text(item)??text(record(item).label))):Boolean(text(value)));
+       return hasArtistMarketEvidence
+         ? text(assessment.nextAction) || text(record(assessment.releaseStrategy).recommendation)
+           || "NOT GENERATED — no track-specific next market decision was returned."
+         : "NOT GENERATED — no artist positioning, audience evidence or source-backed market context supports a next market-strategy decision.";
+     })() }
   ];
   return { answers, releaseDate: release, marketingContext, marketVerdict: commercial ? "PERFORMANCE VERIFIED" : "PROPOSED", vocalCadence: signal, swot: buildSwot(assessment, evidence), smartActions: buildSmartActions(release, evidence, marketingContext) };
 }
