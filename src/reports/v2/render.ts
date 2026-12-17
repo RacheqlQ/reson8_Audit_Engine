@@ -3351,7 +3351,7 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
   checks.push("Review "+tonic+" "+mode+" as the single provisional tonal-centre reading; listen for melodic resolution and bass-root movement before approving key metadata.");
  }
  if(!hasMaster&&!checks.length)return ["NOT GENERATED — no uploaded master or explicit human review was available for track-specific listening actions."];
- if(hasMaster&&!checks.length)return ["NOT GENERATED — no track-specific listening action was supported by the available audio evidence."];
+ if(hasMaster&&!checks.length)return ["NOT GENERATED — map the arrangement by listening to the full master before assigning section roles; no inferred labels are published."];
  return checks;
 }
 function identityStatusLabel(status:string):string{
