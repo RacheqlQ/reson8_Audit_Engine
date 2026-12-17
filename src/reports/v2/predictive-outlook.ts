@@ -269,9 +269,9 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
     if (reference.languageMatchTerms?.length && matches(reference.languageMatchTerms, languageTags)) matchedBy.push("language");
     if (reference.artistMatchTerms?.length && matches(reference.artistMatchTerms, artistIdentityTags)) matchedBy.push("artist identity");
     // A genre label alone identifies a listening lineage, not a track-specific
-    // cultural fit. Require at least one independent identity or language signal
-    // in addition to the genre match before placing a cultural-fit marker.
+    // cultural fit. Require explicit language or artist-identity context as well.
     if (!matchedBy.includes("language") && !matchedBy.includes("artist identity")) return [];
+    const genreMatched=matchedBy.includes("genre");
     const matchedTerm = [
       ...reference.matchTerms.filter(term => matches([term], genreTags)),
       ...(reference.languageMatchTerms ?? []).filter(term => matches([term], languageTags)),
@@ -279,6 +279,10 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
     ][0];
     return [{
       ...reference,
+      genreLane: genreMatched ? reference.genreLane
+        : matchedBy.includes("language") && matchedBy.includes("artist identity")
+          ? "Language and artist-origin context"
+          : matchedBy.includes("language") ? "Language-led context" : "Artist-origin context",
       city: undefined,
       cityPoint: undefined,
       matchBasis: matchedBy.join(" + ") + " supplied: " + matchedTerm,
