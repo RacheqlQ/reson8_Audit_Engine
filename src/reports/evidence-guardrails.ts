@@ -572,29 +572,32 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   result = sanitizeUnreconciledIdentityClaims(result, evidence);
   const mutableAssessment=result as Record<string,any>;
   const campaignContextAvailable=hasTrackSpecificCampaignContext(sourceEvidence);
+  // Missing artist/campaign context is not missing recording evidence. Do not
+  // erase track-specific A&R findings, release guidance, listening checks or
+  // execution actions wholesale. The provider prompt and claim-level evidence
+  // sanitizers govern those outputs; only artist-market claims that explicitly
+  // depend on absent campaign context are withheld by the report adapters.
   if(!campaignContextAvailable){
     const promotion=mutableAssessment.promotionPlan&&typeof mutableAssessment.promotionPlan==="object"&&!Array.isArray(mutableAssessment.promotionPlan)
       ?mutableAssessment.promotionPlan as Record<string,unknown>:{};
     mutableAssessment.promotionPlan={
-      ...promotion,preRelease:"",releaseWindow:"",postRelease:"",
-      contentIdeas:[],pitchingAngles:[],playlistCategories:[],industryPractice:"",
+      ...promotion,
+      preRelease:retainEvidenceBackedGapCopy(promotion.preRelease),
+      releaseWindow:retainEvidenceBackedGapCopy(promotion.releaseWindow),
+      postRelease:retainEvidenceBackedGapCopy(promotion.postRelease),
+      industryPractice:retainEvidenceBackedGapCopy(promotion.industryPractice),
     };
-    mutableAssessment.executionPlan={days30:"",days60:"",days90:""};
-    mutableAssessment.releaseStrategy={recommendation:"",priorities:[]};
-    mutableAssessment.productionArrangementGuidance="";
-    mutableAssessment.industryPractice=retainEvidenceBackedGapCopy(mutableAssessment.industryPractice);
-    mutableAssessment.listeningChecks=Array.isArray(mutableAssessment.listeningChecks)
-      ?mutableAssessment.listeningChecks.filter(isEvidenceBackedGapText):[];
-    mutableAssessment.humanListeningChecklist=Array.isArray(mutableAssessment.humanListeningChecklist)
-      ?mutableAssessment.humanListeningChecklist.filter(isEvidenceBackedGapText):[];
     const labelFit=mutableAssessment.labelPartnerFit&&typeof mutableAssessment.labelPartnerFit==="object"&&!Array.isArray(mutableAssessment.labelPartnerFit)
       ?mutableAssessment.labelPartnerFit as Record<string,unknown>:{};
     mutableAssessment.labelPartnerFit={
-      ...labelFit,partnerProfile:"",criteriaToDemonstrate:[],diligenceBeforeContact:"",industryPractice:"",
+      ...labelFit,
+      partnerProfile:retainEvidenceBackedGapCopy(labelFit.partnerProfile),
+      diligenceBeforeContact:retainEvidenceBackedGapCopy(labelFit.diligenceBeforeContact),
+      industryPractice:retainEvidenceBackedGapCopy(labelFit.industryPractice),
     };
-    mutableAssessment.laneHypothesis="";
-    mutableAssessment.referencesToVerify=[];
-    mutableAssessment.verificationMethod="";
+    mutableAssessment.laneHypothesis=retainEvidenceBackedGapCopy(mutableAssessment.laneHypothesis);
+    mutableAssessment.referencesToVerify=Array.isArray(mutableAssessment.referencesToVerify)
+      ?mutableAssessment.referencesToVerify.filter((item:unknown)=>typeof item==="string"&&item.trim().length>0):[];
   }
   if(Array.isArray(mutableAssessment.strengths))mutableAssessment.strengths=deduplicateAssessmentFindings(mutableAssessment.strengths);
   if(Array.isArray(mutableAssessment.risks))mutableAssessment.risks=deduplicateAssessmentFindings(mutableAssessment.risks);
