@@ -2,6 +2,7 @@ import type { AuditRecognition } from "../providers/audd/normalize.js";
 import type { CatalogMetadata } from "../providers/dsp/catalog.js";
 import type { ExternalResearchResult } from "../providers/research/web-research.js";
 import type { ArAssessment } from "../providers/groq/client.js";
+import type { HumanKeyReview } from "../audio/tonal-resolution.js";
 import type { AuditReportInput, AuditReportTier } from "../reports/generate-audit-report.js";
 import { isPdf } from "../reports/pdf-output.js";
 import { analyzePcm, SONIC_DNA_ANALYSIS_VERSION, type SonicDnaFeatures } from "../audio/sonic-dna.js";
