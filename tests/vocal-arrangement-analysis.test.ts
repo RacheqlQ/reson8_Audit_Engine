@@ -643,6 +643,12 @@ describe("composite vocal-window scoring", () => {
       consonantBursts: 0, stereoCentering: 1, quantizedPitch: false,
       instrumentCounterEvidence: 0.278,
     }, false);
+    const vocoderCarrier = classifyVocalCueFamilies({
+      stemEnergyRatio: null, instrumentalLeakageRatio: null,
+      f0Track: 0.818, formantMotion: 0.59, syllabicModulation: 0.477,
+      consonantBursts: 0, stereoCentering: 1, quantizedPitch: false,
+      instrumentCounterEvidence: 0.02,
+    }, false);
     const articulatedSungLine = classifyVocalCueFamilies({
       stemEnergyRatio: null, instrumentalLeakageRatio: null,
       f0Track: 0.82, formantMotion: 0.649, syllabicModulation: 0.556,
@@ -652,6 +658,7 @@ describe("composite vocal-window scoring", () => {
 
     expect(vibratoViolin.verdict).toBe("VOICE_LIKE");
     expect(choirPad.verdict).toBe("VOICE_LIKE");
+    expect(vocoderCarrier.verdict).toBe("VOICE_LIKE");
     expect(articulatedSungLine.verdict).toBe("VOICE");
   });
 
