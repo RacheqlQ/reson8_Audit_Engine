@@ -81,6 +81,7 @@ describe("voting-backed confirmation and report consistency", () => {
 
   it("continues post-release marketing as PROPOSED while preserving a determined release date", () => {
     const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.fixture = false;
     input.generatedAt = "2026-11-24T12:00:00.000Z";
     input.evidence.dspLink = "https://open.spotify.com/track/fixture";
     input.evidence.sourceCombination = "master_and_dsp";
@@ -121,11 +122,11 @@ describe("voting-backed confirmation and report consistency", () => {
     expect(proposal.summary).toContain("A minor · CONFIRMED");
     expect(proposal.summary).toContain("measured energy pattern across the recording");
     expect(proposal.summary).not.toMatch(/3 s RMS windows|0.5 s hops|p5\/p95/);
-    expect(proposal.summary).toContain("1 confirmed-by-cue vocal-like interval");
+    expect(proposal.summary).toContain("1 cue-supported vocal-like interval");
     // This fixture intentionally has no inferred section evidence. The
     // creative arc must not invent a genre-template sequence to fill the bar.
     expect(proposal.segments).toEqual([]);
-    expect(proposal.summary).toMatch(/no reliable section sequence is available/i);
+    expect(proposal.summary).toMatch(/no reportable section sequence passed the evidence threshold/i);
 
     const sample = await PDFDocument.load(await generateAuditReportV2(input, "sample"));
     const full = await PDFDocument.load(await generateAuditReportV2(input, "full"));
@@ -138,6 +139,7 @@ describe("voting-backed confirmation and report consistency", () => {
 describe("DSP-driven release lifecycle decision tree", () => {
   it("selects POST_RELEASE from a source-attributed reconciled historical date without claiming a DSP link was supplied", () => {
     const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.fixture = false;
     input.generatedAt = "2026-12-04T12:00:00.000Z";
     input.evidence.releaseDate = "2026-10-01";
     input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), releaseDate: "distributor_record" };
@@ -169,6 +171,7 @@ describe("DSP-driven release lifecycle decision tree", () => {
 
   it("selects POST_RELEASE when a DSP link is supplied even if identity and release date are unreconciled", () => {
     const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.fixture = false;
     input.evidence.dspLink = "https://open.spotify.com/track/example";
     input.evidence.isrc = null;
     input.evidence.dspLink = "https://open.spotify.com/track/example";
@@ -351,6 +354,7 @@ describe("DSP-driven release lifecycle decision tree", () => {
 
   it("holds post-release cutdown and pitching actions until identity, lane and listening gates are closed", () => {
     const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.fixture = false;
     input.evidence.dspLink = "https://open.spotify.com/track/gated-fixture";
     input.evidence.isrc = null;
     input.evidence.reconciliation = { reconciledFields: [], conflicts: [] };
