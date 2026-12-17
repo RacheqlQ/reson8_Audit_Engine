@@ -2749,7 +2749,7 @@ export function buildNextActionLine(input: AuditReportInput): string {
  const candidateGaps=arr(assessment.evidenceGaps).map(value=>str(value,"").trim()).filter(Boolean);
  const firstGap=candidateGaps.find(gap=>!(postRelease&&/pre-release|pre-save|cover-art delivery|pre-release asset/i.test(gap)))??"";
  const gapAction=!safeRecommendation&&firstGap?buildNextActionFromEvidenceGap(firstGap,postRelease):"";
- const unresolvedIdentity=identityRows.filter(row=>["Artist","Track","Album","Release date","Recording code","Release code","Label"].includes(row.field)&&!/^(?:Cross-checked|Matched|DETERMINED)$/i.test(String(row.status??"")));
+ const unresolvedIdentity=identityRows.filter(row=>["Artist","Track","Album","Release date","Recording code","Release code","Label"].includes(row.field)&&!/^(?:Cross-checked|DETERMINED)$/i.test(String(row.status??"")));
  const identityAction=!safeRecommendation&&unresolvedIdentity.length
   ?(postRelease
     ?"Confirm the recording identity and correct released track version and identifiers with the distributor before approving catalogue metadata, reactivation or external campaign copy."
