@@ -480,7 +480,7 @@ export interface AudioAnalysisWindow {
   spectralCentroidHz?: number | null; spectralRolloffHz?: number | null;
   spectralFlux?: number | null; spectralContrast?: number | null; spectralContrastSpread?: number | null; spectralBandEnergy?: number[] | null; mfcc?: number[] | null; f0Hz?: number | null;
   f0Confidence?: number | null; syllabicModulationHz?: number | null;
-  syllabicModulationDepth?: number | null; transientRatio?: number | null;
+  syllabicModulationDepth?: number | null; bandProfileModulation?: boolean; transientRatio?: number | null;
   stemEnergyRatio?: number | null; instrumentalLeakageRatio?: number | null;
   formantMotion?: number | null; consonantBurstScore?: number | null;
   stereoCenteringScore?: number | null; vibratoHz?: number | null; quantizedPitch?: boolean;
