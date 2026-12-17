@@ -1056,7 +1056,7 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
     vocalDensityCompatible:Math.abs(item.activity-referenceActivity)<=.2};
   }).filter(candidate=>candidate.cluster.centroid.length>0&&candidate.durationCompatible&&candidate.energyCompatible&&candidate.vocalDensityCompatible)
     .sort((a,b)=>b.similarity-a.similarity)[0];
-  if(match&&match.similarity>=.92){
+  if(match&&match.similarity>=.88){
    match.cluster.items.push(item);
    item.section.clusterId=match.cluster.id;item.section.similarityScore=match.similarity;
    const vectors=match.cluster.items.map(entry=>entry.signature);
