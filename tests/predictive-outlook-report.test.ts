@@ -207,7 +207,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(blocks[1]?.value).toMatch(/Nigeria \/ Artist-origin context; match basis: artist identity supplied: nigerian/i);
   });
 
-  it("combines genre, language and supplied artist identity without allowing language to override genre", () => {
+  it("uses supplied artist identity without inferring language from audio or overriding genre", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
       evidence: {
