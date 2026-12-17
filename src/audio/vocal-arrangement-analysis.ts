@@ -563,7 +563,7 @@ function deriveVocalEvidenceDecision(input: {
   const counterEvidence = c.instrumentCounterEvidence ?? 0;
   const articulationSupport = (c.syllabic ?? 0) >= .5 ||
     (c.consonant ?? 0) >= .45 ||
-    ((c.formant ?? 0) >= .45 && (c.syllabic ?? 0) >= .35 && counterEvidence < .18);
+    ((c.formant ?? 0) >= .45 && counterEvidence < .18);
   const stemPlusIndependentCue = (c.stem ?? 0) >= .6 && active >= 1;
   const pitchFormantOnlyWithoutArticulation = (c.f0 ?? 0) >= .3 &&
     (c.formant ?? 0) >= .45 && !articulationSupport && (c.stem ?? 0) < .6;
