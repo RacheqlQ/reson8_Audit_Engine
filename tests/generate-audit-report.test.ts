@@ -98,6 +98,16 @@ describe("A4 report layout and fixture coverage",()=>{
   expect(panels[0]).toMatchObject({title:"Music platform coverage",unavailable:true,evidenceClass:"provider-recognized"});
   expect(panels[0].shows).toContain("coverage is unavailable, not zero");
  });
+ it("returns the Discovery Pathway panel for the v2 Release and promotion plan mapping",()=>{
+  const input=structuredClone(fullAudioFixture) as any;
+  const panel=chartsForSection(input,"Promotion plan")[0];
+  expect(panel).toMatchObject({title:"Discovery pathway",kind:"chain",evidenceClass:"illustrative"});
+  expect(panel?.rows.map(row=>row.label)).toEqual(["Content","Discovery","Listener action"]);
+  expect(panel?.rows[0]?.value).toMatch(/human listening review and rights approval/i);
+  expect(panel?.rows[0]?.value).not.toMatch(/approved excerpt|approved hook/i);
+  expect(panel?.rows[2]?.value).toMatch(/source-attributed/i);
+  expect(panel?.cantShow).toContain("playlist placement");
+ });
  it("keeps source-returned genre cues and adjacent hypotheses visible in the lane constellation",()=>{
   const input=structuredClone(fullAudioFixture) as any;
   input.assessment={...input.assessment,aAndRPositioning:{primaryLane:"Unconfirmed — supporting evidence is incomplete",adjacentLanes:["Afro-R&B","Highlife","R&B"]}};
