@@ -634,10 +634,9 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     const labelFit=mutableAssessment.labelPartnerFit&&typeof mutableAssessment.labelPartnerFit==="object"&&!Array.isArray(mutableAssessment.labelPartnerFit)
       ?mutableAssessment.labelPartnerFit as Record<string,unknown>:{};
     mutableAssessment.labelPartnerFit={...labelFit,partnerProfile:"",criteriaToDemonstrate:[],diligenceBeforeContact:"",industryPractice:""};
-    if(!hasUploadedAudioMaster)mutableAssessment.industryPractice="";
+    mutableAssessment.industryPractice=retainEvidenceBackedGapCopy(mutableAssessment.industryPractice);
     mutableAssessment.laneHypothesis=retainEvidenceBackedGapCopy(mutableAssessment.laneHypothesis);
     mutableAssessment.referencesToVerify=Array.isArray(mutableAssessment.referencesToVerify)?mutableAssessment.referencesToVerify.filter(isEvidenceBackedGapText):[];
-    mutableAssessment.verificationMethod=retainEvidenceBackedGapCopy(mutableAssessment.verificationMethod);
   }
   if(Array.isArray(mutableAssessment.strengths))mutableAssessment.strengths=deduplicateAssessmentFindings(mutableAssessment.strengths);
   if(Array.isArray(mutableAssessment.risks))mutableAssessment.risks=deduplicateAssessmentFindings(mutableAssessment.risks);
@@ -678,7 +677,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   // genre assertions subject to the normal evidence sanitizer.
   const originalPromotion = assessment.promotionPlan && typeof assessment.promotionPlan === "object" && !Array.isArray(assessment.promotionPlan)
     ? assessment.promotionPlan as Record<string, unknown> : null;
-  if (Array.isArray(originalPromotion?.playlistCategories)) {
+  if (campaignContextAvailable && Array.isArray(originalPromotion?.playlistCategories)) {
     const promotion = mutable.promotionPlan && typeof mutable.promotionPlan === "object" && !Array.isArray(mutable.promotionPlan)
       ? mutable.promotionPlan as Record<string, unknown> : {};
     promotion.playlistCategories = originalPromotion.playlistCategories
