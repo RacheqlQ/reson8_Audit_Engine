@@ -312,6 +312,34 @@ describe("conservative vocal cue-family fusion", () => {
     expect(result.status).toBe("PROVISIONAL");
   });
 
+  it("keeps F0/formant-only windows ambiguous through Viterbi when instrument counter-evidence is strong", () => {
+    const windows = Array.from({ length: 12 }, (_, index) => ({
+      index, startSec: index * 0.1, endSec: (index + 1) * 0.1,
+      vocalScore: 0.9, score: 0.9,
+      verdict: "voice_like" as const, classification: "voice_like" as const,
+      instrumentOverlapRisk: true,
+      activeCueFamilies: ["f0", "formant"],
+      cueContributions: {
+        f0: 0.72, formant: 0.59, syllabic: 0.2, consonant: 0,
+        stem: 0, stereo: 0.8, instrumentCounterEvidence: 0.9,
+      },
+      confidenceStatus: "PROVISIONAL" as const,
+      components: {
+        bandAndHarmonic: 0.8, syllabicModulation: 0.2, pitchContourMotion: 0.8,
+        spectralShape: 0.7, spectralShapeMotion: 0.7, spectralBandMotion: 0.2,
+        instrumentPenalty: 0.9, f0Smoothness: 0.8, harmonicFormantScore: 0.7,
+      },
+      evidence: {
+        f0InRegister: true, f0Smoothness: 0.8, syllabicScore: 0.2,
+        harmonicFormantScore: 0.7, instrumentPenalty: 0.9,
+        silencePenalty: 0, vibratoHz: 5.2,
+      },
+    }));
+    const smoothed = smoothVocalStates(windows);
+    expect(smoothed.every(item => item.verdict === "ambiguous_instrument")).toBe(true);
+    expect(refineVocalPhrases(smoothed, 1.2)).toEqual([]);
+  });
+
   it("persists a one-family VOICE-LIKE run as provisional rather than discarding it", () => {
     const windows=Array.from({length:12},(_,index)=>({
       index,startSec:index*.1,endSec:(index+1)*.1,vocalScore:.45,score:.45,
