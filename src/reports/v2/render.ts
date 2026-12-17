@@ -2769,7 +2769,6 @@ export function buildNextActionLine(input: AuditReportInput): string {
     ?"Confirm the recording identity and correct released track version and identifiers with the distributor before approving catalogue metadata, reactivation or external campaign copy."
     :"Confirm the recording identity and correct master version and identifiers with the distributor before delivery or DSP pitch submission.")
   :"";
- const evidence=rec(input.evidence);
  const rightsPending=evidence.rightsClearanceVerified!==true||evidence.masterApprovalVerified!==true;
  const rightsAction=!safeRecommendation&&!gapAction&&!identityAction&&rightsPending
   ?(postRelease
