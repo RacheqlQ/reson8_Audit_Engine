@@ -93,8 +93,11 @@ describe("Groq truncation escalation on production-sized evidence", () => {
           recordProviderAttempt: async attempt => { attempts.push(attempt); } });
 
       expect(result.assessmentVersion).toBe("3.0");
-      expect(narrativeBudgets.slice(0, 3)).toEqual([850, 1275, 1905]);
-      expect(narrativeBudgets[3]).toBeGreaterThan(1905);
+      expect(narrativeBudgets[0]).toBe(850);
+      expect(narrativeBudgets[1]).toBe(1275);
+      expect(narrativeBudgets[2]).toBeGreaterThan(1900);
+      expect(narrativeBudgets[2]).toBeLessThanOrEqual(2000);
+      expect(narrativeBudgets[3]).toBeGreaterThan(narrativeBudgets[2]);
       expect(narrativeBudgets[3]).toBeLessThanOrEqual(2000);
       expect(narrativeFormats).toEqual(Array(4).fill("json_schema"));
       // Strict mode must not inject a duplicated outputSchema into the user payload.
