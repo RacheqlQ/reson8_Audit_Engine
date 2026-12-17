@@ -3412,7 +3412,7 @@ export function buildReleaseCampaignLabels(input:AuditReportInput){
  }:{
   preRelease:"Pre-release preparation and audience development",
   releaseWindow:"Release week · delivery and launch",
-  postRelease:"Post-release follow-through (planned)",
+  postRelease:"Post-release stage (future phase)",
   first30:"Pre-release · first 30 days of preparation",
   days3160:"Pre-release · days 31–60",
   days6190:"Pre-release · days 61–90"
