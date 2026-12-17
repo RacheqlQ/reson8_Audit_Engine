@@ -782,6 +782,28 @@ describe("composite vocal-window scoring", () => {
 });
 
 describe("refined vocal phrases", () => {
+  it("bridges three short vocal bursts across 0.20-second gaps without promoting uncertain windows", async () => {
+    const { refineVocalPhrases } = await import("../src/audio/vocal-arrangement-analysis.js");
+    const cues = { stem: 0, f0: 0.82, formant: 0, syllabic: 0.68, consonant: 0, stereo: 0, instrumentCounterEvidence: 0 };
+    const hop = 0.046;
+    const burst = (start: number, verdict: "vocal_like" | "voice_like") =>
+      Array.from({ length: 3 }, (_, index) => ({
+        startSec: start + index * hop, endSec: start + (index + 1) * hop,
+        verdict, cueContributions: cues,
+      }));
+    const windows = [
+      ...burst(0, "vocal_like"),
+      ...burst(0.338, "voice_like"),
+      ...burst(0.676, "vocal_like"),
+    ];
+    const phrases = refineVocalPhrases(windows, 1, { mergeGapSeconds: 0.22, minimumPhraseSeconds: 0.5 });
+    expect(phrases).toHaveLength(1);
+    expect(phrases[0]).toMatchObject({
+      startSeconds: 0, endSeconds: 0.814, classification: "VOICE_LIKE",
+      status: "PROVISIONAL",
+    });
+  });
+
   it("merges short breath gaps but splits sustained pauses and removes micro-slivers", async () => {
     const { refineVocalPhrases } = await import("../src/audio/vocal-arrangement-analysis.js");
     const windows = [
