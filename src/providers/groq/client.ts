@@ -1342,7 +1342,8 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
           sectionGroup: groupName,
           evidence: compactPromptValue(compactEvidenceForGroq(input.evidence, groupName)),
           sonicDna: sonicDnaForGroup,
-          catalogMetadata: compactCatalogMetadataForGroup(input.catalogMetadata, groupName, input.evidence),
+          // Catalogue metadata is reconciled in the identity section, not used for audio evidence scoring.
+          catalogMetadata: groupName === "evidence-score" ? null : compactCatalogMetadataForGroup(input.catalogMetadata, groupName, input.evidence),
           correction: attempt === 0 ? null : compactCorrectionInstruction(lastError),
           ...(attempt > 0 && previousAttempt !== null ? { previousAttempt: compactPreviousAttempt(previousAttempt) } : {}),
           ...(fallbackMode ? { outputSchema } : {}),
