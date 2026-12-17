@@ -512,7 +512,7 @@ export function classifyVocalCueFamilies(input:VocalCueFamilyInput,stemAvailable
  const stemRaw=input.stemEnergyRatio===null?0:clamp01(input.stemEnergyRatio-(input.instrumentalLeakageRatio??0));
  // Counter-evidence lowers cue weight without erasing independent pitch/formant evidence.
  const corrected=(value:number)=>clamp01(value*(1-.25*counter));
- const independentArticulation=input.formantMotion>=.45||input.syllabicModulation>=.45||input.consonantBursts>=.45;
+ const independentArticulation=input.syllabicModulation>=.5||input.consonantBursts>=.45;
  const contributions={
   stem:stemAvailable?stemRaw:0,
   f0:input.quantizedPitch&&!independentArticulation?Math.min(corrected(input.f0Track),.29):corrected(input.f0Track),
@@ -530,7 +530,7 @@ export function classifyVocalCueFamilies(input:VocalCueFamilyInput,stemAvailable
  if(contributions.consonant>=.45)activeFamilies.push("consonant");
  const independentCount=activeFamilies.filter(name=>name!=="stem").length;
  const stemQuantizedAmbiguity=contributions.stem>=.6&&!input.formantMotion&&input.quantizedPitch;
- const articulationSupport=contributions.syllabic>=.45||contributions.consonant>=.45;
+ const articulationSupport=contributions.syllabic>=.5||contributions.consonant>=.45;
  // F0 plus formant-like spectral movement is not enough to establish a human
  // voice in a mixed master: bowed strings, choir pads and vocoders can produce
  // the same pair. Require independent articulation or vocal-stem support.
@@ -789,7 +789,7 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
  for(let index=0;index<windows.length;index++){
   const item=windows[index]!,active=item.activeCueFamilies.filter(name=>name!=="stem").length;
   const pitchFormantOnlyWithoutArticulation=item.cueContributions.f0>=.3&&
-   item.cueContributions.formant>=.45&&item.cueContributions.syllabic<.45&&
+   item.cueContributions.formant>=.45&&item.cueContributions.syllabic<.5&&
    item.cueContributions.consonant<.45&&item.cueContributions.stem<.6;
   const instrumentFormantOverlap=pitchFormantOnlyWithoutArticulation;
   const multiCueVoice=active>=2&&item.score>=.6&&!pitchFormantOnlyWithoutArticulation;
@@ -822,7 +822,7 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
   const previous=index>0?states[path[index-1]!]!:"non_vocal";
   const active=item.activeCueFamilies.filter(name=>name!=="stem").length;
   const pitchFormantOnlyWithoutArticulation=item.cueContributions.f0>=.3&&
-   item.cueContributions.formant>=.45&&item.cueContributions.syllabic<.45&&
+   item.cueContributions.formant>=.45&&item.cueContributions.syllabic<.5&&
    item.cueContributions.consonant<.45&&item.cueContributions.stem<.6;
   const instrumentFormantOverlap=pitchFormantOnlyWithoutArticulation;
   if(instrumentFormantOverlap)state="ambiguous_instrument";
