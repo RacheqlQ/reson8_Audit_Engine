@@ -2464,32 +2464,6 @@ export function buildSwotSmartSections(input: AuditReportInput, assessmentOverri
  ];
 }
 
-function singleProviderGenreDisclosure(input:AuditReportInput):string{
- const evidence=rec(input.evidence),audio=rec(input.sonicDna),classification=rec(audio.genreClassification);
- const candidates=arr(classification.genres).map(value=>rec(value));
- const label=str(classification.primaryGenre,str(candidates[0]?.label,str(evidence.genre,""))).trim();
- if(!label)return "";
- const provenance=rec(evidence.fieldProvenance);
- const declaredProvider=str(provenance.genre,"").trim().toLowerCase();
- const candidateProviders=candidates.flatMap(candidate=>arr(candidate.sources).map(value=>str(value,"").trim().toLowerCase()).filter(Boolean));
- const rows=[...arr(evidence.sources),...arr(evidence.catalogSources)].map(value=>rec(value));
- const recognized=rows.filter(row=>{
-  const provider=str(row.provider,str(row.platform,"")).trim().toLowerCase();
-  const status=str(row.status,"").trim().toLowerCase();
-  const evidenceClass=str(row.evidenceClass,"").trim().toUpperCase();
-  return provider&&(status==="recognized"||status==="matched"||status==="cross_checked"||evidenceClass==="RECOGNIZED");
- });
- const declaredProviders=[...new Set([...candidateProviders,declaredProvider].filter(Boolean))];
- const genreSourceRows=declaredProviders.length
-  ?recognized.filter(row=>declaredProviders.includes(str(row.provider,str(row.platform,"")).trim().toLowerCase()))
-  :recognized.filter(row=>Boolean(row.genre??row.genreTag??row.genres));
- const providers=[...new Set(genreSourceRows.map(row=>str(row.provider,str(row.platform,"")).trim().toLowerCase()))];
- const provider=providers[0];
- if(providers.length!==1||!provider)return "";
- const display=provider.replace(/_/g," ").replace(/\b\w/g,letter=>letter.toUpperCase()).replace(/^Apple Music$/,"Apple Music");
- return display+" returns "+label+" as a source-returned genre cue; cross-platform genre consensus is not established.";
-}
-
 export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const intelligence=buildArIntelligence(input);
  const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution)));
@@ -3701,7 +3675,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    {title:"30 / 60 / 90-day execution plan",blocks:[
     postReleasePhase(campaignLabels.first30,days30Plan),
     postReleasePhase(campaignLabels.days3160,days60Plan),
-    postReleasePhase(campaignLabels.days6190,days90Plan,buildDays6190Plan(input)),
+    postReleasePhase(campaignLabels.days6190,days90Plan),
  
    ],kind:"narrative"}
   );
