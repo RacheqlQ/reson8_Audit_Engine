@@ -438,16 +438,11 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
       }));
       const genreReconciled = Boolean(genreValue) && reconciled.includes("genre") && !hasConflict("genre");
       if (!genreReconciled) {
-        const genreDisclosure = recognizedGenreSource && genreValue
-          ? "One source ("+genreProvider+") lists "+genreValue+"; this is recognized metadata, not an independently reconciled genre or evidence of audience fit, market positioning or playlist placement."
-          : "Genre is not independently source-reconciled; no audience, market-positioning or playlist-fit claim is established.";
         result = result
-          .replace(/First,\s*confirm that both providers independently assign[^.!?]*primary genre[^.!?]*[.!?]?/gi,
-            "Page 2 records genre as unavailable; provider genre tags have not been source-reconciled.")
-          .replace(/[^.!?]*\bstrong platform consensus\b[^.!?]*[.!?]?/gi,
-            "No platform genre consensus is established while Page 2 records genre as unavailable.")
-          .replace(/[^.!?]*\bgenre\b[^.!?]*(?:confirmed|confirmation|consensus|confidence|historical market positioning|playlist placement)[^.!?]*[.!?]?/gi,
-            genreDisclosure);
+          .replace(/First,\s*confirm that both providers independently assign[^.!?]*primary genre[^.!?]*[.!?]?/gi, "")
+          .replace(/[^.!?]*\bstrong platform consensus\b[^.!?]*[.!?]?/gi, "")
+          // Genre-source disclosures belong in verificationMethod, never in creative strengths or risks.
+          .replace(/[^.!?]*\bgenre\b[^.!?]*(?:confirmed|confirmation|consensus|confidence|historical market positioning|playlist placement)[^.!?]*[.!?]?/gi, "");
       }
       return result;
     }
@@ -508,10 +503,10 @@ function hasTrackSpecificCampaignContext(evidence:Record<string,unknown>):boolea
   const record=value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{};
   return keys.some(key=>meaningful(record[key]));
  };
- const developmentKeys=["artistGoals","goals","repertoire","creativePriorities","careerStage","teamContext","artistStory","biography","bio","positioningStatement","campaignBrief"];
- const marketKeys=["positioningStatement","audienceSegments","audienceStrategy","campaignBrief","creativePriorities","artistGoals","releaseGoals"];
+ const developmentKeys=["artistGoals","goals","repertoire","creativePriorities","careerStage","teamContext","artistStory","biography","bio","positioningStatement","campaignBrief","currentCampaignBrief"];
+ const marketKeys=["positioningStatement","audienceSegments","audienceStrategy","campaignBrief","currentCampaignBrief","creativePriorities","artistGoals","releaseGoals"];
  const profileKeys=["artistStory","biography","bio","careerStage","artistGoals","repertoire","creativePriorities","positioningStatement"];
- if(["campaignBrief","artistGoals","repertoire","creativePriorities","careerStage","teamContext","artistStory","positioningStatement"].some(key=>meaningful(evidence[key])))return true;
+ if(["campaignBrief","currentCampaignBrief","artistGoals","repertoire","creativePriorities","careerStage","teamContext","artistStory","positioningStatement"].some(key=>meaningful(evidence[key])))return true;
  if(hasAny(evidence.artistDevelopmentContext,developmentKeys)||hasAny(evidence.artistProfile,profileKeys))return true;
  if(hasAny(evidence.artistMarketContext,marketKeys)||hasAny(evidence.artistMarketPositioning,marketKeys))return true;
  const research=evidence.externalResearch&&typeof evidence.externalResearch==="object"?evidence.externalResearch as Record<string,unknown>:{};
@@ -525,9 +520,9 @@ function hasTrackSpecificCampaignContext(evidence:Record<string,unknown>):boolea
 
 function isEvidenceBackedGapText(value:unknown):boolean{
  if(typeof value!=="string")return false;
- const topic=/(?:release date|metadata|identity|\bISRC\b|\bUPC\b|rights|clearance|delivery|master approval|source record|provider record|DSP record|vocal analysis|human listening review|platform[- ]native (?:performance|audience) data|audience telemetry|commercial (?:performance|metrics)|streaming analytics|listener analytics)/i;
- const explicitGap=/(?:\b(?:missing|unavailable|not supplied|not provided|not available|not measured|not performed|not analysed|not analyzed|unverified|unconfirmed|unresolved|unreconciled|conflicting|conflict|pending|withheld|cannot be confirmed|could not be confirmed|requires? (?:independent )?(?:review|confirmation|verification|reconciliation)|needs? (?:independent )?(?:review|confirmation|verification|reconciliation))\b|\bno .{0,80}(?:supplied|available|measured|provided|verified|confirmed)|\brequires? the actual master|\bupload the actual master|\bDSP metadata alone|\brequired next input)/i;
- const specificGapAction=/\b(?:verify|confirm|reconcile|complete|collect|obtain|document|upload)\b.{0,120}\b(?:master (?:audio|approval|identity)|release identity|source record|human listening review|platform[- ]native (?:performance|audience) data|audience telemetry|commercial (?:performance|metrics)|streaming analytics|listener analytics|rights clearance|delivery confirmation)\b/i;
+ const topic=/(?:release date|release details|release version|recording version|track version|album version|metadata|identity|identifier|\bISRC\b|\bUPC\b|genre|rights|clearance|delivery|master approval|source record|provider record|DSP record|vocal analysis|human listening review|platform[- ]native (?:performance|audience) data|audience telemetry|commercial (?:performance|metrics)|streaming analytics|listener analytics)/i;
+ const explicitGap=/(?:\b(?:missing|unavailable|not supplied|not provided|not available|not measured|not performed|not analysed|not analyzed|unverified|unconfirmed|unresolved|unreconciled|conflicting|conflict|pending|withheld|cannot be confirmed|could not be confirmed|not independently source-reconciled|not an independently reconciled|subject to independent source (?:review|reconciliation)|requires? (?:independent )?(?:review|confirmation|verification|reconciliation)|needs? (?:independent )?(?:review|confirmation|verification|reconciliation))\b|\bno .{0,80}(?:supplied|available|measured|provided|verified|confirmed)|\brequires? the actual master|\bupload the actual master|\bDSP metadata alone|\brequired next input)/i;
+ const specificGapAction=/\b(?:verify|confirm|reconcile|complete|collect|obtain|document|upload)\b.{0,140}\b(?:master (?:audio|approval|identity)|recording identity|recording identifiers|release identity|release version|recording version|track version|album version|source record|human listening review|platform[- ]native (?:performance|audience) data|audience telemetry|commercial (?:performance|metrics)|streaming analytics|listener analytics|rights clearance|delivery confirmation|genre source|genre lane)\b/i;
  return topic.test(value)&&(explicitGap.test(value)||specificGapAction.test(value));
 }
 function retainEvidenceBackedGapCopy(value:unknown):string{
@@ -639,6 +634,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     mutableAssessment.laneHypothesis=retainEvidenceBackedGapCopy(mutableAssessment.laneHypothesis);
     mutableAssessment.referencesToVerify=Array.isArray(mutableAssessment.referencesToVerify)?mutableAssessment.referencesToVerify.filter(isEvidenceBackedGapText):[];
     mutableAssessment.verificationMethod=retainEvidenceBackedGapCopy(mutableAssessment.verificationMethod);
+    mutableAssessment.industryPractice="";
   }
   if(Array.isArray(mutableAssessment.strengths))mutableAssessment.strengths=deduplicateAssessmentFindings(mutableAssessment.strengths);
   if(Array.isArray(mutableAssessment.risks))mutableAssessment.risks=deduplicateAssessmentFindings(mutableAssessment.risks);
@@ -827,7 +823,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     // Genre taxonomy controls lane labels, not the artist's broader A&R
     // proposition. Preserve a rationale grounded in supplied artist goals,
     // repertoire or positioning context; only clear unsupported genre labels.
-    result.aAndRPositioning.primaryLane = "Unconfirmed — no taxonomy-backed genre label";
+    result.aAndRPositioning.primaryLane = "";
     result.aAndRPositioning.adjacentLanes = [];
     if (!campaignContextAvailable) result.aAndRPositioning.rationale = "";
   }
@@ -938,7 +934,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   // Empty provider fields remain empty: the report renderer marks them as not generated.
   if (lowConfidenceAandR) {
     mutable.executiveSummary = "";
-    mutable.aAndRPositioning = { ...(mutable.aAndRPositioning ?? {}), primaryLane: "Unconfirmed — assessment confidence below publication threshold", adjacentLanes: [], rationale: "" };
+    mutable.aAndRPositioning = { ...(mutable.aAndRPositioning ?? {}), primaryLane: "", adjacentLanes: [], rationale: "" };
     mutable.releaseStrategy = { recommendation: "", priorities: [] };
     mutable.promotionPlan = { ...(mutable.promotionPlan ?? {}), preRelease: "", releaseWindow: "", postRelease: "", contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "" };
     mutable.executionPlan = { days30: "", days60: "", days90: "" };
