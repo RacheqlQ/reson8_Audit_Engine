@@ -27,6 +27,7 @@ describe("persisted human listening review report regeneration", () => {
         audit_job_id: "job-" + index,
         payload: { review: { contributeToEngineLearning: true, decisions: [{ category: "vocal", decision: "confirm" }] } },
       })),
+      { audit_job_id: "job-0", payload: { review: { contributeToEngineLearning: true, decisions: [{ category: "vocal", decision: "reject" }] } } },
       { audit_job_id: "job-no-consent", payload: { review: { contributeToEngineLearning: false, decisions: [{ category: "vocal", decision: "correct" }] } } },
       { audit_job_id: "job-missing-consent", payload: { review: { decisions: [{ category: "vocal", decision: "reject" }] } } },
     ];
