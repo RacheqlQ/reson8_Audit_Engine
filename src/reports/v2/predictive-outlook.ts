@@ -491,7 +491,6 @@ function recommendationsBlock(
   else lines.push("PITCH ANGLE: NOT GENERATED — no artist-approved positioning or campaign brief supports an external pitch.");
   if(contentIdeas.length)lines.push("CONTENT CONCEPTS: "+contentIdeas.join(" "));
   else lines.push("CONTENT CONCEPTS: NOT GENERATED — no approved visual direction or campaign reference material was supplied.");
-  if(!marketEvidenceAvailable)lines.push("COMMERCIAL EVIDENCE BOUNDARY: No source-attributed commercial audience or territory-performance data was supplied; demand and campaign outcomes are not inferred.");
   if(careerStage||artistGoals.length||repertoire.length){
     lines.push("ARTIST DEVELOPMENT CONTEXT: "+[careerStage?"Career stage: "+careerStage:"",artistGoals.length?"Artist goals: "+artistGoals.join("; "):"",repertoire.length?"Supplied repertoire: "+repertoire.join("; "):""].filter(Boolean).join(" · "));
   }else{
