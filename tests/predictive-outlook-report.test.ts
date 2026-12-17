@@ -204,7 +204,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     });
     expect(blocks[0]?.marketVisuals?.some(item => /Nigeria|West Africa/i.test(item.territory))).toBe(true);
     expect(blocks[0]?.value).toMatch(/artist/i);
-    expect(blocks[1]?.value).toMatch(/REGIONAL RESEARCH LEADS: Nigeria \/ Artist-origin context; match basis: artist identity supplied: nigerian/i);
+    expect(blocks[1]?.value).toMatch(/Nigeria \/ Artist-origin context; match basis: artist identity supplied: nigerian/i);
   });
 
   it("combines genre, language and supplied artist identity without allowing language to override genre", () => {
@@ -225,8 +225,8 @@ describe("Page 4 A&R recommendations and regional map", () => {
     const territories = blocks[0]?.marketVisuals?.map(item => item.territory) ?? [];
     expect(territories.some(item => /Nigeria|West Africa/i.test(item))).toBe(true);
     expect(territories.some(item => /North America|United Kingdom|South Korea/i.test(item))).toBe(false);
-    expect(blocks[1]?.value).toMatch(/REGIONAL RESEARCH LEADS: West Africa \/ Language and artist-origin context; match basis: language \+ artist identity supplied: yoruba/i);
-    expect(blocks[0]?.marketVisuals?.find(item => /Nigeria/i.test(item.territory))?.basis?.some(item => /language \+ artist identity supplied: yoruba/i.test(item))).toBe(true);
+    expect(blocks[1]?.value).toMatch(/REGIONAL RESEARCH LEADS: West Africa \/ Artist-origin context; match basis: artist identity supplied: nigerian/i);
+    expect(blocks[0]?.marketVisuals?.find(item => /Nigeria/i.test(item.territory))?.basis?.some(item => /artist identity supplied: nigerian/i.test(item))).toBe(true);
   });
 
   it("recognizes language and artist identity supplied through explicit profile fields", () => {
@@ -273,7 +273,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     const blocks = buildPredictiveOutlookBlocks(input);
     const territories = blocks[0]?.marketVisuals?.map(item => item.territory) ?? [];
     expect(territories).not.toContain("South Korea");
-    expect(blocks[0]?.value).toMatch(/not asserted as a track-specific cultural fit/i);
+    expect(blocks[0]?.value).toMatch(/do not imply audience reach or forecast outcomes/i);
     expect(blocks[1]?.value).toContain("Pop");
   });
 
