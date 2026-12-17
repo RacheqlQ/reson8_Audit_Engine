@@ -10,7 +10,7 @@ import type { MarketPlacementPlan } from "../strategy/market-placement.js";
 import type { TonalResolution } from "../audio/tonal-resolution.js";
 import type { VocalArrangementAnalysis } from "../audio/vocal-arrangement-analysis.js";
 import { sanitizePublicReportLine, sanitizePublicReportText } from "./v2/public-language.js";
-import { buildReconciledArIntelligence } from "./v2/reconciled-ar-intelligence.js";
+import { buildReconciledArIntelligence, hasExecutableCampaignBrief } from "./v2/reconciled-ar-intelligence.js";
 import { adaptReportV2 } from "./v2/adapters.js";
 import { buildStrengthRiskSummary, buildSwotSmartSections } from "./v2/render.js";
 
@@ -658,14 +658,15 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
   return [{title:"DSP playlist & pitch matrix",kind:"matrix",evidenceClass:"inferred",rows,shows:"Only assessment-supplied playlist categories and pitch angles; missing results are marked NOT GENERATED.",cantShow:"Playlist placement, curator acceptance, listener demand or campaign performance.",evidenceRefs:["assessment.promotionPlan.playlistCategories","assessment.promotionPlan.pitchingAngles"]}];
  }
  if(title==="30 / 60 / 90-day execution plan"){
-  const plan=a.executionPlan??{};
+  const hasBrief=hasExecutableCampaignBrief(i.evidence as Record<string,unknown>);
+  const plan=hasBrief?(a.executionPlan??{}):{};
   const smartActions=buildReconciledArIntelligence(i).smartActions??[];
   const renderActions=(windows:string[])=>smartActions.filter(action=>windows.includes(action.window))
    .map(action=>action.window+": "+action.specific+" Deliverable: "+action.measurable+" Owner / resources: "+action.achievable+" Exit: "+action.timeBound).join(" ");
   const phases=[
-   {label:"Days 1–30",value:String(plan.days30??"").trim(),derived:renderActions(["Days 1–14","Days 15–30"])},
-   {label:"Days 31–60",value:String(plan.days60??"").trim(),derived:renderActions(["Days 31–60"])},
-   {label:"Days 61–90",value:String(plan.days90??"").trim(),derived:renderActions(["Days 61–90"])},
+   {label:"Days 1–30",value:String(plan.days30??"").trim(),derived:hasBrief?"":renderActions(["Days 1–14","Days 15–30"])},
+   {label:"Days 31–60",value:String(plan.days60??"").trim(),derived:hasBrief?"":renderActions(["Days 31–60"])},
+   {label:"Days 61–90",value:String(plan.days90??"").trim(),derived:hasBrief?"":renderActions(["Days 61–90"])},
   ].map(phase=>({...phase,usedDerived:!phase.value&&Boolean(phase.derived),resolved:phase.value||phase.derived}));
   const rows=phases.map(phase=>({
    label:phase.label,
