@@ -23,13 +23,14 @@ describe("persisted human listening review report regeneration", () => {
     process.env.SUPABASE_URL = "https://reson8-test.supabase.co";
     process.env.SUPABASE_SECRET_KEY = "test-service-role-key";
     const events = [
-      { payload: { review: { contributeToEngineLearning: true, decisions: Array.from({ length: 30 }, () => ({ category: "vocal", decision: "confirm" })) } } },
-      { payload: { review: { contributeToEngineLearning: false, decisions: [{ category: "vocal", decision: "correct" }] } } },
-      { payload: { review: { decisions: [{ category: "vocal", decision: "reject" }] } } },
+      { audit_job_id: "job-a", payload: { review: { contributeToEngineLearning: true, decisions: Array.from({ length: 30 }, () => ({ category: "vocal", decision: "confirm" })) } } },
+      { audit_job_id: "job-b", payload: { review: { contributeToEngineLearning: false, decisions: [{ category: "vocal", decision: "correct" }] } } },
+      { audit_job_id: "job-c", payload: { review: { decisions: [{ category: "vocal", decision: "reject" }] } } },
     ];
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
       if (url.pathname.endsWith("/rest/v1/audit_events")) {
+        expect(url.searchParams.get("event_type")).toBe("eq.human_listening_review_regenerated");
         return new Response(JSON.stringify(events), { status: 200, headers: { "content-type": "application/json" } });
       }
       throw new Error("Unexpected Supabase request: " + url.pathname);
@@ -104,6 +105,13 @@ describe("persisted human listening review report regeneration", () => {
 
     expect(result).toEqual({ revision: 1, sampleVersion: 1, fullVersion: 1 });
     expect(events.some(event => event.event_type === "human_listening_review")).toBe(true);
+    const learningEventIndex = events.findIndex(event => event.event_type === "human_listening_review_regenerated");
+    expect(learningEventIndex).toBeGreaterThan(-1);
+    expect(events.slice(learningEventIndex + 1).some(event => event.event_type === "report_generated")).toBe(false);
+    expect((events[learningEventIndex].payload as any)).toMatchObject({
+      revision: 1, sampleVersion: 1, fullVersion: 1,
+      review: { contributeToEngineLearning: false },
+    });
     expect(reports.map(row => row.tier).sort()).toEqual(["full", "sample"]);
     expect(uploaded).toHaveLength(2);
     const generated = vi.mocked(ensurePdfReport).mock.calls;
