@@ -12,13 +12,13 @@ Reson8 keeps three knowledge domains separate:
 
 The listening-review form contains an unchecked, optional contribution control. Without affirmative consent, a review remains attached to its own audit and is excluded from aggregate learning.
 
-For opted-in reviews, the engine reads the existing `audit_events` review stream and projects only:
-- review category (vocal, key, tempo, section, transition, mix or other);
-- decision (confirm, correct or reject).
+For opted-in reviews, the engine admits feedback only after both Sample and Full PDFs have rendered, uploaded and received report versions. A distinct append-only `human_listening_review_regenerated` event marks that success. The worker reads this event stream, keeps only the newest regenerated revision per audit, and ignores reviews whose report regeneration did not complete.
 
-The aggregate deliberately discards job IDs, artist identity, timestamps, corrected labels, automated labels, notes and audio. It is stored nowhere as a second copy; the existing audit event remains the source record.
+The calibration covers all workstation categories: vocal, key, tempo, section, transition, mix, instrumentation, rhythm, dynamics, stereo and other. Multiple markers within one category on the same recording are reduced to one conservative category outcome, so one song cannot manufacture the independent sample.
 
-A category is eligible only after at least 30 human-reviewed decisions. Agreement is summarized with a conservative 95% Wilson lower bound, using confirmations as agreement and corrections/rejections as disagreement. The resulting category-level context is passed to every A&R assessment group to qualify confidence language and prioritize human review. It is not a probability for an individual recording, does not alter measured audio values, and cannot transfer labels between tracks.
+Category confidence becomes eligible only after at least 30 distinct regenerated audits. Agreement is summarized with a conservative 95% Wilson lower bound across those audit-level outcomes. Corrected-label patterns are surfaced only after the same short, generic label recurs across at least five distinct audits. Notes, audio, artist identity and timestamps are excluded from the learning prompt. The recurring label is only a hypothesis to verify against the current recording; it is never copied automatically or treated as track-specific fact.
+
+The resulting category-level context is passed to every A&R assessment group to qualify confidence language and prioritize human review. It is not a probability for an individual recording and does not alter measured audio values.
 
 If the aggregate query fails, the audit continues with the neutral insufficient-data context. Learning is advisory and must never block an audit.
 
@@ -29,6 +29,7 @@ If the aggregate query fails, the audit continues with the neutral insufficient-
 - It does not learn from reviews unless the contributor explicitly opts in.
 - It does not turn user feedback into commercial performance, audience demand or territory evidence.
 - It does not automatically promote corrected labels into the detector's training set.
+- It does not update model weights or rewrite production detection rules online.
 - It does not infer human vocals from signal activity; human listening remains the authority for that review.
 
 The prompt contract version is incremented so cached assessment sections generated without this calibration context are not silently reused as if they had seen it.
@@ -45,8 +46,8 @@ Do not bulk-import public music datasets merely because they are downloadable. M
 
 ## Verification gates
 
-- Unit tests prove consent defaults off, opt-in is required, only category/decision counts survive projection, and no category becomes eligible below the minimum sample.
-- Store tests prove the profile is assembled from consented review events.
+- Unit tests prove consent defaults off, opt-in is required, repeated labels need five distinct audits, and no category becomes eligible below the 30-audit threshold.
+- Store tests prove only successfully regenerated reviews enter the profile and repeated revisions of one audit are counted once.
 - CI must pass the complete Vitest suite and TypeScript build.
 - Before production use, inspect a real report after an opt-in review and confirm the calibration context is applied without changing Sonic DNA measurements.
 - Continue to treat real-master listening validation, rights-cleared book ingestion, and any future model training as separate evidence-gated work.

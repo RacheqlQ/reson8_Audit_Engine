@@ -811,16 +811,42 @@ export function createSupabaseAuditStore(
         if (tier === "sample") versions.sampleVersion = version;
         else versions.fullVersion = version;
       }
+      // A review enters the learning stream only after BOTH report tiers have
+      // been generated, uploaded, and versioned successfully. This is a separate
+      // append-only event so partially regenerated reviews never affect future audits.
+      const { error: learningEventError } = await admin.from("audit_events").insert({
+        audit_job_id: jobId,
+        event_type: "human_listening_review_regenerated",
+        status: "completed",
+        payload: {
+          revision,
+          submittedAt,
+          sampleVersion: versions.sampleVersion,
+          fullVersion: versions.fullVersion,
+          review,
+        },
+      });
+      if (learningEventError) {
+        throw new Error("Both reports were regenerated, but the confirmed review could not be added to the learning history");
+      }
       return { revision, ...versions };
     },
     async loadListeningCalibrationProfile() {
-      // Read only the existing review-event stream; the learning projection
-      // discards all labels, notes, timestamps, job IDs and audio references.
+      // Only fully regenerated reviews are eligible. Keep the newest revision
+      // per audit so repeated edits to one song cannot masquerade as independent
+      // examples or dominate the cross-audit calibration profile.
       const { data, error } = await admin.from("audit_events")
-        .select("payload").eq("event_type", "human_listening_review")
+        .select("audit_job_id,payload").eq("event_type", "human_listening_review_regenerated")
         .order("created_at", { ascending: false }).limit(2000);
-      if (error) throw new Error("Unable to load consented listening calibration events");
-      const payloads = (data ?? []).map((row: { payload?: unknown }) => row.payload);
+      if (error) throw new Error("Unable to load regenerated listening calibration events");
+      const seenAudits = new Set<string>();
+      const payloads = (data ?? []).flatMap((row: { audit_job_id?: unknown; payload?: unknown }) => {
+        const auditId = typeof row.audit_job_id === "string" ? row.audit_job_id : "";
+        if (!auditId || seenAudits.has(auditId)) return [];
+        seenAudits.add(auditId);
+        if (!row.payload || typeof row.payload !== "object" || Array.isArray(row.payload)) return [];
+        return [{ ...(row.payload as Record<string, unknown>), auditJobId: auditId }];
+      });
       return buildListeningCalibrationProfile(payloads);
     },
     async saveCatalogMetadata(jobId, claimToken, metadata, signal) {

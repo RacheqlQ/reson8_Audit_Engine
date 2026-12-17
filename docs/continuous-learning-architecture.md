@@ -36,6 +36,8 @@ Learning is component-specific, not a single self-modifying model:
 - Genre and arrangement: labelled evaluation sets, class-specific metrics, and abstention monitoring.
 - A&R and strategy: expert review and structured recommendation usefulness feedback; do not train from unverified LLM agreement.
 - Confidence: calibration against resolved independent labels, reported with sample size and uncertainty.
+- Listening-review feedback: only explicitly opted-in reviews that have successfully regenerated both Sample and Full reports enter the calibration stream. The newest eligible revision per audit is used once, and category outcomes are reduced to one conservative vote per audit so repeated markers on one song cannot inflate the independent sample.
+- The listening calibration covers all workstation categories (vocal, key, tempo, section, transition, mix, instrumentation, rhythm, dynamics, stereo, and other). Corrections and rejections lower category-level agreement. A corrected label is surfaced as a recurring pattern only after it appears across at least five distinct audits; it remains a hypothesis to verify against the current audio, never an automatic label transfer. Sparse feedback remains advisory and cannot change measured audio values.
 
 No online weight updates or automatic prompt/rule changes are permitted in the first release.
 
@@ -48,6 +50,7 @@ No online weight updates or automatic prompt/rule changes are permitted in the f
 - Add metrics for accuracy, precision/recall where labels permit, calibration, coverage, and abstention.
 - Build fixtures that prove self-generated outputs cannot be counted as independent labels.
 - Keep the evaluator offline and opt-in; do not alter the live audit path.
+- Gate feedback on a distinct post-regeneration event so a review whose Sample or Full PDF failed to render/upload is never used by a later audit.
 
 ### Phase 2 — Persistence adapter
 
