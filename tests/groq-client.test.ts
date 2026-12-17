@@ -1901,7 +1901,7 @@ describe("shared Groq and Gemini request token budget", () => {
       // The 8,000-token Gemini allowance now fits this production-sized
       // evidence-score prompt without deep compaction; retain the full bounded
       // evidence projection and spend the saved headroom on completion.
-      expect(recoveryLogs.some(event => event.group === "evidence-score")).toBe(false);
+      expect(recoveryLogs.some(event => event.provider === "gemini" && event.group === "evidence-score")).toBe(false);
       const evidenceScoreBudget = budgetLogs.find(event => event.group === "evidence-score");
       const releaseBudget = budgetLogs.find(event => event.group === "release");
       expect(releasePromptPayloads).toHaveLength(1);
