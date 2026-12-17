@@ -1354,7 +1354,7 @@ describe("evidence-first local A&R provider contract", () => {
       expect(request.messages[0].content).toContain("Never fabricate a section, arrangement role, instrument, mix fault, key, date, anniversary");
       expect(request.messages[0].content).toContain("Do not create a generic campaign template to fill report fields");
     },
-  });
+  );
 
   it("passes the submitted DSP lifecycle to both release and promotion strategy prompts",async()=>{
    const prompts:Array<{group:string;system:string}>=[];
