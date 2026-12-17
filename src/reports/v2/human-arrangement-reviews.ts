@@ -51,15 +51,24 @@ export function humanArrangementReviewForAudit(
   artist: string,
   title: string,
   durationSeconds: number | null,
-  _sourceSections: unknown[],
+  sourceSections: unknown[],
 ): HumanArrangementReview | null {
   const review = reviews[auditId];
   const normalize = (value: string) => value.trim().toLocaleLowerCase().replace(/[^a-z0-9]+/g, "");
+  const hasMeasuredSectionContext = Array.isArray(sourceSections) && sourceSections.filter(value => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+    const section = value as Record<string, unknown>;
+    const start = section.startSeconds ?? section.startSec;
+    const end = section.endSeconds ?? section.endSec;
+    return typeof start === "number" && Number.isFinite(start)
+      && typeof end === "number" && Number.isFinite(end) && end > start;
+  }).length >= 2;
   if (!review ||
       normalize(artist) !== normalize(review.expectedArtist ?? "") ||
       normalize(title) !== normalize(review.expectedTitle ?? "") ||
       durationSeconds === null ||
-      Math.abs(durationSeconds - review.expectedDurationSeconds) > review.durationToleranceSeconds) {
+      Math.abs(durationSeconds - review.expectedDurationSeconds) > review.durationToleranceSeconds ||
+      !hasMeasuredSectionContext) {
     return null;
   }
 
