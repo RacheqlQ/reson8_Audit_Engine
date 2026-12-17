@@ -328,10 +328,11 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(recommendations).toContain("restrained, nocturnal vocal-led recording");
     expect(recommendations).toContain("restrained opening leaves clear space");
     expect(recommendations).toContain("central refrain needs a human memorability check");
-    expect(recommendations).toContain("Alternative R&B discovery");
-    expect(recommendations).toContain("PITCH ANGLE: Lead with the contrast");
+    expect(recommendations).toContain("PLAYLIST STRATEGY: NOT GENERATED");
+    expect(recommendations).toContain("PITCH ANGLE: NOT GENERATED");
     expect(recommendations).toContain("CONTENT CONCEPTS: NOT GENERATED");
-    expect(recommendations).not.toContain("RELEASE ROLL-OUT:");
+    expect(recommendations).toContain("ROLL-OUT: NOT GENERATED");
+    expect(recommendations).toContain("COMMERCIAL EVIDENCE BOUNDARY");
     expect(recommendations).toContain("RIGHTS / DELIVERY: NOT GENERATED");
     expect(recommendations).toMatch(/COMMERCIAL EVIDENCE BOUNDARY:.*commercial audience and territory-performance data were not supplied/i);
     expect(recommendations).not.toMatch(/confirmed audience demand|guaranteed placement|breakout probability/i);
@@ -419,7 +420,20 @@ describe("Page 4 A&R recommendations and regional map", () => {
   it("keeps partner readiness criteria grammatical when source criteria already use imperative verbs", () => {
     const input = {
       ...(fullAudioFixture as any),
-      evidence: { ...(fullAudioFixture as any).evidence, fixture: false },
+      evidence: {
+        ...(fullAudioFixture as any).evidence,
+        fixture: false,
+        artistMarketContext: {
+          positioningStatement: "A performance-led independent vocalist developing a focused contemporary soul repertoire.",
+          audienceSegments: ["Listeners of contemporary soul and live vocal performance"],
+          goals: ["Build a credible live-performance profile"],
+        },
+        currentCampaignBrief: {
+          objective: "Prepare an artist-approved partner introduction after repertoire and rights review.",
+          targetAudience: "Independent soul labels and live-music partners",
+          resources: "A&R lead, approved bio and live-performance footage",
+        },
+      },
       assessment: {
         ...(fullAudioFixture as any).assessment,
         labelPartnerFit: { criteriaToDemonstrate: [
