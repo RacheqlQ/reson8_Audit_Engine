@@ -390,12 +390,12 @@ function formatThresholdViolations(violations: ThresholdViolation[]): string {
 function thresholdContractInstructions(group: string): string {
   const rules = SECTION_WORD_RULES[group] ?? [];
   const limits = rules.map(rule => rule.minItems !== undefined
-    ? rule.path + ": " + rule.minItems + " items" + (rule.itemMinWords !== undefined ? ", each at least " + flexibleWordFloor(rule.itemMinWords) + " words" : "")
+    ? rule.path + ">=" + rule.minItems + " items" + (rule.itemMinWords !== undefined ? ", each>=" + rule.itemMinWords + " words" : "")
     : rule.conciseMinWords !== undefined && rule.conciseMaxWords !== undefined
-      ? rule.path + ": concise " + rule.conciseMinWords + "-" + rule.conciseMaxWords + " words; add detail beyond that band only when it materially improves specificity" + (rule.optional ? " if present" : "")
-      : rule.path + ": depth target " + rule.minWords + " words" + (rule.optional ? " if present" : ""));
+      ? rule.path + ">=" + rule.minWords + " words or concise " + rule.conciseMinWords + "-" + rule.conciseMaxWords + " words" + (rule.optional ? " if present" : "")
+      : rule.path + ">=" + rule.minWords + " words" + (rule.optional ? " if present" : ""));
   const variableSwot = group === "narrative" ? " SWOT: aim for 4–8 distinct strengths and risks only when supported by supplied recording, catalogue, artist, rights or arrangement facts. Each names the finding, basis, A&R implication and action. Quantify only measured or source-backed facts. No padding or duplication; return fewer when warranted. Keep opportunities and threats separate." : "";
-  return (limits.length ? "Preferred depth targets (flexible guidance, not rigid word-count cutoffs): " + limits.join("; ") + ". Completeness, clarity, specificity and evidence quality take priority; never pad a complete thought just to reach a count." : "") + variableSwot;
+  return (limits.length ? "FIELD COMPLETENESS CONTRACT (meet these minimums or use an allowed concise band; never pad a complete thought): " + limits.join("; ") + "." : "") + variableSwot;
 }
 
 function compactedSchemaConstraintInstructions(schema: unknown): string {
