@@ -1218,7 +1218,7 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   const section=item.section,label=section.label,duration=section.endSeconds-section.startSeconds;
   let rule="NO_RULE_MET",confidence=.25,reason="No structural rule met the provisional evidence threshold.";
   if(section.ruleFired==="ADJACENT_SUBDIVISION_NOT_COUNTED_AS_RECURRENCE"){
-   rule=section.ruleFired;confidence=section.confidence;reason=section.reason;
+   rule=section.ruleFired??"ADJACENT_SUBDIVISION_NOT_COUNTED_AS_RECURRENCE";confidence=section.confidence??.25;reason=section.reason??"Adjacent subdivision was not counted as an independent recurrence.";
   }
   else if(label==="Intro"){rule="INTRO_BEFORE_FIRST_VOCAL_ONSET";confidence=firstVocalOnset!==null&&firstVocalOnset>=section.endSeconds-.5 ? .72 : .3;reason="Quiet opening precedes the first detected vocal-like onset.";}
   else if(label==="Outro"){rule="OUTRO_AFTER_LAST_CHORUS_FADING_OR_LOOPED";confidence=.66;reason="Closing section has lower energy or vocal density than the preceding section.";}
