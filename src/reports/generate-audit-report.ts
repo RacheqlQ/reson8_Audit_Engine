@@ -621,6 +621,13 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    cantShow:"Relative severity, priority, probability of success or commercial outcomes.",
    evidenceRefs:["assessment.strengths","assessment.risks","evidence.artistMarketContext.opportunities","evidence.artistMarketContext.threats"]}];
  }
+ if(title==="Promotion plan"){
+  return [{title:"Discovery pathway",kind:"chain",evidenceClass:"illustrative",rows:[
+   {label:"Content",value:"Select a short-form excerpt only after human listening review and rights approval; no hook is pre-approved."},
+   {label:"Discovery",value:"Research DSP playlist archetypes against the supported genre and proposed lane hypotheses; verify current eligibility and official submission routes."},
+   {label:"Listener action",value:"Review source-attributed saves, completion and referral responses only when platform reporting is available."}
+  ],shows:"Conditional post-release research and asset-approval steps; not a campaign commitment, placement forecast or evidence of listener demand.",cantShow:"Approved assets, curator interest, playlist placement, audience size or commercial performance.",evidenceRefs:["assessment.promotionPlan","evidence.humanListeningReview","evidence.rightsClearanceVerified","evidence.playlistDiscovery","evidence.audienceTelemetry"]}];
+ }
  if(title==="Promotion and campaign strategy"){
   const catalogMetadata=reportRecord(e.catalogMetadata),genreClassification=reportRecord(e.genreClassification);
   const sourceGenre=String(e.genre??catalogMetadata.primaryGenreName??genreClassification.primaryGenre??"").trim();
