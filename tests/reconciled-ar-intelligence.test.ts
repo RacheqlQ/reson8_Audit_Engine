@@ -111,7 +111,10 @@ describe("zero-cost reconciled A&R intelligence", () => {
     const result = buildReconciledArIntelligence(structuredClone(fullAudioFixture) as any);
     expect(result.swot.map(item => item.category)).toEqual(["Strengths", "Weaknesses", "Opportunities", "Threats"]);
     expect(result.swot.find(item => item.category === "Opportunities")?.items.every(item => item.startsWith("[PROPOSED"))).toBe(true);
-    expect(result.smartActions).toEqual([]);
+    expect(result.smartActions.map(item => item.window)).toEqual(["Days 1–14", "Days 15–30", "Days 31–60", "Days 61–90"]);
+    expect(result.smartActions[2].specific).toMatch(/keep pitches and cutdown approvals on hold/i);
+    expect(result.smartActions[3].specific).toMatch(/do not activate or scale/i);
+    expect(JSON.stringify(result.smartActions)).not.toMatch(/EPK|press release|playlist pitch targets|campaign asset production/i);
   });
 
   it("binds every SMART window to the supplied campaign objective, audience and resources", () => {
@@ -149,7 +152,8 @@ describe("zero-cost reconciled A&R intelligence", () => {
     expect(actions.join(" ")).toContain("THREATS:");
     expect(actions.join(" ")).not.toContain("Specific:");
     const intelligence = buildReconciledArIntelligence(input);
-    expect(intelligence.smartActions).toEqual([]);
+    expect(intelligence.smartActions).toHaveLength(4);
+    expect(intelligence.smartActions[2].specific).toMatch(/hold.*pitches|pitches.*on hold/i);
     input.marketPlacement = { commercialStrategy: { marketVerdict: "PROPOSED", releaseLifecycle: "PRE_RELEASE" } };
     const businessPlan = buildCommercialStrategyLines(input).join(" ");
     expect(businessPlan).toContain("marketability and campaign performance are not scored");
