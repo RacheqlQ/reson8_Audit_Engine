@@ -683,9 +683,10 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const contrastFormantMotion=f0InRegister&&f0Smoothness>=.7&&
       coherentPitchMotion&&localContrastMotion>=.65&&flux>=.03&&
       (directMod>=.18||localMidSwing>=.12)&&spectralBandMotion>=.25;
-    const pitchShapeCorroboration=f0InRegister&&coherentPitchMotion&&
-      (spectralShapeMotion>=.18||(spectralBandMotion>=.25&&(directMod>=.12||localMidSwing>=.12)));
-    const corroboratedArticulation=directMod>=.18||pitchShapeCorroboration||contrastFormantMotion;
+    // Generic spectral-shape movement can be caused by F0 vibrato itself.
+    // It is not an independent formant/articulation cue and must not cancel
+    // the sustained-instrument penalty on bowed strings or choir-like pads.
+    const corroboratedArticulation=directMod>=.18||contrastFormantMotion;
     let instrumentPenalty=0;
     if(lowFlux&&lowModulation&&steadyEnvelope&&!corroboratedArticulation)instrumentPenalty+=.28*clamp(harmonicity+.25,0,1);
     // Preserve the bowed-string/synth-vibrato guard: periodic pitch motion alone
@@ -711,7 +712,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       instrumentalLeakageRatio:finiteValue(win.instrumentalLeakageRatio)?win.instrumentalLeakageRatio:null,
       f0Track:silent?0:Math.max(f0Smoothness,f0InRegister ? .7*confidence : 0,hasVibrato ? .8 : 0),
       formantMotion:silent?0:Math.max(finiteValue(win.formantMotion)?win.formantMotion:0,
-        spectralShapeMotion,pitchShapeCorroboration?.65:0),
+        contrastFormantMotion?.65:0),
       syllabicModulation:silent?0:syllabicScore,
       consonantBursts:silent?0:(finiteValue(win.consonantBurstScore)&&!f0InRegister?win.consonantBurstScore:0),
       stereoCentering:silent?0:(finiteValue(win.stereoCenteringScore)?win.stereoCenteringScore:0),
