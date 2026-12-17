@@ -891,10 +891,12 @@ const curatorCampaignBody=[
  {title:"Risks and diligence",accent:"coral",body:publicSwotItems(a.risks).length?publicSwotItems(a.risks):["NOT GENERATED — no track-specific risks or diligence findings were returned."]},
  {title:"Evidence-derived scorecard",accent:"blue",body:[score("Tempo and lane fit",a.scorecard.tempoLaneFit),score("Rhythmic consistency",a.scorecard.rhythmicConsistency),score("RMS-envelope spread (internal proxy) and RMS signal level",a.scorecard.dynamicRangeLoudness),score("Metadata completeness",a.scorecard.metadataCompleteness),score("Release readiness",a.scorecard.releaseReadiness)]},
  {title:"Human listening checklist (unscored)",accent:"violet",body:a.humanListeningChecklist.length?a.humanListeningChecklist:["NOT GENERATED — no track-specific human-listening checks were returned."]},
- {title:"Production and arrangement guidance",accent:"teal",body:[
-  ...[a.productionArrangementGuidance,...a.listeningChecks].filter(value=>Boolean(String(value??"").trim())&&!isUnsupportedInstrumentPrescription(value)),
-  ...(![a.productionArrangementGuidance,...a.listeningChecks].some(value=>Boolean(String(value??"").trim())&&!isUnsupportedInstrumentPrescription(value))?["NOT GENERATED — no track-specific production or arrangement guidance was returned; master-only spectral descriptors do not support instrument-addition prescriptions."]:[])
- ]},
+ {title:"Production and arrangement guidance",accent:"teal",body:!hasAudio
+  ?["NOT GENERATED — no uploaded master was available; catalogue metadata cannot support production or arrangement observations."]
+  :[
+   ...[a.productionArrangementGuidance,...a.listeningChecks].filter(value=>Boolean(String(value??"").trim())&&!isUnsupportedInstrumentPrescription(value)),
+   ...(![a.productionArrangementGuidance,...a.listeningChecks].some(value=>Boolean(String(value??"").trim())&&!isUnsupportedInstrumentPrescription(value))?["NOT GENERATED — no track-specific production or arrangement guidance passed the evidence guardrails."]:[])
+  ]},
  {title:"Comparable lanes and listening references",accent:"violet",body:hasArtistDevelopmentEvidence(i.evidence)
   ?["Analytical hypotheses — comparisons have not been checked against external records",a.laneHypothesis,...a.referencesToVerify,a.verificationMethod]
   :["NOT GENERATED — no artist repertoire, goals or comparable-research brief was supplied; no artist-level comparisons are inferred."]},
