@@ -473,7 +473,7 @@ export function buildReconciledArIntelligence(input: {
       list(record(assessment.promotionPlan).contentIdeas).length ? "Content concepts: " + list(record(assessment.promotionPlan).contentIdeas).join("; ") + "." : ""
     ].filter(Boolean).join(" ") || "NOT GENERATED — no track-specific positioning-led marketing plan was returned." },
      { question: "8. What is the next market-strategy decision?", answer:
-       text(assessment.nextAction) ?? text(record(assessment.releaseStrategy).recommendation) ??
+       text(assessment.nextAction) || text(record(assessment.releaseStrategy).recommendation) ||
        "NOT GENERATED — the assessment did not return a track-specific next market decision." }
   ];
   return { answers, releaseDate: release, marketingContext, marketVerdict: commercial ? "PERFORMANCE VERIFIED" : "PROPOSED", vocalCadence: signal, swot: buildSwot(assessment, evidence), smartActions: buildSmartActions(release, evidence, marketingContext) };
