@@ -307,7 +307,7 @@ export function chartEvidenceIntegrityErrors(input: Pick<ChartPanelInput, "evide
  const validPrefix = input.evidenceClass === "measured" ? refs.every((ref) => ref.startsWith("sonicDna"))
   : input.evidenceClass === "provider-recognized" ? refs.every((ref) => ref.startsWith("evidence."))
   : input.evidenceClass === "assessment-derived" ? refs.every((ref) => ref.startsWith("assessment.") || ref.startsWith("catalogue."))
-  : input.evidenceClass === "inferred" ? refs.every((ref) => ref.startsWith("assessment.") || ref.startsWith("marketPlacement."))
+  : input.evidenceClass === "inferred" ? refs.every((ref) => ref.startsWith("assessment.") || ref.startsWith("marketPlacement.") || ref.startsWith("evidence.artistMarketContext.") || ref === "evidence.genre" || ref === "evidence.catalogMetadata.primaryGenreName")
   : input.evidenceClass === "illustrative" ? refs.every((ref) => ref.startsWith("reportTemplates."))
   : false;
  if (!validPrefix) errors.push("Chart evidence references do not match the declared evidence class.");
