@@ -2769,7 +2769,14 @@ export function buildNextActionLine(input: AuditReportInput): string {
     ?"Confirm the recording identity and correct released track version and identifiers with the distributor before approving catalogue metadata, reactivation or external campaign copy."
     :"Confirm the recording identity and correct master version and identifiers with the distributor before delivery or DSP pitch submission.")
   :"";
- const selected=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,lifecycle)?safeRecommendation:gapAction||identityAction;
+ const evidence=rec(input.evidence);
+ const rightsPending=evidence.rightsClearanceVerified!==true||evidence.masterApprovalVerified!==true;
+ const rightsAction=!safeRecommendation&&!gapAction&&!identityAction&&rightsPending
+  ?(postRelease
+    ?"Confirm master and composition rights, sample clearance and master approval before any catalogue reactivation or external pitch."
+    :"Confirm master and composition rights, sample clearance and master approval before distributor delivery or DSP pitch submission.")
+  :"";
+ const selected=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,lifecycle)?safeRecommendation:gapAction||identityAction||rightsAction;
  return selected
   ?"Recommended next step: "+selected
   :"NOT GENERATED — no evidence-backed next action was available for this recording.";
