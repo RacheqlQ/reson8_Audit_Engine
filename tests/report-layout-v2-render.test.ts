@@ -3819,17 +3819,23 @@ describe("timestamped human section corrections", () => {
     input.vocalAndSectionPageData = {
       ...input.vocalAndSectionPageData,
       humanArrangementReview: undefined,
-      inferredSections: [{ label: "Verse 2", startSeconds: 76, endSeconds: 105, provisional: true, ...testSectionEvidence }],
+      inferredSections: [
+        { label: "Verse 2", startSeconds: 76, endSeconds: 105, provisional: true, ...testSectionEvidence },
+        { label: "Chorus", startSeconds: 105, endSeconds: 130, provisional: true, ...testSectionEvidence },
+      ],
     };
     input.sonicDna = { ...input.sonicDna, durationSeconds: 180, vocalArrangementAnalysis: {
       ...input.sonicDna.vocalArrangementAnalysis,
       arrangementAnalysis: { ...input.sonicDna.vocalArrangementAnalysis.arrangementAnalysis, sections: [
         { label: "Verse 2", startSeconds: 76, endSeconds: 105, provisional: true, ...testSectionEvidence },
+        { label: "Chorus", startSeconds: 105, endSeconds: 130, provisional: true, ...testSectionEvidence },
       ] },
     } };
     const sections = reportV2Render.buildPage3ArrangementEvidence(input).sections;
-    expect(sections[0]?.label).toBe("Verse 2");
-    expect(sections[0]?.status).not.toBe("HUMAN_REVIEWED");
+    expect(sections.find((section: any) => section.startSeconds === 76)).toMatchObject({
+      label: "Verse 2",
+    });
+    expect(sections.find((section: any) => section.startSeconds === 76)?.status).not.toBe("HUMAN_REVIEWED");
   });
 });
 
