@@ -92,7 +92,7 @@ describe("Phillo evidence guardrails", () => {
     expect(serialized).not.toContain("Vocal presence is undetermined");
   });
 
-  it("preserves proposed playlist archetype labels while sanitizing unsupported genre claims", () => {
+  it("withholds playlist archetypes when no artist or campaign context is supplied", () => {
     const categories = [
       "Contemporary Afro Soul Vibes",
       "Late Night R and B Essentials",
@@ -106,7 +106,7 @@ describe("Phillo evidence guardrails", () => {
       tempoConfidence: 0,
       genreClassification: { primaryGenre: null, abstained: true },
     }, {});
-    expect(result.promotionPlan.playlistCategories).toEqual(categories);
+    expect(result.promotionPlan.playlistCategories).toEqual([]);
     expect(result.aAndRPositioning.primaryLane).toBe("");
   });
 
@@ -830,7 +830,7 @@ describe("executive report specificity guardrails", () => {
     const assessment = {
       ...structuredClone(baseAssessment),
       executionPlan: { ...baseAssessment.executionPlan, days30: "Build the artist-specific campaign around the documented live-performance goal." },
-      promotionPlan: { ...baseAssessment.promotionPlan, contentIdeas: ["Produce a visual asset that reflects the artist's approved live-performance identity."] },
+      promotionPlan: { ...baseAssessment.promotionPlan, contentIdeas: ["Produce a visual asset that reflects the artist's approved live-performance identity."], playlistCategories: ["Artist-approved live soul set research"] },
     };
     const result = sanitizeAssessmentForEvidence(assessment, null, {
       artistMarketContext: {
@@ -840,6 +840,7 @@ describe("executive report specificity guardrails", () => {
       },
     }) as any;
     expect(result.promotionPlan.contentIdeas.length).toBeGreaterThan(0);
+    expect(result.promotionPlan.playlistCategories).toContain("Artist-approved live soul set research");
     expect(result.executionPlan.days30).toContain("artist-specific campaign");
   });
 
@@ -854,9 +855,9 @@ describe("executive report specificity guardrails", () => {
       fieldProvenance: { genre: "apple_music" },
       catalogSources: [{ platform: "apple_music", status: "recognized" }],
     });
-    expect(result.strengths).toHaveLength(1);
-    expect(result.strengths[0]).toContain("One source (apple_music) lists Pop");
-    expect(result.strengths[0]).not.toMatch(/confirmed|confidence 1|market positioning|playlist placement/i);
+    expect(result.strengths).toEqual([]);
+    expect(result.verificationMethod).toContain("One source (apple_music) lists Pop");
+    expect(result.verificationMethod).not.toMatch(/confirmed genre consensus|audience fit|playlist placement/i);
     expect(result.productionArrangementGuidance).toBe("");
   });
 });
