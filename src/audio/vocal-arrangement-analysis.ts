@@ -532,13 +532,14 @@ export function classifyVocalCueFamilies(input:VocalCueFamilyInput,stemAvailable
  const stemQuantizedAmbiguity=contributions.stem>=.6&&!input.formantMotion&&input.quantizedPitch;
  const articulationSupport=contributions.syllabic>=.5||contributions.consonant>=.45||
   (contributions.formant>=.45&&counter<.18);
- // F0 plus formant-like spectral movement is not enough to establish a human
- // voice in a mixed master: bowed strings, choir pads and vocoders can produce
- // the same pair. Require independent articulation or vocal-stem support.
- // This remains conservative even when the generic instrument penalty is zero.
+ // Two threshold crossings are not automatically two independent vocal cues:
+ // F0 plus a weak envelope pulse (e.g. a vocoder carrier) remains VOICE-LIKE.
+ // Confirmation requires articulation-quality evidence, or a leakage-corrected
+ // vocal-stem cue corroborated by at least one independent acoustic family.
  const pitchFormantOnlyWithoutArticulation=contributions.stem<.6&&
   contributions.f0>=.3&&contributions.formant>=.45&&!articulationSupport;
- const voiceConfirmed=independentCount>=2&&!pitchFormantOnlyWithoutArticulation;
+ const voiceConfirmed=(independentCount>=2&&articulationSupport)||
+  (contributions.stem>=.6&&independentCount>=1);
  const verdict:VocalCueFamilyResult["verdict"]=voiceConfirmed
   ?"VOICE"
   :activeFamilies.length>=1||stemQuantizedAmbiguity
@@ -774,16 +775,22 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
  // This is decided from evidence only, never from track duration, so a long
  // chord is rejected exactly like a short one. The 32-window minimum keeps the
  // guard off short synthetic windows that supply a lone F0/vibrato family.
- const vibratoWindows=windows.filter(item=>{
+ // Silence and non-pitched backing windows must not dilute the articulation
+ // statistics: doing so can make a short, genuinely modulated sung phrase look
+ // like a long beating chord when the master has a trailing silent section.
+ const pitchBearingWindows=windows.filter(item=>
+  (item.cueContributions.f0??0)>=.3||
+  (item.evidence.vibratoHz!==null&&item.evidence.vibratoHz>=4&&item.evidence.vibratoHz<=8));
+ const vibratoWindows=pitchBearingWindows.filter(item=>{
   const hz=item.evidence.vibratoHz;
   return hz!==null&&hz>=4&&hz<=8;
  }).length;
- const formantWindows=windows.filter(item=>
+ const formantWindows=pitchBearingWindows.filter(item=>
   (item.cueContributions.formant??0)>=.45||(item.cueContributions.consonant??0)>=.45).length;
- const meanSyllabic=windows.length
-  ?windows.reduce((sum,item)=>sum+(item.cueContributions.syllabic??0),0)/windows.length:0;
- const phantomVibrato=windows.length>=32&&vibratoWindows/windows.length>=.6&&
-  formantWindows/windows.length<.1&&meanSyllabic<.55;
+ const meanSyllabic=pitchBearingWindows.length
+  ?pitchBearingWindows.reduce((sum,item)=>sum+(item.cueContributions.syllabic??0),0)/pitchBearingWindows.length:0;
+ const phantomVibrato=pitchBearingWindows.length>=32&&vibratoWindows/pitchBearingWindows.length>=.6&&
+  formantWindows/pitchBearingWindows.length<.1&&meanSyllabic<.55;
  const states:VocalWindowVerdict[]=["non_vocal","ambiguous_instrument","voice_like","vocal_like"];
  const targets=[.12,.34,.5,.86];
  const costs:Array<number[]>=[];
