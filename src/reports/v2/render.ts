@@ -2981,11 +2981,23 @@ function hasExecutableCampaignBriefForReport(input:AuditReportInput):boolean{
 export function assessmentExecutionPhase(input:AuditReportInput,phase:"days30"|"days60"|"days90"):string{
  if(!hasExecutableCampaignBriefForReport(input))
   return "NOT GENERATED — no structured campaign objective, target audience and execution resources were supplied; no generic 30/60/90-day plan is issued.";
+ const evidence=rec(input.evidence),development=rec(evidence.artistDevelopmentContext);
+ const brief=rec(evidence.currentCampaignBrief??evidence.campaignBrief??development.currentCampaignBrief??development.campaignBrief);
+ const objective=str(brief.objective??brief.goal??arr(brief.objectives??brief.goals)[0],"");
+ const audience=str(brief.targetAudience??brief.audience??arr(brief.audienceSegments)[0],"");
+ const resources=str(brief.resources??brief.teamCapacity??brief.owner??brief.budget,
+  arr(brief.assets).map(item=>str(item,"")).filter(Boolean).join("; "));
  const assessment=rec(input.assessment);
  const execution=rec(assessment.executionPlan);
  const release=rec(assessment.releaseStrategy);
  const value=str(execution[phase]??release[phase]??assessment[phase],"").trim();
- return value||"NOT GENERATED — the assessment did not return a track-specific execution action for this phase.";
+ if(!value)return "NOT GENERATED — the assessment did not return a track-specific execution action for this phase.";
+ const stop=new Set(["about","after","against","artist","campaign","complete","create","from","into","music","release","supplied","that","their","these","this","with"]);
+ const objectiveTerms=(objective+" "+audience).toLowerCase().match(/[a-z]{5,}/g)?.filter(term=>!stop.has(term))??[];
+ const valueLower=value.toLowerCase();
+ if(!objectiveTerms.some(term=>valueLower.includes(term)))
+  return "NOT GENERATED — the returned phase did not demonstrate a direct link to the supplied campaign objective or target audience.";
+ return value+" Campaign objective: "+objective+". Target audience: "+audience+". Confirmed resources: "+resources+".";
 }
 export function buildDays130Plan(input:AuditReportInput):string{
  return assessmentExecutionPhase(input,"days30");
