@@ -174,14 +174,21 @@ export function buildArNotesDecisionContext(input:AuditReportInput):ArNotesDecis
   .map((item)=>item.length>105?item.slice(0,102)+"...":item);
  const fullSummary=professionalEvidenceLanguage(val(safeAssessment.executiveSummary,"NOT GENERATED — no track-specific executive summary was returned by the assessment."));
  const safeSummary=fullSummary.length>180?fullSummary.slice(0,177)+"...":fullSummary;
- const nextAction=val((safeAssessment as unknown as Record<string,unknown>).nextAction, val(reportRecord(safeAssessment.releaseStrategy).recommendation,"NOT GENERATED — no track-specific next action was returned by the assessment."));
+ const reconciliation=reportRecord(input.evidence.reconciliation);
+ const identityConflictFields=reportArray(reconciliation.conflicts).map(reportRecord)
+  .map(item=>String(item.field??"").trim()).filter(Boolean).slice(0,4);
+ const identityAction=identityConflictFields.length
+  ?"Resolve the recording identity conflicts in "+identityConflictFields.join(", ")+" against the distributor/DSP record and embedded master metadata before external pitching."
+  :"";
+ const nextAction=val((safeAssessment as unknown as Record<string,unknown>).nextAction,
+  val(reportRecord(safeAssessment.releaseStrategy).recommendation,identityAction||"NOT GENERATED — no track-specific next action was returned by the assessment."));
  return {
   heading:"DECISION CONTEXT",
   verdict:coverVerdictLabel(input).toUpperCase(),
   summary:[
    ...(typeof safeAssessment.confidence==="number"&&safeAssessment.confidence<=0?["The supplied evidence is insufficient; track-specific conclusions are withheld."]:[]),
    "Decision basis: "+safeSummary,
-   "Open diligence: "+(openItems.join(" ")||"No additional diligence items were recorded."),
+   "Open diligence: "+(openItems.join(" ")||"NOT GENERATED — no additional diligence items were returned."),
    "Next action: "+nextAction,
   ].join(" "),
   prompts:[
