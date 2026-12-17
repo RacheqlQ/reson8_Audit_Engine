@@ -256,7 +256,7 @@ describe("Phillo evidence guardrails", () => {
     });
     const { promotionPlan: _proposedPlaylistResearch, ...freeformClaims } = result;
     expect(JSON.stringify(freeformClaims)).not.toMatch(/Afrobeats|Afro Soul/i);
-    expect(result.aAndRPositioning.primaryLane).toContain("Unconfirmed");
+    expect(result.aAndRPositioning.primaryLane).toBe("");
   });
 
   it("forces marketability to undetermined without verified source-attributed commercial metrics", () => {
@@ -356,7 +356,7 @@ describe("Phillo evidence guardrails", () => {
     expect(result.scorecard.rhythmicConsistency.score).toBeNull();
     expect(result.risks).not.toContain("Tempo and groove consistency require review.");
     expect(JSON.stringify(result)).not.toMatch(/156\s*BPM|high-energy|fast tempo|tempo confirms/i);
-    expect(result.aAndRPositioning.primaryLane).toContain("Unconfirmed");
+    expect(result.aAndRPositioning.primaryLane).toBe("");
     expect(result.aAndRPositioning.adjacentLanes).toEqual([]);
   });
 
