@@ -19,6 +19,19 @@ const testSectionEvidence = {
 const testTransitionEvidence = {
   ruleFired: "TEST_TRANSITION_RULE", evidenceRef: "test:transition", confidence: 0.7, status: "PROVISIONAL",
 };
+describe("human listening review report time ranges", () => {
+  it("prints the full start-to-end range for ranged annotations while preserving point timestamps", () => {
+    const lines = reportV2Render.buildHumanListeningReviewLines({
+      evidence: { humanListeningReview: { decisions: [
+        { timeSeconds: 18, startSeconds: 18, endSeconds: 42.5, category: "instrumentation", decision: "correct", correctedLabel: "muted guitar" },
+        { timeSeconds: 64, category: "vocal", decision: "confirm" },
+      ] } },
+    } as any);
+    expect(lines[0]).toContain("00:18–00:42 - instrumentation");
+    expect(lines[1]).toContain("01:04 - vocal");
+  });
+});
+
 describe("reviewer-facing SWOT page geometry", () => {
   it("keeps four distinct SWOT cards above a separate full-width chart with clear gutters", () => {
     const layout = calculateSwotPageLayout([108, 116, 96, 104], 175);
@@ -3761,6 +3774,83 @@ describe("Page 10 arrangement reference consistency", () => {
   });
 });
 
+
+describe("timestamped human section corrections", () => {
+  it("applies a ranged section correction to the matching arrangement interval without rewriting measured boundaries", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.auditId = "human-review-overlay-test";
+    input.evidence = { ...input.evidence, humanListeningReview: { decisions: [
+      { timeSeconds: 77, startSeconds: 77, endSeconds: 104, category: "section", decision: "correct", automatedLabel: "Verse 2", correctedLabel: "Pre-Chorus", note: "Build and harmonic lift." },
+    ] } };
+    input.vocalAndSectionPageData = {
+      ...input.vocalAndSectionPageData,
+      humanArrangementReview: undefined,
+      inferredSections: [
+        { label: "Verse 1", startSeconds: 18, endSeconds: 57, provisional: true, ...testSectionEvidence },
+        { label: "Verse 2", startSeconds: 76, endSeconds: 105, provisional: true, ...testSectionEvidence },
+        { label: "Chorus", startSeconds: 105, endSeconds: 130, provisional: true, ...testSectionEvidence },
+      ],
+    };
+    input.sonicDna = { ...input.sonicDna, vocalArrangementAnalysis: {
+      ...input.sonicDna.vocalArrangementAnalysis,
+      arrangementAnalysis: { ...input.sonicDna.vocalArrangementAnalysis.arrangementAnalysis, sections: [
+        { label: "Verse 1", startSeconds: 18, endSeconds: 57, provisional: true, ...testSectionEvidence },
+        { label: "Verse 2", startSeconds: 76, endSeconds: 105, provisional: true, ...testSectionEvidence },
+        { label: "Chorus", startSeconds: 105, endSeconds: 130, provisional: true, ...testSectionEvidence },
+      ] },
+    } };
+    const sections = reportV2Render.buildPage3ArrangementEvidence(input).sections;
+    expect(sections.find((section: any) => section.startSeconds === 76)).toMatchObject({
+      label: "Pre-Chorus", status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW",
+    });
+    expect(sections.find((section: any) => section.label === "Pre-Chorus")).toMatchObject({
+      startSeconds: 76, endSeconds: 105,
+    });
+    expect(sections.find((section: any) => section.startSeconds === 105)?.label).toBe("Chorus");
+  });
+
+  it("does not promote rejected or point-only section annotations into arrangement labels", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.auditId = "human-review-rejection-test";
+    input.evidence = { ...input.evidence, masterAudio: { provenance: "uploaded_audio_master", evidenceClass: "OBSERVED" }, humanListeningReview: { decisions: [
+      { timeSeconds: 77, category: "section", decision: "reject", automatedLabel: "Verse 2" },
+      { timeSeconds: 110, category: "section", decision: "correct", correctedLabel: "Bridge" },
+    ] } };
+    input.vocalAndSectionPageData = {
+      ...input.vocalAndSectionPageData,
+      humanArrangementReview: undefined,
+      // The renderer prefers the page-level canonical arrangement over
+      // inferredSections and Sonic DNA. Override that source too, otherwise
+      // the original fixture timeline masks the rejected-annotation scenario.
+      arrangementAnalysis: {
+        ...input.vocalAndSectionPageData.arrangementAnalysis,
+        sections: [
+          { label: "Verse 1", startSeconds: 18, endSeconds: 57, provisional: true, ...testSectionEvidence },
+          { label: "Verse 2", startSeconds: 76, endSeconds: 105, provisional: true, ...testSectionEvidence },
+          { label: "Chorus", startSeconds: 105, endSeconds: 130, provisional: true, ...testSectionEvidence },
+        ],
+      },
+      inferredSections: [
+        { label: "Verse 1", startSeconds: 18, endSeconds: 57, provisional: true, ...testSectionEvidence },
+        { label: "Verse 2", startSeconds: 76, endSeconds: 105, provisional: true, ...testSectionEvidence },
+        { label: "Chorus", startSeconds: 105, endSeconds: 130, provisional: true, ...testSectionEvidence },
+      ],
+    };
+    input.sonicDna = { ...input.sonicDna, durationSeconds: 180, vocalArrangementAnalysis: {
+      ...input.sonicDna.vocalArrangementAnalysis,
+      arrangementAnalysis: { ...input.sonicDna.vocalArrangementAnalysis.arrangementAnalysis, sections: [
+        { label: "Verse 1", startSeconds: 18, endSeconds: 57, provisional: true, ...testSectionEvidence },
+        { label: "Verse 2", startSeconds: 76, endSeconds: 105, provisional: true, ...testSectionEvidence },
+        { label: "Chorus", startSeconds: 105, endSeconds: 130, provisional: true, ...testSectionEvidence },
+      ] },
+    } };
+    const sections = reportV2Render.buildPage3ArrangementEvidence(input).sections;
+    expect(sections.find((section: any) => section.startSeconds === 76)).toMatchObject({
+      label: "Verse 2",
+    });
+    expect(sections.find((section: any) => section.startSeconds === 76)?.status).not.toBe("HUMAN_REVIEWED");
+  });
+});
 
 describe("Phillo human-reviewed arrangement ending and Page 8 editorial contour", () => {
   it("retains the stored user review when the inferred timeline ends slightly before the master tail", () => {

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0a0c0f" />
   <title>Reson8 A&R Audit Engine — Intake</title>
-  <link rel="stylesheet" href="/styles.css?v=20261214-4" />
+  <link rel="stylesheet" href="/styles.css?v=20261217-listening-workstation-1" />
   <link rel="stylesheet" href="/ui-effects.css?v=20261205-1" />
 </head>
 <body>
@@ -140,15 +140,29 @@
                 <div class="review-controls-content">
                   <p class="listening-review-intro">Listen to the exact uploaded file alongside the analysis. Add timestamped confirmations, corrections or rejections. Your decisions are stored separately from the original measurements and included in a new report revision.</p>
                   <canvas id="listeningWaveform" class="listening-waveform" role="img" aria-label="Waveform timeline. Select a point to seek."></canvas>
-                  <p id="waveformStatus" class="waveform-status">Waveform will be generated from the uploaded master.</p>
+                  <div class="review-timeline-tools"><p id="waveformStatus" class="waveform-status">Waveform will be generated from the uploaded master.</p><label for="reviewZoom">Timeline zoom</label><select id="reviewZoom"><option value="1" selected>Full track</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select><small>Drag across the waveform to mark a passage.</small></div>
+                  <div class="review-review-summary" id="reviewReviewSummary" aria-live="polite">0 confirmations · 0 corrections · 0 rejections</div>
+                  <div class="review-lane-toolbar"><label for="reviewLaneFilter">Review lane</label><select id="reviewLaneFilter"><option value="all">All review lanes</option><option value="vocal">Vocals</option><option value="instrumentation">Instrumentation</option><option value="rhythm">Rhythm</option><option value="dynamics">Dynamics</option><option value="stereo">Stereo image</option><option value="mix">Mix / production</option><option value="section">Song structure</option><option value="transition">Transitions</option><option value="tempo">Tempo</option><option value="key">Key / tonality</option><option value="other">Other</option></select></div>
+                  <div class="review-impact-preview" id="reviewImpactPreview" aria-live="polite"><strong>Potential report impact</strong><span>Add review annotations to see which report areas may be affected.</span></div>
+                  <div class="review-transport">
+                    <button class="ghost-btn" id="reviewBackLarge" type="button">−30s</button><button class="ghost-btn" id="reviewBack" type="button">−5s</button><button class="ghost-btn" id="reviewForward" type="button">+5s</button><button class="ghost-btn" id="reviewForwardLarge" type="button">+30s</button>
+                    <button class="ghost-btn" id="reviewPreviousMarker" type="button">Previous marker</button><button class="ghost-btn" id="reviewNextMarker" type="button">Next marker</button>
+                    <label>Speed <select id="reviewPlaybackRate"><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>1.75</option><option>2</option></select></label>
+                    <button class="ghost-btn" id="reviewLoopToggle" type="button" aria-pressed="false">Loop A–B: off</button>
+                  </div>
+                  <div class="review-range-tools">
+                    <label for="reviewRangeStart">Range start (seconds)</label><input id="reviewRangeStart" type="number" min="0" step="0.01" placeholder="Optional"><button class="ghost-btn" id="setRangeStart" type="button">Set at playhead</button>
+                    <label for="reviewRangeEnd">Range end (seconds)</label><input id="reviewRangeEnd" type="number" min="0" step="0.01" placeholder="Optional"><button class="ghost-btn" id="setRangeEnd" type="button">Set at playhead</button>
+                  </div>
+                  <div class="review-edit-toolbar"><button class="ghost-btn" id="reviewUndo" type="button" disabled>Undo</button><button class="ghost-btn" id="reviewRedo" type="button" disabled>Redo</button><button class="ghost-btn" id="reviewClearRange" type="button">Clear range</button><span id="reviewMarkerCount">0 annotations</span></div>
                   <div class="listening-review-form">
                 <label for="reviewTime">Timestamp (seconds)</label><div class="review-time-row"><input id="reviewTime" type="number" min="0" step="0.01" placeholder="0.00"><button class="ghost-btn" id="useCurrentTime" type="button">Use playback time</button></div>
-                <label for="reviewCategory">What are you reviewing?</label><select id="reviewCategory"><option value="vocal">Vocal / voice presence</option><option value="key">Tonal centre / key</option><option value="tempo">Tempo / pulse</option><option value="section">Arrangement section</option><option value="transition">Section transition</option><option value="mix">Mix / production detail</option><option value="other">Other listening observation</option></select>
+                <label for="reviewCategory">What are you reviewing?</label><select id="reviewCategory"><option value="vocal">Vocal / voice presence</option><option value="key">Tonal centre / key</option><option value="tempo">Tempo / pulse</option><option value="section">Arrangement section</option><option value="transition">Section transition</option><option value="mix">Mix / production detail</option><option value="instrumentation">Instrumentation / layers</option><option value="rhythm">Rhythm / groove</option><option value="dynamics">Dynamics / energy</option><option value="stereo">Stereo / spatial image</option><option value="other">Other listening observation</option></select>
                 <label for="reviewDecision">Your decision</label><select id="reviewDecision"><option value="confirm">Confirm the system reading</option><option value="correct">Correct the system reading</option><option value="reject">Reject the system reading</option></select>
                 <label for="reviewAutomatedLabel">System label (if applicable)</label><input id="reviewAutomatedLabel" type="text" maxlength="100" placeholder="e.g. instrumental texture">
                 <label for="reviewCorrectedLabel">Your corrected label</label><input id="reviewCorrectedLabel" type="text" maxlength="100" placeholder="Required when correcting">
                 <label for="reviewNote">Listening note</label><textarea id="reviewNote" rows="2" maxlength="500" placeholder="Describe what you hear at this point in the recording"></textarea>
-                <button class="ghost-btn" id="addReviewDecision" type="button">Add timestamped marker</button>
+                <button class="ghost-btn" id="addReviewDecision" type="button">Add annotation / marker</button>
               </div>
               <ol class="listening-review-decisions" id="listeningReviewDecisions" aria-live="polite"></ol>
               <label for="reviewOverallNotes">Overall listening notes</label><textarea id="reviewOverallNotes" rows="3" maxlength="1500" placeholder="Summarise any important differences between the automated analysis and your listening."></textarea>
@@ -224,7 +238,7 @@
     </main>
     <button class="back-to-top" type="button" aria-label="Back to top" hidden>↑</button>
   </div>
-  <script src="/app.js?v=20261215-learning-1" type="module"></script>
+  <script src="/app.js?v=20261217-listening-workstation-1" type="module"></script>
   <script src="/wave-mesh.js?v=20261209-1" defer></script>
   <script src="/ui-effects.js?v=20261205-1" type="module" defer></script>
 </body>

@@ -37,10 +37,22 @@ describe("human listening review validation", () => {
       decisions: [{ timeSeconds: 20, category: "vocal", decision: "guess" }],
     }, 240)).toThrow(/decision/i);
     expect(() => validateHumanListeningReview({
-      decisions: Array.from({ length: 101 }, (_, index) => ({
-        timeSeconds: index, category: "other", decision: "confirm",
+      decisions: Array.from({ length: 501 }, (_, index) => ({
+        timeSeconds: index % 240, category: "other", decision: "confirm",
       })),
-    }, 240)).toThrow(/100/i);
+    }, 240)).toThrow(/500/i);
+  });
+
+  it("accepts ranged annotations and expanded listening categories", () => {
+    const result = validateHumanListeningReview({ decisions: [{ timeSeconds: 18, startSeconds: 18, endSeconds: 42.5, category: "instrumentation", decision: "correct", correctedLabel: "muted guitar layer" }] }, 240);
+    expect(result.decisions[0]).toMatchObject({ timeSeconds: 18, startSeconds: 18, endSeconds: 42.5, category: "instrumentation" });
+  });
+
+  it("rejects reversed or out-of-track ranges and supports up to 500 annotations", () => {
+    expect(() => validateHumanListeningReview({ decisions: [{ timeSeconds: 30, startSeconds: 30, endSeconds: 20, category: "mix", decision: "confirm" }] }, 240)).toThrow(/range end/i);
+    expect(() => validateHumanListeningReview({ decisions: [{ timeSeconds: 30, startSeconds: 30, endSeconds: 241, category: "mix", decision: "confirm" }] }, 240)).toThrow(/range end/i);
+    const many = Array.from({ length: 101 }, (_, i) => ({ timeSeconds: i, category: "other", decision: "confirm" }));
+    expect(validateHumanListeningReview({ decisions: many }, 240).decisions).toHaveLength(101);
   });
 
   it("rejects an empty review and strips unsupported fields", () => {

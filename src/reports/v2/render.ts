@@ -151,7 +151,12 @@ function applyHumanArrangementReview(record:Record<string,unknown>,sections:unkn
  if(!isReviewedEnding){
   return sections.map(value=>{
    const section=rec(value),start=Number(section.startSeconds??section.startSec),end=Number(section.endSeconds??section.endSec);
-   const match=orderedReview.find(candidate=>Math.abs(start-Number(candidate.startSeconds))<=3&&Math.abs(end-Number(candidate.endSeconds))<=3);
+   const match=orderedReview.map(candidate=>{
+    const candidateStart=Number(candidate.startSeconds),candidateEnd=Number(candidate.endSeconds);
+    const overlap=Math.max(0,Math.min(end,candidateEnd)-Math.max(start,candidateStart));
+    const coverage=overlap/Math.max(end-start,candidateEnd-candidateStart);
+    return {candidate,coverage,exact:Math.abs(start-candidateStart)<=3&&Math.abs(end-candidateEnd)<=3};
+   }).filter(item=>item.exact||item.coverage>=0.7).sort((a,b)=>Number(b.exact)-Number(a.exact)||b.coverage-a.coverage)[0]?.candidate;
    if(!match)return value;
    return {...section,label:String(match.label),displayLabel:String(match.label),role:String(match.label),
     provisional:false,abstained:false,confidence:1,status:"HUMAN_REVIEWED",
@@ -2985,6 +2990,13 @@ export function mergedVocalArrangementSource(input:AuditReportInput):Record<stri
  const suppliedReview=rec(page.humanArrangementReview);
  const evidence=rec(input.evidence);
  const legacy=rec(audio.vocalFeatures);
+ const listeningReview=rec(evidence.humanListeningReview);
+ const listeningSectionCorrections=arr(listeningReview.decisions).map(value=>rec(value))
+  .filter(item=>item.category==="section"&&item.decision!=="reject"&&finite(item.startSeconds)&&finite(item.endSeconds)&&Number(item.endSeconds)>Number(item.startSeconds))
+  .map(item=>({
+   label:str(item.decision==="correct"?item.correctedLabel:item.correctedLabel??item.automatedLabel,"").trim(),
+   startSeconds:Number(item.startSeconds),endSeconds:Number(item.endSeconds),
+  })).filter(section=>!!section.label);
  const sourceSections=[
   rec(page.arrangementAnalysis).sections,page.inferredSections,
   rec(persisted.arrangementAnalysis).sections,persisted.inferredSections,
@@ -2993,7 +3005,12 @@ export function mergedVocalArrangementSource(input:AuditReportInput):Record<stri
   .flatMap(value=>value as unknown[]);
  const durationValue=finite(audio.durationSeconds)?Number(audio.durationSeconds):rec(evidence.masterAudio).durationSeconds;
  const duration=finite(durationValue)?Number(durationValue):null;
- const review=Object.keys(suppliedReview).length?suppliedReview:humanArrangementReviewForAudit(
+ const review=listeningSectionCorrections.length?{
+  auditId:input.auditId,
+  source:"USER_REVIEW" as const,status:"CONFIRMED" as const,scope:"terminal_sections" as const,
+  reason:"A human listener confirmed or corrected the section role for this exact time range; measured audio boundaries are retained.",
+  sections:listeningSectionCorrections,
+ }:Object.keys(suppliedReview).length?suppliedReview:humanArrangementReviewForAudit(
   input.auditId,str(evidence.artist,str(evidence.artistName,"")),str(evidence.title,str(evidence.trackTitle,"")),duration,sourceSections
  );
  return {...legacy,...persisted,...rec(persisted.vocalAndSectionPageData),...page,
@@ -3186,13 +3203,15 @@ export function buildHumanListeningReviewLines(input:AuditReportInput):string[]{
  const review=rec(rec(input.evidence).humanListeningReview);
  const allDecisions=arr(review.decisions).map(value=>rec(value));
  const decisions=allDecisions.slice(0,6).map(item=>{
-  const seconds=finite(item.timeSeconds)?Math.max(0,Number(item.timeSeconds)):0;
+  const seconds=finite(item.startSeconds??item.timeSeconds)?Math.max(0,Number(item.startSeconds??item.timeSeconds)):0;
+  const endSeconds=finite(item.endSeconds)?Math.max(seconds,Number(item.endSeconds)):null;
   const stamp=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(Math.floor(seconds%60)).padStart(2,"0");
+  const endStamp=endSeconds===null?"": "–"+String(Math.floor(endSeconds/60)).padStart(2,"0")+":"+String(Math.floor(endSeconds%60)).padStart(2,"0");
   const category=str(item.category,"listening");
   const decision=str(item.decision,"reviewed");
   const label=str(item.correctedLabel??item.automatedLabel,"").trim();
   const note=str(item.note,"").trim().slice(0,140);
-  return "Human review @ "+stamp+" - "+category+": "+decision+(label?" ("+label+")":"")+(note?" - "+note:"");
+  return "Human review @ "+stamp+endStamp+" - "+category+": "+decision+(label?" ("+label+")":"")+(note?" - "+note:"");
  });
  if(allDecisions.length>6)decisions.push((allDecisions.length-6)+" additional timestamped decisions are retained in the audit review record.");
  const notes=str(review.overallNotes,"").trim().slice(0,220);
