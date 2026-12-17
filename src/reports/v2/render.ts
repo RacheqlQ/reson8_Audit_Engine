@@ -2579,7 +2579,7 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
   :positioningSummary||"NOT GENERATED — no track-specific creative lane was returned.";
  const artist=rec(strategy.artistMarketPositioning);
  const positioningStatus=str(artist.status,"not_supplied");
- const positioningLabel=positioningStatus==="observed"?"artist-context supplied":positioningStatus==="proposed"?"working hypothesis":"not supplied";
+ const positioningLabel=positioningStatus==="observed"?"artist-context supplied":positioningStatus==="proposed"?"working hypothesis":"artist context not supplied";
  const positioningStatement=completeCardCopy(str(artist.statement,"NOT GENERATED — no artist-positioning statement was returned."),145);
  const audienceSegments=arr(artist.audienceSegments).map(value=>str(value,"")).filter(Boolean).slice(0,3);
  const audienceLabel=audienceSegments.length
