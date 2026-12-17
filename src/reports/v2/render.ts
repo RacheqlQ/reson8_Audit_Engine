@@ -2971,7 +2971,7 @@ export function assessmentExecutionPhase(input:AuditReportInput,phase:"days30"|"
  const value=str(execution[phase]??release[phase]??assessment[phase],"").trim();
  return value||"NOT GENERATED — the assessment did not return a track-specific execution action for this phase.";
 }
-function buildDays130Plan(input:AuditReportInput):string{
+export function buildDays130Plan(input:AuditReportInput):string{
  return assessmentExecutionPhase(input,"days30");
 }
 export function buildDays3160Plan(input:AuditReportInput):string{
