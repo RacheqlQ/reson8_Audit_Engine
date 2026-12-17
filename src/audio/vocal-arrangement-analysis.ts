@@ -528,7 +528,6 @@ export function classifyVocalCueFamilies(input:VocalCueFamilyInput,stemAvailable
  if(contributions.formant>=.45)activeFamilies.push("formant");
  if(contributions.syllabic>=.45)activeFamilies.push("syllabic");
  if(contributions.consonant>=.45)activeFamilies.push("consonant");
- const independentCount=activeFamilies.filter(name=>name!=="stem").length;
  const stemQuantizedAmbiguity=contributions.stem>=.6&&!input.formantMotion&&input.quantizedPitch;
  // Use the same articulation and overlap rules as temporal smoothing.
  const decision=deriveVocalEvidenceDecision({contributions,activeFamilies});
@@ -561,9 +560,10 @@ function deriveVocalEvidenceDecision(input: {
   const c = input.contributions;
   // F0/formant resemblance is not articulation by itself. A syllabic cue can
   // stand alone only when strong; weaker syllabic motion needs formant support.
+  const counterEvidence = c.instrumentCounterEvidence ?? 0;
   const articulationSupport = (c.syllabic ?? 0) >= .5 ||
     (c.consonant ?? 0) >= .45 ||
-    ((c.formant ?? 0) >= .45 && (c.syllabic ?? 0) >= .35);
+    ((c.formant ?? 0) >= .45 && (c.syllabic ?? 0) >= .35 && counterEvidence < .18);
   const stemPlusIndependentCue = (c.stem ?? 0) >= .6 && active >= 1;
   const pitchFormantOnlyWithoutArticulation = (c.f0 ?? 0) >= .3 &&
     (c.formant ?? 0) >= .45 && !articulationSupport && (c.stem ?? 0) < .6;
@@ -834,8 +834,7 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
    contributions:item.cueContributions,activeFamilies:item.activeCueFamilies,
    score:item.score,verdict:item.verdict,instrumentOverlapRisk:item.instrumentOverlapRisk
   });
-  const {active,articulationSupport,stemPlusIndependentCue,pitchFormantOnlyWithoutArticulation,
-   instrumentFormantOverlap,multiCueVoice,singleCueVoiceLike,ambiguousEvidence}=decision;
+  const {active,instrumentFormantOverlap,multiCueVoice,singleCueVoiceLike,ambiguousEvidence}=decision;
   const row=states.map((state,stateIndex)=>{
    const thresholdPenalty=state==="vocal_like"&&!multiCueVoice?3.5:
     state==="voice_like"&&!singleCueVoiceLike?3.5:
@@ -865,8 +864,7 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
    contributions:item.cueContributions,activeFamilies:item.activeCueFamilies,
    score:item.score,verdict:item.verdict,instrumentOverlapRisk:item.instrumentOverlapRisk
   });
-  const {active,articulationSupport,stemPlusIndependentCue,pitchFormantOnlyWithoutArticulation,
-   instrumentFormantOverlap,multiCueVoice}=decision;
+  const {active,instrumentFormantOverlap,multiCueVoice}=decision;
   if(instrumentFormantOverlap)state="ambiguous_instrument";
   else if(previous==="vocal_like"&&multiCueVoice)state="vocal_like";
   else if(previous==="voice_like"&&item.verdict==="voice_like"&&item.score>=.4&&active>=1&&state!=="vocal_like")state="voice_like";
