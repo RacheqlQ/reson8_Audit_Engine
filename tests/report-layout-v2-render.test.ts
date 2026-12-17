@@ -3821,7 +3821,7 @@ describe("timestamped human section corrections", () => {
       humanArrangementReview: undefined,
       inferredSections: [{ label: "Verse 2", startSeconds: 76, endSeconds: 105, provisional: true, ...testSectionEvidence }],
     };
-    input.sonicDna = { ...input.sonicDna, vocalArrangementAnalysis: {
+    input.sonicDna = { ...input.sonicDna, durationSeconds: 180, vocalArrangementAnalysis: {
       ...input.sonicDna.vocalArrangementAnalysis,
       arrangementAnalysis: { ...input.sonicDna.vocalArrangementAnalysis.arrangementAnalysis, sections: [
         { label: "Verse 2", startSeconds: 76, endSeconds: 105, provisional: true, ...testSectionEvidence },
