@@ -1905,9 +1905,10 @@ describe("shared Groq and Gemini request token budget", () => {
     }
 
     const evidenceScorePayload = evidenceScorePromptPayloads[0];
-    expect(Object.keys(evidenceScorePayload.evidence.fieldProvenance)).toHaveLength(80);
-    expect(evidenceScorePayload.evidence.fieldProvenance.field79.value.length).toBeGreaterThan(100);
-    expect(Object.keys(evidenceScorePayload.catalogMetadata)).toHaveLength(4);
+    expect(Object.keys(evidenceScorePayload.evidence.fieldProvenance)).toHaveLength(12);
+    expect(evidenceScorePayload.evidence.fieldProvenance.field0.value.length).toBeLessThanOrEqual(64);
+    expect(evidenceScorePayload.evidence.fieldProvenance.field79).toBeUndefined();
+    expect(evidenceScorePayload.catalogMetadata).toBeNull();
     expect(evidenceScorePayload.sonicDna.acousticFeatureProfile.descriptors).toBeUndefined();
     expect(evidenceScorePayload.sonicDna.rhythmFeatures.stability).toBe(0.8);
     expect(evidenceScorePayload.sonicDna.rhythmFeatures.beatTimesSeconds).toBeUndefined();
