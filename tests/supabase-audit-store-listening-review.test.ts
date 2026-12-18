@@ -195,4 +195,51 @@ describe("persisted human listening review report regeneration", () => {
     expect(refreshedEvent?.payload).toMatchObject({ tier: "full", rendererVersion: "reson8-report-v2-2026-12-18.1" });
     expect(vi.mocked(ensurePdfReport)).toHaveBeenCalledWith(reportInput, "full");
   });
+
+  it("replays the latest operator-reviewed key and listening notes into a stored report input", async () => {
+    process.env.SUPABASE_URL = "https://reson8-test.supabase.co";
+    process.env.SUPABASE_SECRET_KEY = "test-service-role-key";
+    const events = [
+      {
+        event_type: "report_generated", status: "completed", created_at: "2026-12-15T10:00:00.000Z",
+        payload: {
+          tier: "full",
+          reportInput: {
+            auditId: "job-key-review",
+            evidence: { sourceCombination: "master_audio" },
+            sonicDna: { durationSeconds: 248, tonalResolution: { tonic: "E", mode: "minor", status: "PROVISIONAL" } },
+            tonalResolution: { tonic: "E", mode: "minor", status: "PROVISIONAL" },
+          },
+        },
+      },
+      {
+        event_type: "human_key_review", status: "reviewed", created_at: "2026-12-16T22:34:57.000Z",
+        payload: { tonic: "D", mode: "major", source: "operator_review", reviewedAt: "2026-12-16T23:00:00+01:00" },
+      },
+      {
+        event_type: "human_listening_review", status: "saved", created_at: "2026-12-17T10:00:00.000Z",
+        payload: { revision: 2, submittedAt: "2026-12-17T10:00:00.000Z", review: { overallNotes: "Preserve the reviewed vocal entry.", decisions: [] } },
+      },
+    ];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      if (url.pathname.endsWith("/rest/v1/audit_events")) {
+        return new Response(JSON.stringify(events), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      throw new Error("Unexpected Supabase request: " + url.pathname);
+    }));
+
+    const payload = await createSupabaseAuditStore().getAuditReportPayload("job-key-review", "full") as any;
+
+    expect(payload.tonalResolution).toMatchObject({
+      tonic: "D", mode: "major", status: "CONFIRMED",
+      humanReview: { source: "operator_review", tonic: "D", mode: "major" },
+    });
+    expect(payload.sonicDna.tonalResolution).toMatchObject({ tonic: "D", mode: "major", status: "CONFIRMED" });
+    expect(payload.sonicDna.harmonicFeatures.tonalResolution).toMatchObject({ tonic: "D", mode: "major", status: "CONFIRMED" });
+    expect(payload.evidence.humanListeningReview).toMatchObject({
+      overallNotes: "Preserve the reviewed vocal entry.", revision: 2,
+    });
+  });
+
 });
