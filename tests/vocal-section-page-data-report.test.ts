@@ -1,7 +1,7 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { buildVocalAndSectionPageData } from "../src/audio/vocal-arrangement-analysis.js";
-import { buildPlaylistProviderStatusLines, formatSnapshotTime, formatVocalActivityInterval, generateAuditReportV2, getArrangementSectionColor, normalizeArrangementSections, normalizePdfText, normalizeTransitions, normalizeVocalPhrases } from "../src/reports/v2/render.js";
+import { buildArrangementGuidanceSummary, buildPage3ArrangementEvidence, buildPlaylistProviderStatusLines, formatSnapshotTime, formatVocalActivityInterval, generateAuditReportV2, getArrangementSectionColor, normalizeArrangementSections, normalizePdfText, normalizeTransitions, normalizeVocalPhrases } from "../src/reports/v2/render.js";
 import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 
 function voicedMaster(seconds = 5, sampleRate = 16_000): Float32Array {
