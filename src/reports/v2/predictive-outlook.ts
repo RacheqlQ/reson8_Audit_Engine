@@ -301,7 +301,7 @@ function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResul
   const releaseLine = releaseMaturityLine(context.evidence, context.generatedAt);
   const hypotheses = conditionalRegionalHypotheses(context.sonicDna, context.evidence, context.assessment);
   if (!result.marketMomentum.length) {
-    const lines=[releaseLine,"MARKET MOMENTUM: NOT GENERATED — no attributable regional performance observations were supplied; audience size, growth, acceleration and territory concentration are not established."];
+    const lines=[releaseLine,"MARKET MOMENTUM: NOT GENERATED — no attributable territory or audience-performance telemetry was supplied; audience size, growth, acceleration and territory concentration are not established."];
     if(hypotheses.length)lines.push("CONDITIONAL TERRITORY RESEARCH DIRECTIONS (PROPOSED; NOT A DEMAND RANKING):",...hypotheses);
     return lines.join("\n");
   }
@@ -623,8 +623,8 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
       : "No track-specific cultural-fit hypothesis is assigned because independent artist identity or language evidence did not qualify a source match. ",
     result.marketMomentum.some(item=>item.status==="OBSERVED")
       ? "Observed market records are shown separately; they are not inferred from cultural references."
-      : "No attributable territory or audience-performance telemetry was supplied; no demand ranking, audience reach or growth outcome is inferred.",
-  ].join(" ") : "NOT GENERATED — no track-specific regional observations, qualified cultural-context matches or eligible research references were available for this map.";
+      : "No attributable territory or audience-performance telemetry was supplied; audience reach, growth and territory performance are not inferred.",
+  ].join(" ") : "NOT GENERATED — no track-specific regional observations, qualified cultural-context matches or eligible research references were available for this map. No attributable territory or audience-performance telemetry was supplied; audience reach and territory performance are not inferred.";
   return [
     {
       label: "REGIONAL MARKET MAP",
