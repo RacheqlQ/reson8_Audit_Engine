@@ -4,6 +4,15 @@ import { mergeDuplicateSourceContext } from "../src/integrations/supabase-audit-
 
 const OWNER_ID = "11111111-1111-1111-1111-111111111111";
 
+function stubAccountSession() {
+  vi.stubEnv("SUPABASE_URL", "https://reson8-test.supabase.co");
+  vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test_key");
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ id: OWNER_ID }), {
+    status: 200, headers: { "content-type": "application/json" },
+  })));
+  return { authorization: "Bearer valid-session" };
+}
+
 function validWavFixture(): Buffer {
   const buffer = Buffer.alloc(46);
   buffer.write("RIFF", 0); buffer.writeUInt32LE(38, 4); buffer.write("WAVE", 8);
@@ -132,11 +141,10 @@ function wavWithDuration(seconds: number): Buffer {
 }
 
 describe("POST /v1/audits", () => {
-  it("accepts a valid public WAV master without a bearer session", async () => {
+  it("rejects a valid master without a bearer session instead of creating a cross-device invisible job", async () => {
+    let createCalls = 0;
     const app = buildServer({
-      authenticate: async () => { throw new Error("must not authenticate public requests"); },
-      resolvePublicOwnerId: async () => OWNER_ID,
-      createJobDependencies: () => deps(),
+      createJobDependencies: () => ({ ...deps(), createJob: async () => { createCalls++; return "job-123"; } }),
     } as any);
     const response = await app.inject({
       method: "POST",
@@ -144,8 +152,9 @@ describe("POST /v1/audits", () => {
       payload: validWavFixture(),
       headers: { "content-type": "audio/wav", "x-audio-filename": "master.wav" },
     });
-    expect(response.statusCode).toBe(201);
-    expect(response.json()).toMatchObject({ jobId: "job-123", status: "queued" });
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toMatchObject({ error: "ACCOUNT_SESSION_REQUIRED" });
+    expect(createCalls).toBe(0);
     await app.close();
   });
 
@@ -236,48 +245,52 @@ describe("POST /v1/audits", () => {
   });
 
   it("returns a server error when persistence fails after catalog URL validation", async () => {
+    const headers = stubAccountSession();
     const app = buildServer({
       createJobDependencies: () => ({ ...deps(), createCatalogJob: async () => { throw new Error("database unavailable"); } }),
     } as any);
     const response = await app.inject({
       method: "POST",
       url: "/v1/audits/catalog",
+      headers,
       payload: { url: "https://open.spotify.com/track/3AcgT1ZcF0e9YknCUD269u" },
     });
     expect(response.statusCode).toBe(500);
     expect(response.json()).toMatchObject({ error: "AUDIT_JOB_CREATION_FAILED" });
     await app.close();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   it("keeps invalid DSP URLs as client validation errors", async () => {
+    const headers = stubAccountSession();
     const app = buildServer({ createJobDependencies: () => deps() } as any);
     const response = await app.inject({
       method: "POST",
       url: "/v1/audits/catalog",
+      headers,
       payload: { url: "https://example.com/not-a-track" },
     });
     expect(response.statusCode).toBe(400);
     expect(response.json()).toMatchObject({ error: "INVALID_CATALOG_URL" });
     await app.close();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
-  it("accepts a public catalog submission without a bearer session", async () => {
+  it("rejects a catalog submission without a bearer session instead of creating an unowned job", async () => {
+    let createCalls = 0;
     const response = await buildServer({
-      authenticate: async () => { throw new Error("must not authenticate public requests"); },
-      resolvePublicOwnerId: async () => OWNER_ID,
-      createJobDependencies: () => deps(),
+      createJobDependencies: () => ({ ...deps(), createCatalogJob: async () => { createCalls++; return "catalog-job-123"; } }),
     } as any).inject({
       method: "POST",
       url: "/v1/audits/catalog",
       payload: { url: "https://open.spotify.com/track/3AcgT1ZcF0e9YknCUD269u" },
     });
 
-    expect(response.statusCode).toBe(201);
-    expect(response.json()).toMatchObject({
-      jobId: "catalog-job-123",
-      status: "queued",
-      sourceType: "dsp_link",
-    });
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toMatchObject({ error: "ACCOUNT_SESSION_REQUIRED" });
+    expect(createCalls).toBe(0);
   });
 });
 
