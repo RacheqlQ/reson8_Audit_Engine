@@ -52,17 +52,18 @@ describe("conservative song-form role limits", () => {
     const sections = normalizeArrangementSections([
       { label: "Intro", startSeconds: 0, endSeconds: 53, ...testSectionEvidence },
       { label: "Verse", startSeconds: 53, endSeconds: 68, ...testSectionEvidence },
-      { label: "Verse", startSeconds: 68, endSeconds: 94, ...testSectionEvidence },
+      { label: "Chorus", startSeconds: 68, endSeconds: 94, ...testSectionEvidence },
       { label: "Verse", startSeconds: 94, endSeconds: 112, ...testSectionEvidence },
       { label: "Chorus", startSeconds: 112, endSeconds: 134, ...testSectionEvidence },
-      { label: "Chorus", startSeconds: 134, endSeconds: 156, ...testSectionEvidence },
-      { label: "Verse", startSeconds: 156, endSeconds: 177, ...testSectionEvidence },
-      { label: "Chorus", startSeconds: 177, endSeconds: 198, ...testSectionEvidence },
-      { label: "Verse", startSeconds: 198, endSeconds: 215, ...testSectionEvidence },
-      { label: "Outro", startSeconds: 215, endSeconds: 247, ...testSectionEvidence },
+      { label: "Verse", startSeconds: 134, endSeconds: 156, ...testSectionEvidence },
+      { label: "Chorus", startSeconds: 156, endSeconds: 177, ...testSectionEvidence },
+      { label: "Verse", startSeconds: 177, endSeconds: 198, ...testSectionEvidence },
+      { label: "Chorus", startSeconds: 198, endSeconds: 215, ...testSectionEvidence },
+      { label: "Verse", startSeconds: 215, endSeconds: 230, ...testSectionEvidence },
+      { label: "Outro", startSeconds: 230, endSeconds: 247, ...testSectionEvidence },
     ]);
     expect(sections[0]).toMatchObject({ label: "Section 1", status: "ABSTAINED", ruleFired: "INTRO_ROLE_NOT_SUPPORTED" });
-    expect(sections.at(-1)).toMatchObject({ label: "Section 10", status: "ABSTAINED", ruleFired: "OUTRO_HANDOFF_NOT_SUPPORTED" });
+    expect(sections.at(-1)).toMatchObject({ label: "Section 11", status: "ABSTAINED", ruleFired: "OUTRO_HANDOFF_NOT_SUPPORTED" });
     expect(sections.map(section => section.label)).not.toContain("Verse 4");
     expect(sections.map(section => section.label)).not.toContain("Verse 5");
   });
@@ -90,7 +91,7 @@ describe("conservative song-form role limits", () => {
     expect(page3).not.toContain("Verse 4");
     expect(page3).not.toContain("Verse 5");
     expect(page3[0]).toBe("Section 1");
-    expect(page3.at(-1)).toBe("Section 10");
+    expect(page3.at(-1)).toBe("Section 11");
     expect(page7).toContain(page3.join(", "));
     expect(page7).not.toMatch(/Verse 4|Verse 5|Intro,|, Outro/);
   });
