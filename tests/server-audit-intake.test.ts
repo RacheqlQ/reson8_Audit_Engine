@@ -47,9 +47,21 @@ describe("GET /", () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.headers["content-type"]).toContain("text/html");
+    expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.body).toContain("Bring the record into focus.");
     expect(response.body).toContain('id="intakeSignInLink" href="/login"');
 
+    await app.close();
+  });
+});
+
+describe("GET /audit-history", () => {
+  it("serves a fresh history document so browsers cannot retain stale audit-library state", async () => {
+    const app = buildServer({ createJobDependencies: () => { throw new Error("not used"); } } as any);
+    const response = await app.inject({ method: "GET", url: "/audit-history" });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.body).toContain("Audit History");
     await app.close();
   });
 });
