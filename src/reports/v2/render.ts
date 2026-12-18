@@ -1028,7 +1028,9 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const hasHumanReview=rec(vocalPage.humanArrangementReview).source==="USER_REVIEW"&&rec(vocalPage.humanArrangementReview).status==="CONFIRMED";
  const sectionSource=hasHumanReview
   ?arrangementSectionsFrom(vocalPage)
-  :data.structure?.length?data.structure:measuredSectionSource;
+  :originalAvailable
+   ?data.structure?.length?data.structure:measuredSectionSource
+   :measuredSectionSource.length?measuredSectionSource:[];
  const normalizedSections=normalizeArrangementSections(sectionSource);
  const sections=normalizedSections.map(section=>({
   label:String(section.label??"Section"),
