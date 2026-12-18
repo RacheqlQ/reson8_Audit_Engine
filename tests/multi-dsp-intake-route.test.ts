@@ -29,11 +29,6 @@ describe("multi-DSP catalog intake route", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ id: "11111111-1111-1111-1111-111111111111" }), {
       status: 200, headers: { "content-type": "application/json" },
     })));
-    vi.stubEnv("SUPABASE_URL", "https://reson8-test.supabase.co");
-    vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test_key");
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ id: "11111111-1111-1111-1111-111111111111" }), {
-      status: 200, headers: { "content-type": "application/json" },
-    })));
     const app = buildServer({
       createJobDependencies: () => ({
         createJob: async () => { throw new Error("master route not used"); },
