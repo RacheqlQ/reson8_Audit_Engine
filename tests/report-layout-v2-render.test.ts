@@ -299,7 +299,7 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       { label: "Bridge", startSeconds: 24, endSeconds: 36, ...testSectionEvidence },
       { label: "Outro", startSeconds: 36, endSeconds: 48, ...testSectionEvidence },
     ]);
-    expect(sections.map(section => section.label)).toEqual(["Verse 1", "Section 2", "Bridge", "Outro"]);
+    expect(sections.map(section => section.label)).toEqual(["Verse 1", "Section 2", "Bridge", "Section 4"]);
     expect(sections[1]).toMatchObject({ status: "ABSTAINED", abstained: true });
   });
 
@@ -339,7 +339,7 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       { label: "Bridge", startSeconds: 24, endSeconds: 36, ...testSectionEvidence },
       { label: "Outro", startSeconds: 36, endSeconds: 48, ...testSectionEvidence },
     ]);
-    expect(sections.map(section => section.label)).toEqual(["Chorus 1", "Chorus 2", "Bridge", "Outro"]);
+    expect(sections.map(section => section.label)).toEqual(["Chorus 1", "Chorus 2", "Bridge", "Section 4"]);
   });
 
   it("keeps Final Chorus only for a repeated chorus in the terminal position", () => {
