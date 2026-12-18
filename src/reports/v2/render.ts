@@ -1026,7 +1026,9 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const measuredSectionSource=arrangementSectionsFrom(vocalPage).length?arrangementSectionsFrom(vocalPage):arrangementSectionsFrom(nested).length?arrangementSectionsFrom(nested):arrangementSectionsFrom(legacy);
  // The adapter resolves source precedence against the uploaded master. Use that canonical result first, including sparse measured sequences; never replace it with a stale nested timeline.
  const hasHumanReview=rec(vocalPage.humanArrangementReview).source==="USER_REVIEW"&&rec(vocalPage.humanArrangementReview).status==="CONFIRMED";
- const sectionSource=originalAvailable&&hasHumanReview?arrangementSectionsFrom(vocalPage):data.structure?.length?data.structure:measuredSectionSource;
+ const sectionSource=originalAvailable
+  ?(hasHumanReview?arrangementSectionsFrom(vocalPage):data.structure?.length?data.structure:measuredSectionSource)
+  :[];
  const normalizedSections=normalizeArrangementSections(sectionSource);
  const sections=normalizedSections.map(section=>({
   label:String(section.label??"Section"),
@@ -1081,7 +1083,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const transitionAt=(section:{startSeconds:number})=>canonicalTransitions.find(transition=>
   finite(transition.timestampSeconds)&&Math.abs(Number(transition.timestampSeconds)-section.startSeconds)<=1.5
  );
- const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(normalizedSections,mergedVocalArrangementSource(input).humanArrangementReview);
+ const humanReviewedEnding=originalAvailable&&hasHumanReviewedFinalChorusOutro(normalizedSections,mergedVocalArrangementSource(input).humanArrangementReview);
  const recommendations:string[]=[];
  for(let index=0;index<proposedSections.length;index++){
   const section=proposedSections[index]!;
@@ -1193,7 +1195,9 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
 
  const sectionSummary=sections.length
   ?"Provisional sections: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 block retains a neutral label and remains unclassified.":unclassifiedSectionCount+" blocks retain neutral labels and remain unclassified."):humanReviewedEnding?"Terminal section roles reflect user listening review; remaining role labels are provisional.":"Displayed role labels remain provisional pending listening review.")
-  :"No provisional section blocks were persisted.";
+  :hasSubmittedMasterAudio(evidence,audio)
+   ?"Timestamped energy evidence was not persisted; conservative listening fallback only: Intro / Verse 1 / Chorus. No Final Chorus or Outro is assigned."
+   :"No provisional section blocks were persisted.";
  const contourExplanation=suggestedAvailable
   ?"Violet terrain is a role-aware editorial energy target built from measured section means and role-level priors; it is not measured audio and is not a new audio render. Supported transition rules may add role-specific offsets; when a human-reviewed ending is present, the final chorus and outro receive modest payoff/resolution targets (+0.18 and −0.14 on the normalized 0–5 scale) if no stronger rule applies. These offsets are editorial proposals, not measured audio or a new render."
   :"No violet target is drawn because the measured section evidence does not support a defensible role-aware adjustment.";
@@ -3672,6 +3676,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   const days90Plan=normalizeTempoKeyCopy(!campaignReady||/not supplied|not provided|fixture timeline|not a confirmed release calendar/i.test(days90Text)?buildDays6190Plan(input):days90Text,input,data);
   const days60Plan=buildDays3160Plan(input);
   const days30Plan=buildDays130Plan(input);
+  const userListeningReviewLines=buildHumanListeningReviewLines(input);
   // The five full-report narrative sections follow the seven core analytical pages.
   const genreDisclosure=buildGenreReconciliationDisclosure(input);
   const releaseDisclosure=buildCampaignIdentityDisclosure(input);
@@ -3685,6 +3690,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    ];
   pages.push(
    {title:"Production and arrangement guidance",blocks:[
+    ...(userListeningReviewLines.length?[list("USER LISTENING REVIEW — PRIORITY",userListeningReviewLines)]:[]),
     paragraph("Arrangement and vocal provenance",
      hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview)
       ?"Human-vocal presence is confirmed by listening review; performer identity and singer count are not assessed; section labels and transition timings remain listening guides."
