@@ -1769,7 +1769,7 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
   "Democratic Republic of the Congo and Central African diaspora contexts":[.56,.65,"DR CONGO"],"Cameroon":[.53,.61,"CAMEROON"],
   "Zimbabwe":[.58,.78,"ZIMBABWE"],"North Africa":[.54,.40,"N. AFRICA"],"North Africa, with particular attention to Algeria":[.54,.40,"ALGERIA"],
   "United Kingdom":[.51,.29,"UNITED KINGDOM"],"UK":[.51,.29,"UK"],"Europe":[.55,.30,"EUROPE"],
-  "North America":[.17,.34,"N. AMERICA"],"United States":[.17,.34,"UNITED STATES"],"Latin America":[.29,.65,"LATIN AMERICA"],
+  "North America":[.17,.34,"N. AMERICA"],"United States":[.17,.34,"UNITED STATES"],"United States — New Orleans and wider American jazz lineage":[.18,.42,"NEW ORLEANS"],"United States — The Bronx, New York":[.18,.34,"THE BRONX"],"United States — Deep South and Mississippi Delta":[.17,.43,"MISSISSIPPI DELTA"],"Jamaica":[.30,.50,"JAMAICA"],"Europe, East Asia and South Africa":[.50,.45,"MULTI-REGION"],"United Kingdom, North America and Africa":[.50,.45,"MULTI-REGION"],"Jamaica, United Kingdom and United States":[.50,.45,"MULTI-REGION"],"Latin America":[.29,.65,"LATIN AMERICA"],
   "Latin America and the Spanish-speaking Caribbean":[.29,.65,"LATIN AMERICA"],"Caribbean":[.31,.50,"CARIBBEAN"],
   "MENA":[.61,.43,"MENA"],"South Asia":[.72,.52,"S. ASIA"],"East Asia":[.84,.42,"E. ASIA"],
   "South Korea, with wider East Asian and global K-pop discovery contexts":[.84,.42,"S. KOREA"],
@@ -1782,7 +1782,7 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
   "Ghana and neighbouring West African markets":[-1.0232,7.9465],"West Africa":[-3.0,10.0],"South Africa":[24.0,-29.0],"Kenya":[37.9062,-0.0236],"Tanzania":[34.8888,-6.3690],
   "East Africa":[37.0,-2.0],"Uganda":[32.2903,1.3733],"DR Congo":[21.7587,-4.0383],"Democratic Republic of the Congo and Central African diaspora contexts":[21.7587,-4.0383],
   "Cameroon":[12.3547,5.9631],"Zimbabwe":[29.1549,-19.0154],"North Africa":[20.0,28.0],"North Africa, with particular attention to Algeria":[1.6596,28.0339],
-  "United Kingdom":[-3.4360,55.3781],"UK":[-3.4360,55.3781],"Europe":[15.0,50.0],"North America":[-100.0,40.0],"United States":[-98.5795,39.8283],
+  "United Kingdom":[-3.4360,55.3781],"UK":[-3.4360,55.3781],"Europe":[15.0,50.0],"North America":[-100.0,40.0],"United States":[-98.5795,39.8283],"United States — New Orleans and wider American jazz lineage":[-90.0715,29.9511],"United States — The Bronx, New York":[-73.7949,40.8448],"United States — Deep South and Mississippi Delta":[-90.0,33.0],"Jamaica":[-77.2975,18.1096],"Europe, East Asia and South Africa":[0.0,35.0],"United Kingdom, North America and Africa":[0.0,35.0],"Jamaica, United Kingdom and United States":[-77.2975,18.1096],
   "Latin America":[-65.0,-15.0],"Latin America and the Spanish-speaking Caribbean":[-65.0,-15.0],"Caribbean":[-74.0,18.0],"MENA":[35.0,29.0],
   "South Asia":[78.0,22.0],"East Asia":[115.0,35.0],"South Korea, with wider East Asian and global K-pop discovery contexts":[127.7669,35.9078],
   "Southeast Asia":[105.0,12.0],"Australia & Pacific":[134.0,-25.0],"Cross-Regional":[0.0,0.0],"Africa":[20.0,0.0],"Asia-Pacific":[120.0,5.0]
@@ -1791,7 +1791,7 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
   "Lagos":[3.3792,6.5244],"Accra":[-0.1870,5.6037],"Dar es Salaam":[39.2083,-6.7924],
   "Johannesburg":[28.0473,-26.2041],"Pretoria":[28.2293,-25.7479],"London":[-0.1276,51.5072],"New York":[-74.0060,40.7128]
  };
- const shown=[...predicted.slice(0,7),...observed.filter(v=>v.status==="OBSERVED").slice(0,3),...coverage.slice(0,6)];
+ const shown=[...predicted.slice(0,7),...observed.filter(v=>v.status==="OBSERVED").slice(0,3),...coverage.slice(0,12)];
  const mapped=shown.flatMap(item=>{
   const match=positions[item.territory];
   if(!match)return [];
@@ -1885,7 +1885,7 @@ function drawRegionalTelemetryPanel(page:PDFPage, visuals:RegionalMarketVisual[]
  page.drawRectangle({x,y:bottom,width,height,color:C.white,borderColor:C.line,borderWidth:.7});
  page.drawRectangle({x,y:top-3,width,height:3,color:C.teal});
  drawPublicText(page,"MARKET TELEMETRY",{x:x+11,y:top-17,size:7,font:fonts.bold,color:C.teal});
- const rows=visuals.filter(item=>item.kind!=="PREDICTED_CULTURAL_FIT").slice(0,6);
+ const rows=visuals.filter(item=>item.kind==="OBSERVED"||!item.kind).slice(0,6);
  if(!rows.length){
   drawWrapped(page,"Awaiting streams, listeners, saves per listener, completion / skip, playlist additions, Shazam and creator-adoption observations.",x+11,top-35,width-22,fonts.regular,6.2,C.ink,8);
   drawPublicText(page,"VELOCITY: UNSCORED",{x:x+11,y:bottom+12,size:6,font:fonts.bold,color:C.amber});
