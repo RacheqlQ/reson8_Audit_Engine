@@ -68,6 +68,17 @@ describe("conservative song-form role limits", () => {
     expect(sections.map(section => section.label)).not.toContain("Verse 5");
   });
 
+  it("withholds misplaced Intro and overlong Outro machine roles", () => {
+    const sections = normalizeArrangementSections([
+      { label: "Verse", startSeconds: 0, endSeconds: 10, ...testSectionEvidence },
+      { label: "Intro", startSeconds: 10, endSeconds: 20, ...testSectionEvidence },
+      { label: "Chorus", startSeconds: 20, endSeconds: 30, ...testSectionEvidence },
+      { label: "Outro", startSeconds: 30, endSeconds: 60, ...testSectionEvidence },
+    ]);
+    expect(sections.map(section => section.label)).toEqual(["Verse 1", "Section 2", "Chorus 1", "Section 4"]);
+    expect(sections[1]).toMatchObject({ status: "ABSTAINED", ruleFired: "INTRO_ROLE_NOT_SUPPORTED" });
+    expect(sections[3]).toMatchObject({ status: "ABSTAINED", ruleFired: "OUTRO_HANDOFF_NOT_SUPPORTED" });
+  });
   it("uses one canonical, guarded arrangement sequence for Page 3 and Page 7", () => {
     const source = [
       { label: "Intro", startSeconds: 0, endSeconds: 53, ...testSectionEvidence },
