@@ -562,12 +562,19 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     }
   }
   const coverageReferences = [...researchCoverageByReference.values()];
-  const coverageSampleCount = Math.min(12, coverageReferences.length);
-  const researchCoverage = coverageSampleCount <= 1
-    ? coverageReferences
-    : Array.from({ length: coverageSampleCount }, (_, index) =>
-      coverageReferences[Math.round(index * (coverageReferences.length - 1) / (coverageSampleCount - 1))]!
-    );
+  const coveragePriority = [
+    "South Africa", "Nigeria", "Ghana", "Senegal", "Côte d’Ivoire and relevant Ivorian diaspora contexts",
+    "United Kingdom", "North America", "United States", "Latin America and the Spanish-speaking Caribbean",
+    "South Korea, with wider East Asian and global K-pop discovery contexts", "Jamaica", "Europe",
+    "Kenya", "Cameroon", "North Africa, with particular attention to Algeria", "Democratic Republic of the Congo and Central African diaspora contexts",
+  ];
+  const prioritizedCoverage = coveragePriority
+    .map(territory => coverageReferences.find(reference => reference.territory === territory))
+    .filter((reference): reference is (typeof coverageReferences)[number] => Boolean(reference));
+  const prioritizedKeys = new Set(prioritizedCoverage.map(reference => reference.territory + "|" + (reference.city ?? "")));
+  const researchCoverage = [...prioritizedCoverage, ...coverageReferences.filter(reference =>
+    !prioritizedKeys.has(reference.territory + "|" + (reference.city ?? ""))
+  )].slice(0, 16);
   const visuals: RegionalMarketVisual[] = [
     ...result.marketMomentum.slice(0, 8).map(item => ({
       territory: item.territory,
@@ -613,8 +620,8 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     "The global atlas includes clickable, source-backed cultural research references; grey coverage markers show where documented context is available, not where this recording has proven audience fit.",
     mapReferences.length
       ? "Track-specific cultural-fit hypotheses are separately marked and use explicitly supplied "+culturalBasis.join("; ")+". "
-      : "No track-specific cultural-fit hypothesis is assigned because independent artist identity or language evidence did not qualify a source match. "
-    ,result.marketMomentum.some(item=>item.status==="OBSERVED")
+      : "No track-specific cultural-fit hypothesis is assigned because independent artist identity or language evidence did not qualify a source match. ",
+    result.marketMomentum.some(item=>item.status==="OBSERVED")
       ? "Observed market records are shown separately; they are not inferred from cultural references."
       : "No attributable territory or audience-performance telemetry was supplied; no demand ranking, audience reach or growth outcome is inferred.",
   ].join(" ");
