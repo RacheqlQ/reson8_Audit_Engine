@@ -546,6 +546,19 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     matchBasis: [...new Set(references.map(reference => reference.matchBasis))].join("; "),
     context: [...new Set(references.map(reference => reference.context))].join(" "),
   }));
+  const researchCoverageByReference = new Map<string, (typeof CURATED_REGIONAL_CONTEXT_REFERENCES)[number]>();
+  for (const reference of CURATED_REGIONAL_CONTEXT_REFERENCES) {
+    if (!reference.sourceTitle.trim() || !(reference.sourceUrl.startsWith("https://") || reference.sourceUrl.startsWith("http://"))) continue;
+    const key = reference.territory + "|" + (reference.city ?? "");
+    if (!researchCoverageByReference.has(key)) researchCoverageByReference.set(key, reference);
+  }
+  const coverageReferences = [...researchCoverageByReference.values()];
+  const coverageSampleCount = Math.min(12, coverageReferences.length);
+  const researchCoverage = coverageSampleCount <= 1
+    ? coverageReferences
+    : Array.from({ length: coverageSampleCount }, (_, index) =>
+      coverageReferences[Math.round(index * (coverageReferences.length - 1) / (coverageSampleCount - 1))]!
+    );
   const visuals: RegionalMarketVisual[] = [
     ...result.marketMomentum.slice(0, 8).map(item => ({
       territory: item.territory,
@@ -571,19 +584,38 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
       sourceTitle: reference.sourceTitle,
       sourceUrl: reference.sourceUrl,
     })),
+    ...researchCoverage.map(reference => ({
+      territory: reference.territory,
+      ...(reference.city ? { city: reference.city } : {}),
+      metric: "cultural_context",
+      status: "RESEARCH_COVERAGE",
+      kind: "RESEARCH_COVERAGE" as const,
+      growthRate: null,
+      acceleration: null,
+      concentrationShare: null,
+      observationCount: 0,
+      basis: [reference.genreLane, "Curated source-backed cultural research coverage only; not a track-specific fit or audience-demand signal.", reference.context],
+      sourceTitle: reference.sourceTitle,
+      sourceUrl: reference.sourceUrl,
+    })),
   ];
   const culturalBasis=[...new Set(mapReferences.map(reference=>reference.matchBasis))];
-  const mapDisclosure=visuals.length
-    ?"Map markers are limited to source-attributed market observations and cultural-context matches supported by the supplied identity signals."+(culturalBasis.length?" Cultural-fit hypotheses use explicitly supplied "+culturalBasis.join("; ")+".":"")+" They do not imply audience reach or forecast outcomes."
-    :"NOT GENERATED — no track-specific regional observations or qualified cultural-context matches were available for this map.";
+  const mapDisclosure=[
+    "The global atlas includes clickable, source-backed cultural research references; grey coverage markers show where documented context is available, not where this recording has proven audience fit.",
+    mapReferences.length
+      ? "Track-specific cultural-fit hypotheses are separately marked and use explicitly supplied "+culturalBasis.join("; ")+". "
+      : "No track-specific cultural-fit hypothesis is assigned because independent artist identity or language evidence did not qualify a source match. "
+    ,result.marketMomentum.some(item=>item.status==="OBSERVED")
+      ? "Observed market records are shown separately; they are not inferred from cultural references."
+      : "No attributable territory or audience-performance telemetry was supplied; no demand ranking, audience reach or growth outcome is inferred.",
+  ].join(" ");
   return [
     {
       label: "REGIONAL MARKET MAP",
       value: mapDisclosure,
-      provenance: visuals.length ? "SOURCE-ATTRIBUTED MARKET OBSERVATIONS / CULTURAL CONTEXT" : "NOT GENERATED",
+      provenance: "CURATED GLOBAL RESEARCH COVERAGE / SOURCE-ATTRIBUTED MARKET OBSERVATIONS / QUALIFIED CULTURAL CONTEXT",
       marketVisuals: visuals,
     },
-    {
       label: "A&R RECOMMENDATIONS",
       value: recommendationsBlock(regionalReferences, input, result.marketMomentum.some(item => item.status === "OBSERVED")),
       provenance: "ASSESSMENT OUTPUT · track-specific findings and explicit missing-result states",
