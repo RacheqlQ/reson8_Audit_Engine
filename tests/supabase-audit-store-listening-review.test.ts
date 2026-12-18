@@ -115,6 +115,7 @@ describe("persisted human listening review report regeneration", () => {
     expect(events.slice(learningEventIndex + 1).some(event => event.event_type === "report_generated")).toBe(false);
     expect((events[learningEventIndex].payload as any)).toMatchObject({
       revision: 1, sampleVersion: 1, fullVersion: 1,
+      rendererVersion: "reson8-report-v2-2026-12-18.1",
       review: { contributeToEngineLearning: false },
     });
     expect(reports.map(row => row.tier).sort()).toEqual(["full", "sample"]);
@@ -130,5 +131,64 @@ describe("persisted human listening review report regeneration", () => {
       });
     }
     expect((events.filter(event => event.event_type === "report_generated" && (event.payload as any)?.tier === "full").at(-1)?.payload as any)?.reportInput.evidence.humanListeningReview.revision).toBe(1);
+  });
+  it("regenerates an existing report with the active renderer and persists a new version on first access", async () => {
+    process.env.SUPABASE_URL = "https://reson8-test.supabase.co";
+    process.env.SUPABASE_SECRET_KEY = "test-service-role-key";
+    const reportInput = {
+      auditId: "job-refresh", generatedAt: "2026-12-09T12:00:00.000Z", executionMode: "master",
+      evidence: { sourceCombination: "master_audio" }, sonicDna: { durationSeconds: 60 },
+      assessment: { executiveSummary: "Stored pre-refresh assessment." }, marketPlacement: {},
+    };
+    const events: Array<Record<string, unknown>> = [{
+      event_type: "report_generated", status: "completed", created_at: "2026-12-09T12:01:00.000Z",
+      payload: { tier: "full", reportInput },
+    }];
+    const reports: Array<Record<string, unknown>> = [{
+      audit_job_id: "job-refresh", tier: "full", version: 1, access_status: "available",
+      storage_path: "job-refresh/old/full.pdf", content_type: "application/pdf",
+    }];
+    const uploaded: string[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      const method = init?.method ?? "GET";
+      if (url.pathname.endsWith("/rest/v1/audit_jobs")) {
+        return new Response(JSON.stringify({ id: "job-refresh", owner_id: null }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url.pathname.endsWith("/rest/v1/audit_events")) {
+        if (method === "POST") {
+          events.push(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
+          return new Response(null, { status: 201 });
+        }
+        return new Response(JSON.stringify(events), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url.pathname.endsWith("/rest/v1/audit_reports")) {
+        if (method === "POST") {
+          reports.push(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
+          return new Response(null, { status: 201 });
+        }
+        if (url.searchParams.get("select") === "version") {
+          const latest = [...reports].sort((a, b) => Number(b.version) - Number(a.version))[0];
+          return new Response(JSON.stringify(latest ? { version: latest.version } : null), { status: 200, headers: { "content-type": "application/json" } });
+        }
+        return new Response(JSON.stringify(reports), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url.pathname.includes("/storage/v1/object/audit-reports") && method === "POST") {
+        uploaded.push(url.pathname);
+        return new Response(JSON.stringify({ Key: url.pathname }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      throw new Error("Unexpected Supabase request: " + method + " " + url.pathname);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const report = await createSupabaseAuditStore().getAuditReport("job-refresh", "full");
+
+    expect(report.filename).toBe("reson8-audit-job-refresh-full-v2.pdf");
+    expect(report.bytes[0]).toBe(0x25);
+    expect(reports.some(row => row.version === 2 && row.tier === "full")).toBe(true);
+    expect(uploaded).toHaveLength(1);
+    const refreshedEvent = events.find(event => (event.payload as any)?.rendererVersion === "reson8-report-v2-2026-12-18.1");
+    expect(refreshedEvent?.payload).toMatchObject({ tier: "full", rendererVersion: "reson8-report-v2-2026-12-18.1" });
+    expect(vi.mocked(ensurePdfReport)).toHaveBeenCalledWith(reportInput, "full");
   });
 });
