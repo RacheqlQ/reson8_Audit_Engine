@@ -887,6 +887,10 @@ describe("narrative prompt budget compaction",()=>{
   expect(narrative!.payload.evidence.identity).toMatchObject({artist:"Fixture Artist",isrc:"USAAA2600001"});
   expect(narrative!.payload.evidence.fieldProvenance.field0).toMatchObject({source:"musicbrainz",value:"normalized identity value 0"});
   expect(narrative!.payload.sonicDna.acousticFeatureProfile.descriptors.spectralCentroidHz).toMatchObject({median:0.42,unit:"ratio"});
+  expect(narrative!.payload.sonicDna.acousticFeatureProfile.descriptors.spectralCentroidHz).not.toHaveProperty("p10");
+  expect(narrative!.payload.sonicDna.acousticFeatureProfile.descriptors.spectralCentroidHz).not.toHaveProperty("p90");
+  expect(narrative!.payload.sonicDna.vocalFeatures).not.toHaveProperty("activitySegments");
+  expect(narrative!.payload.sonicDna.vocalFeatures).not.toHaveProperty("pitchSegments");
   expect(narrative!.payload.sonicDna.vocalFeatures).toMatchObject({status:"analyzed",voicePresence:"likely_present"});
   expect(narrative!.payload.catalogMetadata).toBeNull();
   for(const invariant of ["CONFIRMED","voting/window-consensus-stabilized","DETERMINED","PRE_RELEASE versus POST_RELEASE","PROPOSED","DSP/catalog links are not audio","No external stem, separation or render workers","OBSERVED","RECONCILED","industry_practice"]){
