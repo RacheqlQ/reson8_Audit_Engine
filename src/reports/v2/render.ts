@@ -483,7 +483,7 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   const item=merged[index]!;
   if(!/^(?:Intro|Opening)$/i.test(String(item.label??""))||isHumanReviewed(item))continue;
   const openingDuration=Number(item.endSeconds)-Number(item.startSeconds);
-  if(index!==0||Number(item.startSeconds)>1.5||openingDuration>maxTerminalRoleDuration){
+  if(index!==0||Number(item.startSeconds)>1.5){
    demoteRole(item,index,"INTRO_ROLE_NOT_SUPPORTED","An Intro must be the short opening interval; unsupported opening-role hypotheses remain measured neutral sections.");
   }
  }
