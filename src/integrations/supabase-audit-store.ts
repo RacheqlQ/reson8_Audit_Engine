@@ -15,7 +15,7 @@ import type { ExternalResearchResult } from "../providers/research/web-research.
 import { DEFAULT_GROQ_MODEL, GROQ_PROMPT_VERSION, type ArAssessment, type ProviderAttemptDiagnostic } from "../providers/groq/client.js";
 import type { AuditReportInput, AuditReportTier } from "../reports/generate-audit-report.js";
 import { buildStoredAuditReportInput, compactStoredReportReplayInput } from "../reports/report-input-from-storage.js";
-import { ensurePdfReport, isPdf } from "../reports/pdf-output.js";
+import { ensurePdfReport, isPdf, REPORT_RENDERER_VERSION } from "../reports/pdf-output.js";
 import { sha256 } from "../jobs/content-hash.js";
 import { hashReportAccessKey, normalizeReportAccessKey } from "../jobs/report-access-token.js";
 import { withAbortTimeout } from "../jobs/with-abort-timeout.js";
@@ -812,7 +812,7 @@ export function createSupabaseAuditStore(
         const { error: eventError } = await admin.from("audit_events").insert({
           audit_job_id: jobId, event_type: "report_generated", status: "completed",
           payload: {
-            tier, accessStatus: "available", sha256: digest, revision,
+            tier, accessStatus: "available", sha256: digest, revision, rendererVersion: REPORT_RENDERER_VERSION,
             ...(tier === "full" ? {
               reportInput,
               isrcCoverage: (reportInput.marketPlacement as Record<string, unknown> | undefined)?.isrcCoverage ?? null,
@@ -1174,7 +1174,7 @@ export function createSupabaseAuditStore(
             await fencedStep(jobId, claimToken, "report", {
               tier, storagePath, sha256: digest,
               eventPayload: {
-                tier, accessStatus: "available", sha256: digest,
+                tier, accessStatus: "available", sha256: digest, rendererVersion: REPORT_RENDERER_VERSION,
                 ...(tier === "full" && reportInput ? {
                   reportInput: compactStoredReportReplayInput(reportInput),
                   isrcCoverage: reportInput.marketPlacement?.isrcCoverage ?? null,
@@ -1563,6 +1563,65 @@ export function createSupabaseAuditStore(
         .order("version", { ascending: false })
         .limit(20);
       if (reportError) throw new Error(`Unable to read audit report: ${reportError.message}`);
+
+      // Stored PDFs are immutable. If they predate the active renderer contract,
+      // rebuild the requested tier from the original report input on first access.
+      // This upgrades existing audits without rerunning audio analysis or changing evidence.
+      const reportInput = await readAuditReportPayload(jobId, ownerId);
+      if (reportInput !== null) {
+        const { data: reportEvents, error: reportEventsError } = await admin.from("audit_events")
+          .select("payload,created_at").eq("audit_job_id", jobId).eq("event_type", "report_generated")
+          .order("created_at", { ascending: false }).limit(50);
+        if (reportEventsError) throw new Error("Unable to inspect report renderer provenance");
+        const latestTierEvent = (reportEvents ?? []).find(event => {
+          const payload = event.payload as Record<string, unknown> | null;
+          return payload?.tier === tier;
+        });
+        const latestTierPayload = latestTierEvent?.payload as Record<string, unknown> | null;
+        if (latestTierPayload?.rendererVersion !== REPORT_RENDERER_VERSION) {
+          const pdf = await ensurePdfReport(reportInput, tier);
+          const digest = await sha256(pdf);
+          const { data: latestReport, error: latestReportError } = await admin.from("audit_reports")
+            .select("version").eq("audit_job_id", jobId).eq("tier", tier)
+            .order("version", { ascending: false }).limit(1).maybeSingle();
+          if (latestReportError) throw new Error("Unable to allocate refreshed report version");
+          const version = (Number(latestReport?.version) || 0) + 1;
+          const storagePath = `${jobId}/renderer-refresh-${REPORT_RENDERER_VERSION}-${randomUUID()}/${tier}.pdf`;
+          const { error: uploadError } = await admin.storage.from("audit-reports").upload(
+            storagePath, new Blob([new Uint8Array(pdf)], { type: "application/pdf" }),
+            { contentType: "application/pdf", upsert: false },
+          );
+          if (uploadError) throw new Error(`Unable to upload refreshed ${tier} report: ${uploadError.message}`);
+          const { error: insertError } = await admin.from("audit_reports").insert({
+            audit_job_id: jobId, tier, version, access_status: "available",
+            storage_path: storagePath, sha256: digest, content_type: "application/pdf",
+          });
+          if (insertError) {
+            await admin.storage.from("audit-reports").remove([storagePath]);
+            if (insertError.code !== "23505") throw new Error(`Unable to persist refreshed ${tier} report version: ${insertError.message}`);
+            // A concurrent download may have refreshed the same tier first.
+            return { bytes: pdf, contentType: "application/pdf", filename: `reson8-audit-${jobId}-${tier}-v${version}.pdf` };
+          }
+          const { error: eventError } = await admin.from("audit_events").insert({
+            audit_job_id: jobId, event_type: "report_generated", status: "completed",
+            payload: {
+              tier, accessStatus: "available", sha256: digest, rendererVersion: REPORT_RENDERER_VERSION,
+              ...(tier === "full" ? {
+                reportInput: compactStoredReportReplayInput(reportInput as AuditReportInput),
+                isrcCoverage: (reportInput as AuditReportInput).marketPlacement?.isrcCoverage ?? null,
+                commercialStrategy: (reportInput as AuditReportInput).marketPlacement?.commercialStrategy ?? null,
+              } : {}),
+            },
+          });
+          if (eventError) {
+            await admin.from("audit_reports").delete().eq("audit_job_id", jobId).eq("tier", tier).eq("version", version);
+            await admin.storage.from("audit-reports").remove([storagePath]);
+            throw new Error(`Unable to record refreshed ${tier} report renderer version`);
+          }
+          return { bytes: pdf, contentType: "application/pdf", filename: `reson8-audit-${jobId}-${tier}-v${version}.pdf` };
+        }
+      }
+
       let jsonFallback: Uint8Array | null = null;
       for (const report of reports ?? []) {
         const { data, error: downloadError } = await admin.storage
@@ -1581,7 +1640,7 @@ export function createSupabaseAuditStore(
         }
       }
 
-      const payload = jsonFallback ?? await readAuditReportPayload(jobId);
+      const payload = jsonFallback ?? reportInput;
       if (payload !== null) {
         const bytes = await ensurePdfReport(payload, tier);
         return { bytes, contentType: "application/pdf", filename: `audit-report-${tier}.pdf` };
