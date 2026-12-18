@@ -88,7 +88,8 @@ describe("persisted human listening review report regeneration", () => {
       }
       if (url.pathname.endsWith("/rest/v1/audit_reports")) {
         if (method === "POST") {
-          reports.push(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
+          const inserted = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown> | Record<string, unknown>[];
+          reports.push(...(Array.isArray(inserted) ? inserted : [inserted]));
           return new Response(null, { status: 201 });
         }
         const tier = url.searchParams.get("tier")?.replace(/^eq\./, "");
@@ -159,7 +160,8 @@ describe("persisted human listening review report regeneration", () => {
       }
       if (url.pathname.endsWith("/rest/v1/audit_events")) {
         if (method === "POST") {
-          events.push(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
+          const inserted = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown> | Record<string, unknown>[];
+          events.push(...(Array.isArray(inserted) ? inserted : [inserted]));
           return new Response(null, { status: 201 });
         }
         return new Response(JSON.stringify(events), { status: 200, headers: { "content-type": "application/json" } });
