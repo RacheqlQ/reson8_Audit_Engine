@@ -472,7 +472,7 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  // Enforce conservative role limits after the measured timeline has been normalized.
  // Human-reviewed labels retain authority; machine hypotheses must not multiply song-form roles.
  const totalDuration=Math.max(0,...merged.map(item=>Number(item.endSeconds)).filter(Number.isFinite));
- const maxTerminalRoleDuration=Math.min(45,totalDuration*.4);
+ const maxTerminalRoleDuration=Math.min(45,totalDuration*.4),maxIntroRoleDuration=Math.min(45,totalDuration*.2);
  const isHumanReviewed=(item:Record<string,unknown>)=>item.status==="HUMAN_REVIEWED"&&item.humanReviewSource==="USER_REVIEW"&&!!str(item.humanReviewAuditId,"");
  const demoteRole=(item:Record<string,unknown>,index:number,ruleFired:string,reason:string)=>{
   const neutralLabel="Section "+(index+1);
@@ -482,8 +482,9 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  for(let index=0;index<merged.length;index++){
   const item=merged[index]!;
   if(!/^(?:Intro|Opening)$/i.test(String(item.label??""))||isHumanReviewed(item))continue;
-  if(index!==0||Number(item.startSeconds)>1.5){
-   demoteRole(item,index,"INTRO_ROLE_NOT_SUPPORTED","An Intro must be the short opening interval; unsupported opening-role hypotheses remain measured neutral sections.");
+  const introDuration=Number(item.endSeconds)-Number(item.startSeconds);
+  if(index!==0||Number(item.startSeconds)>1.5||introDuration>maxIntroRoleDuration){
+   demoteRole(item,index,"INTRO_ROLE_NOT_SUPPORTED","An Intro must be a supported opening interval within the conservative opening-duration limit; unsupported opening-role hypotheses remain measured neutral sections.");
   }
  }
  let verseOccurrences=0;
