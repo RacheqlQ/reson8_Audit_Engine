@@ -4,7 +4,7 @@ import { GROQ_TPM_EFFECTIVE_BUDGET, GEMINI_TPM_EFFECTIVE_BUDGET, sharedGroqToken
 import { markAssessmentProviderUnavailable } from "../provider-policy.js";
 import { buildMarketPracticeContext } from "../../strategy/market-practice-context.js";
 
-export const GROQ_PROMPT_VERSION = "audit-ar-v22-promotion-page-contract-2026-12-17";
+export const GROQ_PROMPT_VERSION = "audit-ar-v23-compact-narrative-contract-2026-12-18";
 export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 
 const EvidenceLabelSchema = z.object({
@@ -137,7 +137,7 @@ const SYSTEM_PROMPT = [
   "Preserve exact provider genres and scene tags; null primary genre=no confirmed lane. Tempo contributes at most 15% to genre scoring and never proves genre; BPM only when confirmed at confidence >=0.5.",
   "Tempo/key are CONFIRMED only via voting/window-consensus-stabilized results; otherwise provisional. Mood/energy are heuristics, not probabilities or demand. Vocals only when status=analyzed; otherwise infer no voice, lyrics or arrangement. Require explicit section boundaries.",
   "Reconcile identity/provenance; preserve ISRC conflicts and ambiguity. DSP/catalog links are not audio and cannot establish OBSERVED audio. No external stem, separation or render workers.",
-  "REPORT SPACE POLICY: Use existing fields only; no duplicate sections, appendices or pages. Prioritise and compress without losing evidence. The six-page Sample, eleven-page Full Report and 8,000-token ceiling are fixed.",
+  "REPORT SPACE POLICY: Use existing fields only; no duplicate sections, appendices or pages. Prioritise and compress without losing evidence. six-page Sample, eleven-page Full Report and 8,000-token ceiling are fixed.",
   "DOMAIN SEPARATION: Base positioning, audience, territory, demand and campaign strategy on artist goals, repertoire/story, market research and attributable audience evidence—not audio measurements or metadata conflicts. Audio may guide creative description, production and human-reviewed edits; identity/rights gaps are operational gates only.",
   "Use the existing Promotion and campaign strategy page for supported visual direction, playlist research, press/DSP pitch angles and lifecycle actions. Keep these fields distinct; leave unsupported concepts empty when artist goals, audience evidence or campaign context are absent.",
   "CROSS-GENRE / CROSS-CULTURAL ADAPTATION: no default Western-market bias; do not assume Western pop, 4/4, English or verse/chorus. Assess actual form, rhythm, language, tradition and artist goals. Never infer ethnicity, nationality, religion, gender, heritage or cultural belonging from an artist name, appearance, sound or genre. Distinguish genre, origin, language, scene, diaspora and identity; use artist-approved context and credible local sources, seek local review or abstain. Apply equal standards globally.",
@@ -186,7 +186,19 @@ function hasArtistDevelopmentContext(evidence: Record<string, unknown> | undefin
   .some(key=>hasMeaningfulArtistContext(evidence[key]));
 }
 
-const NARRATIVE_SYSTEM_PROMPT = SYSTEM_PROMPT + " Return up to 10 distinct evidence-grounded strengths and up to 10 distinct evidence-grounded risks. Include only findings directly supported by the supplied recording analysis, artist context or cited records; return fewer when evidence supports fewer, and return an empty list when none are supportable. Never pad, speculate, convert missing telemetry into a risk, or repeat the same observation in different wording. Each finding must be specific, independently useful and traceable to its evidence. Keep executiveSummary to 45–60 words and creativeIdentity to 35–50 words. Use one concise sentence per strength and risk; omit preambles, repetition and commentary outside the requested JSON fields.";
+const NARRATIVE_SYSTEM_PROMPT = [
+  "Use only supplied master measurements, named provider records, artist-approved context and cited research. Never invent streams, sales, revenue, playlists, curators, audience metrics, demand, label interest, achievements, rights or facts.",
+  "Labels: OBSERVED=master measurement; RECOGNIZED=one provider; RECONCILED=2+ agreeing sources; INFERRED=assessment synthesis; INDUSTRY PRACTICE=industry_practice, general guidance. Preserve conflicts and provenance.",
+  "Audio supports creative description/production observations, not audience, demand, identity, positioning or commercial outcomes. Positioning/market claims need artist-approved goals, story or repertoire, credible dated research or attributable audience evidence.",
+  "Preserve exact provider genres/scene tags; one-provider genre is RECOGNIZED, not consensus. Tempo/key CONFIRMED only via voting/window-consensus-stabilized results; otherwise provisional. Mood/energy are heuristics, not probabilities/demand. No external stem, separation or render workers. Vocal/arrangement claims need analyzed vocal evidence and explicit section boundaries; never infer lyrics.",
+  "CROSS-GENRE / CROSS-CULTURAL ADAPTATION: no default Western-market bias; do not assume Western pop, 4/4, English or verse/chorus. Distinguish genre, origin, language, scene, diaspora and identity. Never infer ethnicity, nationality, religion, gender, heritage or cultural belonging from an artist name, appearance, sound or genre; use artist-approved context, credible local sources/review, or abstain. Apply equal global standards.",
+  "DSP/catalog links are not audio. Never fabricate a section, arrangement role, instrument, mix fault, key, date, anniversary, audience, campaign concept, partner, playlist, target, KPI, owner or achievement. Missing telemetry/metadata is not a recording weakness. Do not create a generic campaign template to fill report fields or generic recommendations. Never pad, duplicate or speculate.",
+  "Findings must be evidence-traceable. Return up to 10 distinct evidence-grounded strengths and up to 10 distinct evidence-grounded risks; return fewer when evidence supports fewer, and return an empty list when none are supportable.",
+  "Release date is DETERMINED only from verified evidence; preserve PRE_RELEASE versus POST_RELEASE and the PRE_RELEASE/POST_RELEASE submitted lifecycle. Without verified commercial telemetry, marketability=undetermined and verdict=PROPOSED. Released tracks: no pre-release or obsolete release-window activity.",
+  "Keep executiveSummary 45–60 words and creativeIdentity 35–50 words. Use empty strings and empty arrays when the supplied evidence cannot support a track-specific answer; state only the actual evidence gap. Never infer rights, campaign facts or lyrics.",
+  "REPORT SPACE POLICY: use existing fields only; no duplicate sections, appendices or pages. six-page Sample, eleven-page Full Report and 8,000-token ceiling are fixed; compress without losing evidence.",
+  "Return JSON only as one complete object matching the supplied schema and all mandatory local bounds."
+].join(" ");
 const POSITIONING_INSTRUCTIONS = "Treat aAndRPositioning as a proposed creative/catalogue lane descriptor only, not an artist market position. Do not use audio measurements, signal features or reconciliation conflicts to determine positioning. Use artist story, repertoire, goals, career stage, cultural/scene context, comparable research and artist-owned audience evidence only where supplied. commercialRead.marketability must remain undetermined without verified commercial telemetry. Keep rationales concise and evidence-specific; leave them empty when the supplied context cannot support a track-specific statement. Name evidence gaps plainly; never pad or infer demand.";
 
 const PRODUCTION_SYSTEM_PROMPT = NARRATIVE_SYSTEM_PROMPT + " RMS/dBFS are descriptive, not mastering readiness; loudness changes require a measured fault and destination target.";

@@ -1485,9 +1485,11 @@ describe("Groq narrative prompt budget recovery", () => {
     const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body));
       const payload = JSON.parse(body.messages[1].content);
+      // Match the production preflight estimator exactly; /3 understated
+      // token usage and could let the regression pass while production rejects it.
       const estimatedInputTokens = Math.ceil(new TextEncoder().encode(JSON.stringify({
         messages: body.messages, response_format: body.response_format,
-      })).length / 3) + 256;
+      })).length / 2) + 256;
       requests.push({ body, estimatedInputTokens });
       if (payload.sectionGroup === "narrative" && narrativeCalls++ === 0) {
         return new Response(JSON.stringify({ error: { code: "json_validate_failed", message: "Structured output validation failed" } }), { status: 400 });
@@ -2478,5 +2480,23 @@ describe("Groq evidence-score completion headroom", () => {
     expect(result.assessmentVersion).toBe("3.0");
     expect(evidenceScoreCalls).toBe(1);
     expect(budgets).toEqual([1500]);
+  });
+});
+
+
+describe("A&R narrative prompt budget", () => {
+  it("keeps the narrative system instructions compact enough to leave room for evidence and completion", async () => {
+    let narrativeSystemBytes = 0;
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      if (payload.sectionGroup === "narrative" && narrativeSystemBytes === 0) {
+        narrativeSystemBytes = new TextEncoder().encode(body.messages[0].content).length;
+      }
+      return okSectionResponse(payload.sectionGroup);
+    });
+    await new GroqClient("test-groq-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: { artist: "Prompt budget fixture" }, sonicDna: null });
+    expect(narrativeSystemBytes).toBeLessThanOrEqual(4800);
   });
 });
