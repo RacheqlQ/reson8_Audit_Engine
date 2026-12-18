@@ -1791,7 +1791,7 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
   "Lagos":[3.3792,6.5244],"Accra":[-0.1870,5.6037],"Dar es Salaam":[39.2083,-6.7924],
   "Johannesburg":[28.0473,-26.2041],"Pretoria":[28.2293,-25.7479],"London":[-0.1276,51.5072],"New York":[-74.0060,40.7128]
  };
- const shown=[...predicted.slice(0,7),...observed.filter(v=>v.status==="OBSERVED").slice(0,3),...coverage.slice(0,12)];
+ const shown=[...predicted.slice(0,7),...observed.filter(v=>v.status==="OBSERVED").slice(0,3),...coverage.slice(0,16)];
  const mapped=shown.flatMap(item=>{
   const match=positions[item.territory];
   if(!match)return [];
