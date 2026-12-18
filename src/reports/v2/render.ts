@@ -469,6 +469,45 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   if(item.label==="Final Chorus"&&!humanReviewedFinal&&!(index===finalChorusIndex&&finalCandidateIsTerminal&&hasEarlierChorus))
    item.label="Chorus";
  }
+ // Enforce conservative role limits after the measured timeline has been normalized.
+ // Human-reviewed labels retain authority; machine hypotheses must not multiply song-form roles.
+ const totalDuration=Math.max(0,...merged.map(item=>Number(item.endSeconds)).filter(Number.isFinite));
+ const maxTerminalRoleDuration=Math.min(45,totalDuration*.2);
+ const isHumanReviewed=(item:Record<string,unknown>)=>item.status==="HUMAN_REVIEWED"&&item.humanReviewSource==="USER_REVIEW"&&!!str(item.humanReviewAuditId,"");
+ const demoteRole=(item:Record<string,unknown>,index:number,ruleFired:string,reason:string)=>{
+  const neutralLabel="Section "+(index+1);
+  item.label=neutralLabel;item.displayLabel=neutralLabel;item.status="ABSTAINED";item.abstained=true;
+  item.provisional=true;item.confidence=0.25;item.ruleFired=ruleFired;item.reason=reason;
+ };
+ const opening=merged[0];
+ if(opening&&/^(?:Intro|Opening)$/i.test(String(opening.label??""))&&!isHumanReviewed(opening)){
+  const openingDuration=Number(opening.endSeconds)-Number(opening.startSeconds);
+  if(Number(opening.startSeconds)>1.5||openingDuration>maxTerminalRoleDuration){
+   demoteRole(opening,0,"INTRO_ROLE_NOT_SUPPORTED","Opening interval is retained as measured structure, but its duration or position does not support a machine-assigned Intro role.");
+  }
+ }
+ let verseOccurrences=0;
+ for(let index=0;index<merged.length;index++){
+  const item=merged[index]!;
+  if(/^Verse(?:\\s+\\d+)?$/i.test(String(item.label??""))){
+   verseOccurrences++;
+   if(verseOccurrences>3&&!isHumanReviewed(item)){
+    demoteRole(item,index,"VERSE_OCCURRENCE_CAP_REACHED","Additional verse-like intervals are retained as measured sections; a fourth or later Verse role requires independent listening confirmation.");
+   }
+  }
+ }
+ for(let index=0;index<merged.length;index++){
+  const item=merged[index]!,label=String(item.label??"");
+  if(!/^(?:Outro|Ending|Closing|Coda)$/i.test(label)||isHumanReviewed(item))continue;
+  const previous=merged[index-1];
+  const followsChorus=!!previous&&/^(?:Chorus(?:\\s+\\d+)?|Final Chorus)$/i.test(String(previous.label??""))
+   &&Math.abs(Number(item.startSeconds)-Number(previous.endSeconds))<=1.5;
+  const terminal=index===merged.length-1;
+  const duration=Number(item.endSeconds)-Number(item.startSeconds);
+  if(!terminal||!followsChorus||duration>maxTerminalRoleDuration){
+   demoteRole(item,index,"OUTRO_HANDOFF_NOT_SUPPORTED","A machine Outro requires a short terminal interval immediately following a supported Chorus or Final Chorus; the measured interval is retained without an unsupported song-form label.");
+  }
+ }
  // Rebuild Verse and repeated Chorus occurrences from chronological order.
  const canonical=renumberArrangementSectionLabels(merged);
  // Preserve all measured structural intervals, including short fills and turnarounds.
