@@ -489,7 +489,7 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  let verseOccurrences=0;
  for(let index=0;index<merged.length;index++){
   const item=merged[index]!;
-  if(/^Verse(?:\\s+\\d+)?$/i.test(String(item.label??""))){
+  if(/^Verse(?:\s+\d+)?$/i.test(String(item.label??""))){
    verseOccurrences++;
    if(verseOccurrences>3&&!isHumanReviewed(item)){
     demoteRole(item,index,"VERSE_OCCURRENCE_CAP_REACHED","Additional verse-like intervals are retained as measured sections; a fourth or later Verse role requires independent listening confirmation.");
@@ -500,7 +500,7 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   const item=merged[index]!,label=String(item.label??"");
   if(!/^(?:Outro|Ending|Closing|Coda)$/i.test(label)||isHumanReviewed(item))continue;
   const previous=merged[index-1];
-  const followsChorus=!!previous&&/^(?:Chorus(?:\\s+\\d+)?|Final Chorus)$/i.test(String(previous.label??""))
+  const followsChorus=!!previous&&/^(?:Chorus(?:\s+\d+)?|Final Chorus)$/i.test(String(previous.label??""))
    &&Math.abs(Number(item.startSeconds)-Number(previous.endSeconds))<=1.5;
   const terminal=index===merged.length-1;
   const duration=Number(item.endSeconds)-Number(item.startSeconds);
