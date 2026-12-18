@@ -225,30 +225,62 @@ export function createSupabaseAuditStore(
     const { data: events, error: eventsError } = await admin.from("audit_events")
       .select("event_type,status,payload,created_at")
       .eq("audit_job_id", jobId)
-      .in("event_type", ["report_generated", "evidence_reconciliation", "recognition", "catalog_links_submitted", "catalog_ingestion", "playlist_discovery", "human_listening_review"])
+      .in("event_type", ["report_generated", "evidence_reconciliation", "recognition", "catalog_links_submitted", "catalog_ingestion", "playlist_discovery", "human_listening_review", "human_key_review"])
       .order("created_at", { ascending: true });
     if (eventsError) throw new Error(`Unable to read audit report payload: ${eventsError.message}`);
     for (const event of [...(events ?? [])].reverse()) {
       const payload = event.payload as Record<string, unknown> | null;
       if (payload && payload.reportInput) {
+        let reportInput = payload.reportInput as Record<string, unknown>;
         const reviewEvent = [...(events ?? [])].reverse().find((item) => item.event_type === "human_listening_review");
         const reviewPayload = reviewEvent?.payload as Record<string, unknown> | null;
         const review = reviewPayload?.review;
-        if (!review || typeof review !== "object" || Array.isArray(review)) return payload.reportInput;
-        const reportInput = payload.reportInput as Record<string, unknown>;
-        const evidence = reportInput.evidence && typeof reportInput.evidence === "object" && !Array.isArray(reportInput.evidence)
-          ? reportInput.evidence as Record<string, unknown> : {};
-        return {
-          ...reportInput,
-          evidence: {
-            ...evidence,
-            humanListeningReview: {
-              ...(review as Record<string, unknown>),
-              revision: reviewPayload?.revision ?? null,
-              submittedAt: reviewPayload?.submittedAt ?? null,
+        if (review && typeof review === "object" && !Array.isArray(review)) {
+          const evidence = reportInput.evidence && typeof reportInput.evidence === "object" && !Array.isArray(reportInput.evidence)
+            ? reportInput.evidence as Record<string, unknown> : {};
+          reportInput = {
+            ...reportInput,
+            evidence: {
+              ...evidence,
+              humanListeningReview: {
+                ...(review as Record<string, unknown>),
+                revision: reviewPayload?.revision ?? null,
+                submittedAt: reviewPayload?.submittedAt ?? null,
+              },
             },
-          },
-        };
+          };
+        }
+        // Operator key decisions are append-only evidence. Replay the latest
+        // approved key into regenerated PDFs; otherwise a stale report payload
+        // would silently ignore a later human key correction.
+        const keyReviewEvent = [...(events ?? [])].reverse().find((item) => item.event_type === "human_key_review");
+        const humanKeyReview = parseHumanKeyReview(keyReviewEvent?.payload);
+        if (humanKeyReview) {
+          const sonic = reportInput.sonicDna && typeof reportInput.sonicDna === "object" && !Array.isArray(reportInput.sonicDna)
+            ? reportInput.sonicDna as Record<string, unknown> : {};
+          const harmonic = sonic.harmonicFeatures && typeof sonic.harmonicFeatures === "object" && !Array.isArray(sonic.harmonicFeatures)
+            ? sonic.harmonicFeatures as Record<string, unknown> : {};
+          const previousTonal = reportInput.tonalResolution && typeof reportInput.tonalResolution === "object" && !Array.isArray(reportInput.tonalResolution)
+            ? reportInput.tonalResolution as Record<string, unknown>
+            : sonic.tonalResolution && typeof sonic.tonalResolution === "object" && !Array.isArray(sonic.tonalResolution)
+              ? sonic.tonalResolution as Record<string, unknown>
+              : harmonic.tonalResolution && typeof harmonic.tonalResolution === "object" && !Array.isArray(harmonic.tonalResolution)
+                ? harmonic.tonalResolution as Record<string, unknown> : {};
+          const tonalResolution = {
+            ...previousTonal, tonic: humanKeyReview.tonic, mode: humanKeyReview.mode,
+            status: "CONFIRMED", humanReview: humanKeyReview,
+          };
+          reportInput = {
+            ...reportInput,
+            tonalResolution,
+            sonicDna: {
+              ...sonic,
+              tonalResolution,
+              harmonicFeatures: { ...harmonic, tonalResolution },
+            },
+          };
+        }
+        return reportInput;
       }
     }
     const sampleReportExists=(events??[]).some((event)=>{
