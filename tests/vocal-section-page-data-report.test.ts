@@ -27,6 +27,75 @@ const testSectionEvidence = {
 const testTransitionEvidence = {
   ruleFired: "TEST_TRANSITION_RULE", evidenceRef: "test:transition", confidence: 0.7, status: "PROVISIONAL",
 };
+
+describe("conservative song-form role limits", () => {
+  it("caps machine-inferred verses at three without dropping measured timeline intervals", () => {
+    const roles = [
+      "Verse", "Chorus", "Verse", "Chorus", "Verse",
+      "Chorus", "Verse", "Chorus", "Verse",
+    ];
+    const sections = normalizeArrangementSections(roles.map((label, index) => ({
+      label,
+      startSeconds: index * 12,
+      endSeconds: (index + 1) * 12,
+      ...testSectionEvidence,
+    })));
+    expect(sections.map(section => section.label)).toEqual([
+      "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Verse 3",
+      "Chorus 3", "Section 7", "Chorus 4", "Section 9",
+    ]);
+    expect(sections[6]).toMatchObject({ status: "ABSTAINED", abstained: true, ruleFired: "VERSE_OCCURRENCE_CAP_REACHED" });
+    expect(sections[8]).toMatchObject({ status: "ABSTAINED", abstained: true, ruleFired: "VERSE_OCCURRENCE_CAP_REACHED" });
+  });
+
+  it("withholds an overlong machine Intro and a terminal Outro that does not follow a Chorus", () => {
+    const sections = normalizeArrangementSections([
+      { label: "Intro", startSeconds: 0, endSeconds: 53, ...testSectionEvidence },
+      { label: "Verse", startSeconds: 53, endSeconds: 68, ...testSectionEvidence },
+      { label: "Verse", startSeconds: 68, endSeconds: 94, ...testSectionEvidence },
+      { label: "Verse", startSeconds: 94, endSeconds: 112, ...testSectionEvidence },
+      { label: "Chorus", startSeconds: 112, endSeconds: 134, ...testSectionEvidence },
+      { label: "Chorus", startSeconds: 134, endSeconds: 156, ...testSectionEvidence },
+      { label: "Verse", startSeconds: 156, endSeconds: 177, ...testSectionEvidence },
+      { label: "Chorus", startSeconds: 177, endSeconds: 198, ...testSectionEvidence },
+      { label: "Verse", startSeconds: 198, endSeconds: 215, ...testSectionEvidence },
+      { label: "Outro", startSeconds: 215, endSeconds: 247, ...testSectionEvidence },
+    ]);
+    expect(sections[0]).toMatchObject({ label: "Section 1", status: "ABSTAINED", ruleFired: "INTRO_ROLE_NOT_SUPPORTED" });
+    expect(sections.at(-1)).toMatchObject({ label: "Section 10", status: "ABSTAINED", ruleFired: "OUTRO_HANDOFF_NOT_SUPPORTED" });
+    expect(sections.map(section => section.label)).not.toContain("Verse 4");
+    expect(sections.map(section => section.label)).not.toContain("Verse 5");
+  });
+
+  it("uses one canonical, guarded arrangement sequence for Page 3 and Page 7", () => {
+    const source = [
+      { label: "Intro", startSeconds: 0, endSeconds: 53, ...testSectionEvidence },
+      { label: "Verse", startSeconds: 53, endSeconds: 68, ...testSectionEvidence },
+      { label: "Verse", startSeconds: 68, endSeconds: 94, ...testSectionEvidence },
+      { label: "Verse", startSeconds: 94, endSeconds: 112, ...testSectionEvidence },
+      { label: "Chorus", startSeconds: 112, endSeconds: 134, ...testSectionEvidence },
+      { label: "Chorus", startSeconds: 134, endSeconds: 156, ...testSectionEvidence },
+      { label: "Verse", startSeconds: 156, endSeconds: 177, ...testSectionEvidence },
+      { label: "Chorus", startSeconds: 177, endSeconds: 198, ...testSectionEvidence },
+      { label: "Verse", startSeconds: 198, endSeconds: 215, ...testSectionEvidence },
+      { label: "Outro", startSeconds: 215, endSeconds: 247, ...testSectionEvidence },
+    ];
+    const input = {
+      evidence: { masterAudio: { provenance: "uploaded_audio_master", evidenceClass: "OBSERVED" } },
+      sonicDna: { provenance: "uploaded_audio_master", durationSeconds: 247 },
+      vocalAndSectionPageData: { inferredSections: source, arrangementAnalysis: { sections: source, transitions: [] } },
+    } as any;
+    const page3 = buildPage3ArrangementEvidence(input).sections.map(section => section.label);
+    const page7 = buildArrangementGuidanceSummary(input);
+    expect(page3).not.toContain("Verse 4");
+    expect(page3).not.toContain("Verse 5");
+    expect(page3[0]).toBe("Section 1");
+    expect(page3.at(-1)).toBe("Section 10");
+    expect(page7).toContain(page3.join(", "));
+    expect(page7).not.toMatch(/Verse 4|Verse 5|Intro,|, Outro/);
+  });
+});
+
 describe("canonical arrangement section labels", () => {
   it("keeps only the final closing section labelled Final Chorus", () => {
     const sections = normalizeArrangementSections([
