@@ -546,11 +546,20 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     matchBasis: [...new Set(references.map(reference => reference.matchBasis))].join("; "),
     context: [...new Set(references.map(reference => reference.context))].join(" "),
   }));
-  const researchCoverageByReference = new Map<string, (typeof CURATED_REGIONAL_CONTEXT_REFERENCES)[number]>();
+  const multiRegionCoverageAliases: Record<string, string[]> = {
+    "Europe, East Asia and South Africa": ["Europe", "East Asia", "South Africa"],
+    "United Kingdom, North America and Africa": ["United Kingdom", "North America", "Africa"],
+    "Jamaica, United Kingdom and United States": ["Jamaica", "United Kingdom", "United States"],
+  };
+  const researchCoverageByReference = new Map<string, { reference: (typeof CURATED_REGIONAL_CONTEXT_REFERENCES)[number]; territory: string; city?: string }>();
   for (const reference of CURATED_REGIONAL_CONTEXT_REFERENCES) {
     if (!reference.sourceTitle.trim() || !(reference.sourceUrl.startsWith("https://") || reference.sourceUrl.startsWith("http://"))) continue;
-    const key = reference.territory + "|" + (reference.city ?? "");
-    if (!researchCoverageByReference.has(key)) researchCoverageByReference.set(key, reference);
+    const territories = multiRegionCoverageAliases[reference.territory] ?? [reference.territory];
+    for (const territory of territories) {
+      const city = territories.length === 1 ? reference.city : undefined;
+      const key = territory + "|" + (city ?? "");
+      if (!researchCoverageByReference.has(key)) researchCoverageByReference.set(key, { reference, territory, ...(city ? { city } : {}) });
+    }
   }
   const coverageReferences = [...researchCoverageByReference.values()];
   const coverageSampleCount = Math.min(12, coverageReferences.length);
@@ -584,9 +593,9 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
       sourceTitle: reference.sourceTitle,
       sourceUrl: reference.sourceUrl,
     })),
-    ...researchCoverage.map(reference => ({
-      territory: reference.territory,
-      ...(reference.city ? { city: reference.city } : {}),
+    ...researchCoverage.map(({ reference, territory, city }) => ({
+      territory,
+      ...(city ? { city } : {}),
       metric: "cultural_context",
       status: "RESEARCH_COVERAGE",
       kind: "RESEARCH_COVERAGE" as const,
@@ -616,6 +625,7 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
       provenance: "CURATED GLOBAL RESEARCH COVERAGE / SOURCE-ATTRIBUTED MARKET OBSERVATIONS / QUALIFIED CULTURAL CONTEXT",
       marketVisuals: visuals,
     },
+    {
       label: "A&R RECOMMENDATIONS",
       value: recommendationsBlock(regionalReferences, input, result.marketMomentum.some(item => item.status === "OBSERVED")),
       provenance: "ASSESSMENT OUTPUT · track-specific findings and explicit missing-result states",
