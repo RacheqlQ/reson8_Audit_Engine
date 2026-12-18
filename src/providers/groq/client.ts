@@ -811,16 +811,59 @@ function compactNarrativeContext(value: unknown, field = ""): unknown {
 
 function compactNarrativeSonicDna(value: unknown): unknown {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
-  const compacted = compactNarrativeContext(value) as Record<string, unknown>;
+  const source = compactNarrativeContext(value) as Record<string, unknown>;
+  // Narrative needs measured, decision-relevant audio facts—not the full
+  // analytical envelope already persisted for report rendering. An explicit
+  // allowlist prevents newly added DSP arrays/provenance blobs from silently
+  // consuming the entire provider budget.
+  const topLevel = [
+    "provenance", "evidenceClass", "analysisVersion", "sourceProviders",
+    "confidence", "warnings", "bpm", "tempoConfidence", "key", "mode",
+    "moodTags", "genreTags", "genreContext", "limitations", "keyCandidates",
+    "genreClassification", "tonalResolution", "acousticFeatureProfile", "vocalFeatures",
+  ];
+  const compacted = Object.fromEntries(topLevel
+    .filter(key => source[key] !== undefined)
+    .map(key => [key, source[key]])) as Record<string, unknown>;
+
+  const profile = compacted.acousticFeatureProfile;
+  if (profile && typeof profile === "object" && !Array.isArray(profile)) {
+    const raw = profile as Record<string, unknown>;
+    const provenance = raw.provenance && typeof raw.provenance === "object" && !Array.isArray(raw.provenance)
+      ? raw.provenance as Record<string, unknown> : {};
+    const provenanceKeys = ["featureVersion", "algorithm", "sourceSampleRateHz", "analysisSampleRateHz",
+      "channels", "durationSeconds", "windowCount", "aggregation"];
+    const descriptors = raw.descriptors && typeof raw.descriptors === "object" && !Array.isArray(raw.descriptors)
+      ? Object.fromEntries(Object.entries(raw.descriptors as Record<string, unknown>).map(([name, descriptor]) => {
+        if (!descriptor || typeof descriptor !== "object" || Array.isArray(descriptor)) return [name, descriptor];
+        const measured = descriptor as Record<string, unknown>;
+        return [name, Object.fromEntries(["median", "unit", "method"]
+          .filter(key => measured[key] !== undefined).map(key => [key, measured[key]]))];
+      }))
+      : undefined;
+    compacted.acousticFeatureProfile = {
+      status: raw.status,
+      provenance: Object.fromEntries(provenanceKeys.filter(key => provenance[key] !== undefined)
+        .map(key => [key, provenance[key]])),
+      ...(descriptors ? { descriptors } : {}),
+      ...(Array.isArray(raw.abstentionReasons) ? { abstentionReasons: raw.abstentionReasons.slice(0, 2) } : {}),
+    };
+  }
+
   const vocal = compacted.vocalFeatures;
   if (vocal && typeof vocal === "object" && !Array.isArray(vocal)) {
     const record = vocal as Record<string, unknown>;
-    const keep = ["status", 'provenance', "evidenceClass", "confidence", "method", "model", "voicePresence", "vocalPresence", "language", "limitations"];
-    compacted.vocalFeatures = Object.fromEntries(keep.filter(key => record[key] !== undefined).map(key => [key, record[key]]));
-  }
-  const profile = compacted.acousticFeatureProfile;
-  if (profile && typeof profile === "object" && !Array.isArray(profile)) {
-    delete (profile as Record<string, unknown>).predictions;
+    const keep = ["status", "provenance", "evidenceClass", "confidence", "method",
+      "voicePresence", "vocalPresence", "language", "vocalStemRmsDbfs",
+      "vocalEnergyShare", "vocalActivityRatio", "activeDurationSeconds", "limitations"];
+    const projection = Object.fromEntries(keep.filter(key => record[key] !== undefined)
+      .map(key => [key, record[key]])) as Record<string, unknown>;
+    if (record.model && typeof record.model === "object" && !Array.isArray(record.model)) {
+      const model = record.model as Record<string, unknown>;
+      projection.model = Object.fromEntries(["name", "version"]
+        .filter(key => model[key] !== undefined).map(key => [key, model[key]]));
+    }
+    compacted.vocalFeatures = projection;
   }
   return compacted;
 }
