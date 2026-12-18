@@ -527,7 +527,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
         const disposition = tier === "full"
           ? 'inline; filename="audit-report.pdf"'
           : `attachment; filename="${safeSampleFilename}"`;
-        return reply.type("application/pdf").header("content-disposition", disposition).send(Buffer.from(pdf));
+        return reply.type("application/pdf").header("cache-control", "private, no-store").header("content-disposition", disposition).send(Buffer.from(pdf));
       };
 
       let report: { bytes: Uint8Array; contentType: string; filename: string };
