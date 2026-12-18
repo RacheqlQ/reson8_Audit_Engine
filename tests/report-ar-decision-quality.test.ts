@@ -11,6 +11,7 @@ describe("A&R report decision quality", () => {
     input.evidence = {
       ...input.evidence,
       fixture: false,
+      fixture: false,
       artist: "Michael Jackson",
       title: "Human Nature",
       genre: "Pop",
