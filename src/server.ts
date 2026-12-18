@@ -92,6 +92,25 @@ async function accountOwnerFromAuthorization(authorization: string | undefined):
   return user?.id ?? null;
 }
 
+function redactHandoffValue(value: unknown, depth = 0): unknown {
+  if (depth > 6 || value === null || value === undefined) return null;
+  if (typeof value === "string") return value.slice(0, 3000);
+  if (typeof value === "number" || typeof value === "boolean") return value;
+  if (Array.isArray(value)) return value.slice(0, 20).map((item) => redactHandoffValue(item, depth + 1));
+  if (typeof value !== "object") return null;
+  const output: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value).slice(0, 60)) {
+    if (/(?:token|secret|password|email|phone|address|contact|access.?key|owner.?id|user.?id|account.?id|credential)/i.test(key)) continue;
+    output[key.slice(0, 80)] = redactHandoffValue(item, depth + 1);
+  }
+  return output;
+}
+
+function firstReportString(...values: unknown[]): string {
+  const found = values.find((value) => typeof value === "string" && value.trim().length > 0);
+  return typeof found === "string" ? found.trim().slice(0, 180) : "";
+}
+
 export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
   const app = Fastify({
     logger: true,
@@ -259,6 +278,103 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     } catch (error) {
       request.log.error({ err: error }, "account audit claim failed");
       return reply.code(500).send({ error: "AUDIT_CLAIM_FAILED", message: "Unable to add this audit to your account." });
+    }
+  });
+
+  app.post<{
+    Params: { jobId: string };
+    Headers: { authorization?: string; "x-reson8-report-token"?: string };
+  }>("/v1/audits/:jobId/entrust-to-chief-of-staff", async (request, reply) => {
+    const jobId = request.params.jobId;
+    const reportToken = request.headers["x-reson8-report-token"];
+    let ownerId: string | null | undefined;
+    let authorizedByKey = false;
+    try {
+      authorizedByKey = Boolean(reportToken && store.verifyAuditAccessToken)
+        && await store.verifyAuditAccessToken!(jobId, reportToken!);
+      if (!authorizedByKey) ownerId = await accountOwnerFromAuthorization(request.headers.authorization);
+      if (!authorizedByKey && !ownerId) {
+        return reply.code(404).send({ error: "AUDIT_NOT_FOUND", message: "Audit job not found" });
+      }
+      const status = await store.getAuditStatus(jobId);
+      if (status.status !== "completed" || status.full.available !== true) {
+        return reply.code(409).send({
+          error: "AUDIT_NOT_READY_FOR_HANDOFF",
+          message: "The completed Full report is required before this audit can be entrusted.",
+        });
+      }
+      if (!store.getAuditReportPayload) {
+        return reply.code(503).send({ error: "AUDIT_REPORT_CONTEXT_UNAVAILABLE", message: "Structured report context is unavailable for handoff." });
+      }
+      const reportPayload = await store.getAuditReportPayload(jobId, "full", authorizedByKey ? undefined : ownerId!);
+      if (!reportPayload || typeof reportPayload !== "object") {
+        return reply.code(409).send({ error: "AUDIT_REPORT_NOT_FOUND", message: "The Full report content is not available for handoff." });
+      }
+      const sanitizedPayload = redactHandoffValue(reportPayload);
+      const serializedPayload = JSON.stringify(sanitizedPayload);
+      if (Buffer.byteLength(serializedPayload, "utf8") > 24000) {
+        return reply.code(413).send({ error: "AUDIT_REPORT_CONTEXT_TOO_LARGE", message: "The structured report context is too large for a secure handoff." });
+      }
+
+      const serviceToken = process.env.BLACKBEARD_ABC_AUTOMATION_TOKEN;
+      if (!serviceToken) {
+        return reply.code(503).send({
+          error: "CHIEF_OF_STAFF_HANDOFF_NOT_CONFIGURED",
+          message: "The Business Centre handoff credential has not been configured on this service.",
+        });
+      }
+      const baseUrl = process.env.BLACKBEARD_ABC_URL || "https://agentic-business-centre.onrender.com";
+      let handoffUrl: URL;
+      try {
+        const parsedBase = new URL(baseUrl);
+        if (parsedBase.protocol !== "https:" || parsedBase.username || parsedBase.password) throw new Error("invalid_handoff_origin");
+        handoffUrl = new URL("/api/automation/continuous-mandates/reson8-entrust", parsedBase);
+      } catch {
+        return reply.code(503).send({ error: "CHIEF_OF_STAFF_HANDOFF_NOT_CONFIGURED", message: "The Business Centre URL is invalid." });
+      }
+
+      const payloadRecord = sanitizedPayload as Record<string, unknown>;
+      const statusRecord = status as unknown as Record<string, unknown>;
+      const identity = (payloadRecord.identity && typeof payloadRecord.identity === "object" ? payloadRecord.identity : {}) as Record<string, unknown>;
+      const metadata = (payloadRecord.metadata && typeof payloadRecord.metadata === "object" ? payloadRecord.metadata : {}) as Record<string, unknown>;
+      const trackTitle = firstReportString(statusRecord.trackTitle, statusRecord.title, payloadRecord.trackTitle, payloadRecord.title, identity.title, metadata.title);
+      const artistName = firstReportString(statusRecord.artistName, statusRecord.artist, payloadRecord.artistName, payloadRecord.artist, identity.artist, metadata.artist);
+      const upstream = await fetch(handoffUrl, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer " + serviceToken,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          jobId,
+          trackTitle,
+          artistName,
+          auditStatus: "completed",
+          reportPayload: sanitizedPayload,
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+      const responseBody = await upstream.json().catch(() => ({})) as Record<string, unknown>;
+      if (!upstream.ok || responseBody.ok === false) {
+        request.log.error({ statusCode: upstream.status, jobId }, "Business Centre rejected Reson8 handoff");
+        return reply.code(502).send({
+          error: "CHIEF_OF_STAFF_HANDOFF_FAILED",
+          message: "The Business Centre could not accept this audit handoff. No mandate completion is claimed.",
+        });
+      }
+      return reply.code(201).header("cache-control", "no-store").send({
+        status: "entrusted",
+        mandateId: responseBody.mandateId,
+        mandateStatus: responseBody.status || "active",
+        durationHours: responseBody.durationHours || 12,
+        source: "Reson8 Audit Engine",
+      });
+    } catch (error) {
+      request.log.error({ err: error, jobId }, "Reson8 Chief of Staff handoff failed");
+      return reply.code(500).send({
+        error: "CHIEF_OF_STAFF_HANDOFF_FAILED",
+        message: "Unable to transfer the completed audit context to the Business Centre.",
+      });
     }
   });
 
