@@ -465,22 +465,27 @@ const NARRATIVE_INITIAL_HEADROOM_TOKENS = 500;
 const MAX_SECTION_REQUEST_ATTEMPTS = 16;
 
 /**
- * HYPOTHESIS-BRANCH HARDENING (not merged). openai/gpt-oss-120b is a reasoning
- * model: part of `completion_tokens` is consumed by internal reasoning tokens
- * that produce no visible JSON. With the default reasoning effort that can
- * leave too few visible tokens for a strict-schema section inside the 850-2000
- * completion allowance, surfacing as finish_reason="length"/empty content even
- * though the prompt/allowance are otherwise valid. Groq documents
- * `reasoning_effort` = low|medium|high for GPT-OSS models only. We pin it to
- * `low` by default for gpt-oss models to reserve visible output tokens, with an
- * env override. Non-reasoning models are untouched. This is a HYPOTHESIS until
- * a real production log confirms reasoning tokens in job 1715b942.
+ * Use the strongest supported reasoning tier for the two production assessment
+ * providers. Groq exposes this for GPT-OSS models; Gemini 3 exposes it through
+ * the OpenAI-compatible reasoning_effort mapping. Other model families are
+ * deliberately untouched so a custom deployment cannot receive an unsupported
+ * parameter. Operators may lower either provider independently if capacity or
+ * latency requires it.
  */
 const REASONING_EFFORT_VALUES = ["low", "medium", "high"] as const;
-function reasoningEffortForModel(providerName: string, model: string): "low" | "medium" | "high" | undefined {
-  if (providerName !== "groq" || !/gpt-oss/i.test(model)) return undefined;
-  const configured = (process.env.GROQ_REASONING_EFFORT ?? "").trim().toLowerCase();
-  return REASONING_EFFORT_VALUES.find(value => value === configured) ?? "low";
+type ReasoningEffort = typeof REASONING_EFFORT_VALUES[number];
+function configuredReasoningEffort(envName: "GROQ_REASONING_EFFORT" | "GEMINI_REASONING_EFFORT"): ReasoningEffort {
+  const configured = (process.env[envName] ?? "").trim().toLowerCase();
+  return REASONING_EFFORT_VALUES.find(value => value === configured) ?? "high";
+}
+function reasoningEffortForModel(providerName: string, model: string): ReasoningEffort | undefined {
+  if (providerName === "groq" && /gpt-oss/i.test(model)) {
+    return configuredReasoningEffort("GROQ_REASONING_EFFORT");
+  }
+  if (providerName === "gemini" && /^gemini-3(?:[.-]|$)/i.test(model)) {
+    return configuredReasoningEffort("GEMINI_REASONING_EFFORT");
+  }
+  return undefined;
 }
 
 function providerRetryAfterMs(response: Response): number | null {
@@ -1386,11 +1391,14 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     } else if (responseMode === "json_object") {
       requestBody.response_format = { type: "json_object" };
     }
-    // Hypothesis-branch hardening: cap reasoning-token spend on GPT-OSS models
-    // so a strict-schema section has enough *visible* completion tokens. Only
-    // added for Groq + gpt-oss; never for Gemini/Ollama or other Groq models.
+    // Request the highest supported reasoning tier for Groq GPT-OSS and
+    // Gemini 3 models. Groq requires parsed/hidden reasoning format with JSON
+    // output; hidden keeps internal reasoning out of the report payload.
     const reasoningEffort = reasoningEffortForModel(providerName, model);
     if (reasoningEffort) requestBody.reasoning_effort = reasoningEffort;
+    if (providerName === "groq" && reasoningEffort && /gpt-oss/i.test(model)) {
+      requestBody.reasoning_format = "hidden";
+    }
     // prompt_only deliberately omits response_format. The exact schema is still
     // supplied to the model, and no response is accepted without local Zod checks.
     // Use the conservative 2-bytes-per-token estimate over the complete

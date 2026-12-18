@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { GroqClient } from "../src/providers/groq/client.js";
+import { GeminiClient, GroqClient } from "../src/providers/groq/client.js";
 
 /**
  * HYPOTHESIS-BRANCH TESTS. These are unit tests with a MOCKED fetch. They do
@@ -36,20 +36,21 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("GPT-OSS reasoning-effort control (hypothesis branch, mocked fetch)", () => {
-  it("sends reasoning_effort=low by default for openai/gpt-oss-120b on every section", async () => {
+describe("provider reasoning-effort controls (mocked fetch)", () => {
+  it("sends reasoning_effort=high and hidden reasoning format by default for GPT-OSS on every section", async () => {
     const efforts: Array<unknown> = [];
     const groups = new Set<string>();
     const mock = vi.fn(async (_u: RequestInfo | URL, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body));
       efforts.push(body.reasoning_effort);
+      expect(body.reasoning_format).toBe("hidden");
       groups.add(String(JSON.parse(body.messages[1].content).sectionGroup));
       return okResponse(String(JSON.parse(body.messages[1].content).sectionGroup));
     });
     await new GroqClient("k", "openai/gpt-oss-120b", mock as typeof fetch, async () => {})
       .assess({ evidence: { artist: "Reasoning Fixture" }, sonicDna: null });
     expect(efforts).toHaveLength(ALL_GROUPS.length);
-    expect(new Set(efforts)).toEqual(new Set(["low"]));
+    expect(new Set(efforts)).toEqual(new Set(["high"]));
     expect([...groups].sort()).toEqual([...ALL_GROUPS].sort());
   });
 
@@ -66,7 +67,7 @@ describe("GPT-OSS reasoning-effort control (hypothesis branch, mocked fetch)", (
     expect(new Set(efforts)).toEqual(new Set(["high"]));
   });
 
-  it("ignores an invalid override and falls back to low", async () => {
+  it("ignores an invalid override and falls back to high", async () => {
     vi.stubEnv("GROQ_REASONING_EFFORT", "extreme");
     const efforts: Array<unknown> = [];
     const mock = vi.fn(async (_u: RequestInfo | URL, init?: RequestInit) => {
@@ -76,7 +77,35 @@ describe("GPT-OSS reasoning-effort control (hypothesis branch, mocked fetch)", (
     });
     await new GroqClient("k", "openai/gpt-oss-120b", mock as typeof fetch, async () => {})
       .assess({ evidence: { artist: "Reasoning Fixture" }, sonicDna: null });
-    expect(new Set(efforts)).toEqual(new Set(["low"]));
+    expect(new Set(efforts)).toEqual(new Set(["high"]));
+  });
+
+ 
+  it("sends reasoning_effort=high by default for Gemini 3 models on every section", async () => {
+    const efforts: Array<unknown> = [];
+    const mock = vi.fn(async (_u: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      efforts.push(body.reasoning_effort);
+      expect(body.reasoning_format).toBeUndefined();
+      return okResponse(String(JSON.parse(body.messages[1].content).sectionGroup));
+    });
+    await new GeminiClient("k", "gemini-3.5-flash-lite", mock as typeof fetch, async () => {})
+      .assess({ evidence: { artist: "Reasoning Fixture" }, sonicDna: null });
+    expect(efforts).toHaveLength(ALL_GROUPS.length);
+    expect(new Set(efforts)).toEqual(new Set(["high"]));
+  });
+
+  it("honors a lower Gemini reasoning override without affecting Groq", async () => {
+    vi.stubEnv("GEMINI_REASONING_EFFORT", "medium");
+    const efforts: Array<unknown> = [];
+    const mock = vi.fn(async (_u: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      efforts.push(body.reasoning_effort);
+      return okResponse(String(JSON.parse(body.messages[1].content).sectionGroup));
+    });
+    await new GeminiClient("k", "gemini-3.5-flash-lite", mock as typeof fetch, async () => {})
+      .assess({ evidence: { artist: "Reasoning Fixture" }, sonicDna: null });
+    expect(new Set(efforts)).toEqual(new Set(["medium"]));
   });
 
   it("does not add reasoning_effort for a non-reasoning model", async () => {
