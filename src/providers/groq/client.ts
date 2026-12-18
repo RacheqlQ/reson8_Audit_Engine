@@ -4,7 +4,7 @@ import { GROQ_TPM_EFFECTIVE_BUDGET, GEMINI_TPM_EFFECTIVE_BUDGET, sharedGroqToken
 import { markAssessmentProviderUnavailable } from "../provider-policy.js";
 import { buildMarketPracticeContext } from "../../strategy/market-practice-context.js";
 
-export const GROQ_PROMPT_VERSION = "audit-ar-v22-promotion-page-contract-2026-12-17";
+export const GROQ_PROMPT_VERSION = "audit-ar-v23-compact-narrative-contract-2026-12-18";
 export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 
 const EvidenceLabelSchema = z.object({
@@ -186,7 +186,15 @@ function hasArtistDevelopmentContext(evidence: Record<string, unknown> | undefin
   .some(key=>hasMeaningfulArtistContext(evidence[key]));
 }
 
-const NARRATIVE_SYSTEM_PROMPT = SYSTEM_PROMPT + " Return up to 10 distinct evidence-grounded strengths and up to 10 distinct evidence-grounded risks. Include only findings directly supported by the supplied recording analysis, artist context or cited records; return fewer when evidence supports fewer, and return an empty list when none are supportable. Never pad, speculate, convert missing telemetry into a risk, or repeat the same observation in different wording. Each finding must be specific, independently useful and traceable to its evidence. Keep executiveSummary to 45–60 words and creativeIdentity to 35–50 words. Use one concise sentence per strength and risk; omit preambles, repetition and commentary outside the requested JSON fields.";
+const NARRATIVE_SYSTEM_PROMPT = [
+  "Use only supplied uploaded-master measurements, named provider records, artist-approved context and cited research. Never invent streams, sales, revenue, playlist placements, curators, audience metrics, demand, label interest, achievements, rights or facts.",
+  "Evidence labels: OBSERVED=uploaded-master measurement; RECOGNIZED=one named provider; RECONCILED=two or more independent agreeing sources; INFERRED=assessment synthesis; INDUSTRY PRACTICE=general guidance, not a track fact. Name only sources actually supplied and preserve conflicts, ambiguity and provenance.",
+  "Audio measurements may support creative description and production observations; they do not establish audience, demand, cultural identity, artist positioning or commercial outcomes. Positioning and market claims require artist-approved goals/story/repertoire, credible dated research or attributable audience evidence.",
+  "Preserve exact provider genres and scene tags. A single-provider genre is recognized, not consensus. Tempo/key are confirmed only by voting/window-consensus-stabilized results; otherwise call them provisional candidates. Mood/energy are heuristics, not probabilities or demand. Vocal and arrangement claims require analyzed vocal evidence and explicit section boundaries; do not infer lyrics.",
+  "Do not infer ethnicity, nationality, religion, gender, heritage or cultural belonging from names, appearance, sound or genre. Do not assume Western pop, 4/4, English or verse/chorus. Distinguish genre, origin, language, scene, diaspora and identity; use artist-approved context and credible local sources or abstain.",
+  "Never fabricate a section, arrangement role, instrument, mix fault, key, date, audience, campaign concept, partner, playlist, target, KPI, owner or achievement. Do not convert missing telemetry or metadata into a recording weakness. Do not create generic recommendations or pad fields; use only distinct findings traceable to supplied evidence and return fewer or empty lists when warranted.",
+  "Keep strengths and risks independently useful, specific and non-duplicative. Keep executiveSummary to 45–60 words and creativeIdentity to 35–50 words. Return one complete JSON object only, matching the supplied schema and local validation contract."
+].join(" ");
 const POSITIONING_INSTRUCTIONS = "Treat aAndRPositioning as a proposed creative/catalogue lane descriptor only, not an artist market position. Do not use audio measurements, signal features or reconciliation conflicts to determine positioning. Use artist story, repertoire, goals, career stage, cultural/scene context, comparable research and artist-owned audience evidence only where supplied. commercialRead.marketability must remain undetermined without verified commercial telemetry. Keep rationales concise and evidence-specific; leave them empty when the supplied context cannot support a track-specific statement. Name evidence gaps plainly; never pad or infer demand.";
 
 const PRODUCTION_SYSTEM_PROMPT = NARRATIVE_SYSTEM_PROMPT + " RMS/dBFS are descriptive, not mastering readiness; loudness changes require a measured fault and destination target.";
