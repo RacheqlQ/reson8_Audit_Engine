@@ -75,7 +75,7 @@ describe("conservative song-form role limits", () => {
       { label: "Chorus", startSeconds: 20, endSeconds: 30, ...testSectionEvidence },
       { label: "Outro", startSeconds: 30, endSeconds: 60, ...testSectionEvidence },
     ]);
-    expect(sections.map(section => section.label)).toEqual(["Verse 1", "Section 2", "Chorus 1", "Section 4"]);
+    expect(sections.map(section => section.label)).toEqual(["Verse 1", "Section 2", "Chorus", "Section 4"]);
     expect(sections[1]).toMatchObject({ status: "ABSTAINED", ruleFired: "INTRO_ROLE_NOT_SUPPORTED" });
     expect(sections[3]).toMatchObject({ status: "ABSTAINED", ruleFired: "OUTRO_HANDOFF_NOT_SUPPORTED" });
   });
