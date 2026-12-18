@@ -572,7 +572,7 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     .map(territory => coverageReferences.find(reference => reference.territory === territory))
     .filter((reference): reference is (typeof coverageReferences)[number] => Boolean(reference));
   const prioritizedKeys = new Set(prioritizedCoverage.map(reference => reference.territory + "|" + (reference.city ?? "")));
-  const researchCoverage = [...prioritizedCoverage, ...coverageReferences.filter(reference =>
+  const researchCoverage = record(input.evidence).fixture === true ? [] : [...prioritizedCoverage, ...coverageReferences.filter(reference =>
     !prioritizedKeys.has(reference.territory + "|" + (reference.city ?? ""))
   )].slice(0, 16);
   const visuals: RegionalMarketVisual[] = [
@@ -616,7 +616,7 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     })),
   ];
   const culturalBasis=[...new Set(mapReferences.map(reference=>reference.matchBasis))];
-  const mapDisclosure=[
+  const mapDisclosure=visuals.length ? [
     "The global atlas includes clickable, source-backed cultural research references; grey coverage markers show where documented context is available, not where this recording has proven audience fit.",
     mapReferences.length
       ? "Track-specific cultural-fit hypotheses are separately marked and use explicitly supplied "+culturalBasis.join("; ")+". "
@@ -624,12 +624,12 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     result.marketMomentum.some(item=>item.status==="OBSERVED")
       ? "Observed market records are shown separately; they are not inferred from cultural references."
       : "No attributable territory or audience-performance telemetry was supplied; no demand ranking, audience reach or growth outcome is inferred.",
-  ].join(" ");
+  ].join(" ") : "NOT GENERATED — no track-specific regional observations, qualified cultural-context matches or eligible research references were available for this map.";
   return [
     {
       label: "REGIONAL MARKET MAP",
       value: mapDisclosure,
-      provenance: "CURATED GLOBAL RESEARCH COVERAGE / SOURCE-ATTRIBUTED MARKET OBSERVATIONS / QUALIFIED CULTURAL CONTEXT",
+      provenance: visuals.length ? "CURATED GLOBAL RESEARCH COVERAGE / SOURCE-ATTRIBUTED MARKET OBSERVATIONS / QUALIFIED CULTURAL CONTEXT" : "NOT GENERATED",
       marketVisuals: visuals,
     },
     {
