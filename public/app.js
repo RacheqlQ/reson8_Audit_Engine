@@ -6,6 +6,7 @@ const input=document.querySelector("#audioFile"),dropzone=document.querySelector
 const listeningWaveform=document.querySelector("#listeningWaveform"),waveformStatus=document.querySelector("#waveformStatus");
 const reviewZoom=document.querySelector("#reviewZoom"),reviewLaneFilter=document.querySelector("#reviewLaneFilter"),reviewReviewSummary=document.querySelector("#reviewReviewSummary"),reviewImpactPreview=document.querySelector("#reviewImpactPreview");
 const listeningReviewPanel=document.querySelector("#listeningReviewPanel"),reviewPlayer=document.querySelector("#reviewPlayer"),reviewTime=document.querySelector("#reviewTime"),reviewCategory=document.querySelector("#reviewCategory"),reviewDecision=document.querySelector("#reviewDecision"),reviewAutomatedLabel=document.querySelector("#reviewAutomatedLabel"),reviewCorrectedLabel=document.querySelector("#reviewCorrectedLabel"),reviewNote=document.querySelector("#reviewNote"),reviewOverallNotes=document.querySelector("#reviewOverallNotes"),listeningReviewState=document.querySelector("#listeningReviewState"),listeningReviewDecisions=document.querySelector("#listeningReviewDecisions"),listeningReviewMessage=document.querySelector("#listeningReviewMessage"),addReviewDecision=document.querySelector("#addReviewDecision"),saveListeningReviewButton=document.querySelector("#saveListeningReview"),useCurrentTime=document.querySelector("#useCurrentTime"),reviewRangeStart=document.querySelector("#reviewRangeStart"),reviewRangeEnd=document.querySelector("#reviewRangeEnd"),reviewMarkerCount=document.querySelector("#reviewMarkerCount"),reviewUndo=document.querySelector("#reviewUndo"),reviewRedo=document.querySelector("#reviewRedo");
+const entrustToChiefOfStaffButton=document.querySelector("#entrustToChiefOfStaff"),chiefOfStaffHandoffMessage=document.querySelector("#chiefOfStaffHandoffMessage");
 const auditStatus=document.querySelector("#auditStatus"),resultMessage=document.querySelector("#resultMessage"),reportActions=document.querySelector("#reportActions"),sampleReportButton=document.querySelector("#sampleReportButton"),reportDownloadMessage=document.querySelector("#reportDownloadMessage"),evidenceChain=document.querySelector("#evidenceChain"),accessTokenDisplay=document.querySelector("#accessTokenDisplay"),revealAccessTokenButton=document.querySelector("#revealAccessTokenButton"),copyAccessTokenButton=document.querySelector("#copyAccessTokenButton"),fullReportAccessKey=document.querySelector("#fullReportAccessKey"),unlockFullReportButton=document.querySelector("#unlockFullReportButton"),tokenSaveMessage=document.querySelector("#tokenSaveMessage"),unlockAuditId=document.querySelector("#unlockAuditId");
 const catalogUrl=document.querySelector("#catalogUrl"),detectCatalog=document.querySelector("#detectCatalog"),catalogPlatform=document.querySelector("#catalogPlatform"),catalogPreview=document.querySelector("#catalogPreview"),catalogSourceStatuses=document.querySelector("#catalogSourceStatuses"),catalogState=document.querySelector("#catalogState"),catalogCheck=document.querySelector("#catalogCheck");
 const checks={type:document.querySelector("#checkType"),size:document.querySelector("#checkSize"),hash:document.querySelector("#checkHash")};
@@ -19,7 +20,7 @@ const EVIDENCE_STEPS=[
   {id:"report",number:"06",title:"PDF reports",description:"Sample + full report persistence"},
   {id:"finalization",number:"07",title:"Audit finalization",description:"Terminal completion + integrity checks"}
 ];
-let selectedFile=null,digest=null,catalogReady=false,currentAuditPayload=null,reportAccessToken=null,tokenRevealed=false;
+let selectedFile=null,digest=null,catalogReady=false,currentAuditPayload=null,reportAccessToken=null,tokenRevealed=false,chiefOfStaffMandateId=null;
 let masterPlaybackUrl=null,listeningDecisions=[],waveformPeaks=new Float32Array(0),waveformDuration=0,reviewUndoStack=[],reviewRedoStack=[],reviewLoopEnabled=false,lastSavedReviewSignature="";
 
 function setCheck(el,state,value){el.classList.remove("ok","bad");if(state)el.classList.add(state);el.querySelector("b").textContent=value;}
@@ -230,6 +231,7 @@ function applyAuditPayload(payload){
   sampleReportButton.disabled=!sampleAvailable;
   unlockFullReportButton.disabled=!fullAvailable;
   reportActions.classList.toggle("hidden",!(sampleAvailable||fullAvailable));
+  if(entrustToChiefOfStaffButton)entrustToChiefOfStaffButton.disabled=payload.status!=="completed"||!fullAvailable||Boolean(chiefOfStaffMandateId);
   renderEvidenceChain(payload.progress,payload.currentStepIndex ?? (payload.status==="completed" ? 5 : 0));
   auditStatus.textContent=(payload.status||"unknown").toUpperCase();
   auditStatus.className=payload.status==="failed"?"failed":payload.status==="completed"?"completed":"queued";
@@ -266,8 +268,39 @@ function applyAuditPayload(payload){
 const auditPoller=createAuditPoller({onPayload:applyAuditPayload,onMessage:message=>{resultMessage.textContent=message;}});
 async function pollAudit(job,token){await auditPoller.poll(job,token);}
 
+
+async function entrustAuditToChiefOfStaff(){
+  if(!currentAuditPayload?.jobId||!entrustToChiefOfStaffButton)return;
+  if(currentAuditPayload.status!=="completed"||currentAuditPayload.full?.available!==true){
+    chiefOfStaffHandoffMessage.textContent="Complete the Full report before entrusting this audit.";
+    return;
+  }
+  let headers={};
+  if(reportAccessToken)headers["x-reson8-report-token"]=reportAccessToken;
+  else{
+    const accountToken=await getAccountAccessToken();
+    if(!accountToken){chiefOfStaffHandoffMessage.textContent="Sign in or use this audit's private access key before entrusting it.";return;}
+    headers.Authorization="Bearer "+accountToken;
+  }
+  entrustToChiefOfStaffButton.disabled=true;
+  entrustToChiefOfStaffButton.textContent="Transferring audit context…";
+  chiefOfStaffHandoffMessage.textContent="Sending the completed, sanitized report context to the BlackBeard Chief of Staff. The audit key and uploaded audio are not transferred.";
+  try{
+    const response=await fetch("/v1/audits/"+encodeURIComponent(currentAuditPayload.jobId)+"/entrust-to-chief-of-staff",{method:"POST",headers});
+    const payload=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(payload.message||"Chief of Staff handoff failed.");
+    chiefOfStaffMandateId=payload.mandateId||null;
+    chiefOfStaffHandoffMessage.textContent="Entrusted successfully. Chief of Staff mandate #"+(payload.mandateId||"created")+" is active for up to "+(payload.durationHours||12)+" hours. Open the BlackBeard Business Centre Executive Summary to follow progress.";
+    entrustToChiefOfStaffButton.textContent="Entrusted to Chief of Staff";
+  }catch(error){
+    entrustToChiefOfStaffButton.disabled=false;
+    entrustToChiefOfStaffButton.textContent="Entrust this audit to Chief of Staff →";
+    chiefOfStaffHandoffMessage.textContent=error instanceof Error?error.message:"Chief of Staff handoff failed.";
+  }
+}
+
 async function submitAudit(){
-  stopPolling();reportAccessToken=null;currentAuditPayload=null;tokenRevealed=false;accessTokenDisplay.textContent="••••••••••••••••••••••••••••••••";revealAccessTokenButton.disabled=true;copyAccessTokenButton.disabled=true;fullReportAccessKey.value="";tokenSaveMessage.textContent="";
+  stopPolling();reportAccessToken=null;currentAuditPayload=null;tokenRevealed=false;chiefOfStaffMandateId=null;if(entrustToChiefOfStaffButton){entrustToChiefOfStaffButton.disabled=true;entrustToChiefOfStaffButton.textContent="Entrust this audit to Chief of Staff →";}if(chiefOfStaffHandoffMessage)chiefOfStaffHandoffMessage.textContent="";accessTokenDisplay.textContent="••••••••••••••••••••••••••••••••";revealAccessTokenButton.disabled=true;copyAccessTokenButton.disabled=true;fullReportAccessKey.value="";tokenSaveMessage.textContent="";
   submit.disabled=true;submit.querySelector("span").textContent="Submitting…";
   try{
     const hasMaster=Boolean(selectedFile&&digest),hasCatalog=catalogReady;
@@ -365,6 +398,7 @@ input.addEventListener("change",()=>input.files?.[0]&&inspect(input.files[0]));r
 });catalogUrl.addEventListener("blur",previewCatalog);submit.addEventListener("click",submitAudit);
 addReviewDecision.addEventListener("click",addListeningDecision);reviewLaneFilter.addEventListener("change",renderListeningDecisions);reviewZoom.addEventListener("change",drawReviewWaveform);reviewOverallNotes.addEventListener("input",updateListeningReviewControls);document.getElementById("contributeListeningLearning")?.addEventListener("change",updateListeningReviewControls);document.querySelector("#reviewBackLarge").addEventListener("click",()=>seekReview(reviewPlayer.currentTime-30));document.querySelector("#reviewBack").addEventListener("click",()=>seekReview(reviewPlayer.currentTime-5));document.querySelector("#reviewForward").addEventListener("click",()=>seekReview(reviewPlayer.currentTime+5));document.querySelector("#reviewForwardLarge").addEventListener("click",()=>seekReview(reviewPlayer.currentTime+30));document.querySelector("#reviewPreviousMarker").addEventListener("click",()=>jumpReviewMarker(-1));document.querySelector("#reviewNextMarker").addEventListener("click",()=>jumpReviewMarker(1));document.querySelector("#setRangeStart").addEventListener("click",()=>reviewRangeStart.value=reviewPlayer.currentTime.toFixed(2));document.querySelector("#setRangeEnd").addEventListener("click",()=>reviewRangeEnd.value=reviewPlayer.currentTime.toFixed(2));document.querySelector("#reviewClearRange").addEventListener("click",()=>{reviewRangeStart.value="";reviewRangeEnd.value="";});document.querySelector("#reviewPlaybackRate").addEventListener("change",e=>reviewPlayer.playbackRate=Number(e.target.value)||1);document.querySelector("#reviewLoopToggle").addEventListener("click",e=>{reviewLoopEnabled=!reviewLoopEnabled;e.currentTarget.textContent="Loop A–B: "+(reviewLoopEnabled?"on":"off");e.currentTarget.setAttribute("aria-pressed",String(reviewLoopEnabled));});reviewUndo.addEventListener("click",()=>restoreReviewSnapshot(reviewUndoStack,reviewRedoStack));reviewRedo.addEventListener("click",()=>restoreReviewSnapshot(reviewRedoStack,reviewUndoStack));document.querySelector(".review-controls-disclosure")?.addEventListener("toggle",event=>{if(event.currentTarget.open)requestAnimationFrame(drawReviewWaveform);});let reviewDragStart=null;listeningWaveform.addEventListener("pointerdown",event=>{const rect=listeningWaveform.getBoundingClientRect();if(rect.width>0){reviewDragStart=Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width));listeningWaveform.setPointerCapture?.(event.pointerId);}});listeningWaveform.addEventListener("pointerup",event=>{if(reviewDragStart===null)return;const rect=listeningWaveform.getBoundingClientRect(),duration=waveformDuration||reviewPlayer.duration,zoom=Number(reviewZoom.value)||1;if(!Number.isFinite(duration)||duration<=0||rect.width<=0){reviewDragStart=null;return;}const endRatio=Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width)),viewDuration=duration/zoom,viewStart=Math.max(0,Math.min(Math.max(0,duration-viewDuration),reviewPlayer.currentTime-viewDuration/2)),a=viewStart+reviewDragStart*viewDuration,b=viewStart+endRatio*viewDuration;reviewDragStart=null;if(Math.abs(b-a)>Math.max(.15,viewDuration*.008)){reviewRangeStart.value=Math.min(a,b).toFixed(2);reviewRangeEnd.value=Math.max(a,b).toFixed(2);seekReview(Math.min(a,b));}else seekReview(a);});listeningWaveform.addEventListener("pointercancel",()=>{reviewDragStart=null;});reviewPlayer.addEventListener("timeupdate",()=>{if(reviewLoopEnabled){const start=Number(reviewRangeStart.value),end=Number(reviewRangeEnd.value);if(reviewRangeStart.value!==""&&reviewRangeEnd.value!==""&&end>start&&reviewPlayer.currentTime>=end)seekReview(start,true);}drawReviewWaveform();});reviewPlayer.addEventListener("loadedmetadata",drawReviewWaveform);window.addEventListener("resize",drawReviewWaveform);saveListeningReviewButton.addEventListener("click",saveListeningReview);useCurrentTime.addEventListener("click",()=>{if(Number.isFinite(reviewPlayer.currentTime))reviewTime.value=reviewPlayer.currentTime.toFixed(2);});
 sampleReportButton.addEventListener("click",()=>downloadReport("sample"));
+entrustToChiefOfStaffButton?.addEventListener("click",entrustAuditToChiefOfStaff);
 revealAccessTokenButton.addEventListener("click",revealAccessToken);
 copyAccessTokenButton.addEventListener("click",copyAccessToken);
 unlockFullReportButton.addEventListener("click",unlockFullReport);
