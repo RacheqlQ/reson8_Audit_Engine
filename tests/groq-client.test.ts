@@ -2480,3 +2480,21 @@ describe("Groq evidence-score completion headroom", () => {
     expect(budgets).toEqual([1500]);
   });
 });
+
+
+describe("A&R narrative prompt budget", () => {
+  it("keeps the narrative system instructions compact enough to leave room for evidence and completion", async () => {
+    let narrativeSystemBytes = 0;
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      if (payload.sectionGroup === "narrative" && narrativeSystemBytes === 0) {
+        narrativeSystemBytes = new TextEncoder().encode(body.messages[0].content).length;
+      }
+      return okSectionResponse(payload.sectionGroup);
+    });
+    await new GroqClient("test-groq-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: { artist: "Prompt budget fixture" }, sonicDna: null });
+    expect(narrativeSystemBytes).toBeLessThanOrEqual(4800);
+  });
+});
