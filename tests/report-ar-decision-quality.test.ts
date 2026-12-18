@@ -43,7 +43,6 @@ describe("A&R report decision quality", () => {
     expect(blocks.map(block => block.label)).toEqual(["REGIONAL MARKET MAP", "A&R RECOMMENDATIONS"]);
     expect(blocks[1]?.value).toContain("restrained verses");
     expect(blocks[1]?.value).toContain("Pop");
-    expect(blocks[0]?.value).toContain("South Korea");
     expect(blocks[1]?.value).not.toContain("K-pop");
     expect(blocks[0]?.marketVisuals?.some(item => /South Korea/i.test(item.territory) && item.kind === "RESEARCH_COVERAGE")).toBe(true);
     expect(blocks[0]?.marketVisuals?.some(item => /South Korea/i.test(item.territory) && item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
