@@ -276,7 +276,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     const blocks = buildPredictiveOutlookBlocks(input);
     const predictedTerritories = blocks[0]?.marketVisuals?.filter(item => item.kind === "PREDICTED_CULTURAL_FIT").map(item => item.territory) ?? [];
     expect(predictedTerritories).not.toContain("South Korea");
-    expect(blocks[0]?.value).toMatch(/no demand ranking, audience reach or growth outcome is inferred/i);
+    expect(blocks[0]?.value).toMatch(/audience reach, growth and territory performance are not inferred/i);
     expect(blocks[1]?.value).toContain("Pop");
   });
 
