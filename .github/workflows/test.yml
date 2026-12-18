@@ -13,6 +13,8 @@ concurrency:
 jobs:
   test:
     name: Acceptance verification pass ${{ matrix.pass }}/5
+    # Bound a pass so a stalled hosted runner/action cannot block the serial matrix indefinitely.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -37,7 +39,9 @@ jobs:
       - name: Identify acceptance verification pass
         run: echo "Running full acceptance pass ${{ matrix.pass }} of 5"
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        timeout-minutes: 10
         with:
           node-version: "22.12.0"
       - name: Install dependencies
