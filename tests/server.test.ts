@@ -9,6 +9,44 @@ const store = {
   getAuditReport: async () => ({ bytes: new Uint8Array([37, 80, 68, 70]), contentType: "application/pdf", filename: "report.pdf" }),
 };
 describe("anonymous capability API surface", () => {
+  it("serves the newest account-owned audit records with private no-store caching", async () => {
+    vi.stubEnv("SUPABASE_URL", "https://example.supabase.co");
+    vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_public-example");
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({
+      id: "11111111-1111-4111-8111-111111111111",
+      email: "artist@example.com",
+    }), { status: 200, headers: { "content-type": "application/json" } })) as typeof fetch;
+    const listAccountAudits = vi.fn(async (ownerId: string) => [{
+      jobId: "latest-audit",
+      status: "processing",
+      sourceType: "master",
+      filename: "latest-master.wav",
+      submittedAt: "2026-12-18T21:00:00.000Z",
+      completedAt: null,
+      sample: { available: false },
+      full: { available: false },
+      displayName: "Latest Track",
+      artistName: "Artist",
+    }]);
+    const app = buildServer({ ...store, listAccountAudits } as any);
+    try {
+      const response = await app.inject({
+        method: "GET",
+        url: "/v1/account/audits",
+        headers: { authorization: "Bearer valid-account-session" },
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.headers["cache-control"]).toBe("private, no-store");
+      expect(response.json().audits).toMatchObject([{ jobId: "latest-audit", status: "processing" }]);
+      expect(listAccountAudits).toHaveBeenCalledWith("11111111-1111-4111-8111-111111111111");
+    } finally {
+      await app.close();
+      globalThis.fetch = originalFetch;
+      vi.unstubAllEnvs();
+    }
+  });
+
+
   it("exposes only the public Supabase key, never the service credential", async () => {
     vi.stubEnv("SUPABASE_URL", "https://example.supabase.co");
     vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_public-example");
