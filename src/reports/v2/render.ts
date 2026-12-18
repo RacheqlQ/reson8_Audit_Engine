@@ -3263,19 +3263,18 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
  };
  const unclassified=sections.filter(section=>/^Section(?:\s+\d+)?$/i.test(String(section.label??"").trim()));
  const roleSections=sections.filter(section=>!/^Section(?:\s+\d+)?$/i.test(String(section.label??"").trim()));
- const lines=[
-  "MEASURED ARRANGEMENT OBSERVATIONS — section boundaries, recurrence cues and signal-derived metrics are reported below. Section-role labels remain provisional unless explicitly human-reviewed.",
-  "These observations describe the supplied stereo master; they do not identify individual instruments, stems or performers."
- ];
- if(unclassified.length)
-  lines.push(unclassified.length+" measured interval(s) retain neutral Section labels; no verse, chorus or bridge role is inferred. Listen through and label these intervals before making role-specific edits.");
  const reviewedEditorialSections=sections.filter(section=>
   section.humanReviewSource==="USER_REVIEW"||String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"
  );
+ const lines:string[]=[];
  if(reviewedEditorialSections.length){
   const reviewedLabels=reviewedEditorialSections.map(section=>String(section.label??"Section")).join(" → ");
-  lines.push("EDITORIAL PROPOSAL — preserve the user-reviewed sequence "+reviewedLabels+" in the original section order; audition the hand-off and do not assign roles to the remaining neutral intervals until they have been reviewed. Basis: explicit user listening review and measured section timing.");
+  lines.push("USER LISTENING REVIEW — PRIORITY: preserve the user-reviewed sequence "+reviewedLabels+" in the original section order; audition the hand-off first. Basis: explicit user listening review and measured section timing.");
  }
+ lines.push("MEASURED ARRANGEMENT OBSERVATIONS — section boundaries, recurrence cues and signal-derived metrics are reported below. Section-role labels remain provisional unless explicitly human-reviewed.");
+ lines.push("These observations describe the supplied stereo master; they do not identify individual instruments, stems or performers.");
+ if(unclassified.length)
+  lines.push(unclassified.length+" measured interval(s) retain neutral Section labels; no verse, chorus or bridge role is inferred. Listen through and label these intervals before making role-specific edits.");
  for(const section of roleSections){
   const label=String(section.label??"Section");
   const start=Number(section.startSeconds),end=Number(section.endSeconds);
