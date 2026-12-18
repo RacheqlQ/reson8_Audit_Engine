@@ -909,6 +909,7 @@ describe("Page 8 dual energy contour model", () => {
 
   it("keeps the original surface unavailable when no persisted timestamped energy exists", () => {
     const input = structuredClone(philloAuditInput) as any;
+    input.auditId = "page8-no-energy-without-human-review";
     delete input.sonicDna.energyOverTime;
     delete input.sonicDna.energySeries;
     delete input.sonicDna.loudnessTimeSeries;
