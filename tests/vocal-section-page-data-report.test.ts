@@ -72,14 +72,15 @@ describe("conservative song-form role limits", () => {
     const source = [
       { label: "Intro", startSeconds: 0, endSeconds: 53, ...testSectionEvidence },
       { label: "Verse", startSeconds: 53, endSeconds: 68, ...testSectionEvidence },
-      { label: "Verse", startSeconds: 68, endSeconds: 94, ...testSectionEvidence },
+      { label: "Chorus", startSeconds: 68, endSeconds: 94, ...testSectionEvidence },
       { label: "Verse", startSeconds: 94, endSeconds: 112, ...testSectionEvidence },
       { label: "Chorus", startSeconds: 112, endSeconds: 134, ...testSectionEvidence },
-      { label: "Chorus", startSeconds: 134, endSeconds: 156, ...testSectionEvidence },
-      { label: "Verse", startSeconds: 156, endSeconds: 177, ...testSectionEvidence },
-      { label: "Chorus", startSeconds: 177, endSeconds: 198, ...testSectionEvidence },
-      { label: "Verse", startSeconds: 198, endSeconds: 215, ...testSectionEvidence },
-      { label: "Outro", startSeconds: 215, endSeconds: 247, ...testSectionEvidence },
+      { label: "Verse", startSeconds: 134, endSeconds: 156, ...testSectionEvidence },
+      { label: "Chorus", startSeconds: 156, endSeconds: 177, ...testSectionEvidence },
+      { label: "Verse", startSeconds: 177, endSeconds: 198, ...testSectionEvidence },
+      { label: "Chorus", startSeconds: 198, endSeconds: 215, ...testSectionEvidence },
+      { label: "Verse", startSeconds: 215, endSeconds: 230, ...testSectionEvidence },
+      { label: "Outro", startSeconds: 230, endSeconds: 247, ...testSectionEvidence },
     ];
     const input = {
       evidence: { masterAudio: { provenance: "uploaded_audio_master", evidenceClass: "OBSERVED" } },
