@@ -3,7 +3,8 @@ import { createSupabaseAuditStore } from "../src/integrations/supabase-audit-sto
 import { ensurePdfReport } from "../src/reports/pdf-output.js";
 
 vi.mock("../src/reports/pdf-output.js", () => ({
-  ensurePdfReport: vi.fn(async () => new TextEncoder().encode("%PDF-1.4\nmock report bytes")),
+  ensurePdfReport: vi.fn(async () => new TextEncoder().encode("%PDF-1.4\\nmock report bytes")),
+  REPORT_RENDERER_VERSION: "reson8-report-v2-2026-12-18.1",
 }));
 
 const originalUrl = process.env.SUPABASE_URL;
