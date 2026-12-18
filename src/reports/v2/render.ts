@@ -3269,7 +3269,7 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
  const lines:string[]=[];
  if(reviewedEditorialSections.length){
   const reviewedLabels=reviewedEditorialSections.map(section=>String(section.label??"Section")).join(" → ");
-  lines.push("USER LISTENING REVIEW — PRIORITY: preserve the user-reviewed sequence "+reviewedLabels+" in the original section order; audition the hand-off first. Basis: explicit user listening review and measured section timing.");
+  lines.push("EDITORIAL PROPOSAL — USER LISTENING REVIEW PRIORITY: preserve the user-reviewed sequence "+reviewedLabels+" in the original section order; audition the hand-off first. Basis: explicit user listening review and measured section timing.");
  }
  lines.push("MEASURED ARRANGEMENT OBSERVATIONS — section boundaries, recurrence cues and signal-derived metrics are reported below. Section-role labels remain provisional unless explicitly human-reviewed.");
  lines.push("These observations describe the supplied stereo master; they do not identify individual instruments, stems or performers.");
