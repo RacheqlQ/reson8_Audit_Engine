@@ -295,6 +295,10 @@ async function openIssuedReport(tier) {
     els.reportFrame.src = activeReportUrl;
     els.reportFrame.hidden = false;
     if (els.reportMessage) els.reportMessage.textContent = (tier === "sample" ? "Sample" : "Full") + " report opened below.";
+    // Opening a stale report may cause the server to publish a refreshed
+    // renderer version. Re-read the account library immediately so its
+    // available report versions and audit status stay in sync with the PDF.
+    void syncAccountHistory();
   } catch (error) {
     if (els.reportMessage) els.reportMessage.textContent = error instanceof Error ? error.message : "Unable to open this report.";
   } finally {
