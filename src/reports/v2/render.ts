@@ -479,11 +479,12 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   item.label=neutralLabel;item.displayLabel=neutralLabel;item.status="ABSTAINED";item.abstained=true;
   item.provisional=true;item.confidence=0.25;item.ruleFired=ruleFired;item.reason=reason;
  };
- const opening=merged[0];
- if(opening&&/^(?:Intro|Opening)$/i.test(String(opening.label??""))&&!isHumanReviewed(opening)){
-  const openingDuration=Number(opening.endSeconds)-Number(opening.startSeconds);
-  if(Number(opening.startSeconds)>1.5||openingDuration>maxTerminalRoleDuration){
-   demoteRole(opening,0,"INTRO_ROLE_NOT_SUPPORTED","Opening interval is retained as measured structure, but its duration or position does not support a machine-assigned Intro role.");
+ for(let index=0;index<merged.length;index++){
+  const item=merged[index]!;
+  if(!/^(?:Intro|Opening)$/i.test(String(item.label??""))||isHumanReviewed(item))continue;
+  const openingDuration=Number(item.endSeconds)-Number(item.startSeconds);
+  if(index!==0||Number(item.startSeconds)>1.5||openingDuration>maxTerminalRoleDuration){
+   demoteRole(item,index,"INTRO_ROLE_NOT_SUPPORTED","An Intro must be the short opening interval; unsupported opening-role hypotheses remain measured neutral sections.");
   }
  }
  let verseOccurrences=0;
