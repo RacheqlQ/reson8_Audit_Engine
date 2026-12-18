@@ -1485,9 +1485,11 @@ describe("Groq narrative prompt budget recovery", () => {
     const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body));
       const payload = JSON.parse(body.messages[1].content);
+      // Match the production preflight estimator exactly; /3 understated
+      // token usage and could let the regression pass while production rejects it.
       const estimatedInputTokens = Math.ceil(new TextEncoder().encode(JSON.stringify({
         messages: body.messages, response_format: body.response_format,
-      })).length / 3) + 256;
+      })).length / 2) + 256;
       requests.push({ body, estimatedInputTokens });
       if (payload.sectionGroup === "narrative" && narrativeCalls++ === 0) {
         return new Response(JSON.stringify({ error: { code: "json_validate_failed", message: "Structured output validation failed" } }), { status: 400 });
