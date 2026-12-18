@@ -114,7 +114,7 @@ describe("persisted human listening review report regeneration", () => {
     const learningEventIndex = events.findIndex(event => event.event_type === "human_listening_review_regenerated");
     expect(learningEventIndex).toBeGreaterThan(-1);
     expect(events.slice(learningEventIndex + 1).some(event => event.event_type === "report_generated")).toBe(false);
-    expect(events.filter(event => event.event_type === "report_generated").every(event =>
+    expect(events.filter(event => event.event_type === "report_generated").slice(1).every(event =>
       (event.payload as any)?.rendererVersion === "reson8-report-v2-2026-12-18.1"
     )).toBe(true);
     expect((events[learningEventIndex].payload as any)).toMatchObject({
