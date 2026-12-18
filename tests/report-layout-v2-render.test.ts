@@ -3377,6 +3377,7 @@ describe("Human Nature A&R report regressions", () => {
       ["Verse 1", 61, 84],
     ];
     expect(adaptReportV2(input).structure?.map(section => [section.label, section.startSeconds, section.endSeconds])).toEqual(expectedSections);
+    expect(reportV2Render.buildPage3ArrangementEvidence(input).sections.map(section => [section.label, section.startSeconds, section.endSeconds])).toEqual(expectedSections);
     expect(model.suggested.sections.map(section => [section.label, section.startSeconds, section.endSeconds])).toEqual(expectedSections);
     expect(model.summary).toContain("role-level energy priors from the exact artist/title match");
     expect(model.summary).not.toMatch(/(?:reference|arrangement[- ]library).{0,32}(?:timestamps?|timecodes?|section boundaries)|(?:timestamps?|timecodes?|section boundaries).{0,32}(?:from|in|supplied by) (?:the )?(?:reference|arrangement[- ]library)/i);
