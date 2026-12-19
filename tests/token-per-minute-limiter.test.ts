@@ -60,6 +60,21 @@ describe("SharedTokenPerMinuteLimiter", () => {
     limiter.settle(first, 3_900);
     await limiter.acquire(nextReservation, sleep);
     expect(waits).toEqual([]);
+
+    // Reproduce the production evidence-score sequence: a conservative 8,000
+    // token reservation settled to 3,773 actual tokens, followed by a retry.
+    const observed = new ProviderTokenUsageCalibrator();
+    observed.observe(6_739, 1_261, 3_051, 722);
+    const retryReservation = observed.estimateReservation(6_974, 1_026);
+    expect(3_773 + retryReservation).toBeLessThanOrEqual(8_000);
+    let retryNow = 1_000;
+    const retryLimiter = new SharedTokenPerMinuteLimiter(8_000, 60_000, () => retryNow);
+    const retryWaits: number[] = [];
+    const retrySleep = async (ms: number) => { retryWaits.push(ms); retryNow += ms; };
+    const failedFormatAttempt = await retryLimiter.acquire(8_000, retrySleep);
+    retryLimiter.settle(failedFormatAttempt, 3_773);
+    await retryLimiter.acquire(retryReservation, retrySleep);
+    expect(retryWaits).toEqual([]);
   });
 
   it("releases token reservations for provider 4xx rejections but retains uncertain timeout and server failures", () => {
