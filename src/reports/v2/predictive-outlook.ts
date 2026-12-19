@@ -380,9 +380,23 @@ function recordingLedCreativeOpportunity(input: {
   const audio = record(input.sonicDna);
   const durationSeconds = audio.durationSeconds;
   if (audio.provenance !== "uploaded_audio_master" || typeof durationSeconds !== "number" || !finite(durationSeconds) || durationSeconds < 12) return "";
-  const arrangement = record(audio.vocalArrangementAnalysis ?? input.vocalAndSectionPageData);
-  const analysis = record(arrangement.arrangementAnalysis);
-  const sections = array(analysis.sections).length ? array(analysis.sections) : array(arrangement.inferredSections);
+  // Page 3's persisted page-level projection has the same precedence as
+  // mergedVocalArrangementSource in render.ts. Do not let Page 4 independently
+  // fall back to a stale nested arrangement map when a newer page projection
+  // exists: that was producing different Verse/Chorus boundaries on one PDF.
+  const persisted = record(audio.vocalArrangementAnalysis);
+  const arrangement = {
+    ...record(audio.vocalFeatures),
+    ...persisted,
+    ...record(persisted.vocalAndSectionPageData),
+    ...record(input.vocalAndSectionPageData),
+  };
+  const analysis = record(arrangement.arrangementAnalysis ?? persisted.arrangementAnalysis);
+  const sections = array(analysis.sections).length
+    ? array(analysis.sections)
+    : array(arrangement.inferredSections).length
+      ? array(arrangement.inferredSections)
+      : array(persisted.inferredSections);
   const usable = sections.map(record).filter(section =>
     typeof (section.label ?? section.displayLabel ?? section.role) === "string" &&
     finite(section.startSeconds) && finite(section.endSeconds) &&
