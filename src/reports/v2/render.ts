@@ -3417,6 +3417,7 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
  const signal=hasMaster?buildArIntelligence(input).vocalCadence:{vocalActivityIntervals:[]};
  const arrangement=hasMaster?buildPage3ArrangementEvidence(input):{sections:[],transitions:[]};
  const formatTime=(seconds:number)=>String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(Math.floor(seconds%60)).padStart(2,"0");
+ const formatCueTime=(seconds:number)=>String(Math.floor(seconds/60)).padStart(2,"0")+":"+(seconds%60).toFixed(2).padStart(5,"0");
  const checks:string[]=[];
  const suppliedChecks=arr(rec(input.assessment).listeningChecks).map(value=>str(value,"").trim()).filter(Boolean);
  if(hasMaster&&suppliedChecks.some(value=>/masking/i.test(value))){
@@ -3430,7 +3431,7 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
  if(humanReviewConfirmed){
   checks.push("human-vocal presence is confirmed by user review; performer identity and singer count remain unassessed.");
  }else if(signal.vocalActivityIntervals.length){
-  const intervals=signal.vocalActivityIntervals.slice(0,5).map(item=>formatTime(item.startSeconds)+"–"+formatTime(item.endSeconds)).join(", ");
+  const intervals=signal.vocalActivityIntervals.slice(0,5).map(item=>formatCueTime(item.startSeconds)+"–"+formatCueTime(item.endSeconds)).join(", ");
   checks.push("Review the cue-supported vocal-like intervals at "+intervals+" against the master; these cues do not independently confirm human voice.");
  }
  if(arrangement.sections.length){
@@ -3457,7 +3458,14 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
  if(humanKeyReview.source==="operator_review"&&tonic&&(mode==="major"||mode==="minor")){
   checks.push("Use the human-reviewed song key "+tonic+" "+mode+" as the approved tonal reference; the signal-only estimate remains provisional.");
  }else if(tonal.status==="PROVISIONAL"&&tonic&&(mode==="major"||mode==="minor")){
-  checks.push("Review "+tonic+" "+mode+" as the single provisional tonal-centre reading; listen for melodic resolution and bass-root movement before approving key metadata.");
+  const selected=tonic+" "+mode;
+  const alternatives=[...new Set(arr(tonal.candidates).map(value=>{
+   const item=rec(value),candidateTonic=str(item.tonic??item.key,"").trim(),candidateMode=str(item.mode,"").trim();
+   return candidateTonic&&(candidateMode==="major"||candidateMode==="minor")?candidateTonic+" "+candidateMode:"";
+  }).filter(value=>value&&value!==selected))];
+  checks.push(alternatives.length
+   ?"Review the provisional "+selected+" reading alongside alternative candidate readings "+alternatives.join(", ")+". No key is confirmed; listen for melodic resolution and bass-root movement before approving key metadata."
+   :"Review "+selected+" as the provisional tonal-centre reading; it is not a confirmed key. Listen for melodic resolution and bass-root movement before approving key metadata.");
  }
  if(!hasMaster&&!checks.length)return ["NOT GENERATED — no uploaded master or explicit human review was available for track-specific listening actions."];
  if(hasMaster&&!checks.length)return ["NOT GENERATED — no track-specific listening action passed the evidence checks."];
