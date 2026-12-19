@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isReliableKey, isReliableTempo, hasMultipleTuningWindows, sanitizeAssessmentForEvidence } from "../src/reports/evidence-guardrails.js";
+import { isReliableKey, isReliableTempo, hasMultipleTuningWindows, isReportableSwotItem, sanitizeAssessmentForEvidence } from "../src/reports/evidence-guardrails.js";
 import { buildTempoDiagnosticLines } from "../src/reports/v2/render.js";
 
 const baseAssessment = {
@@ -947,4 +947,15 @@ describe("canonical uploaded-master evidence gate", () => {
     expect(result.executionPlan.days90).toContain("release version and rights-clearance records");
   });
 
+});
+
+describe("creative SWOT evidence scope", () => {
+  it("excludes catalogue release-date differences from creative weaknesses", () => {
+    expect(isReportableSwotItem("Resolve release-edition metadata differences (releaseDate) before external claims.")).toBe(false);
+    expect(isReportableSwotItem("A repeated chorus return creates a clear structural point for human listening review.")).toBe(true);
+  });
+
+  it("excludes technical measurement methodology from creative strengths", () => {
+    expect(isReportableSwotItem("Acoustic feature profiling successfully measures spectral density and dynamic range parameters from the master recording.")).toBe(false);
+  });
 });
