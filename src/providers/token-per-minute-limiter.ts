@@ -112,6 +112,11 @@ export class ProviderTokenUsageCalibrator {
   }
 }
 
+/** Client-side 4xx responses (except request timeout) reject generation before token processing. */
+export function providerResponseRejectedBeforeGeneration(status: number): boolean {
+  return Number.isInteger(status) && status >= 400 && status < 500 && status !== 408;
+}
+
 export const GROQ_TPM_HARD_CAP = 8_000;
 
 /** Lower operator overrides are allowed; environment settings can never raise Groq above its confirmed 8,000-token rolling TPM cap. */
