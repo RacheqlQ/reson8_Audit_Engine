@@ -301,7 +301,7 @@ function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResul
   const releaseLine = releaseMaturityLine(context.evidence, context.generatedAt);
   const hypotheses = conditionalRegionalHypotheses(context.sonicDna, context.evidence, context.assessment);
   if (!result.marketMomentum.length) {
-    const lines=[releaseLine,"MARKET MOMENTUM: NOT GENERATED — no attributable regional performance observations were supplied; audience size, growth, acceleration and territory concentration are not established."];
+    const lines=[releaseLine,"MARKET MOMENTUM: NOT GENERATED — no attributable territory or audience-performance telemetry was supplied; audience size, growth, acceleration and territory concentration are not established."];
     if(hypotheses.length)lines.push("CONDITIONAL TERRITORY RESEARCH DIRECTIONS (PROPOSED; NOT A DEMAND RANKING):",...hypotheses);
     return lines.join("\n");
   }
@@ -546,6 +546,35 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     matchBasis: [...new Set(references.map(reference => reference.matchBasis))].join("; "),
     context: [...new Set(references.map(reference => reference.context))].join(" "),
   }));
+  const multiRegionCoverageAliases: Record<string, string[]> = {
+    "Europe, East Asia and South Africa": ["Europe", "East Asia", "South Africa"],
+    "United Kingdom, North America and Africa": ["United Kingdom", "North America", "Africa"],
+    "Jamaica, United Kingdom and United States": ["Jamaica", "United Kingdom", "United States"],
+  };
+  const researchCoverageByReference = new Map<string, { reference: (typeof CURATED_REGIONAL_CONTEXT_REFERENCES)[number]; territory: string; city?: string }>();
+  for (const reference of CURATED_REGIONAL_CONTEXT_REFERENCES) {
+    if (!reference.sourceTitle.trim() || !(reference.sourceUrl.startsWith("https://") || reference.sourceUrl.startsWith("http://"))) continue;
+    const territories = multiRegionCoverageAliases[reference.territory] ?? [reference.territory];
+    for (const territory of territories) {
+      const city = territories.length === 1 ? reference.city : undefined;
+      const key = territory + "|" + (city ?? "");
+      if (!researchCoverageByReference.has(key)) researchCoverageByReference.set(key, { reference, territory, ...(city ? { city } : {}) });
+    }
+  }
+  const coverageReferences = [...researchCoverageByReference.values()];
+  const coveragePriority = [
+    "South Africa", "Nigeria", "Ghana", "Senegal", "Côte d’Ivoire and relevant Ivorian diaspora contexts",
+    "United Kingdom", "North America", "United States", "Latin America and the Spanish-speaking Caribbean",
+    "South Korea, with wider East Asian and global K-pop discovery contexts", "Jamaica", "Europe",
+    "Kenya", "Cameroon", "North Africa, with particular attention to Algeria", "Democratic Republic of the Congo and Central African diaspora contexts",
+  ];
+  const prioritizedCoverage = coveragePriority
+    .map(territory => coverageReferences.find(reference => reference.territory === territory))
+    .filter((reference): reference is (typeof coverageReferences)[number] => Boolean(reference));
+  const prioritizedKeys = new Set(prioritizedCoverage.map(reference => reference.territory + "|" + (reference.city ?? "")));
+  const researchCoverage = record(input.evidence).fixture === true ? [] : [...prioritizedCoverage, ...coverageReferences.filter(reference =>
+    !prioritizedKeys.has(reference.territory + "|" + (reference.city ?? ""))
+  )].slice(0, 16);
   const visuals: RegionalMarketVisual[] = [
     ...result.marketMomentum.slice(0, 8).map(item => ({
       territory: item.territory,
@@ -571,16 +600,36 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
       sourceTitle: reference.sourceTitle,
       sourceUrl: reference.sourceUrl,
     })),
+    ...researchCoverage.map(({ reference, territory, city }) => ({
+      territory,
+      ...(city ? { city } : {}),
+      metric: "cultural_context",
+      status: "RESEARCH_COVERAGE",
+      kind: "RESEARCH_COVERAGE" as const,
+      growthRate: null,
+      acceleration: null,
+      concentrationShare: null,
+      observationCount: 0,
+      basis: [reference.genreLane, "Curated source-backed cultural research coverage only; not a track-specific fit or audience-demand signal.", reference.context],
+      sourceTitle: reference.sourceTitle,
+      sourceUrl: reference.sourceUrl,
+    })),
   ];
   const culturalBasis=[...new Set(mapReferences.map(reference=>reference.matchBasis))];
-  const mapDisclosure=visuals.length
-    ?"Map markers are limited to source-attributed market observations and cultural-context matches supported by the supplied identity signals."+(culturalBasis.length?" Cultural-fit hypotheses use explicitly supplied "+culturalBasis.join("; ")+".":"")+" They do not imply audience reach or forecast outcomes."
-    :"NOT GENERATED — no track-specific regional observations or qualified cultural-context matches were available for this map.";
+  const mapDisclosure=visuals.length ? [
+    "The global atlas includes clickable, source-backed cultural research references; grey coverage markers show where documented context is available, not where this recording has proven audience fit.",
+    mapReferences.length
+      ? "Track-specific cultural-fit hypotheses are separately marked and use explicitly supplied "+culturalBasis.join("; ")+". "
+      : "No track-specific cultural-fit hypothesis is assigned because independent artist identity or language evidence did not qualify a source match. ",
+    result.marketMomentum.some(item=>item.status==="OBSERVED")
+      ? "Observed market records are shown separately; they are not inferred from cultural references."
+      : "No attributable territory or audience-performance telemetry was supplied; audience reach, growth and territory performance are not inferred.",
+  ].join(" ") : "NOT GENERATED — no track-specific regional observations, qualified cultural-context matches or eligible research references were available for this map. No attributable territory or audience-performance telemetry was supplied; audience reach and territory performance are not inferred.";
   return [
     {
       label: "REGIONAL MARKET MAP",
       value: mapDisclosure,
-      provenance: visuals.length ? "SOURCE-ATTRIBUTED MARKET OBSERVATIONS / CULTURAL CONTEXT" : "NOT GENERATED",
+      provenance: visuals.length ? "CURATED GLOBAL RESEARCH COVERAGE / SOURCE-ATTRIBUTED MARKET OBSERVATIONS / QUALIFIED CULTURAL CONTEXT" : "NOT GENERATED",
       marketVisuals: visuals,
     },
     {

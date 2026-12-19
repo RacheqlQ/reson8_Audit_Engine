@@ -104,15 +104,15 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
   });
 
   app.get("/", async (_request, reply) => {
-    return reply.type("text/html; charset=utf-8").send(await servePublicFile("index.html"));
+    return reply.header("cache-control", "no-store").type("text/html; charset=utf-8").send(await servePublicFile("index.html"));
   });
 
   app.get("/audit-history", async (_request, reply) => {
-    return reply.type("text/html; charset=utf-8").send(await servePublicFile("audit-history.html"));
+    return reply.header("cache-control", "no-store").type("text/html; charset=utf-8").send(await servePublicFile("audit-history.html"));
   });
 
   app.get("/login", async (_request, reply) => {
-    return reply.type("text/html; charset=utf-8").send(await servePublicFile("login.html"));
+    return reply.header("cache-control", "no-store").type("text/html; charset=utf-8").send(await servePublicFile("login.html"));
   });
 
 
@@ -128,11 +128,11 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
   });
 
   app.get("/account-auth.js", async (_request, reply) => {
-    return reply.type("text/javascript; charset=utf-8").send(await servePublicFile("account-auth.js"));
+    return reply.header("cache-control", "no-store").type("text/javascript; charset=utf-8").send(await servePublicFile("account-auth.js"));
   });
 
   app.get("/app.js", async (_request, reply) => {
-    return reply.type("text/javascript; charset=utf-8").send(await servePublicFile("app.js"));
+    return reply.header("cache-control", "no-store").type("text/javascript; charset=utf-8").send(await servePublicFile("app.js"));
   });
 
   app.get("/dsp-url.js", async (_request, reply) => {
@@ -160,7 +160,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
   });
 
   app.get("/audit-history.js", async (_request, reply) => {
-    return reply.type("text/javascript; charset=utf-8").send(await servePublicFile("audit-history.js"));
+    return reply.header("cache-control", "no-store").type("text/javascript; charset=utf-8").send(await servePublicFile("audit-history.js"));
   });
 
   app.get("/brain-scene.js", async (_request, reply) => {
@@ -168,7 +168,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
   });
 
   app.get("/auth/callback", async (_request, reply) => {
-    return reply.type("text/html; charset=utf-8").send(await servePublicFile("auth-callback.html"));
+    return reply.header("cache-control", "no-store").type("text/html; charset=utf-8").send(await servePublicFile("auth-callback.html"));
   });
 
   app.get("/auth-callback.js", async (_request, reply) => {
@@ -300,7 +300,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
       }
 
       const ownerId = (await accountOwnerFromAuthorization(request.headers.authorization)) ?? null;
-      if (request.headers.authorization && !ownerId) return reply.code(401).send({ error: "ACCOUNT_SESSION_INVALID", message: "Please sign in again." });
+      if (!ownerId) return reply.code(401).send({ error: "ACCOUNT_SESSION_REQUIRED", message: "Sign in before submitting an audit so it appears in your cross-device Audit History." });
 
       const submittedUrls = Array.isArray(request.body?.urls)
         ? request.body.urls
@@ -527,7 +527,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
         const disposition = tier === "full"
           ? 'inline; filename="audit-report.pdf"'
           : `attachment; filename="${safeSampleFilename}"`;
-        return reply.type("application/pdf").header("content-disposition", disposition).send(Buffer.from(pdf));
+        return reply.type("application/pdf").header("cache-control", "private, no-store").header("content-disposition", disposition).send(Buffer.from(pdf));
       };
 
       let report: { bytes: Uint8Array; contentType: string; filename: string };
@@ -571,7 +571,6 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
       }
 
       const ownerId = (await accountOwnerFromAuthorization(request.headers.authorization)) ?? null;
-      if (request.headers.authorization && !ownerId) return reply.code(401).send({ error: "ACCOUNT_SESSION_INVALID", message: "Please sign in again." });
 
       const filename = request.headers["x-audio-filename"];
 
@@ -606,6 +605,8 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
           throw new Error("Invalid x-catalog-urls header");
         }
       }
+
+      if (!ownerId) return reply.code(401).send({ error: "ACCOUNT_SESSION_REQUIRED", message: "Sign in before submitting an audit so it appears in your cross-device Audit History." });
 
       const result = await createAuditJob(
         {

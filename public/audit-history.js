@@ -295,6 +295,10 @@ async function openIssuedReport(tier) {
     els.reportFrame.src = activeReportUrl;
     els.reportFrame.hidden = false;
     if (els.reportMessage) els.reportMessage.textContent = (tier === "sample" ? "Sample" : "Full") + " report opened below.";
+    // Opening a stale report may cause the server to publish a refreshed
+    // renderer version. Re-read the account library immediately so its
+    // available report versions and audit status stay in sync with the PDF.
+    void syncAccountHistory();
   } catch (error) {
     if (els.reportMessage) els.reportMessage.textContent = error instanceof Error ? error.message : "Unable to open this report.";
   } finally {
@@ -580,11 +584,25 @@ document.addEventListener("reson8:audit-status", (event) => {
 });
 
 let accountHistorySyncInFlight = null;
+let accountHistorySyncPending = false;
 async function syncAccountHistory({ throwOnError = false } = {}) {
-  if (accountHistorySyncInFlight) return accountHistorySyncInFlight;
+  if (accountHistorySyncInFlight) {
+    // Do not drop a refresh requested by a just-submitted audit while the
+    // initial page-load request is still in flight. Queue one immediate pass
+    // after the current response so the newest job cannot be missed until the
+    // next 30-second poll.
+    accountHistorySyncPending = true;
+    return accountHistorySyncInFlight;
+  }
   accountHistorySyncInFlight = syncAccountHistoryRequest({ throwOnError });
   try { return await accountHistorySyncInFlight; }
-  finally { accountHistorySyncInFlight = null; }
+  finally {
+    accountHistorySyncInFlight = null;
+    if (accountHistorySyncPending) {
+      accountHistorySyncPending = false;
+      void Promise.resolve().then(() => syncAccountHistory());
+    }
+  }
 }
 async function syncAccountHistoryRequest({ throwOnError = false } = {}) {
   if (!els.books) return false;

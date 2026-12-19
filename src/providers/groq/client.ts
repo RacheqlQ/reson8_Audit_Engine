@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { sanitizeAssessmentForEvidence } from "../../reports/evidence-guardrails.js";
-import { GROQ_TPM_EFFECTIVE_BUDGET, GEMINI_TPM_EFFECTIVE_BUDGET, sharedGroqTokenLimiter, sharedGeminiTokenLimiter } from "../token-per-minute-limiter.js";
+import { GROQ_TPM_EFFECTIVE_BUDGET, GEMINI_TPM_EFFECTIVE_BUDGET, ProviderTokenUsageCalibrator, providerResponseRejectedBeforeGeneration, sharedGroqTokenLimiter, sharedGeminiTokenLimiter } from "../token-per-minute-limiter.js";
 import { markAssessmentProviderUnavailable } from "../provider-policy.js";
 import { buildMarketPracticeContext } from "../../strategy/market-practice-context.js";
 
@@ -473,6 +473,18 @@ const SECTION_COMPLETION_BUDGETS: Record<string, number> = {
   production: 800, comparables: 650, promotion: 1400, "label-fit": 950, timeline: 900,
 };
 const MIN_COMPLETION_TOKENS = 256;
+
+const providerUsageCalibrators = new Map<string, ProviderTokenUsageCalibrator>();
+function usageCalibratorFor(provider: string, model: string): ProviderTokenUsageCalibrator {
+  const key = provider + ":" + model;
+  let calibrator = providerUsageCalibrators.get(key);
+  if (!calibrator) {
+    calibrator = new ProviderTokenUsageCalibrator();
+    providerUsageCalibrators.set(key, calibrator);
+  }
+  return calibrator;
+}
+
 const NARRATIVE_INITIAL_HEADROOM_TOKENS = 500;
 const MAX_SECTION_REQUEST_ATTEMPTS = 16;
 
@@ -1537,8 +1549,13 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       // Each retry is a new provider request and must consume its own rolling TPM reservation.
       tokenReservation = null;
       if (process.env.NODE_ENV !== "test") {
-        if (providerName === "groq") tokenReservation = await sharedGroqTokenLimiter.acquire(enforcedInputTokens + completionTokenBudget, sleepImpl, signal);
-        else if (providerName === "gemini") tokenReservation = await sharedGeminiTokenLimiter.acquire(enforcedInputTokens + completionTokenBudget, sleepImpl, signal);
+        if (providerName === "groq") {
+          const reservationTokens = usageCalibratorFor(providerName, model).estimateReservation(enforcedInputTokens, completionTokenBudget);
+          tokenReservation = await sharedGroqTokenLimiter.acquire(reservationTokens, sleepImpl, signal);
+        } else if (providerName === "gemini") {
+          const reservationTokens = usageCalibratorFor(providerName, model).estimateReservation(enforcedInputTokens, completionTokenBudget);
+          tokenReservation = await sharedGeminiTokenLimiter.acquire(reservationTokens, sleepImpl, signal);
+        }
       }
       const requestTimeoutSignal = AbortSignal.timeout(requestTimeoutMs);
       const requestSignal = signal
@@ -1641,6 +1658,19 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         estimatedInputTokens,
         actualUsage: { status: "unavailable", promptTokens: null, completionTokens: null, totalTokens: null },
       });
+      if (tokenReservation && providerResponseRejectedBeforeGeneration(response.status)) {
+        // A client-side 4xx rejection (including strict-schema HTTP 400) did not
+        // consume model tokens. Release its local reservation before a bounded
+        // format retry; retain reservations for 408/5xx because processing may
+        // have started and usage is uncertain.
+        (providerName === "gemini" ? sharedGeminiTokenLimiter : sharedGroqTokenLimiter).release(tokenReservation);
+        console.info(JSON.stringify({
+          provider: providerName, event: "token_reservation_released",
+          group: groupName, reason: "provider_rejected_before_generation",
+          status: response.status, releasedTokens: tokenReservation.tokens,
+        }));
+        tokenReservation = null;
+      }
       if (dailyLimit) {
         const cooldown = groqDailyCapacityExpiry(response);
         if (process.env.NODE_ENV !== "test") {
@@ -1652,18 +1682,6 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
           cooldownSource: cooldown.source, cooldownMs: Math.max(0, cooldown.until - Date.now()),
         }));
         throw new Error("AI capacity reached for now, please try again later", { cause: new Error("GROQ_DAILY_CAP_REACHED") });
-      }
-      if (response.status === 429 && tokenReservation) {
-        // A provider-side 429 rejects this request before generation. Its
-        // estimate must not occupy our local rolling window while we wait for
-        // the provider's Retry-After/reset interval and then reserve the retry.
-        (providerName === "gemini" ? sharedGeminiTokenLimiter : sharedGroqTokenLimiter).release(tokenReservation);
-        console.info(JSON.stringify({
-          provider: providerName, event: "token_reservation_released",
-          group: groupName, reason: "provider_http_429",
-          releasedTokens: tokenReservation.tokens,
-        }));
-        tokenReservation = null;
       }
       if (response.ok) break;
       const transient = response.status === 429 || response.status >= 500;
@@ -1775,6 +1793,13 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     const actualUsage = payload.usage && [payload.usage.prompt_tokens, payload.usage.completion_tokens, payload.usage.total_tokens].some(value => typeof value === "number")
       ? { status: "reported" as const, promptTokens: payload.usage.prompt_tokens ?? null, completionTokens: payload.usage.completion_tokens ?? null, totalTokens: payload.usage.total_tokens ?? null, ...reasoningUsage }
       : { status: "unavailable" as const, promptTokens: null, completionTokens: null, totalTokens: null, ...reasoningUsage };
+    if ((providerName === "groq" || providerName === "gemini") && actualUsage.status === "reported"
+        && actualUsage.promptTokens !== null && actualUsage.completionTokens !== null) {
+      usageCalibratorFor(providerName, model).observe(
+        enforcedInputTokens, completionTokenBudget,
+        actualUsage.promptTokens, actualUsage.completionTokens,
+      );
+    }
     if ((providerName === "groq" || providerName === "gemini") && tokenReservation && actualUsage.status === "reported") {
       const actualTokens = actualUsage.totalTokens
         ?? (actualUsage.promptTokens !== null && actualUsage.completionTokens !== null

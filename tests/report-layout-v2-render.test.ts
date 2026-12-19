@@ -299,7 +299,7 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       { label: "Bridge", startSeconds: 24, endSeconds: 36, ...testSectionEvidence },
       { label: "Outro", startSeconds: 36, endSeconds: 48, ...testSectionEvidence },
     ]);
-    expect(sections.map(section => section.label)).toEqual(["Verse 1", "Section 2", "Bridge", "Outro"]);
+    expect(sections.map(section => section.label)).toEqual(["Verse 1", "Section 2", "Bridge", "Section 4"]);
     expect(sections[1]).toMatchObject({ status: "ABSTAINED", abstained: true });
   });
 
@@ -339,7 +339,7 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       { label: "Bridge", startSeconds: 24, endSeconds: 36, ...testSectionEvidence },
       { label: "Outro", startSeconds: 36, endSeconds: 48, ...testSectionEvidence },
     ]);
-    expect(sections.map(section => section.label)).toEqual(["Chorus 1", "Chorus 2", "Bridge", "Outro"]);
+    expect(sections.map(section => section.label)).toEqual(["Chorus 1", "Chorus 2", "Bridge", "Section 4"]);
   });
 
   it("keeps Final Chorus only for a repeated chorus in the terminal position", () => {
@@ -909,6 +909,7 @@ describe("Page 8 dual energy contour model", () => {
 
   it("keeps the original surface unavailable when no persisted timestamped energy exists", () => {
     const input = structuredClone(philloAuditInput) as any;
+    input.auditId = "page8-no-energy-without-human-review";
     delete input.sonicDna.energyOverTime;
     delete input.sonicDna.energySeries;
     delete input.sonicDna.loudnessTimeSeries;
@@ -2254,7 +2255,8 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     expect(swotSmart).not.toContain("T1 0:18");
     expect(swotSmart).not.toContain("Full-mix vocal-band activity was detected across 34.2% of the recording");
     expect(reportV2Render.buildVocalCadenceSummaryLine(input)).toContain("34.2%");
-    expect(reportV2Render.buildMandatoryArAnswerLines(input)[1]).toContain("Normalized macro arrangement: Intro, Verse 1, Chorus, Outro");
+    expect(reportV2Render.buildMandatoryArAnswerLines(input)[1]).toContain("Normalized macro arrangement: Intro, Verse 1, Chorus");
+    expect(reportV2Render.buildMandatoryArAnswerLines(input)[1]).not.toContain(", Outro");
     const sample = await PDFDocument.load(await generateAuditReportV2(input, "sample"));
     const full = await PDFDocument.load(await generateAuditReportV2(input, "full"));
     expect(sample.getPageCount()).toBe(6);
@@ -3376,6 +3378,7 @@ describe("Human Nature A&R report regressions", () => {
       ["Verse 1", 61, 84],
     ];
     expect(adaptReportV2(input).structure?.map(section => [section.label, section.startSeconds, section.endSeconds])).toEqual(expectedSections);
+    expect(reportV2Render.buildPage3ArrangementEvidence(input).sections.map(section => [section.label, section.startSeconds, section.endSeconds])).toEqual(expectedSections);
     expect(model.suggested.sections.map(section => [section.label, section.startSeconds, section.endSeconds])).toEqual(expectedSections);
     expect(model.summary).toContain("role-level energy priors from the exact artist/title match");
     expect(model.summary).not.toMatch(/(?:reference|arrangement[- ]library).{0,32}(?:timestamps?|timecodes?|section boundaries)|(?:timestamps?|timecodes?|section boundaries).{0,32}(?:from|in|supplied by) (?:the )?(?:reference|arrangement[- ]library)/i);
