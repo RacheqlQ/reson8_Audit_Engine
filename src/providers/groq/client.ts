@@ -1658,18 +1658,6 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         estimatedInputTokens,
         actualUsage: { status: "unavailable", promptTokens: null, completionTokens: null, totalTokens: null },
       });
-      if (dailyLimit) {
-        const cooldown = groqDailyCapacityExpiry(response);
-        if (process.env.NODE_ENV !== "test") {
-          groqDailyCapUntil = cooldown.until;
-          markAssessmentProviderUnavailable("groq", "daily_capacity", cooldown.until);
-        }
-        console.info(JSON.stringify({
-          provider: "groq", event: "daily_capacity_cooldown",
-          cooldownSource: cooldown.source, cooldownMs: Math.max(0, cooldown.until - Date.now()),
-        }));
-        throw new Error("AI capacity reached for now, please try again later", { cause: new Error("GROQ_DAILY_CAP_REACHED") });
-      }
       if (tokenReservation && providerResponseRejectedBeforeGeneration(response.status)) {
         // A client-side 4xx rejection (including strict-schema HTTP 400) did not
         // consume model tokens. Release its local reservation before a bounded
@@ -1682,6 +1670,18 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
           status: response.status, releasedTokens: tokenReservation.tokens,
         }));
         tokenReservation = null;
+      }
+      if (dailyLimit) {
+        const cooldown = groqDailyCapacityExpiry(response);
+        if (process.env.NODE_ENV !== "test") {
+          groqDailyCapUntil = cooldown.until;
+          markAssessmentProviderUnavailable("groq", "daily_capacity", cooldown.until);
+        }
+        console.info(JSON.stringify({
+          provider: "groq", event: "daily_capacity_cooldown",
+          cooldownSource: cooldown.source, cooldownMs: Math.max(0, cooldown.until - Date.now()),
+        }));
+        throw new Error("AI capacity reached for now, please try again later", { cause: new Error("GROQ_DAILY_CAP_REACHED") });
       }
       if (response.ok) break;
       const transient = response.status === 429 || response.status >= 500;
