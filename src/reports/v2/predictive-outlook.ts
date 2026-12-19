@@ -504,22 +504,22 @@ function recommendationsBlock(
   if(strengths.length)lines.push("RECORDING STRENGTHS: "+strengths.join(" "));
   if(risks.length)lines.push("DEVELOPMENT POINTS: "+risks.join(" "));
   if(playlistCategories.length)lines.push("PLAYLIST STRATEGY: Research categories returned by the assessment: "+playlistCategories.join("; ")+". These are research directions, not named playlists or placement claims.");
-  else lines.push("PLAYLIST STRATEGY: NOT GENERATED — no track-specific playlist research direction passed the evidence checks.");
+  else lines.push("PLAYLIST STRATEGY: No named playlist target is supported by this audit. Research current playlist archetypes for the source-returned genre cue after human listening review; verify eligibility and submission routes, and do not imply placement or audience fit.");
   if(pitchingAngles.length)lines.push("PITCH ANGLE: "+pitchingAngles.join(" "));
-  else lines.push("PITCH ANGLE: NOT GENERATED — no artist-approved positioning or campaign brief supports an external pitch.");
+  else lines.push("PITCH ANGLE: External pitching remains on hold until the artist approves a positioning statement and campaign objective. Build any later pitch from confirmed credits, a human-reviewed excerpt and source-backed recording details.");
   if(contentIdeas.length)lines.push("CONTENT CONCEPTS: "+contentIdeas.join(" "));
-  else lines.push("CONTENT CONCEPTS: NOT GENERATED — no approved visual direction or campaign reference material was supplied.");
+  else lines.push("CONTENT CONCEPTS: No visual concept is approved. Request the artist’s visual direction and approved assets before commissioning content; do not infer visual identity or story from the audio alone.");
   if(careerStage||artistGoals.length||repertoire.length){
     lines.push("ARTIST DEVELOPMENT CONTEXT: "+[careerStage?"Career stage: "+careerStage:"",artistGoals.length?"Artist goals: "+artistGoals.join("; "):"",repertoire.length?"Supplied repertoire: "+repertoire.join("; "):""].filter(Boolean).join(" · "));
   }else{
     lines.push("SCOPE LIMIT: This review covers a single recording; artist story, career stage, live capability and deal readiness are not established without an approved artist profile and wider repertoire.");
   }
   if(culturalReferences.length)lines.push("REGIONAL RESEARCH LEADS: "+culturalReferences.slice(0,3).map(reference=>reference.territory+" / "+reference.genreLane+"; match basis: "+reference.matchBasis+"; source: "+reference.sourceTitle).join(" | ")+". These are proposed research leads, not demand rankings.");
-  else lines.push("REGIONAL FIT: NOT GENERATED — no independent artist-approved language, identity or source-backed territory context was supplied.");
+  else lines.push("REGIONAL FIT: No target territory is established. Obtain artist-approved language, origin and community context before selecting regional research leads; do not infer demand from genre alone.");
   if(rightsGates.length)lines.push("RIGHTS / DELIVERY FINDINGS: "+rightsGates.join(" "));
-  else lines.push("RIGHTS / DELIVERY: NOT GENERATED — ownership, sample clearance and delivery approvals were not supplied.");
-  if(!hasApprovedVisualContext)lines.push("VISUAL DIRECTION: NOT GENERATED — no approved artist visual identity or reference assets were supplied.");
-  if(!promotion.preRelease&&!promotion.releaseWindow&&!promotion.postRelease)lines.push("ROLL-OUT: NOT GENERATED — no approved campaign brief, asset schedule or release-team responsibilities were supplied.");
+  else lines.push("RIGHTS / DELIVERY: Confirm master and composition ownership, splits, sample clearance and delivery permissions before external pitching or distribution.");
+  if(!hasApprovedVisualContext)lines.push("VISUAL DIRECTION: Request an artist-approved visual identity, references and asset permissions before artwork or campaign production.");
+  if(!promotion.preRelease&&!promotion.releaseWindow&&!promotion.postRelease)lines.push("ROLL-OUT: Keep activation on hold until the campaign brief, rights approvals, asset schedule and accountable release-team owners are approved.");
   if(partnerCriteria.length)lines.push("PARTNER READINESS CRITERIA: "+partnerCriteria.join(" "));
   return lines.join("\n");
 }
