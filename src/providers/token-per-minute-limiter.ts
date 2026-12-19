@@ -78,8 +78,8 @@ export class ProviderTokenUsageCalibrator {
   private completionRatio = 1;
 
   constructor(
-    private readonly promptFloor = 0.6,
-    private readonly completionFloor = 0.65,
+    private readonly promptFloor = 0.45,
+    private readonly completionFloor = 0.7,
     private readonly safetyMargin = 1.05,
   ) {}
 
