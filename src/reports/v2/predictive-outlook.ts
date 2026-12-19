@@ -432,9 +432,9 @@ function recordingLedCreativeOpportunity(input: {
   const actionableReview = sequence.length
     ? transitionNote
     : "These are timestamped candidate boundaries only; no Verse, Chorus, Bridge or Outro role is assigned without corroborating evidence.";
-  return "RECORDING-LED CREATIVE OPPORTUNITY: " + structureSummary +
-    " " + confidenceNote + " " + actionableReview +
-    " This supports a timestamped listening and excerpt-selection task; it does not establish lyrical meaning, melody quality, hook memorability or audience response.";
+  return "RECORDING-LED CREATIVE OPPORTUNITY: Use the canonical section and transition map on page 3 as the single reference for song-form labels and boundaries. " +
+    (sequence.length ? confidenceNote + " " + actionableReview : structureSummary + " " + actionableReview) +
+    " Select an excerpt only after listening review; this does not establish lyrical meaning, melody quality, hook memorability or audience response.";
 }
 
 function recommendationsBlock(
