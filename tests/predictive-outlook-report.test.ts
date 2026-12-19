@@ -370,15 +370,24 @@ describe("Page 4 A&R recommendations and regional map", () => {
           },
         },
       },
+      vocalAndSectionPageData: {
+        arrangementAnalysis: {
+          sections: [
+            { label: "Section 1", startSeconds: 0, endSeconds: 18 },
+            { label: "Verse 1", startSeconds: 18, endSeconds: 54 },
+            { label: "Chorus 1", startSeconds: 54, endSeconds: 90 },
+            { label: "Section 6", startSeconds: 162, endSeconds: 180 },
+          ],
+        },
+      },
       assessment: {},
       marketObservations: [],
     };
     const recommendations = buildPredictiveOutlookBlocks(input)
       .find(block => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
     expect(recommendations).toContain("RECORDING-LED CREATIVE OPPORTUNITY:");
-    expect(recommendations).toContain("Verse 1");
-    expect(recommendations).toContain("Chorus 1");
-    expect(recommendations).toContain("00:54");
+    expect(recommendations).toContain("canonical section and transition map on page 3");
+    expect(recommendations).not.toMatch(/Intro\\s+00:00|Verse 1\\s+00:18|Chorus 1\\s+00:54|Outro\\s+02:42/i);
     expect(recommendations).toMatch(/provisional|human listening review/i);
     expect(recommendations).toContain("PLAYLIST STRATEGY:");
     expect(recommendations).toContain("CONTENT CONCEPTS: NOT GENERATED");
@@ -471,8 +480,8 @@ describe("Page 4 A&R recommendations and regional map", () => {
     };
     const blocks = ensurePredictiveOutlookBlocks([], input);
     expect(blocks[1]?.value).toContain("RECORDING-LED CREATIVE OPPORTUNITY:");
-    expect(blocks[1]?.value).toContain("Verse 1");
-    expect(blocks[1]?.value).toContain("00:42");
+    expect(blocks[1]?.value).toContain("canonical section and transition map on page 3");
+    expect(blocks[1]?.value).not.toMatch(/Verse 1\\s+00:42|Chorus 1\\s+01:10/i);
     expect(blocks[1]?.provenance).not.toMatch(/safe fallback/i);
   });
 
