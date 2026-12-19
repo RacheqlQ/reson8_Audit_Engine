@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SharedTokenPerMinuteLimiter } from "../src/providers/token-per-minute-limiter.js";
+import { providerResponseRejectedBeforeGeneration, SharedTokenPerMinuteLimiter } from "../src/providers/token-per-minute-limiter.js";
 
 describe("SharedTokenPerMinuteLimiter", () => {
   it("serializes reservations across callers within one rolling minute", async () => {
@@ -60,5 +60,15 @@ describe("SharedTokenPerMinuteLimiter", () => {
     limiter.settle(first, 3_900);
     await limiter.acquire(nextReservation, sleep);
     expect(waits).toEqual([]);
+  });
+
+  it("releases token reservations for provider 4xx rejections but retains uncertain timeout and server failures", () => {
+    expect(providerResponseRejectedBeforeGeneration(400)).toBe(true);
+    expect(providerResponseRejectedBeforeGeneration(401)).toBe(true);
+    expect(providerResponseRejectedBeforeGeneration(413)).toBe(true);
+    expect(providerResponseRejectedBeforeGeneration(429)).toBe(true);
+    expect(providerResponseRejectedBeforeGeneration(408)).toBe(false);
+    expect(providerResponseRejectedBeforeGeneration(500)).toBe(false);
+    expect(providerResponseRejectedBeforeGeneration(503)).toBe(false);
   });
 });
