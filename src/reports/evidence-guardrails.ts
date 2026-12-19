@@ -594,6 +594,14 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   const genreProviderValue=genreProvider;
   const recognizedGenreSource=Boolean(genreProviderValue&&sourceRows.some(row=>String(row.provider??row.platform??"").trim().toLowerCase()===genreProviderValue.toLowerCase()&&["recognized","matched","cross_checked"].includes(String(row.status??"").trim().toLowerCase())));
   const mutableAssessment=result as Record<string,any>;
+  const artistProfileSupplied=[sourceEvidence.artistProfile,sourceEvidence.artistDevelopmentContext,sourceEvidence.artistMarketContext,sourceEvidence.artistMarketPositioning]
+    .some(value=>value!==undefined&&value!==null&&((typeof value==="string"&&value.trim().length>0)||(typeof value==="object"&&Object.keys(value as Record<string,unknown>).length>0)));
+  if(typeof mutableAssessment.creativeIdentity==="string"
+    &&/\\b(?:historically|historical|catalog(?:ue)? collaborations?|collaborat(?:ion|ions|ed)|artist legacy|career-defining|influential catalogue|in the tradition of|in the style of)\\b/i.test(mutableAssessment.creativeIdentity)
+    &&!artistProfileSupplied){
+    // A recording audit cannot substantiate an artist-history or catalogue-collaboration claim.
+    mutableAssessment.creativeIdentity="";
+  }
   if(hasSourceReturnedGenre&&typeof mutableAssessment.verificationMethod!=="string")mutableAssessment.verificationMethod="";
   if(typeof mutableAssessment.verificationMethod==="string"){
     const disclosures:string[]=[];
