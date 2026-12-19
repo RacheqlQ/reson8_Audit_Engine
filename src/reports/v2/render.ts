@@ -3107,7 +3107,29 @@ export function assessmentExecutionPhase(input:AuditReportInput,phase:"days30"|"
    return actions.map(action=>action.window+": "+action.specific+" Deliverable: "+action.measurable+" Owner / resources: "+action.achievable+" Exit: "+action.timeBound).join(" ");
   }
   const postRelease=hasSubmittedDspDestination(evidence)||buildReleaseDateStatus(input).context==="POST-RELEASE";
-  return "NOT GENERATED — no evidence gap or approved campaign brief requires an execution action for this "+(postRelease?"post-release":"pre-release")+" review.";
+  const conflicts=buildIdentityReconciliationRows(input)
+   .filter(row=>["Conflict","Release variant"].includes(row.status)).map(row=>row.field.toLowerCase());
+  const unresolved=buildIdentityReconciliationRows(input)
+   .filter(row=>["Artist","Track","Album","Release date","Recording code","Release code","Label"].includes(row.field)
+     &&!["Cross-checked","DETERMINED"].includes(row.status)).map(row=>row.field.toLowerCase());
+  const rightsCleared=evidence.rightsClearanceVerified===true&&evidence.masterApprovalVerified===true;
+  const arrangement=buildPage3ArrangementEvidence(input),source=mergedVocalArrangementSource(input);
+  const reviewNeeded=arrangement.sections.length>0
+   &&!hasHumanReviewedFinalChorusOutro(normalizeArrangementSections(arrangementSectionsFrom(source)),source.humanArrangementReview);
+  const identityTask=conflicts.length
+   ?"Resolve the conflicting "+conflicts.join(", ")+" records against the distributor's source of truth."
+   :unresolved.length
+     ?"Complete source checks for "+unresolved.join(", ")+"; retain unknown values as not established rather than filling gaps."
+     :"Archive the source-backed recording identity and release metadata with the approved master.";
+  const rightsTask=rightsCleared
+   ?"Archive the existing rights and master-approval evidence with the release pack."
+   :"Obtain written master/composition ownership, split, sample-clearance and master-approval evidence before external pitching.";
+  const listeningTask=reviewNeeded
+   ?"Complete a human listening review of the mapped section labels, hook boundaries and transitions; correct or reject unsupported roles."
+   :"Record a full-master listening sign-off for the selected excerpt and arrangement map.";
+  if(phase==="days30")return "Days 1–14: "+identityTask+" Deliverable: dated source-reconciliation record. Owner: A&R / catalogue lead. Exit: every supplied identity field is either source-backed or explicitly unresolved. Days 15–30: "+rightsTask+" "+listeningTask+" Deliverable: rights checklist and signed listening notes. Owner: label operations / A&R. Exit: no external pitch is authorised while a rights or identity gate remains open.";
+  if(phase==="days60")return "Days 31–45: "+(postRelease?"Prepare a release-performance baseline from dated, source-attributed DSP and distributor records; if unavailable, record the gap and do not estimate audience or demand.":"Prepare the approved release asset pack and confirm the distributor's delivery requirements; do not assign an unconfirmed release date.")+" Days 46–60: Build a concise pitch pack using only confirmed recording details, reviewed excerpts, verified credits and the approved creative positioning. Deliverable: version-controlled pitch pack and evidence register. Owner: A&R / artist team. Exit: all claims trace to approved evidence; otherwise retain the pack as internal draft.";
+  return "Days 61–90: Review only documented outcomes from any authorised outreach or release activity. Record submissions, responses, platform observations and next actions with dates and source links; do not infer acceptance, playlist placement, audience growth or commercial performance. If the identity, rights or listening gates remain open, keep external activation on hold and close the outstanding actions. Deliverable: dated 90-day decision log and next-quarter priorities. Owner: campaign lead / A&R. Exit: each next step is supported by recorded evidence or explicitly marked as a test.";
  }
  const evidence=rec(input.evidence),development=rec(evidence.artistDevelopmentContext);
  const brief=rec(evidence.currentCampaignBrief??evidence.campaignBrief??development.currentCampaignBrief??development.campaignBrief);
