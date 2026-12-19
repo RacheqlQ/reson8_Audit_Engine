@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { sanitizeAssessmentForEvidence } from "../../reports/evidence-guardrails.js";
-import { GROQ_TPM_EFFECTIVE_BUDGET, GEMINI_TPM_EFFECTIVE_BUDGET, sharedGroqTokenLimiter, sharedGeminiTokenLimiter } from "../token-per-minute-limiter.js";
+import { GROQ_TPM_EFFECTIVE_BUDGET, GEMINI_TPM_EFFECTIVE_BUDGET, ProviderTokenUsageCalibrator, sharedGroqTokenLimiter, sharedGeminiTokenLimiter } from "../token-per-minute-limiter.js";
 import { markAssessmentProviderUnavailable } from "../provider-policy.js";
 import { buildMarketPracticeContext } from "../../strategy/market-practice-context.js";
 
@@ -473,6 +473,18 @@ const SECTION_COMPLETION_BUDGETS: Record<string, number> = {
   production: 800, comparables: 650, promotion: 1400, "label-fit": 950, timeline: 900,
 };
 const MIN_COMPLETION_TOKENS = 256;
+
+const providerUsageCalibrators = new Map<string, ProviderTokenUsageCalibrator>();
+function usageCalibratorFor(provider: string, model: string): ProviderTokenUsageCalibrator {
+  const key = provider + ":" + model;
+  let calibrator = providerUsageCalibrators.get(key);
+  if (!calibrator) {
+    calibrator = new ProviderTokenUsageCalibrator();
+    providerUsageCalibrators.set(key, calibrator);
+  }
+  return calibrator;
+}
+
 const NARRATIVE_INITIAL_HEADROOM_TOKENS = 500;
 const MAX_SECTION_REQUEST_ATTEMPTS = 16;
 
@@ -1537,8 +1549,13 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       // Each retry is a new provider request and must consume its own rolling TPM reservation.
       tokenReservation = null;
       if (process.env.NODE_ENV !== "test") {
-        if (providerName === "groq") tokenReservation = await sharedGroqTokenLimiter.acquire(enforcedInputTokens + completionTokenBudget, sleepImpl, signal);
-        else if (providerName === "gemini") tokenReservation = await sharedGeminiTokenLimiter.acquire(enforcedInputTokens + completionTokenBudget, sleepImpl, signal);
+        if (providerName === "groq") {
+          const reservationTokens = usageCalibratorFor(providerName, model).estimateReservation(enforcedInputTokens, completionTokenBudget);
+          tokenReservation = await sharedGroqTokenLimiter.acquire(reservationTokens, sleepImpl, signal);
+        } else if (providerName === "gemini") {
+          const reservationTokens = usageCalibratorFor(providerName, model).estimateReservation(enforcedInputTokens, completionTokenBudget);
+          tokenReservation = await sharedGeminiTokenLimiter.acquire(reservationTokens, sleepImpl, signal);
+        }
       }
       const requestTimeoutSignal = AbortSignal.timeout(requestTimeoutMs);
       const requestSignal = signal
@@ -1775,6 +1792,13 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     const actualUsage = payload.usage && [payload.usage.prompt_tokens, payload.usage.completion_tokens, payload.usage.total_tokens].some(value => typeof value === "number")
       ? { status: "reported" as const, promptTokens: payload.usage.prompt_tokens ?? null, completionTokens: payload.usage.completion_tokens ?? null, totalTokens: payload.usage.total_tokens ?? null, ...reasoningUsage }
       : { status: "unavailable" as const, promptTokens: null, completionTokens: null, totalTokens: null, ...reasoningUsage };
+    if ((providerName === "groq" || providerName === "gemini") && actualUsage.status === "reported"
+        && actualUsage.promptTokens !== null && actualUsage.completionTokens !== null) {
+      usageCalibratorFor(providerName, model).observe(
+        enforcedInputTokens, completionTokenBudget,
+        actualUsage.promptTokens, actualUsage.completionTokens,
+      );
+    }
     if ((providerName === "groq" || providerName === "gemini") && tokenReservation && actualUsage.status === "reported") {
       const actualTokens = actualUsage.totalTokens
         ?? (actualUsage.promptTokens !== null && actualUsage.completionTokens !== null
