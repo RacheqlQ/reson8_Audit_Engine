@@ -370,15 +370,24 @@ describe("Page 4 A&R recommendations and regional map", () => {
           },
         },
       },
+      vocalAndSectionPageData: {
+        arrangementAnalysis: {
+          sections: [
+            { label: "Section 1", startSeconds: 0, endSeconds: 18 },
+            { label: "Verse 1", startSeconds: 18, endSeconds: 54 },
+            { label: "Chorus 1", startSeconds: 54, endSeconds: 90 },
+            { label: "Section 6", startSeconds: 162, endSeconds: 180 },
+          ],
+        },
+      },
       assessment: {},
       marketObservations: [],
     };
     const recommendations = buildPredictiveOutlookBlocks(input)
       .find(block => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
     expect(recommendations).toContain("RECORDING-LED CREATIVE OPPORTUNITY:");
-    expect(recommendations).toContain("Verse 1");
-    expect(recommendations).toContain("Chorus 1");
-    expect(recommendations).toContain("00:54");
+    expect(recommendations).toContain("canonical section and transition map on page 3");
+    expect(recommendations).not.toMatch(/Intro\\s+00:00|Verse 1\\s+00:18|Chorus 1\\s+00:54|Outro\\s+02:42/i);
     expect(recommendations).toMatch(/provisional|human listening review/i);
     expect(recommendations).toContain("PLAYLIST STRATEGY:");
     expect(recommendations).toContain("CONTENT CONCEPTS: NOT GENERATED");
@@ -453,6 +462,33 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(recommendations).not.toMatch(/Demonstrate Provide|Demonstrate Show/);
   });
 
+  it("uses the same page-level canonical arrangement projection as Page 3 when nested persisted maps conflict", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      generatedAt: "2026-12-19T04:00:00.000Z",
+      evidence: { fixture: false },
+      sonicDna: {
+        provenance: "uploaded_audio_master",
+        durationSeconds: 180,
+        vocalArrangementAnalysis: { arrangementAnalysis: { sections: [
+          { label: "Verse 1", startSeconds: 10, endSeconds: 35, provenance: "MACHINE_INFERRED" },
+          { label: "Chorus 1", startSeconds: 35, endSeconds: 65, provenance: "MACHINE_INFERRED" },
+          { label: "Verse 4", startSeconds: 65, endSeconds: 95, provenance: "MACHINE_INFERRED" },
+        ] } },
+      },
+      vocalAndSectionPageData: { arrangementAnalysis: { sections: [
+        { label: "Verse 1", startSeconds: 12, endSeconds: 38, provenance: "MACHINE_INFERRED" },
+        { label: "Chorus 1", startSeconds: 38, endSeconds: 70, provenance: "MACHINE_INFERRED" },
+        { label: "Verse 2", startSeconds: 70, endSeconds: 100, provenance: "MACHINE_INFERRED" },
+      ] } },
+      assessment: {},
+      marketObservations: [],
+    });
+    const recommendations = blocks.find(block => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
+    expect(recommendations).toContain("Verse 2");
+    expect(recommendations).not.toContain("Verse 4");
+    expect(recommendations).toContain("00:38");
+  });
+
   it("rebuilds missing Page 4 blocks from the current report input instead of discarding track evidence", async () => {
     const { ensurePredictiveOutlookBlocks } = await import("../src/reports/v2/predictive-outlook.js");
     const input = {
@@ -471,8 +507,8 @@ describe("Page 4 A&R recommendations and regional map", () => {
     };
     const blocks = ensurePredictiveOutlookBlocks([], input);
     expect(blocks[1]?.value).toContain("RECORDING-LED CREATIVE OPPORTUNITY:");
-    expect(blocks[1]?.value).toContain("Verse 1");
-    expect(blocks[1]?.value).toContain("00:42");
+    expect(blocks[1]?.value).toContain("canonical section and transition map on page 3");
+    expect(blocks[1]?.value).not.toMatch(/Verse 1\\s+00:42|Chorus 1\\s+01:10/i);
     expect(blocks[1]?.provenance).not.toMatch(/safe fallback/i);
   });
 

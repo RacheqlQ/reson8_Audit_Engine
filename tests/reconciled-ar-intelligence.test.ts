@@ -186,8 +186,9 @@ describe("zero-cost reconciled A&R intelligence", () => {
     expect(result.verdict).toBe("DETERMINED");
     expect(result.context).toBe("POST-RELEASE");
     expect(result.date).toBe("1982-11-30");
-    expect(result.source).toContain("apple_music");
-    expect(result.source).toContain("tidal");
+    expect(result.source).toContain("Apple Music (1982-11-30)");
+    expect(result.source).toContain("TIDAL (1982-11-29)");
+    expect(result.source).not.toMatch(/Apple Music \\+ TIDAL/);
 
     input.evidence.metadataSources[1].releaseDate = "1982-12-04";
     expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("UNVERIFIED");

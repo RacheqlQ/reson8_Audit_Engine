@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { buildPredictiveOutlookBlocks } from "../src/reports/v2/predictive-outlook.js";
 import { philloAuditInput } from "../scripts/fixtures/phillo-audit-input.mjs";
-import { buildArrangementGuidanceSummary, buildDays130Plan, buildHumanListeningChecks, buildKeyDiagnosticLines, buildNextActionLine, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines, buildVocalConfirmationLabel } from "../src/reports/v2/render.js";
+import { buildArrangementGuidanceSummary, buildDays130Plan, buildDays3160Plan, buildDays6190Plan, buildHumanListeningChecks, buildKeyDiagnosticLines, buildNextActionLine, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines, buildVocalConfirmationLabel } from "../src/reports/v2/render.js";
 import { chartsForSection } from "../src/reports/generate-audit-report.js";
 
 describe("A&R report decision quality", () => {
@@ -127,6 +127,27 @@ describe("A&R report decision quality", () => {
     expect(plan).toContain("Days 1–14");
     expect(plan).toContain("Complete a human listening review");
     expect(plan).not.toMatch(/user-reviewed ending|confirmed by user listening review/i);
+    const day60 = buildDays3160Plan(input);
+    const day90 = buildDays6190Plan(input);
+    expect(day60).toContain("version-controlled pitch pack");
+    expect(day90).toContain("dated 90-day decision log");
+    expect([plan, day60, day90].join(" ")).not.toContain("NOT GENERATED");
+  });
+
+  it("keeps alternative provisional key readings consistent in the listening checklist", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.tonalResolution = {
+      status: "PROVISIONAL", tonic: "B", mode: "minor",
+      candidates: [
+        { tonic: "B", mode: "minor", score: 0.31 },
+        { tonic: "E", mode: "minor", score: 0.30 },
+        { tonic: "A", mode: "minor", score: 0.29 },
+      ],
+    };
+    const checks = buildHumanListeningChecks(input).join(" ");
+    expect(checks).toContain("alternative candidate readings E minor, A minor");
+    expect(checks).not.toContain("single provisional tonal-centre reading");
+    expect(checks).toContain("No key is confirmed");
   });
 
   it("does not let Page 7 publish a section sequence that Page 3 rejected", () => {

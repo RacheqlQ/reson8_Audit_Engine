@@ -75,6 +75,16 @@ describe("tonal resolution payload-to-report mapping", () => {
     expect(data.notYetMeasured.join(" ")).not.toContain("LOW_WINDOW_CONSENSUS");
   });
 
+  it("uses the explicit report tonal resolution to replace stale competing-key prose in assessment fields", () => {
+    const reportInput = input("PROVISIONAL");
+    const sanitized = sanitizeAssessmentForEvidence({
+      productionArrangementGuidance: "Competing key readings: B minor, E minor and A minor remain unresolved; confirm the key before changing the arrangement.",
+    }, reportInput.sonicDna as Record<string, unknown>, reportInput.evidence, reportInput.tonalResolution as Record<string, unknown>);
+    expect(sanitized.productionArrangementGuidance).toContain("Competing key readings: C major");
+    expect(sanitized.productionArrangementGuidance).not.toContain("B minor");
+    expect(sanitized.productionArrangementGuidance).not.toContain("E minor");
+  });
+
   it("preserves the multiple-tuning-window limitation in reader-facing key diagnostics", () => {
     const reportInput = input("PROVISIONAL");
     reportInput.sonicDna = {
