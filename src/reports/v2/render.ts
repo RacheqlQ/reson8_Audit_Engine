@@ -3107,8 +3107,11 @@ export function assessmentExecutionPhase(input:AuditReportInput,phase:"days30"|"
   const intelligence=buildArIntelligence(input);
   const windows=phase==="days30"?["Days 1–14","Days 15–30"]:phase==="days60"?["Days 31–60"]:["Days 61–90"];
   const actions=intelligence.smartActions.filter(action=>windows.includes(action.window));
-  if(actions.length){
-   return actions.map(action=>action.window+": "+action.specific+" Deliverable: "+action.measurable+" Owner / resources: "+action.achievable+" Exit: "+action.timeBound).join(" ");
+  const executableActions=actions.filter(action=>
+   !/\\b(?:keep|hold|do not activate|do not scale|on hold)\\b/i.test(action.specific)
+   &&/\\b(?:prepare|build|create|compile|research|document|review|measure|test|confirm|obtain|record|collect|audit|reconcile)\\b/i.test(action.specific));
+  if(executableActions.length){
+   return executableActions.map(action=>action.window+": "+action.specific+" Deliverable: "+action.measurable+" Owner / resources: "+action.achievable+" Exit: "+action.timeBound).join(" ");
   }
   const postRelease=hasSubmittedDspDestination(evidence)||buildReleaseDateStatus(input).context==="POST-RELEASE";
   const conflicts=buildIdentityReconciliationRows(input)
