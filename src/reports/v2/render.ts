@@ -2393,6 +2393,10 @@ export function buildAandRCreativeLines(input:AuditReportInput):string[]{
   formatAssessmentAnswer(input,1,"Arrangement development assessment",180),
   formatAssessmentAnswer(input,2,"Production craft assessment",180),
  ].filter((line):line is string=>Boolean(line));
+ if(!lines.some(line=>/^Arrangement development assessment:/i.test(line))){
+  const arrangementSummary=buildArrangementGuidanceSummary(input);
+  if(arrangementSummary)lines.push("Arrangement development assessment: "+arrangementSummary);
+ }
  const assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution));
  const zeroConfidence=typeof assessment.confidence==="number"&&Number.isFinite(assessment.confidence)&&assessment.confidence<=0;
  if(zeroConfidence){
