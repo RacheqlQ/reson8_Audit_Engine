@@ -102,7 +102,12 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
     || dateClaims.some(item => Math.abs(item.day - evidenceDateDay) <= 2);
   const attributed = directAttribution || (sourceClaimsUsable && evidenceDateAligned);
   const source = sourceClaimsUsable
-    ? [...new Set(dateClaims.map(item => item.provider))].join(" + ")
+    ? [...new Map(dateClaims.map(item => [item.provider, item])).values()].map(item => {
+        const provider = item.provider.toLowerCase() === "apple_music" ? "Apple Music"
+          : item.provider.toLowerCase() === "tidal" ? "TIDAL"
+          : item.provider.replace(/[_-]+/g, " ").replace(/(^|[ _-])([a-z])/g, (_match, prefix, letter) => prefix + letter.toUpperCase());
+        return provider + " (" + item.date + ")";
+      }).join("; ")
     : rawSource.toLowerCase() === "apple_music" ? "Apple Music"
     : rawSource.toLowerCase() === "musicbrainz" ? "MusicBrainz"
     : rawSource.toLowerCase() === "id3" ? "ID3"
