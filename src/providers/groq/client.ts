@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { sanitizeAssessmentForEvidence } from "../../reports/evidence-guardrails.js";
-import { GROQ_TPM_EFFECTIVE_BUDGET, GEMINI_TPM_EFFECTIVE_BUDGET, ProviderTokenUsageCalibrator, sharedGroqTokenLimiter, sharedGeminiTokenLimiter } from "../token-per-minute-limiter.js";
+import { GROQ_TPM_EFFECTIVE_BUDGET, GEMINI_TPM_EFFECTIVE_BUDGET, ProviderTokenUsageCalibrator, providerResponseRejectedBeforeGeneration, sharedGroqTokenLimiter, sharedGeminiTokenLimiter } from "../token-per-minute-limiter.js";
 import { markAssessmentProviderUnavailable } from "../provider-policy.js";
 import { buildMarketPracticeContext } from "../../strategy/market-practice-context.js";
 
@@ -1670,15 +1670,16 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         }));
         throw new Error("AI capacity reached for now, please try again later", { cause: new Error("GROQ_DAILY_CAP_REACHED") });
       }
-      if (response.status === 429 && tokenReservation) {
-        // A provider-side 429 rejects this request before generation. Its
-        // estimate must not occupy our local rolling window while we wait for
-        // the provider's Retry-After/reset interval and then reserve the retry.
+      if (tokenReservation && providerResponseRejectedBeforeGeneration(response.status)) {
+        // A client-side 4xx rejection (including strict-schema HTTP 400) did not
+        // consume model tokens. Release its local reservation before a bounded
+        // format retry; retain reservations for 408/5xx because processing may
+        // have started and usage is uncertain.
         (providerName === "gemini" ? sharedGeminiTokenLimiter : sharedGroqTokenLimiter).release(tokenReservation);
         console.info(JSON.stringify({
           provider: providerName, event: "token_reservation_released",
-          group: groupName, reason: "provider_http_429",
-          releasedTokens: tokenReservation.tokens,
+          group: groupName, reason: "provider_rejected_before_generation",
+          status: response.status, releasedTokens: tokenReservation.tokens,
         }));
         tokenReservation = null;
       }
