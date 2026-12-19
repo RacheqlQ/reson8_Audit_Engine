@@ -444,11 +444,14 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
   return rewrite(value) as T;
 }
 
-function provisionalTonalResolution(sonicDna:Record<string,unknown>|null|undefined):Record<string,unknown>|null{
-  if(!sonicDna)return null;
-  const harmonic=sonicDna.harmonicFeatures&&typeof sonicDna.harmonicFeatures==="object"&&!Array.isArray(sonicDna.harmonicFeatures)
+function provisionalTonalResolution(
+  sonicDna:Record<string,unknown>|null|undefined,
+  reportResolution?:Record<string,unknown>|null,
+):Record<string,unknown>|null{
+  const harmonic=sonicDna?.harmonicFeatures&&typeof sonicDna.harmonicFeatures==="object"&&!Array.isArray(sonicDna.harmonicFeatures)
     ?sonicDna.harmonicFeatures as Record<string,unknown>:{};
-  const candidate=sonicDna.tonalResolution??harmonic.tonalResolution;
+  const explicit=reportResolution&&Object.keys(reportResolution).length?reportResolution:null;
+  const candidate=explicit??sonicDna?.tonalResolution??harmonic.tonalResolution;
   return candidate&&typeof candidate==="object"&&!Array.isArray(candidate)
     ?candidate as Record<string,unknown>:null;
 }
@@ -974,7 +977,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     if (Array.isArray(mutable.listeningChecks)) mutable.listeningChecks = mutable.listeningChecks.filter(isEvidenceBackedGapText);
     if (Array.isArray(mutable.humanListeningChecklist)) mutable.humanListeningChecklist = mutable.humanListeningChecklist.filter(isEvidenceBackedGapText);
   }
-  const tonalResolution=provisionalTonalResolution(sonicDna);
+  const tonalResolution=provisionalTonalResolution(sonicDna,reviewedTonalResolution);
   if(tonalResolution?.status==="PROVISIONAL"){
     result=reconcileProvisionalTonalCopy(result,provisionalTonalSummary(tonalResolution)) as T;
   }
