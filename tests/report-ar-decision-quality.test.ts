@@ -134,6 +134,22 @@ describe("A&R report decision quality", () => {
     expect([plan, day60, day90].join(" ")).not.toContain("NOT GENERATED");
   });
 
+  it("keeps alternative provisional key readings consistent in the listening checklist", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.tonalResolution = {
+      status: "PROVISIONAL", tonic: "B", mode: "minor",
+      candidates: [
+        { tonic: "B", mode: "minor", score: 0.31 },
+        { tonic: "E", mode: "minor", score: 0.30 },
+        { tonic: "A", mode: "minor", score: 0.29 },
+      ],
+    };
+    const checks = buildHumanListeningChecks(input).join(" ");
+    expect(checks).toContain("alternative candidate readings E minor, A minor");
+    expect(checks).not.toContain("single provisional tonal-centre reading");
+    expect(checks).toContain("No key is confirmed");
+  });
+
   it("does not let Page 7 publish a section sequence that Page 3 rejected", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.auditId = "unregistered-machine-only-fixture";
