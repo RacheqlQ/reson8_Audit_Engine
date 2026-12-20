@@ -822,7 +822,7 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
   ?"PROPOSED · Audio-derived section sequence: "+sequence+". Context: "+tempo+"; "+key+"; "+tonalContext+"."+laneContext+" "+cue+" "+energyCue+" "+moodCue+" Section roles remain provisional until human listening review; measured energy does not establish emotional intent."
   :energySeries.length&&hasMasterAudio
    ?"PROPOSED · Measured energy contour supports an editorial arc proposal, but no reportable section sequence passed the evidence threshold; no Verse, Chorus, Bridge, Intro, Outro or Final Chorus is assigned. Context: "+tempo+"; "+key+"; "+tonalContext+"."+laneContext+" "+cue+" "+energyCue+" "+moodCue
-   :"NOT GENERATED — no reportable section sequence passed the evidence threshold. No Verse, Chorus, Bridge, Intro, Outro or Final Chorus is assigned. "+cue+" "+energyCue+" "+moodCue;
+   : "No section sequence passed the role-evidence threshold. No Verse, Chorus, Bridge, Intro, Outro or Final Chorus is assigned. "+cue+" "+energyCue+" "+moodCue;
  return {summary,segments};
 }
 
@@ -2124,7 +2124,7 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
   :tonal.status==="PROVISIONAL"&&tonal.tonic&&tonal.mode
    ?"Provisional song key: "+String(tonal.tonic)+" "+String(tonal.mode)+"."
    :"No stable key reading could be established.";
- const defaultSummary="A&R review: "+artist+" — "+title+albumClause+". "+releaseClause+" "+identityClause+" "+keyCandidateClause+" "+keyAgreement+" "+(genre?"Primary style direction: "+genre+". ":"")+(audioDetails.length?"Recording measurements: "+audioDetails.join(", ")+". ":"Recording measurements: NOT GENERATED — no reportable master-signal measurements were available. ")+signalClause+" Commercial performance, audience demand and campaign outcomes are not inferred from audio or metadata.";
+ const defaultSummary="A&R review: "+artist+" — "+title+albumClause+". "+releaseClause+" "+identityClause+" "+keyCandidateClause+" "+keyAgreement+" "+(genre?"Primary style direction: "+genre+". ":"")+(audioDetails.length?"Recording measurements: "+audioDetails.join(", ")+". ":"Recording measurements: no reportable master-signal measurements were available; complete signal analysis before making recording-level claims. ")+signalClause+" Commercial performance, audience demand and campaign outcomes are not inferred from audio or metadata.";
  return normalizeTempoKeyCopy(sanitizeExecutiveSummaryIdentityClaims(defaultSummary,input),input,data);
 }
 export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
@@ -2663,21 +2663,21 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
  const positioningSummary=buildPositioningLines(input).slice(0,2).join(" ");
  const commercialLaneSummary=primaryLabel!=="Unclassified creative lane"
   ?"Creative lane to research: "+primaryLabel+(adjacent.length?" · adjacent lanes to test: "+adjacent.join(", "):"")+". Treat this as a repertoire hypothesis, not audience-demand evidence."
-  :positioningSummary||"NOT GENERATED — no track-specific creative lane was returned.";
+  :positioningSummary||"No primary creative lane is selected. Complete a human listening review, corroborate genre descriptors across sources and compare verified repertoire references before proposing a lane.";
  const artist=rec(strategy.artistMarketPositioning);
  const positioningStatus=str(artist.status,"not_supplied");
  const positioningLabel=positioningStatus==="observed"?"artist-context supplied":positioningStatus==="proposed"?"working hypothesis":"artist context not supplied";
- const positioningStatement=completeCardCopy(str(artist.statement,"NOT GENERATED — no artist-positioning statement was returned."),145);
+ const positioningStatement=completeCardCopy(str(artist.statement,"No artist-approved positioning statement is available. Request an approved bio, creative point of view, goals and repertoire before drafting."),145);
  const audienceSegments=arr(artist.audienceSegments).map(value=>str(value,"")).filter(Boolean).slice(0,3);
  const audienceLabel=audienceSegments.length
   ?(positioningStatus==="observed"?"artist-context segments: ":"audience hypotheses to validate: ")+audienceSegments.join(", ")
-  :"NOT GENERATED — no track-specific audience segments were returned.";
+  :"No audience segment is established. Collect platform-native analytics or conduct documented qualitative listener research; do not infer segments from audio alone.";
  const territory=rec(plan.territoryPriorities);
  const territoryTop=arr(territory.territories).map(value=>rec(value)).slice(0,3)
   .map(value=>str(value.countryCode,"")+" "+(typeof value.value==="number"&&Number.isFinite(value.value)?value.value:0).toLocaleString("en-US")).filter(Boolean);
  const territoryLine=territory.status==="available"
   ?"Territory evidence ("+str(territory.provider,"provider")+", "+str(territory.metric,"metric")+", "+str(territory.reportingPeriod,"period")+"): "+territoryTop.join("; ")+"."
-  :"Territory ranking withheld: "+completeCardCopy(str(territory.reason, "NOT GENERATED — no dated provider-attributed territory data was supplied."),150);
+  :"Territory ranking withheld: "+completeCardCopy(str(territory.reason, "No dated provider-attributed territory data was supplied. Research artist-approved origin, language and scene context from current sources; do not infer demand."),150);
  const presence=arr(plan.playlistPresence).slice(0,2).map(value=>{
   const item=rec(value);return str(item.name,"")+" ("+str(item.provider,"provider")+", ISRC present in provider result)";
  }).filter(Boolean);
@@ -2689,7 +2689,7 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
  const playlistLine=[
   presence.length?"Catalogue playlist records: "+presence.join("; "):"",
   targets.length?"Research leads only: "+targets.join("; "):"",
-  !presence.length&&!targets.length?"NOT GENERATED — no provider playlist leads were returned":"",
+  !presence.length&&!targets.length?"No provider playlist leads were returned. Action: prepare category-level research from official platform and curator sources; record source, date, eligibility and submission route.":"",
   str(coverage.boundaryNote,"Catalogue presence is not proof of audience demand or editorial placement."),
  ].filter(Boolean).join(" ");
  const partnerCriteria=arr(strategy.partnerFitCriteria).map(value=>str(value,"")).filter(Boolean).slice(0,1);
@@ -2698,10 +2698,10 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
  const syncStatus=str(sync.status,"REVIEW_REQUIRED");
  const syncLine=syncStatus==="BLOCKED"
   ?"Sync suitability: blocked; A&R review required before proposing a placement"
-  :Object.keys(sync).length?"Sync suitability: "+syncStatus.replace(/_/g," ").toLowerCase()+".":"NOT GENERATED — sync suitability was not assessed for this recording";
+  :Object.keys(sync).length?"Sync suitability: "+syncStatus.replace(/_/g," ").toLowerCase()+".":"Sync suitability has not been assessed. Review rights, metadata, intended use and approved master materials before proposing a placement.";
  const rightsSummary=rightsGates.length?completeCardCopy(rightsGates.join(" "),65)
-  :"NOT GENERATED — no track-specific rights clearance result was returned";
- const partnerLine=syncLine+" Rights clearance: "+rightsSummary+"; partner fit: "+(partnerCriteria[0]??"NOT GENERATED — no partner-fit criteria were returned")+".";
+  :"Rights clearance is not documented. Confirm master/composition ownership, splits, sample clearance, credits and master approval before external use.";
+ const partnerLine=syncLine+" Rights clearance: "+rightsSummary+"; partner fit: "+(partnerCriteria[0]??"No partner-fit criteria were supplied. Define objectives, catalogue fit, required capabilities and diligence checks before outreach.")+".";
  const kpis=arr(strategy.kpis).map(value=>rec(value)).slice(0,4).map(item=>{
   const status=str(item.status,"awaiting_telemetry");
   return str(item.metric,"KPI")+" ["+(status==="actionable"?"action to complete":status==="verify_source"?"source check":"awaiting telemetry")+"]";
@@ -2711,7 +2711,7 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
   commercialLaneSummary,
    "Audience: "+audienceLabel+". Artist proposition ("+positioningLabel+"): "+positioningStatement,
   territoryLine+" "+playlistLine,
-  partnerLine+" Measurement plan: "+(kpis.join("; ")||"NOT GENERATED — no track-specific KPI or measurement plan was returned")+". No stream, listener, revenue or conversion result is assumed.",
+  partnerLine+" Measurement plan: "+(kpis.join("; ")||"Define a baseline and KPI plan with source, metric, reporting period and decision trigger after artist objectives are approved; do not invent targets.")+". No stream, listener, revenue or conversion result is assumed.",
  ];
  return lines.map(line=>readerFacingCopy(sanitizePublicReportLine(completeCardCopy(line,230)))).filter(Boolean);
 }
@@ -2851,7 +2851,7 @@ export function buildNextActionLine(input: AuditReportInput): string {
  const selected=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,lifecycle)?safeRecommendation:identityAction||rightsAction||gapAction;
  return selected
   ?"Recommended next step: "+selected
-  :"NOT GENERATED — no evidence-backed next action was available for this recording.";
+  :"Request artist-approved objectives and positioning, complete source-backed identity and rights checks, and record a human listening review before external activation.";
 }
 
 function hasSubmittedDspDestination(evidence:Record<string,unknown>):boolean {
@@ -3253,7 +3253,7 @@ export function buildProductionArrangementGuidance(input:AuditReportInput):strin
   /\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b/i.test(sentence);
  const sanitizedRaw=sentences.filter(sentence=>!isUnsupportedTruePeakLimiterSentence(sentence)).join(" ").trim();
  const unsupported=sanitizedRaw!==raw||unsupportedLoudnessInference||unsupportedTruePeakLimiterAdvice;
- if(!unsupported)return raw?readerFacingCopy(raw):"NOT GENERATED — the assessment did not return track-specific production and arrangement guidance.";
+ if(!unsupported)return raw?readerFacingCopy(raw):"No track-specific production guidance is supported. Review mix translation, vocal/instrument balance, dynamics, true peak, loudness and ending against the delivery specification, then obtain engineering sign-off; measurements alone do not certify quality.";
  const retained=sentences.filter(sentence=>
   !isUnsupportedTruePeakLimiterSentence(sentence)&&
   !(/(?:integrated loudness|LUFS|loudness range|\bLRA\b|dynamic range)/i.test(sentence)&&
@@ -4207,7 +4207,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    drawPublicText(page,durationLabel,{x:gx+194,y:gy,size:timeSize,font:fonts.regular,color:C.muted});
   });
  }else{
-  drawPublicText(page,"NOT GENERATED — no reliable section sequence.",{x:left+9,y:guideY-15,size:6.0,font:fonts.regular,color:C.muted});
+  drawPublicText(page,"No section roles passed the evidence threshold; retain measured boundaries as unclassified pending listening review.",{x:left+9,y:guideY-15,size:6.0,font:fonts.regular,color:C.muted});
  }
  const vocalY=guideY-33-guideRows*guideRowHeight-(sections.length?0:8);
  drawPublicText(page,"VOCAL-BAND ACTIVITY",{x:left,y:vocalY+8,size:5.8,font:fonts.bold,color:C.label});
@@ -4359,7 +4359,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    const registerMaxLabel="500 Hz",registerMaxWidth=fonts.regular.widthOfTextAtSize(registerMaxLabel,3.5);
    drawPublicText(page,registerMaxLabel,{x:registerBarX+registerBarW-registerMaxWidth,y:registerBarY-7,size:5.5,font:fonts.regular,color:C.muted});
   }else{
-   drawPublicText(page,"REGISTER ESTIMATE: NOT GENERATED — no reliable vocal register estimate was supported.",{x:left,y:registerBarY+1,size:6.5,font:fonts.bold,color:C.label});
+   drawPublicText(page,"REGISTER ESTIMATE: no reliable F0/register candidate; confirm vocal register by listening.",{x:left,y:registerBarY+1,size:6.5,font:fonts.bold,color:C.label});
   }
   return height;
 }
