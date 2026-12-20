@@ -126,6 +126,9 @@ export function sanitizePublicReportLine(value: string): string {
     .replace(/\breconcile\b/gi, "review")
     .replace(/\bunconfirmed\b/gi, "pending")
     .replace(/\breconciled\b/gi, "matched")
+    // Translate the compound "source-reconciliation" as one term before the
+    // generic rule, otherwise it becomes the garbled "source-source review".
+    .replace(/\bsource-reconciliation\b/gi, "source review")
     .replace(/\breconciliation\b/gi, "source review")
     .replace(/(?<!not )\bDETERMINED\b/gi, "established")
     .replace(/\bNOT CALCULATED\b/gi, "Not calculated")
