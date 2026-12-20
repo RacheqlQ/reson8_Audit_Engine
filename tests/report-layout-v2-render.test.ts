@@ -70,10 +70,12 @@ describe("complete reviewer-facing SWOT content", () => {
     expect(sections[1].items[0]).toContain(weakness.trim());
     expect(sections[0].items.length).toBeGreaterThan(0);
      expect(sections[1].items.length).toBeGreaterThan(0);
-     expect(sections[2].items).toEqual([]);
-     expect(sections[3].items).toEqual([]);
-     expect(buildSwotSmartLines(input)[2]).toContain("NOT GENERATED");
-     expect(buildSwotSmartLines(input)[3]).toContain("NOT GENERATED");
+     expect(sections[2].items).toHaveLength(1);
+     expect(sections[2].items[0]).toMatch(/Action:/i);
+     expect(sections[3].items).toHaveLength(1);
+     expect(sections[3].items[0]).toMatch(/Action:/i);
+     expect(buildSwotSmartLines(input)[2]).toMatch(/Action:/i);
+     expect(buildSwotSmartLines(input)[3]).toMatch(/Action:/i);
   });
 });
 
@@ -1960,9 +1962,9 @@ describe("v2 DSP playlist provider diagnostics", () => {
     expect(disclosure).not.toContain("HTTP 403");
     expect(disclosure).not.toContain("developer token");
     const rendered = reportV2Render.buildPlaylistArchetypesDisclosureLine(input);
-    expect(rendered).toMatch(/^NOT GENERATED — no track-specific playlist categories/i);
+    expect(rendered).toMatch(/^No playlist category is selected/i);
     expect(rendered).not.toContain("A music-platform search could not be completed");
-    expect(reportV2Render.completeCardCopy(rendered,200)).toMatch(/^NOT GENERATED - no track-specific playlist categories/i);
+    expect(reportV2Render.completeCardCopy(rendered,200)).toMatch(/^No playlist category is selected/i);
     expect(rendered.length).toBeLessThanOrEqual(200);
   });
 
@@ -4038,14 +4040,14 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
   it("states positioning and audience groups as hypotheses rather than analytics", () => {
     const lines = reportV2Render.buildMandatoryArAnswerLines(philloAuditInput).join(" ");
     const marketLines = buildMarketStrategyAnswerLines(philloAuditInput).join(" ");
-    expect(marketLines).toMatch(/NOT GENERATED/);
-    expect(lines).toMatch(/Audience and territory: NOT GENERATED|REGIONAL FIT: NOT GENERATED/i);
+    expect(marketLines).toMatch(/No audience segment|No target territory|No audience groups/i);
+    expect(lines).toMatch(/Audience and territory: No audience groups|No target territory is proposed/i);
     expect(lines).not.toMatch(/audience hypotheses|established audience|confirmed audience segment/i);
   });
 
   it("exposes a compact, source-grounded regional-fit hypothesis for the campaign page", () => {
     const line = buildRegionalFitHypothesisLine(philloAuditInput);
-    expect(line).toContain("REGIONAL FIT: NOT GENERATED");
+    expect(line).toContain("No target territory is proposed");
     expect(line).not.toMatch(/West African soul scenes|not audience-demand evidence/i);
     expect(line.length).toBeLessThanOrEqual(200);
   });
