@@ -898,7 +898,7 @@ export async function processAuditJob(
       auditType: hasMaster && hasCatalog ? "COMBINED MASTER + DSP AUDIT" : hasCatalog ? "METADATA-BASED AUDIT" : "MASTER-BASED AUDIT",
       ...recognitionEvidence(recognition, recognitionProviderOutcome, recognitionWasAttempted),
       ...identityEvidence(identity),
-      evidenceClass: reconciliation.status === "reconciled"
+      evidenceClass: metadataEvidenceStatus(reconciliation) === "verified"
         ? "RECONCILED"
         : identity.sourceProviders.length > 0 ? "RECOGNIZED" : null,
       identity: identityEvidence(identity),
