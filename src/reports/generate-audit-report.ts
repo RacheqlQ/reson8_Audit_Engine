@@ -681,11 +681,12 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    "Days 31–60":"Prepare an internal A&R pack and research current curator, playlist and territory categories. Owner: A&R / campaign role. Deliverables: version-controlled pitch pack, research register and approved-asset checklist. Evidence: verified credits, human-reviewed excerpt, dated sources and asset permissions. Success measure: every claim and asset is traceable and approved. Deadline: Day 60. Dependencies: identity/rights register, artist objectives and approved assets. Go / hold: activate externally only after approvals and eligibility checks.",
    "Days 61–90":"Review attributable results, close rights/delivery actions and record the next-cycle decision. Owner: campaign lead / A&R role. Deliverables: dated performance review, outstanding-rights register and next-cycle decision log. Evidence: provider analytics, dated outreach records and rights/delivery documents. Success measure: every outcome is attributable and unresolved actions have an owner. Deadline: Day 90. Dependencies: authorised analytics and approved activation records. Go / hold: decide from evidence; do not claim unmeasured outcomes."
   };
-  const rows=phases.map(phase=>({
-   label:phase.label,
-   value:phase.resolved||phaseFallback[phase.label]!
-  }));
-  const usesDerivedActions=phases.some(phase=>phase.usedDerived);
+  const completePhase=(value:string)=>/owner:/i.test(value)&&/deliverables?:/i.test(value)&&/evidence:/i.test(value)&&/success measure:/i.test(value)&&/deadline:/i.test(value)&&/dependencies:/i.test(value)&&/go\\s*\\/\\s*hold:/i.test(value);
+  const rows=phases.map(phase=>{
+   const candidate=phase.resolved||"";
+   return {label:phase.label,value:completePhase(candidate)?candidate:phaseFallback[phase.label]!};
+  });
+  const usesDerivedActions=phases.some(phase=>phase.usedDerived&&completePhase(phase.derived));
   return [{title:"30 / 60 / 90-day execution plan",kind:"timeline",evidenceClass:usesDerivedActions?"inferred":"assessment-derived",chartState:"PROPOSED",unavailable:!phases.some(phase=>Boolean(phase.resolved)),rows,
    shows:"Assessment-supplied milestones and operational actions derived from the recording's outstanding identity, rights, listening and campaign-approval evidence gates.",
    cantShow:"Completed deliverables, confirmed owners, calendar commitments or guaranteed outcomes.",
