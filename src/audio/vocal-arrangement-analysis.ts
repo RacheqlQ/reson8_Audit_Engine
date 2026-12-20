@@ -538,13 +538,17 @@ export function classifyVocalCueFamilies(input:VocalCueFamilyInput,stemAvailable
  const decision=deriveVocalEvidenceDecision({contributions,activeFamilies,pitchContourIndependent:input.pitchContourIndependent,pitchTrackStable:input.pitchTrackStable,bandProfileModulation:input.bandProfileModulation});
  const pitchFormantOnlyWithoutArticulation=decision.pitchFormantOnlyWithoutArticulation;
  const voiceConfirmed=decision.voiceConfirmed;
+ const instrumentDominant=counter>=.18&&!decision.articulationSupport&&!decision.stemPlusIndependentCue;
  const verdict:VocalCueFamilyResult["verdict"]=voiceConfirmed
   ?"VOICE"
-  :activeFamilies.length>=1||stemQuantizedAmbiguity
-   ?"VOICE_LIKE":"NON_VOCAL";
+  :decision.instrumentFormantOverlap||instrumentDominant
+   ?"NON_VOCAL"
+   :activeFamilies.length>=1||stemQuantizedAmbiguity
+    ?"VOICE_LIKE":"NON_VOCAL";
  return {
-  verdict,status:stemAvailable?"CONFIRMED":"PROVISIONAL",activeFamilies,contributions,
+  verdict,status:voiceConfirmed?"CONFIRMED":"PROVISIONAL",activeFamilies,contributions,
   reason:voiceConfirmed?"Two or more independent vocal cue families corroborate activity."
+   :decision.instrumentFormantOverlap||instrumentDominant?"Instrument counter-evidence dominates without independent articulation; not classified as vocal activity."
    :pitchFormantOnlyWithoutArticulation?"F0 and formant-like evidence lack independent articulation or vocal-stem support; retained as VOICE-LIKE, not VOICE."
    :activeFamilies.length===1||stemQuantizedAmbiguity?"Single-family or stem/pitch ambiguity; not sufficient for VOICE."
    :"No independent vocal cue family exceeded its threshold."
@@ -589,7 +593,7 @@ function deriveVocalEvidenceDecision(input: {
   // no independent formant cue is present. If formant and syllabic envelopes
   // rise together on a pitch-locked carrier, require an independent pitch
   // contour, consonants, or stem corroboration before confirming voice.
-  const independentSyllabicContour = strongSyllabicSupport && !independentFormantSupport && pitchTrackStable;
+  const independentSyllabicContour = strongSyllabicSupport && !independentFormantSupport && pitchTrackStable && counterEvidence < .18;
   const independentBandProfileSupport = bandProfileModulation && c.syllabic >= .55 && pitchTrackStable && counterEvidence < .75;
   const independentArticulationContour = consonantSupport ||
     (independentFormantSupport && pitchContourIndependent) ||
