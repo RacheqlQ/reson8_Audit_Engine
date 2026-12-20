@@ -3306,7 +3306,8 @@ describe("Human Nature report correction regressions", () => {
 
     const swot = buildSwotSmartLines(input);
     expect(swot.map(line => line.split(":")[0])).toEqual(["STRENGTHS","WEAKNESSES","OPPORTUNITIES","THREATS","NEXT ACTIONS"]);
-    expect(swot.join(" ")).not.toMatch(/S1 —|W1 —/);
+    expect(swot.join(" ")).toMatch(/S1 —/);
+    expect(swot.join(" ")).toMatch(/W1 —/);
   });
 
   it("describes sync suitability separately from rights clearance instead of calling creative fit blocked", () => {
@@ -3756,7 +3757,7 @@ describe("Page 10 arrangement reference consistency", () => {
     expect(line).toMatch(/no transition cues cleared the evidence threshold/i);
     expect(line).not.toMatch(/transition cues are shown on page 3/i);
     expect(checks).not.toMatch(/Confirm, revise or reject these section labels against the recording: Section 1, Section 2/i);
-    expect(checks).toMatch(/NOT GENERATED — no track-specific listening action passed the evidence checks|no reportable section sequence/i);
+    expect(checks).toMatch(/Review the full master for hook recall, section boundaries, vocal\/instrument distinction and ending/i);
   });
 
   it("describes section labels and transition cues only when those records are present", () => {
@@ -4123,16 +4124,17 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
 
 
 describe("Phillo promotion ownership and playlist research clarity", () => {
-  it("separates YouTube publishing, Studio management and YouTube for Artists resources", () => {
+  it("does not invent publishing owners without an approved campaign brief", () => {
     const roles = (reportV2Render as any).buildPublishingRolesLine(philloAuditInput);
-    expect(roles).toMatch(/NOT GENERATED/);
-    expect(roles).not.toMatch(/YouTube Studio|YouTube for Artists|campaign lead/i);
+    expect(roles).toMatch(/No campaign or publishing owner assignments were supplied/i);
+    expect(roles).toMatch(/do not invent named owners/i);
   });
 
-  it("separates playlist archetypes and labels them as research directions, not verified targets", () => {
+  it("provides a source-led playlist research action without inventing targets", () => {
     const archetypes = (reportV2Render as any).buildPlaylistArchetypesLine(philloAuditInput);
-    expect(archetypes).toMatch(/NOT GENERATED/);
-    expect(archetypes).not.toMatch(/verified targets|research directions|illustrative archetypes/i);
+    expect(archetypes).toMatch(/No playlist category is selected/i);
+    expect(archetypes).toMatch(/source, date, eligibility and submission route/i);
+    expect(archetypes).not.toMatch(/verified placement|named curator|specific playlist/i);
   });
 });
 
