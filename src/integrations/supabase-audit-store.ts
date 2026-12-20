@@ -7,7 +7,7 @@ import { type CatalogMetadata } from "../providers/dsp/catalog.js";
 import type { IsrcProviderOutcome } from "../providers/dsp/isrc-catalog.js";
 import { normalizeDspTrackLinks } from "../providers/dsp/intake.js";
 import { getAuditProgress, getAuditProgressStep, type AuditProgressSnapshot } from "../jobs/audit-progress.js";
-import { metadataEvidenceStatus, type MetadataReconciliation } from "../metadata/ReconciliationEngine.js";
+import { metadataEvidenceStatus, metadataFieldStatuses, type MetadataReconciliation } from "../metadata/ReconciliationEngine.js";
 import { SONIC_DNA_ANALYSIS_VERSION, type SonicDnaFeatures } from "../audio/sonic-dna.js";
 import { parseHumanKeyReview, type HumanKeyReview } from "../audio/tonal-resolution.js";
 import { AUDIO_DECODER_VERSION } from "../audio/decoder.js";
@@ -1002,6 +1002,30 @@ export function createSupabaseAuditStore(
         }
       }
       if (recognition.matched && !sources.some((source) => source.provider === "audd")) sources.push({ provider: "audd", evidenceClass: "RECOGNIZED" });
+      const fieldStatus = metadataFieldStatuses(reconciliation);
+      const fieldEvidence = Object.fromEntries(Object.entries(fieldStatus).map(([field, status]) => {
+        const provider = identity.fieldProvenance[field as keyof typeof identity.fieldProvenance];
+        const source = metadataSources.find(item => item.platform === provider);
+        const matchConfidence = status === "reconciled" ? "cross_provider_exact"
+          : status === "single_source" ? "single_source_only"
+          : status === "conflict" || status === "source_difference" ? "provider_disagreement" : "unavailable";
+        return [field, {
+          value: identity[field as keyof typeof identity],
+          source: provider ?? null,
+          sourceId: source?.catalogId ?? null,
+          sourceUrl: source?.sourceUrl ?? null,
+          retrievedAt: source?.retrievedAt ?? null,
+          matchConfidence,
+          verificationStatus: status,
+          conflictStatus: status === "conflict" || status === "source_difference" ? status : "none",
+        }];
+      }));
+      const recordingIdentityStatus = reconciliation.conflicts.length > 0
+        ? "conflict"
+        : ["title", "artist", "isrc"].every(field => fieldStatus[field as keyof typeof fieldStatus] === "reconciled") ? "reconciled" : "partial";
+      const releaseContextStatus = reconciliation.releaseContextDifferences.length > 0
+        ? "source_difference"
+        : ["album", "upc", "label", "releaseDate"].every(field => fieldStatus[field as keyof typeof fieldStatus] === "reconciled") ? "reconciled" : "partial";
       const spotifyId = metadataSources.find((source) => source.externalIds.spotify)?.externalIds.spotify;
       const appleMusicId = metadataSources.find((source) => source.externalIds.apple_music)?.externalIds.apple_music;
       await fencedStep(jobId, claimToken, "evidence", {
