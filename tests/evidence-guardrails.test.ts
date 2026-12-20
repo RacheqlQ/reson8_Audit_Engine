@@ -949,6 +949,43 @@ describe("canonical uploaded-master evidence gate", () => {
 
 });
 
+describe("production evidence claim reconciliation", () => {
+  it("does not treat one-provider identifiers, unresolved keys or spectral proxies as creative strengths", () => {
+    const assessment = structuredClone(baseAssessment);
+    assessment.executiveSummary = "Verified metadata (title, ISRC, release date) from multiple providers confirms the recording's authenticity and facilitates catalogue integration.";
+    assessment.strengths = [
+      "Verified metadata (title, ISRC, release date) from multiple providers confirms the recording's authenticity and facilitates catalogue integration.",
+      "The acoustic profile shows a well-balanced spectral distribution supporting high-quality production values.",
+      "Competing key readings: A minor, A major and B minor remain unresolved.",
+    ];
+    const sanitized = sanitizeAssessmentForEvidence(assessment, {
+      provenance: "uploaded_audio_master",
+      bpm: 93,
+      tempoConfidence: 0.06,
+      key: "A",
+      mode: "minor",
+      keyConfidence: 0.2,
+      keySegmentAgreement: 0.25,
+    }, {
+      artist: "Michael Jackson",
+      title: "Human Nature",
+      album: "Thriller",
+      releaseDate: "1982-11-29",
+      isrc: "USSM19902992",
+      fieldProvenance: { artist: "apple_music", title: "apple_music", album: "apple_music", releaseDate: "apple_music", isrc: "tidal" },
+      reconciliation: {
+        reconciledFields: ["artist", "title", "album"],
+        conflicts: [{ field: "releaseDate" }],
+      },
+      isrcCoverage: { status: "ISRC_UNRESOLVED" },
+    });
+
+    expect(sanitized.executiveSummary).toContain("Artist, title and album fields match across the available records");
+    expect(sanitized.executiveSummary).toContain("release date and identifiers remain subject to independent source review");
+    expect(sanitized.strengths).toEqual([]);
+  });
+});
+
 describe("creative SWOT evidence scope", () => {
   it("excludes catalogue release-date differences from creative weaknesses", () => {
     expect(isReportableSwotItem("Resolve release-edition metadata differences (releaseDate) before external claims.")).toBe(false);
