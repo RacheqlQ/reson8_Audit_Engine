@@ -148,7 +148,49 @@ export function buildStoredAuditReportInput(input: {
   const harmonicFeatures = record(dna?.harmonic_features ?? rawFeatures.harmonicFeatures);
   const vocalFeatures = record(dna?.vocal_features ?? rawFeatures.vocalFeatures);
   const rhythmFeatures = record(dna?.rhythm_features ?? rawFeatures.rhythmFeatures);
-  const sonicDna = dna ? {
+  const isImmutableSnapshot = string(storedReportInput.schemaVersion) === "2.0.0";
+  const sonicDna = dna ? (isImmutableSnapshot ? {
+    provenance: "uploaded_audio_master",
+    evidenceClass: "OBSERVED",
+    analysisVersion: string(dna.analysis_version) || string(rawFeatures.analysisVersion) || "not recorded",
+    decoderVersion: rawFeatures.decoderVersion,
+    sampleRate: rawFeatures.sampleRate,
+    channels: rawFeatures.channels,
+    durationSeconds: rawFeatures.durationSeconds,
+    bpm: rawFeatures.bpm,
+    tempoCandidateBpm: rawFeatures.tempoCandidateBpm,
+    alternateTempo: rawFeatures.alternateTempo,
+    tempoConfidence: rawFeatures.tempoConfidence,
+    key: rawFeatures.key,
+    keyCandidates: rawFeatures.keyCandidates,
+    tonalResolution: rawFeatures.tonalResolution,
+    tuningEvidenceWindows: rawFeatures.tuningEvidenceWindows,
+    mode: rawFeatures.mode,
+    keyConfidence: rawFeatures.keyConfidence,
+    keyTuningCents: rawFeatures.keyTuningCents,
+    keySegmentAgreement: rawFeatures.keySegmentAgreement,
+    keyAnalysisFftButterflyCount: rawFeatures.keyAnalysisFftButterflyCount,
+    limitations: rawFeatures.limitations,
+    loudnessLufs: rawFeatures.loudnessLufs,
+    loudnessRangeLu: rawFeatures.loudnessRangeLu ?? null,
+    truePeakDbfs: rawFeatures.truePeakDbfs ?? null,
+    rmsLevelDbfs: rawFeatures.rmsLevelDbfs,
+    rmsEnergy: rawFeatures.rmsEnergy,
+    dynamicRangeDb: rawFeatures.dynamicRangeDb,
+    spectralCentroidHz: rawFeatures.spectralCentroidHz,
+    spectralBandwidthHz: rawFeatures.spectralBandwidthHz,
+    spectralRolloffHz: rawFeatures.spectralRolloffHz,
+    zeroCrossingRate: rawFeatures.zeroCrossingRate,
+    rhythmFeatures,
+    harmonicFeatures,
+    vocalFeatures,
+    vocalArrangementAnalysis: rawFeatures.vocalArrangementAnalysis ?? null,
+    acousticFeatureProfile: rawFeatures.acousticFeatureProfile,
+    audioGenreInference: rawFeatures.audioGenreInference,
+    moodTags: rawFeatures.moodTags,
+    genreContext: array(storedReportInput.sonicDnaGenreContext),
+    genreClassification: storedReportInput.sonicDnaGenreClassification ?? null,
+  } : {
     ...rawFeatures,
     provenance: "uploaded_audio_master",
     evidenceClass: "OBSERVED",
@@ -157,11 +199,7 @@ export function buildStoredAuditReportInput(input: {
     harmonicFeatures,
     vocalFeatures,
     rhythmFeatures,
-    ...(string(storedReportInput.schemaVersion) === "2.0.0" ? {
-      genreClassification: storedReportInput.sonicDnaGenreClassification ?? null,
-      genreContext: array(storedReportInput.sonicDnaGenreContext),
-    } : {}),
-  } : null;
+  }) : null;
   const recoveredVocalAndSectionPageData = rawFeatures.vocalArrangementAnalysis ??
     vocalFeatures.vocalArrangementAnalysis ??
     dna?.vocal_arrangement_analysis ?? dna?.vocalArrangementAnalysis ?? null;
