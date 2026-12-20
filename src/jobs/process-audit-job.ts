@@ -11,7 +11,7 @@ import { parseRealMasterAuditContract, buildUnavailableMetric, requireRealMaster
 import { fuseGenreEvidence, type ProviderGenreTags } from "../genre/fusion.js";
 import { DEFAULT_GENRE_MODEL } from "../genre/model.js";
 import type { TrackIdentity } from "../metadata/MetadataEngine.js";
-import { metadataEvidenceStatus, reconcileMetadata, type MetadataReconciliation } from "../metadata/ReconciliationEngine.js";
+import { metadataEvidenceStatus, metadataFieldStatuses, reconcileMetadata, type MetadataReconciliation } from "../metadata/ReconciliationEngine.js";
 import { readAudioTags } from "../metadata/audio-tags.js";
 import { normalizeDspTrackLinks } from "../providers/dsp/intake.js";
 import { collectDspMetadata, type DspMetadataResult } from "../providers/dsp/registry.js";
@@ -477,39 +477,49 @@ function catalogLookupReason(status: string): string {
   return "Provider lookup is pending.";
 }
 
-function reconciliationEvidence(reconciliation: MetadataReconciliation): Record<string, unknown> {
+function reconciliationEvidence(reconciliation: MetadataReconciliation, metadataSources: readonly CatalogMetadata[] = []): Record<string, unknown> {
   const evidenceStatus = metadataEvidenceStatus(reconciliation);
-  const fieldProvenance = reconciliation.identity.fieldProvenance as Record<string, unknown>;
-  const allConflicts = [...reconciliation.conflicts, ...reconciliation.releaseContextDifferences];
-  const fields = ["title", "artist", "album", "isrc", "upc", "label", "releaseDate"];
-  const fieldStatus = Object.fromEntries(fields.map(field => {
-    const recordingConflict = reconciliation.conflicts.some(item => item.field === field);
-    const contextDifference = reconciliation.releaseContextDifferences.some(item => item.field === field);
-    const matched = reconciliation.reconciledFields.includes(field);
-    const singleSource = typeof fieldProvenance[field] === "string" && Boolean(fieldProvenance[field]);
-    return [field, recordingConflict ? "conflict" : contextDifference ? "source_difference" : matched ? "reconciled" : singleSource ? "single_source" : "unavailable"];
+  const fieldStatus = metadataFieldStatuses(reconciliation);
+  const identity = reconciliation.identity;
+  const fieldEvidence = Object.fromEntries(Object.entries(fieldStatus).map(([field, status]) => {
+    const provider = identity.fieldProvenance[field as keyof typeof identity.fieldProvenance];
+    const source = metadataSources.find(item => item.platform === provider);
+    const matchConfidence = status === "reconciled" ? "cross_provider_exact"
+      : status === "single_source" ? "single_source_only"
+      : status === "conflict" || status === "source_difference" ? "provider_disagreement" : "unavailable";
+    return [field, {
+      value: identity[field as keyof typeof identity],
+      source: provider ?? null,
+      sourceId: source?.catalogId ?? null,
+      sourceUrl: source?.sourceUrl ?? null,
+      retrievedAt: source?.retrievedAt ?? null,
+      matchConfidence,
+      verificationStatus: status,
+      conflictStatus: status === "conflict" || status === "source_difference" ? status : "none",
+    }];
   }));
   const recordingIdentityStatus = reconciliation.conflicts.length > 0
     ? "conflict"
-    : ["title", "artist", "isrc"].every(field => reconciliation.reconciledFields.includes(field)) ? "reconciled" : "partial";
+    : ["title", "artist", "isrc"].every(field => fieldStatus[field as keyof typeof fieldStatus] === "reconciled") ? "reconciled" : "partial";
   const releaseContextStatus = reconciliation.releaseContextDifferences.length > 0
-    ? "conflict"
-    : ["album", "upc", "label", "releaseDate"].every(field => reconciliation.reconciledFields.includes(field)) ? "reconciled" : "partial";
+    ? "source_difference"
+    : ["album", "upc", "label", "releaseDate"].every(field => fieldStatus[field as keyof typeof fieldStatus] === "reconciled") ? "reconciled" : "partial";
   return {
     status: evidenceStatus === "verified" ? "reconciled" : reconciliation.status === "conflict" ? "conflict" : "partial",
     evidenceStatus,
     evidenceClass: evidenceStatus === "verified"
       ? "RECONCILED"
-      : reconciliation.identity.sourceProviders.length > 0 ? "RECOGNIZED" : null,
+      : identity.sourceProviders.length > 0 ? "RECOGNIZED" : null,
     recordingIdentityStatus,
     releaseContextStatus,
     fieldStatus,
+    fieldEvidence,
     reconciledFields: reconciliation.reconciledFields,
     reconciledRecordingFields: reconciliation.reconciledRecordingFields,
     releaseContextFields: reconciliation.releaseContextFields,
     conflicts: reconciliation.conflicts,
     releaseContextDifferences: reconciliation.releaseContextDifferences,
-    identity: identityEvidence(reconciliation.identity),
+    identity: identityEvidence(identity),
   };
 }
 
@@ -892,7 +902,7 @@ export async function processAuditJob(
         ? "RECONCILED"
         : identity.sourceProviders.length > 0 ? "RECOGNIZED" : null,
       identity: identityEvidence(identity),
-      reconciliation: reconciliationEvidence(reconciliation),
+      reconciliation: reconciliationEvidence(reconciliation, metadataSources),
       genreClassification,
       metadataSourcesChecked: [
         ...catalogResults.map((result) => result.link.platform),
