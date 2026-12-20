@@ -370,6 +370,7 @@ describe("evidence-based timeline completion fallback", () => {
     expect(fallback.days30).toMatch(/release-edition|identifier conflict/i);
     expect(fallback.days60).toMatch(/research relevant curator|playlist/i);
     expect(fallback.days90).toMatch(/attributable results|do not estimate audience/i);
+    expect(buildEvidenceBasedTimelineFallback({ sourceType: "combined" }).executionPlan.days60).toMatch(/post-release catalogue review/i);
     expect(JSON.stringify(fallback)).not.toMatch(/\b(?:streams|listeners|sales|revenue)\s*[:=]\s*\d+/i);
   });
 });
