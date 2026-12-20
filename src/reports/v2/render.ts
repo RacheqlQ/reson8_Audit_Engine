@@ -2545,7 +2545,7 @@ export function buildSwotSmartSections(input: AuditReportInput, assessmentOverri
  const threats=existingThreats;
  const readable=(items:string[])=>items.map(item=>readerFacingCopy(sanitizePublicReportLine(item))).filter(Boolean);
  const countNonProposed=(items:string[])=>items.filter(item=>!/^\s*\[PROPOSED\]/i.test(item)).length;
- const withGap=(label:string,items:string[])=>{const safe=readable(items);return safe.length?safe:[buildSwotEvidenceGapAction(label,input)];};
+ const withGap=(_label:string,items:string[])=>readable(items);
  return [
   {label:"STRENGTHS",items:withGap("STRENGTHS",strengths),inferenceCount:strengths.length},
   {label:"WEAKNESSES",items:withGap("WEAKNESSES",weaknesses),inferenceCount:weaknesses.length},
