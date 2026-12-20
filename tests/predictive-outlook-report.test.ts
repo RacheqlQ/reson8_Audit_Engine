@@ -420,9 +420,9 @@ describe("Page 4 A&R recommendations and regional map", () => {
     const { ensurePredictiveOutlookBlocks } = await import("../src/reports/v2/predictive-outlook.js");
     const blocks = ensurePredictiveOutlookBlocks([]);
     expect(blocks.map(block => block.label)).toEqual(["REGIONAL MARKET MAP", "A&R RECOMMENDATIONS"]);
-    expect(blocks[0]?.value).toMatch(/NOT GENERATED/);
-    expect(blocks[1]?.value).toMatch(/NOT GENERATED/);
-    expect(blocks[1]?.provenance).toBe("NOT GENERATED");
+    expect(blocks[0]?.value).toMatch(/No regional evidence is available/);
+    expect(blocks[1]?.value).toMatch(/Complete recording identity, human listening review and an approved artist brief/);
+    expect(blocks[1]?.provenance).toBe("RESEARCH ACTION REQUIRED");
   });
 
 
