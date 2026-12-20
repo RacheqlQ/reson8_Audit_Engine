@@ -68,6 +68,8 @@ export function compactStoredReportReplayInput(input: AuditReportInput): JsonRec
     vocalAndSectionPageData: storedVocalAndSectionPageData,
     sonicDnaHash: sonicDnaSnapshotHash({ sonicDna: input.sonicDna, vocalAndSectionPageData: input.vocalAndSectionPageData ?? null }),
     sonicDnaAnalysisVersion: string(sonicDna.analysisVersion) || null,
+    sonicDnaGenreClassification: sonicDna.genreClassification ?? null,
+    sonicDnaGenreContext: array(sonicDna.genreContext),
     arrangementVersion: string(arrangement.analysisVersion) || string(arrangement.version) || null,
   };
 }
@@ -155,6 +157,10 @@ export function buildStoredAuditReportInput(input: {
     harmonicFeatures,
     vocalFeatures,
     rhythmFeatures,
+    ...(string(storedReportInput.schemaVersion) === "2.0.0" ? {
+      genreClassification: storedReportInput.sonicDnaGenreClassification ?? null,
+      genreContext: array(storedReportInput.sonicDnaGenreContext),
+    } : {}),
   } : null;
   const recoveredVocalAndSectionPageData = rawFeatures.vocalArrangementAnalysis ??
     vocalFeatures.vocalArrangementAnalysis ??
