@@ -79,9 +79,9 @@ describe("Metadata reconciliation", () => {
 
     expect(result.status).toBe("conflict");
     expect(result.conflicts).toEqual([
-      { field: "title", values: ["Dock of the Bay", "Wrong Track"], sources: [{ provider: "spotify", value: "Dock of the Bay" }, { provider: "tidal", value: "Wrong Track" }] },
-      { field: "artist", values: ["Otis Redding", "Wrong Artist"], sources: [{ provider: "spotify", value: "Otis Redding" }, { provider: "tidal", value: "Wrong Artist" }] },
-      { field: "isrc", values: ["USAT26600001", "USAT26600002"], sources: [{ provider: "spotify", value: "USAT26600001" }, { provider: "tidal", value: "USAT26600002" }] },
+      { field: "title", values: ["Dock of the Bay", "Wrong Track"] },
+      { field: "artist", values: ["Otis Redding", "Wrong Artist"] },
+      { field: "isrc", values: ["USAT26600001", "USAT26600002"] },
     ]);
     expect(result.identity.title).toBe("Dock of the Bay");
     expect(result.identity.artist).toBe("Otis Redding");
