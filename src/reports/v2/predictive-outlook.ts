@@ -142,7 +142,10 @@ function formatMetric(value: number, suffix = ""): string {
 
 function canonicalizeCreativeIdentityTonalClaims(value:string,input:{tonalResolution?:unknown;sonicDna?:unknown}):string{
  const audio=record(input.sonicDna);
- const resolution=record(input.tonalResolution)??record(audio.tonalResolution)??record(record(audio.harmonicFeatures).tonalResolution);
+ const explicitResolution=record(input.tonalResolution);
+ const audioResolution=record(audio.tonalResolution);
+ const harmonicResolution=record(record(audio.harmonicFeatures).tonalResolution);
+ const resolution=Object.keys(explicitResolution).length?explicitResolution:Object.keys(audioResolution).length?audioResolution:harmonicResolution;
  const review=record(resolution.humanReview);
  const hasTonalClaim=/\b(?:key|tonic|tonal cent(?:re|er)|circle of fifths|key reading|key candidate)\b/i.test(value);
  if(!hasTonalClaim)return value;
