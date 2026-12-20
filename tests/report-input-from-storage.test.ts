@@ -254,7 +254,13 @@ it("replays immutable report inputs and refuses changed sonic DNA", () => {
   const events = [{
     event_type: "report_generated",
     status: "completed",
+    created_at: "2026-12-20T14:12:27.000Z",
     payload: { tier: "full", reportInput: snapshot },
+  }, {
+    event_type: "human_listening_review",
+    status: "completed",
+    created_at: "2026-12-20T15:00:00.000Z",
+    payload: { review: { reviewerRole: "A&R reviewer", summary: "Approved the provisional vocal intervals for editorial review." } },
   }];
   const storedDna = {
     analysis_version: "sonic-v4",
@@ -279,10 +285,11 @@ it("replays immutable report inputs and refuses changed sonic DNA", () => {
   expect(snapshot.sonicDnaHash).toMatch(/^[a-f0-9]{64}$/);
   expect(result?.evidence).toMatchObject({
     artist: "Snapshot Artist",
-    reportInputRecovery: "PERSISTED_REPORT_INPUT_SNAPSHOT",
+    reportInputRecovery: "PERSISTED_REPORT_INPUT_SNAPSHOT_WITH_NEW_REVIEWS",
   });
   expect(result?.assessment.executiveSummary).toBe("Snapshot assessment, not the current mutable database value.");
   expect(result?.marketPlacement).toMatchObject({ version: "snapshot-market-plan" });
+  expect(result?.evidence.humanListeningReview).toMatchObject({ reviewerRole: "A&R reviewer" });
   expect(result?.vocalAndSectionPageData).toEqual(arrangement);
 
   const changed = buildStoredAuditReportInput({
