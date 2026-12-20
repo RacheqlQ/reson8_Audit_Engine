@@ -2225,7 +2225,10 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
      .replace(/\s+/g," ").trim();
     answer=candidates.join("; ")+". "+answer;
     const tonal=rec(canonical.tonalResolution??input.tonalResolution??rec(rec(input.sonicDna).harmonicFeatures).tonalResolution??rec(input.sonicDna).tonalResolution);
-    if(tonal.status==="PROVISIONAL"&&tonal.tonic&&tonal.mode){
+    const humanReview=rec(tonal.humanReview);
+    const humanReviewed=humanReview.source==="operator_review"&&Boolean(str(humanReview.tonic,""))
+     &&(humanReview.mode==="major"||humanReview.mode==="minor");
+    if(!humanReviewed&&tonal.status==="PROVISIONAL"&&tonal.tonic&&tonal.mode){
      const selected=String(tonal.tonic)+" "+String(tonal.mode);
      const agreement=finite(tonal.windowAgreement)?" ("+(Number(tonal.windowAgreement)*100).toFixed(0)+"% window agreement)":"";
      const candidatePhrase="candidate "+selected+" tonal centre"+agreement;
