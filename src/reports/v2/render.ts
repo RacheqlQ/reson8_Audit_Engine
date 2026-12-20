@@ -2537,7 +2537,7 @@ export function buildSwotSmartSections(input: AuditReportInput, assessmentOverri
  const creative=buildStrengthRiskSummary(input,canonicalAssessment);
  const strengths=uniqueFindingLines(creative.strengths.map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input)));
  const weaknesses=uniqueFindingLines([...creative.risks,...buildEvidenceBackedIdentityRisks(input)]);
- const existingOpportunities=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items??[]).filter(isReportableSwotItem).filter(item=>!/(?:not established|not supplied|no (?:audience|territory|campaign|market)\b)/i.test(item)));
+ const existingOpportunities=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items??[]).filter(isReportableSwotItem).filter(item=>!/(?:artist-approved goals|target audience and cultural context|not established|not supplied|no (?:audience|territory|campaign|market)\b)/i.test(item)));
  const opportunities=existingOpportunities;
  const existingThreats=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="threats")?.items??[])
   .filter(isReportableSwotItem)
@@ -2559,7 +2559,7 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution)));
  const strengths=uniqueFindingLines(creative.strengths.map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input)));
  const weaknesses=uniqueFindingLines(creative.risks);
- const existingOpportunities=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items??[]).filter(isReportableSwotItem).filter(item=>!/(?:not established|not supplied|no (?:audience|territory|campaign|market)\b)/i.test(item)));
+ const existingOpportunities=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items??[]).filter(isReportableSwotItem).filter(item=>!/(?:artist-approved goals|target audience and cultural context|not established|not supplied|no (?:audience|territory|campaign|market)\b)/i.test(item)));
  const opportunities=existingOpportunities;
  const existingThreats=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="threats")?.items??[])
   .filter(isReportableSwotItem)
@@ -2618,7 +2618,7 @@ export function buildReleasePrioritiesLine(input:AuditReportInput):string{
  return priorities.length?priorities.slice(0,5).join(" "):"No additional release blocker is supported by the supplied record. Confirm artist-approved objectives, rights clearance and delivery requirements before committing campaign resources.";
 }
 export function buildPublishingRolesLine(input:AuditReportInput):string{
- if(!hasExecutableCampaignBriefForReport(input))return "No campaign or publishing owner assignments were supplied. Confirm writer/publisher splits and publishing administration; assign an accountable campaign lead and named A&R and rights roles before external activity. Do not invent named owners.";
+ if(!hasExecutableCampaignBriefForReport(input))return "No campaign or publishing owner assignments were supplied. Confirm writer/publisher splits and publishing administration; assign an accountable campaign lead before external activity, then name the A&R and rights role-holders. Do not invent named owners.";
  const assessment=rec(input.assessment),strategy=rec(assessment.releaseStrategy);
  const roles=arr(assessment.publishingRoles??strategy.publishingRoles)
   .map(value=>{
