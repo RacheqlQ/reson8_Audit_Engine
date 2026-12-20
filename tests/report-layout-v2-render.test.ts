@@ -4115,7 +4115,7 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     const days3160 = buildDays3160Plan(philloAuditInput);
     const days6190 = reportV2Render.buildDays6190Plan(philloAuditInput);
     expect(first30).toMatch(/identity|rights|listening review/i);
-    expect(days3160).toMatch(/hold.*pitches|pitches.*on hold|cutdown approvals/i);
+    expect(days3160).toMatch(/Creator cutdowns remain on hold|hold curator and creator activation/i);
     expect(days6190).toMatch(/post-release|go \/ hold|final go/i);
     expect([first30, days3160, days6190].join(" ")).toMatch(/resource assignment: release lead assigns any unallocated capacity/i);
     expect([first30, days3160, days6190].join(" ")).not.toMatch(/EPK|artwork|visual assets/i);
@@ -4145,7 +4145,7 @@ it("keeps the 30/60/90-day visual milestones distinct and evidence-gated", () =>
   const timeline = chartsForSection(philloAuditInput, "30 / 60 / 90-day execution plan")[0] as any;
   const rows = timeline.rows as Array<{label:string;value:string}>;
   expect(rows.find(row => row.label === "Days 1–30")?.value).toMatch(/identity|rights|listening review/i);
-  expect(rows.find(row => row.label === "Days 31–60")?.value).toMatch(/hold.*pitches|pitches.*on hold|cutdown approvals/i);
+  expect(rows.find(row => row.label === "Days 31–60")?.value).toMatch(/hold.*pitches|pitches.*on hold|cutdown approvals|activate externally only after approvals/i);
   expect(rows.find(row => row.label === "Days 61–90")?.value).toMatch(/post-release|go \/ hold|do not activate or scale/i);
   expect(rows.find(row => row.label === "Days 31–60")?.value).not.toBe(rows.find(row => row.label === "Days 1–30")?.value);
   expect(rows.find(row => row.label === "Days 61–90")?.value).not.toBe(rows.find(row => row.label === "Days 31–60")?.value);
