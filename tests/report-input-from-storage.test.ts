@@ -222,6 +222,7 @@ it("replays immutable report inputs and refuses changed sonic DNA", () => {
     truePeakDbfs: null,
     genreClassification: null,
     genreContext: [],
+    rawSignalDiagnostics: { debugWindows: Array.from({ length: 200 }, (_, index) => index) },
   };
   const reportInput = {
     auditId: "job-snapshot",
