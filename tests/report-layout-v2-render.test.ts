@@ -4041,7 +4041,7 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     const lines = reportV2Render.buildMandatoryArAnswerLines(philloAuditInput).join(" ");
     const marketLines = buildMarketStrategyAnswerLines(philloAuditInput).join(" ");
     expect(marketLines).toMatch(/No audience segment|No target territory|No audience groups/i);
-    expect(lines).toMatch(/Audience and territory: No audience groups|No target territory is proposed/i);
+    expect(lines).toMatch(/5\. Audience\/territory:.*No audience segment is supported|No territory priority is established/i);
     expect(lines).not.toMatch(/audience hypotheses|established audience|confirmed audience segment/i);
   });
 
@@ -4128,8 +4128,8 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
 describe("Phillo promotion ownership and playlist research clarity", () => {
   it("does not invent publishing owners without an approved campaign brief", () => {
     const roles = (reportV2Render as any).buildPublishingRolesLine(philloAuditInput);
-    expect(roles).toMatch(/No campaign or publishing owner assignments were supplied/i);
-    expect(roles).toMatch(/do not invent named owners/i);
+    expect(roles).toMatch(/No publishing or campaign role assignments were supplied/i);
+    expect(roles).toMatch(/assign an accountable campaign lead before external activity/i);
   });
 
   it("provides a source-led playlist research action without inventing targets", () => {
