@@ -574,9 +574,9 @@ export function buildReconciledArIntelligence(input: {
       differentiators.length ? "Track-specific differentiators: " + differentiators.join("; ") + "." : "",
       audienceSegments.length ? "Audience segments: " + audienceSegments.join("; ") + "." : "",
       territoryResearch.length ? "Territory research: " + territoryResearch.join("; ") + "." : "",
-      list(record(assessment.promotionPlan).playlistCategories).filter(isTrackSpecificCampaignCopy).length ? "Playlist categories: " + list(record(assessment.promotionPlan).playlistCategories).filter(isTrackSpecificCampaignCopy).join("; ") + "." : "",
-      list(record(assessment.promotionPlan).pitchingAngles).filter(isTrackSpecificCampaignCopy).length ? "Pitching angles: " + list(record(assessment.promotionPlan).pitchingAngles).filter(isTrackSpecificCampaignCopy).join("; ") + "." : "",
-      list(record(assessment.promotionPlan).contentIdeas).filter(isTrackSpecificCampaignCopy).length ? "Content concepts: " + list(record(assessment.promotionPlan).contentIdeas).filter(isTrackSpecificCampaignCopy).join("; ") + "." : ""
+      hasExecutableCampaignBrief(evidence) && list(record(assessment.promotionPlan).playlistCategories).filter(isTrackSpecificCampaignCopy).length ? "Proposed playlist research categories (not targets): " + list(record(assessment.promotionPlan).playlistCategories).filter(isTrackSpecificCampaignCopy).join("; ") + ". No playlist name, placement or curator relationship is asserted." : "",
+      hasExecutableCampaignBrief(evidence) && list(record(assessment.promotionPlan).pitchingAngles).filter(isTrackSpecificCampaignCopy).length ? "Proposed pitching angles for internal review: " + list(record(assessment.promotionPlan).pitchingAngles).filter(isTrackSpecificCampaignCopy).join("; ") + "." : "",
+      hasExecutableCampaignBrief(evidence) && list(record(assessment.promotionPlan).contentIdeas).filter(isTrackSpecificCampaignCopy).length ? "Proposed content concepts for artist and rights approval: " + list(record(assessment.promotionPlan).contentIdeas).filter(isTrackSpecificCampaignCopy).join("; ") + "." : ""
     ].filter(Boolean).join(" ") || "No positioning-led marketing plan is approved. Obtain artist objectives, audience context, rights-cleared assets and campaign resources, then prepare a sourced internal plan for approval." },
      { question: "8. What is the next market-strategy decision?", answer: (() => {
        const market=record(evidence.artistMarketContext);
