@@ -89,7 +89,7 @@ export function compactStoredReportReplayInput(input: AuditReportInput): JsonRec
     marketObservations: input.marketObservations ?? [],
     tonalResolution: input.tonalResolution ?? null,
     vocalAndSectionPageData: storedVocalAndSectionPageData,
-    sonicDnaHash: sonicDnaSnapshotHash({ sonicDna: sonicDnaReportProjection(input.sonicDna), vocalAndSectionPageData: input.vocalAndSectionPageData ?? null }),
+    sonicDnaHash: sonicDnaSnapshotHash({ sonicDna: sonicDnaReportProjection(input.sonicDna), vocalAndSectionPageData: storedVocalAndSectionPageData }),
     sonicDnaAnalysisVersion: string(sonicDna.analysisVersion) || null,
     sonicDnaGenreClassification: sonicDna.genreClassification ?? null,
     sonicDnaGenreContext: array(sonicDna.genreContext),
@@ -233,7 +233,11 @@ export function buildStoredAuditReportInput(input: {
   // row and must match the immutable hash recorded with the PDF.
   if (string(storedReportInput.schemaVersion) === "2.0.0") {
     const expectedSonicDnaHash = string(storedReportInput.sonicDnaHash) || null;
-    const actualSonicDnaHash = sonicDnaSnapshotHash({ sonicDna: sonicDnaReportProjection(sonicDna), vocalAndSectionPageData: recoveredVocalAndSectionPageData });
+    const snapshotVocalData = record(storedReportInput.vocalAndSectionPageData);
+    const actualSonicDnaHash = sonicDnaSnapshotHash({
+      sonicDna: sonicDnaReportProjection(sonicDna),
+      vocalAndSectionPageData: Object.keys(snapshotVocalData).length ? snapshotVocalData : null,
+    });
     if (expectedSonicDnaHash !== actualSonicDnaHash) return null;
     const snapshotEvidence = { ...record(storedReportInput.evidence) };
     const snapshotAssessment = record(storedReportInput.assessment);
@@ -257,7 +261,6 @@ export function buildStoredAuditReportInput(input: {
     const snapshotMarketPlacement = record(storedReportInput.marketPlacement);
     const snapshotTonalResolution = { ...record(storedReportInput.tonalResolution) };
     if (humanKeyReview) snapshotTonalResolution.humanReview = humanKeyReview;
-    const snapshotVocalData = record(storedReportInput.vocalAndSectionPageData);
     const snapshotMasterContract = record(storedReportInput.realMasterContract);
     return {
       auditId: string(storedReportInput.auditId) || string(job.id),
