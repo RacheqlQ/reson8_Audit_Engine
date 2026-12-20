@@ -69,9 +69,9 @@ export function sanitizePublicReportLine(value: string): string {
 
   // Translate internal confidence/provenance labels into direct reader language.
   let result = line
-    .replace(/^NOT GENERATED\\s*[—-]\\s*/i, "Not established from the supplied evidence: ")
-    .replace(/\\bundefined\\b/gi, "not supplied")
-    .replace(/\\bnull\\b/gi, "not supplied")
+    .replace(/^NOT GENERATED\s*[—-]\s*/i, "Not established from the supplied evidence: ")
+    .replace(/\bundefined\b/gi, "not supplied")
+    .replace(/\bnull\b/gi, "not supplied")
     .replace(/Vocal-band activity proxy:\s*([\d.]+)% of analy[sz]ed windows; inferred from [^.]+/gi, "Vocal-like activity spans $1% of the arrangement.")
     .replace(/F0 median\s*([\d.]+)\s*Hz\s*is a periodicity candidate, not a validated singer pitch/gi, "Median register estimate: $1 Hz; confirm vocal identity by listening.")
     .replace(/^No matched recording identifier is present in the supplied records\.?$/i, "No recording identifier is present in the supplied records.")
