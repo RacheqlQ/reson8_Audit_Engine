@@ -483,10 +483,10 @@ function reconciliationEvidence(reconciliation: MetadataReconciliation): Record<
   const allConflicts = [...reconciliation.conflicts, ...reconciliation.releaseContextDifferences];
   const fields = ["title", "artist", "album", "isrc", "upc", "label", "releaseDate"];
   const fieldStatus = Object.fromEntries(fields.map(field => {
-    const conflict = allConflicts.some(item => item.field === field);
+    const recordingConflict = reconciliation.conflicts.some(item => item.field === field);\n    const contextDifference = reconciliation.releaseContextDifferences.some(item => item.field === field);
     const matched = reconciliation.reconciledFields.includes(field);
     const singleSource = typeof fieldProvenance[field] === "string" && Boolean(fieldProvenance[field]);
-    return [field, conflict ? "conflict" : matched ? "reconciled" : singleSource ? "single_source" : "unavailable"];
+    return [field, recordingConflict ? "conflict" : contextDifference ? "source_difference" : matched ? "reconciled" : singleSource ? "single_source" : "unavailable"];
   }));
   const recordingIdentityStatus = reconciliation.conflicts.length > 0
     ? "conflict"
