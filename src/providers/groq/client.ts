@@ -76,7 +76,7 @@ const LabelFitSchema = z.object({
 });
 const TimelineSchema = z.object({
   executionPlan: z.object({
-    days30: z.string().trim().min(24), days60: z.string().trim().min(24), days90: z.string().trim().min(24),
+    days30: z.string().min(24), days60: z.string().min(24), days90: z.string().min(24),
   }),
 });
 
@@ -1970,6 +1970,33 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         continue;
       }
       break;
+    }
+
+    if (groupName === "timeline") {
+      const plan = (result.data as { executionPlan?: Record<string, unknown> }).executionPlan ?? {};
+      const phases = [plan.days30, plan.days60, plan.days90];
+      const normalized = phases.map(value => String(value ?? "").trim().toLowerCase()
+        .replace(/^days?\\s*\\d+(?:\\s*[–-]\\s*\\d+)?\\s*[—:-]\\s*/i, "")
+        .replace(/[^a-z0-9]+/g, " ").trim());
+      const invalidPhase = phases.some(value => typeof value !== "string" || value.trim().length < 24
+        || /^(?:not generated|not available|n\\/?a|none|tbd|undefined|null)\\b/i.test(value.trim()));
+      const duplicatePhases = new Set(normalized).size !== normalized.length;
+      if (invalidPhase || duplicatePhases) {
+        previousAttempt = result.data;
+        const detail = "Timeline semantic validation failed: all three phases must contain distinct, substantive actions and deliverables; empty, placeholder or repeated phases are not complete.";
+        await recordProviderAttempt(input, {
+          provider: providerName as ProviderAttemptDiagnostic["provider"], model, status: response.status,
+          errorType: "malformed_output", retryable: true, attempt: attempt + 1, group: groupName,
+          failureKind: "schema_violation", failureClass: "malformed_output",
+          validationIssues: [{ code: "timeline_semantic_incomplete", path: ["executionPlan"] }],
+          estimatedInputTokens, actualUsage, finishReason, completionTokenBudget,
+        });
+        if (scheduleCorrection(detail + " Repair all three phases with different time-appropriate evidence-gathering, preparation and review work. Do not invent artist objectives, owners, budgets or results.", preserveGeminiContentMode)) {
+          escalateGeminiStructuredSectionCompletionBudget();
+          continue;
+        }
+        break;
+      }
     }
 
     const wordErrors = thresholdViolations(groupName, result.data);
