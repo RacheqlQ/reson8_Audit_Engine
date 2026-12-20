@@ -3731,7 +3731,7 @@ describe("actionable A&R positioning copy", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.evidence.fixture = false;
     const lines = buildMarketStrategyAnswerLines(input).join(" ");
-    expect(lines).toMatch(/No audience segment is established|No territory priority is established|No target territory/i);
+    expect(lines).toMatch(/No audience groups or target territory are assigned/i);
     expect(lines).not.toMatch(/one-page EPK|press images|content pillars|visual treatment/i);
     expect(lines).not.toMatch(/guaranteed streams|confirmed audience demand/i);
   });
@@ -4040,7 +4040,7 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     const lines = reportV2Render.buildMandatoryArAnswerLines(philloAuditInput).join(" ");
     const marketLines = buildMarketStrategyAnswerLines(philloAuditInput).join(" ");
     expect(marketLines).toMatch(/No audience segment|No target territory|No audience groups/i);
-    expect(lines).toMatch(/5\. Audience\/territory:.*No audience segment is supported|No territory priority is established/i);
+    expect(lines).toMatch(/5\. Audience\/territory:.*No audience groups or target territory are assigned/i);
     expect(lines).not.toMatch(/audience hypotheses|established audience|confirmed audience segment/i);
   });
 
@@ -4116,7 +4116,9 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     expect(first30).toMatch(/identity|rights|listening review/i);
     expect(days3160).toMatch(/Creator cutdowns remain on hold|hold curator and creator activation/i);
     expect(days6190).toMatch(/post-release|go \/ hold|final go/i);
-    expect([first30, days3160, days6190].join(" ")).toMatch(/resource assignment: release lead assigns any unallocated capacity/i);
+    expect(first30).toMatch(/Owner: A&R \/ catalogue lead and rights role, to be assigned by the release lead/i);
+    expect(days3160).toMatch(/Owner: A&R \/ campaign roles, to be assigned/i);
+    expect(days6190).toMatch(/Owner: campaign lead \/ A&R reporting role, to be assigned/i);
     expect([first30, days3160, days6190].join(" ")).not.toMatch(/EPK|artwork|visual assets/i);
     expect(first30).not.toBe(days3160);
     expect(days3160).not.toBe(days6190);
@@ -4127,14 +4129,14 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
 describe("Phillo promotion ownership and playlist research clarity", () => {
   it("does not invent publishing owners without an approved campaign brief", () => {
     const roles = (reportV2Render as any).buildPublishingRolesLine(philloAuditInput);
-    expect(roles).toMatch(/No publishing or campaign role assignments were supplied/i);
+    expect(roles).toMatch(/No campaign or publishing owner assignments were supplied/i);
     expect(roles).toMatch(/assign an accountable campaign lead before external activity/i);
   });
 
   it("provides a source-led playlist research action without inventing targets", () => {
     const archetypes = (reportV2Render as any).buildPlaylistArchetypesLine(philloAuditInput);
     expect(archetypes).toMatch(/No playlist category is selected/i);
-    expect(archetypes).toMatch(/source, date, eligibility and submission route/i);
+    expect(archetypes).toMatch(/log source, date, eligibility and route/i);
     expect(archetypes).not.toMatch(/verified placement|named curator|specific playlist/i);
   });
 });
@@ -4256,7 +4258,7 @@ it("does not apply the Phillo listening override to a same-ID fixture with a dif
 it("keeps Phillo positioning strategic, evidence-bounded and deliverable-led", () => {
   const lines = reportV2Render.buildMandatoryArAnswerLines(philloAuditInput).join(" ");
   expect(lines).toMatch(/starting point for track discovery/i);
-  expect(lines).toMatch(/5\. Audience\/territory:.*No audience segment is supported|No territory priority is established/i);
+  expect(lines).toMatch(/5\. Audience\/territory:.*No audience groups or target territory are assigned/i);
   expect(lines).not.toMatch(/West and Southern African|contemporary West African soul scenes|global Afro-fusion/i);
   expect(lines).not.toMatch(/Audience hypotheses, not analytics|one-page EPK|short-form edits/i);
   expect(lines).toMatch(/recording identity|rights|master/i);
