@@ -194,6 +194,7 @@ describe("stored audit report input recovery", () => {
 
 it("replays immutable report inputs and refuses changed sonic DNA", () => {
   const arrangement = {
+    analysisVersion: "arrangement-v3",
     status: "INFERRED_PROVISIONAL",
     arrangementAnalysis: {
       status: "INFERRED_PROVISIONAL",
@@ -287,6 +288,7 @@ it("replays immutable report inputs and refuses changed sonic DNA", () => {
 
   expect(snapshot.schemaVersion).toBe("2.0.0");
   expect(snapshot.sonicDnaHash).toMatch(/^[a-f0-9]{64}$/);
+  expect(snapshot.sonicDnaArrangementVersion).toBe("arrangement-v3");
   expect(result?.evidence).toMatchObject({
     artist: "Snapshot Artist",
     reportInputRecovery: "PERSISTED_REPORT_INPUT_SNAPSHOT_WITH_NEW_REVIEWS",
