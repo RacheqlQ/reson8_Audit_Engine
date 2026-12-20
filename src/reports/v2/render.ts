@@ -3125,21 +3125,21 @@ function hasExecutableCampaignBriefForReport(input:AuditReportInput):boolean{
 }
 export function assessmentExecutionPhase(input:AuditReportInput,phase:"days30"|"days60"|"days90"):string{
  const assessment=rec(input.assessment),execution=rec(assessment.executionPlan),provenance=rec(assessment.generationProvenance);
- const storedValue=str(execution[phase]??rec(assessment.releaseStrategy)[phase]??assessment[phase],"").trim();
+ let storedValue=str(execution[phase]??rec(assessment.releaseStrategy)[phase]??assessment[phase],"").trim();
  const completePhase=(value:string)=>/owner:/i.test(value)&&/deliverables?:/i.test(value)&&/evidence:/i.test(value)&&/success measure:/i.test(value)&&/deadline:/i.test(value)&&/dependencies:/i.test(value)&&/go\s*\/\s*hold:/i.test(value);
  const evidence=rec(input.evidence);
  const postRelease=hasSubmittedDspDestination(evidence)||buildReleaseDateStatus(input).context==="POST-RELEASE";
- if(provenance.executionPlanSource==="deterministic_fallback"&&completePhase(storedValue)){
-  let lifecycleAligned=storedValue;
-  if(phase==="days60"&&!/(?:hold.*pitches|pitches.*on hold|cutdown approvals)/i.test(lifecycleAligned)){
-   lifecycleAligned=lifecycleAligned.replace(/Go \/ hold:[^.!?]*(?:[.!?]|$)/i,"Go / hold: hold curator and creator activation until recording identity, release version, rights, human-listening and asset-approval gates are documented.");
+ const campaignReady=isPostReleaseCampaignReady(input);
+ if(completePhase(storedValue)){
+  if(phase==="days60"&&postRelease&&!campaignReady&&!/(?:hold.*pitches|pitches.*on hold|cutdown approvals)/i.test(storedValue)){
+   storedValue=storedValue.replace(/Go \/ hold:[^.!?]*(?:[.!?]|$)/i,"Go / hold: hold curator and creator activation until recording identity, release version, rights, human-listening and asset-approval gates are documented.");
   }
-  if(phase==="days90"&&!/For this (?:post-release review|pre-release readiness review)/i.test(lifecycleAligned)){
+  if(phase==="days90"&&!/For this (?:post-release review|pre-release readiness review)/i.test(storedValue)){
    const prefix=postRelease?"For this post-release review, ":"For this pre-release readiness review, ";
-   lifecycleAligned=lifecycleAligned.replace(/^Days 61[–-]90\s*[—:-]\s*/i,"Days 61–90 — "+prefix);
+   storedValue=storedValue.replace(/^Days 61[–-]90\s*[—:-]\s*/i,"Days 61–90 — "+prefix);
   }
-  return lifecycleAligned;
  }
+ if(provenance.executionPlanSource==="deterministic_fallback"&&completePhase(storedValue))return storedValue;
  if(!hasExecutableCampaignBriefForReport(input)){
   const identityRows=buildIdentityReconciliationRows(input);
   const conflicts=identityRows.filter(row=>["Conflict","Release variant"].includes(row.status)).map(row=>row.field.toLowerCase());
@@ -3162,7 +3162,7 @@ export function assessmentExecutionPhase(input:AuditReportInput,phase:"days30"|"
     :"Review the full master and establish the strongest excerpt and section map without assigning unsupported song-form labels.";
   if(phase==="days30")return "Days 1–30 — "+identityTask+" "+rightsTask+" "+listeningTask+" Owner: A&R / catalogue lead and rights role, to be assigned by the release lead. Deliverables: dated source-reconciliation record, rights checklist and time-coded listening notes. Evidence: provider records, ownership/split/sample documents and reviewer notes. Success measure: each supplied identity field is source-backed or explicitly unresolved; each rights and listening gate has a documented decision. Deadline: Day 30. Dependencies: approved master, source-record access and reviewer availability. Go / hold: hold external pitching until identity and rights gates are closed.";
   if(phase==="days60")return "Days 31–60 — Prepare an internal release-readiness pack and research current curator, playlist, media and territory categories from attributable sources; draft creative assets only after artist approval and rights clearance. Creator cutdowns remain on hold until the excerpt, rights and asset approvals are confirmed. Owner: A&R / campaign roles, to be assigned. Deliverables: version-controlled internal pitch pack, dated research register and approved-asset checklist. Evidence: confirmed recording details, verified credits, human-reviewed excerpt, dated source links and asset permissions. Success measure: every pitch claim and proposed asset is traceable and approved for its intended use. Deadline: Day 60. Dependencies: identity/rights register, artist-approved objectives and approved assets. Go / hold: hold curator and creator activation until recording identity, release version, rights, human-listening and asset-approval gates are documented.";
-  return "Days 61–90 — Review only documented outcomes that are attributable to authorised activity; if analytics or outreach records are unavailable, document the gap rather than estimating audience or demand. Close rights and delivery actions and record the next-cycle decision against artist-approved objectives. Owner: campaign lead / A&R role, to be assigned. Deliverables: dated performance and outreach review, outstanding-rights register and dated 90-day decision log with next-cycle recommendation. Evidence: provider analytics with reporting period, dated submissions/responses, partner records and rights/delivery documents. Success measure: every reported outcome traces to a source; unresolved actions have an owner and next step. Deadline: Day 90. Dependencies: approved activation records, authorised analytics access and artist-approved objectives. Go / hold: record a go/hold decision from the evidence; do not claim unmeasured outcomes.";
+  return "Days 61–90 — "+(postRelease?"For this post-release review, ":"For this pre-release readiness review, ")+"review only documented outcomes that are attributable to authorised activity; if analytics or outreach records are unavailable, document the gap rather than estimating audience or demand. Close rights and delivery actions and record the next-cycle decision against artist-approved objectives. Owner: campaign lead / A&R role, to be assigned. Deliverables: dated performance and outreach review, outstanding-rights register and dated 90-day decision log with next-cycle recommendation. Evidence: provider analytics with reporting period, dated submissions/responses, partner records and rights/delivery documents. Success measure: every reported outcome traces to a source; unresolved actions have an owner and next step. Deadline: Day 90. Dependencies: approved activation records, authorised analytics access and artist-approved objectives. Go / hold: record a go/hold decision from the evidence; do not claim unmeasured outcomes.";
  }
  const development=rec(evidence.artistDevelopmentContext);
  const brief=rec(evidence.currentCampaignBrief??evidence.campaignBrief??development.currentCampaignBrief??development.campaignBrief);
