@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { metadataEvidenceStatus, reconcileMetadata } from "../src/metadata/ReconciliationEngine.js";
+import { metadataEvidenceStatus, metadataFieldStatuses, reconcileMetadata } from "../src/metadata/ReconciliationEngine.js";
 
 describe("Metadata reconciliation", () => {
   it("marks matching independent provider identity as reconciled", () => {
@@ -172,6 +172,24 @@ describe("Metadata reconciliation", () => {
       { field: "releaseDate", values: ["1982-11-29", "1982-11-30"] },
     ]);
     expect(metadataEvidenceStatus(result)).toBe("partial");
+  });
+
+  it("retains source-difference, single-source and unavailable status per field", () => {
+    const result = reconcileMetadata({
+      apple_music: {
+        title: "Human Nature", artist: "Michael Jackson", album: "Thriller",
+        releaseDate: "1982-11-29",
+      },
+      tidal: {
+        title: "Human Nature", artist: "Michael Jackson", album: "Thriller",
+        releaseDate: "1982-11-30", isrc: "USSM19902992",
+      },
+    });
+    const fields = metadataFieldStatuses(result);
+    expect(fields.title).toBe("reconciled");
+    expect(fields.isrc).toBe("single_source");
+    expect(fields.releaseDate).toBe("source_difference");
+    expect(fields.upc).toBe("unavailable");
   });
 
   it("marks metadata globally verified only when every required field is corroborated", () => {
