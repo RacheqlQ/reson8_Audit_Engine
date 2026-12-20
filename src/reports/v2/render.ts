@@ -1949,13 +1949,13 @@ function drawAandRRecommendationsPanel(page:PDFPage, block:Block, x:number, top:
  for(const item of laidOut){
   if(item.heading){
    drawPublicText(page,normalizePdfText(item.heading).toUpperCase(),{x:x+12,y,size:bodySize,font:fonts.bold,color:C.gold});
-   y-=bodySize*1.3;
+   y-=bodySize*1.18;
   }
   for(const line of item.lines){
    drawPublicText(page,line,{x:x+12,y,size:bodySize,font:fonts.regular,color:C.ink});
    y-=lineStep;
   }
-  y-=bodySize*.3;
+  y-=bodySize*.18;
  }
  if(block.provenance&&y>bottom+10){
   drawPublicText(page,normalizePdfText(block.provenance),{x:x+14,y:bottom+8,size:4.35,font:fonts.italic,color:C.muted});
