@@ -2,6 +2,16 @@ import { describe, expect, it } from "vitest";
 import { sanitizePublicReportLine, sanitizePublicReportLines, sanitizePublicReportText } from "../src/reports/v2/public-language.js";
 
 describe("public report language", () => {
+  it("translates incomplete-generation markers into explicit evidence limitations", () => {
+    expect(sanitizePublicReportLine("NOT GENERATED — no artist positioning or audience evidence was supplied."))
+      .toBe("Not established from the supplied evidence: no artist positioning or audience evidence was supplied.");
+    expect(sanitizePublicReportLine("Playlist discovery not run: no normalized ISRC or persisted provider outcome was available; no playlist target is asserted."))
+      .toMatch(/^No playlist shortlist is available:/);
+    expect(sanitizePublicReportLine("The release code is undefined and the UPC is null."))
+      .toBe("The release code is not supplied and the UPC is not supplied.");
+  });
+
+
   it("keeps reviewed human-vocal presence confirmed while performer attribution follows the identified song artist", () => {
     const lines = sanitizePublicReportLines([
       "Human vocals detected · review confirmed.",
