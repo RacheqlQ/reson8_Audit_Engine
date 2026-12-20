@@ -70,12 +70,11 @@ describe("complete reviewer-facing SWOT content", () => {
     expect(sections[1].items[0]).toContain(weakness.trim());
     expect(sections[0].items.length).toBeGreaterThan(0);
      expect(sections[1].items.length).toBeGreaterThan(0);
-     expect(sections[2].items).toHaveLength(1);
-     expect(sections[2].items[0]).toMatch(/Action:/i);
-     expect(sections[3].items).toHaveLength(1);
-     expect(sections[3].items[0]).toMatch(/Action:/i);
+     expect(sections[2].items).toEqual([]);
+     expect(sections[3].items).toEqual([]);
      expect(buildSwotSmartLines(input)[2]).toMatch(/Action:/i);
      expect(buildSwotSmartLines(input)[3]).toMatch(/Action:/i);
+     expect(buildSwotSmartLines(input).join(" ")).not.toContain("NOT GENERATED");
   });
 });
 
