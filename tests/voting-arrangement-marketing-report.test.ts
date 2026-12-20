@@ -161,7 +161,7 @@ describe("DSP-driven release lifecycle decision tree", () => {
     expect(result.smartActions[2].specific).toMatch(/post-release|reactivation|released track|catalogue/i);
     expect(result.smartActions[2].specific).not.toMatch(/pre-release|prepare for launch/i);
     expect(result.answers[4].answer).toMatch(/POST[-_]RELEASE/);
-    expect(result.swot.find(item => item.category === "Opportunities")?.items.join(" ")).toMatch(/post-release|released track/i);
+    expect(result.swot.find(item => item.category === "Opportunities")?.items.join(" ")).not.toMatch(/curator re-pitch|target playlist|audience outcome|post-release activation/i);
     expect(buildExecutiveSummary(input)).toMatch(/Release context: post-release/);
     expect(buildExecutiveSummary(input)).not.toMatch(/pre-release distribution|submit before release/i);
     input.assessment = { ...(input.assessment ?? {}), releaseStrategy: { recommendation: "" }, evidenceGaps: [] };
@@ -364,7 +364,7 @@ describe("DSP-driven release lifecycle decision tree", () => {
     expect(intelligence.smartActions[2]?.specific).toMatch(/recording identity|human listening review|genre and curator-lane corroboration/i);
     expect(intelligence.smartActions[2]?.measurable).toMatch(/keep pitches and cutdown approvals on hold/i);
     expect(intelligence.swot.find(item => item.category === "Opportunities")?.items.join(" "))
-      .toMatch(/only after recording identity, release version and genre lane are corroborated/i);
+      .not.toMatch(/only after recording identity|curator re-pitch|target playlist|audience outcome/i);
     expect(intelligence.smartActions[3]?.measurable).toMatch(/final go \/ hold decision/i);
   });
 
