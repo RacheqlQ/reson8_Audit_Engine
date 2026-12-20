@@ -1922,36 +1922,37 @@ function drawAandRRecommendationsPanel(page:PDFPage, block:Block, x:number, top:
  const bottom=top-height;
  page.drawRectangle({x,y:bottom,width,height,color:C.white,borderColor:C.line,borderWidth:.75});
  page.drawRectangle({x,y:top-3,width,height:3,color:C.gold});
- drawPublicText(page,"DETAILED A&R RECOMMENDATIONS",{x:x+14,y:top-19,size:8.2,font:fonts.bold,color:C.charcoal});
- drawPublicText(page,"CREATIVE DEVELOPMENT  ·  DISCOVERY  ·  CAMPAIGN EXECUTION",{x:x+14,y:top-31,size:5.0,font:fonts.bold,color:C.teal});
+ drawPublicText(page,"DETAILED A&R RECOMMENDATIONS",{x:x+12,y:top-19,size:8.2,font:fonts.bold,color:C.charcoal});
+ drawPublicText(page,"CREATIVE DEVELOPMENT  ·  DISCOVERY  ·  CAMPAIGN EXECUTION",{x:x+12,y:top-31,size:5.0,font:fonts.bold,color:C.teal});
  const paragraphs=normalizePdfText(block.value).split(/\r?\n/).filter(Boolean).map(paragraph=>{
   const colon=paragraph.indexOf(":");
   const hasHeading=colon>2&&colon<52;
   return {heading:hasHeading?paragraph.slice(0,colon+1):"",body:hasHeading?paragraph.slice(colon+1).trim():paragraph};
  });
- const availableHeight=top-46-(bottom+19);
+ const availableHeight=top-43-(bottom+17);
  let bodySize=8.0;
- let lineStep=bodySize*1.2;
- let laidOut=paragraphs.map(item=>({...item,lines:wrap(item.body,fonts.regular,bodySize,width-30)}));
- const requiredHeight=()=>laidOut.reduce((sum,item)=>sum+(item.heading?bodySize*1.3:0)+item.lines.length*lineStep+bodySize*.3,0);
- // Never silently drop the final A&R workstreams. Reduce typography only as
- // much as needed to fit the complete recommendation set inside its panel.
- while(requiredHeight()>availableHeight&&bodySize>6.6){
-  bodySize=Math.max(6.6,bodySize-.2);
-  lineStep=bodySize*1.2;
-  laidOut=paragraphs.map(item=>({...item,lines:wrap(item.body,fonts.regular,bodySize,width-30)}));
+ let lineStep=bodySize*1.14;
+ let textWidth=width-24;
+ let laidOut=paragraphs.map(item=>({...item,lines:wrap(item.body,fonts.regular,bodySize,textWidth)}));
+ const requiredHeight=()=>laidOut.reduce((sum,item)=>sum+(item.heading?bodySize*1.18:0)+item.lines.length*lineStep+bodySize*.18,0);
+ // Preserve every evidence-gated workstream. Use the panel width and compact
+ // but readable leading before reducing type; never clip or silently omit copy.
+ while(requiredHeight()>availableHeight&&bodySize>6.4){
+  bodySize=Math.max(6.4,bodySize-.2);
+  lineStep=bodySize*1.14;
+  laidOut=paragraphs.map(item=>({...item,lines:wrap(item.body,fonts.regular,bodySize,textWidth)}));
  }
  if(requiredHeight()>availableHeight){
   throw new Error(`Page 4 A&R recommendations exceed the available panel height (${requiredHeight().toFixed(1)}pt required, ${availableHeight.toFixed(1)}pt available at ${bodySize.toFixed(1)}pt); preserve the complete recommendation set instead of truncating it.`);
  }
- let y=top-46;
+ let y=top-43;
  for(const item of laidOut){
   if(item.heading){
-   drawPublicText(page,normalizePdfText(item.heading).toUpperCase(),{x:x+14,y,size:bodySize,font:fonts.bold,color:C.gold});
+   drawPublicText(page,normalizePdfText(item.heading).toUpperCase(),{x:x+12,y,size:bodySize,font:fonts.bold,color:C.gold});
    y-=bodySize*1.3;
   }
   for(const line of item.lines){
-   drawPublicText(page,line,{x:x+14,y,size:bodySize,font:fonts.regular,color:C.ink});
+   drawPublicText(page,line,{x:x+12,y,size:bodySize,font:fonts.regular,color:C.ink});
    y-=lineStep;
   }
   y-=bodySize*.3;
