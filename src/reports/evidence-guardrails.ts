@@ -564,11 +564,6 @@ function validatedDeterministicFallbackPlan(assessment: Record<string, any>): Re
     normalized.add(key);
     result[phase.key] = value;
   }
-  if (deterministicFallbackPlan) {
-    // Restore only the three distinct, phase-labelled and evidence-gated fallback
-    // actions. Model-authored timelines remain subject to narrative sanitization.
-    (result as Record<string, any>).executionPlan = { ...deterministicFallbackPlan };
-  }
   return result;
 }
 
@@ -1081,6 +1076,11 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     if(typeof reviewed.productionArrangementGuidance==="string"&&keyConflict.test(reviewed.productionArrangementGuidance))reviewed.productionArrangementGuidance="";
     if(typeof reviewed.industryPractice==="string"&&keyConflict.test(reviewed.industryPractice))reviewed.industryPractice="";
     if(Array.isArray(reviewed.listeningChecks))reviewed.listeningChecks=reviewed.listeningChecks.filter(item=>typeof item!=="string"||!keyConflict.test(item));
+  }
+  if (deterministicFallbackPlan) {
+    // Restore only the three distinct, phase-labelled and evidence-gated fallback
+    // actions. Model-authored timelines remain subject to narrative sanitization.
+    (result as Record<string, any>).executionPlan = { ...deterministicFallbackPlan };
   }
   return result;
 }
