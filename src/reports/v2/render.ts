@@ -3113,7 +3113,7 @@ export function assessmentExecutionPhase(input:AuditReportInput,phase:"days30"|"
    &&/\b(?:prepare|build|create|compile|research|document|review|measure|test|confirm|obtain|record|collect|audit|reconcile)\b/i.test(action.specific));
   const executableWindows=new Set(executableActions.map(action=>action.window));
   if(executableActions.length&&(phase!=="days30"||windows.every(window=>executableWindows.has(window)))){
-   return executableActions.map(action=>action.window+": "+action.specific+" Deliverable: "+action.measurable+" Owner / resources: "+action.achievable+"; any unassigned resources must be assigned by the release lead. Exit: "+action.timeBound).join(" ");
+   return executableActions.map(action=>action.window+": "+action.specific+" Deliverable: "+action.measurable+" Owner / resources: "+action.achievable+"; any unassigned resources are to be assigned by the release lead. Exit: "+action.timeBound).join(" ");
   }
   const postRelease=hasSubmittedDspDestination(evidence)||buildReleaseDateStatus(input).context==="POST-RELEASE";
   const conflicts=buildIdentityReconciliationRows(input)
