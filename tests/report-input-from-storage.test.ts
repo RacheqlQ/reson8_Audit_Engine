@@ -204,6 +204,7 @@ it("replays immutable report inputs and refuses changed sonic DNA", () => {
     vocalSummary: { voicePresence: "undetermined", coverageRatio: 0.2 },
     energyOverTime: [{ timeSeconds: 0, value: 0.4 }, { timeSeconds: 120, value: 0.6 }],
     energyOverTimeMethod: "MEASURED_MASTER_ENERGY",
+    windowDiagnostics: Array.from({ length: 100 }, (_, index) => ({ index, rawScore: index / 100 })),
   };
   const harmonicFeatures = { tonalResolution: { status: "UNCONFIRMED", candidates: [] } };
   const vocalFeatures = { analysisMode: "MIXED_MASTER_ONLY", vocalConfidenceStatus: "PROVISIONAL" };
@@ -293,7 +294,8 @@ it("replays immutable report inputs and refuses changed sonic DNA", () => {
   expect(result?.assessment.executiveSummary).toBe("Snapshot assessment, not the current mutable database value.");
   expect(result?.marketPlacement).toMatchObject({ version: "snapshot-market-plan" });
   expect(result?.evidence.humanListeningReview).toMatchObject({ reviewerRole: "A&R reviewer" });
-  expect(result?.vocalAndSectionPageData).toEqual(arrangement);
+  expect(result?.vocalAndSectionPageData).toMatchObject({ arrangementAnalysis: arrangement.arrangementAnalysis, energyOverTime: arrangement.energyOverTime });
+  expect(result?.vocalAndSectionPageData).not.toHaveProperty("windowDiagnostics");
 
   const changed = buildStoredAuditReportInput({
     job: { id: "job-snapshot", source_type: "master_audio", completed_at: "2026-12-20T14:12:27.000Z" },
