@@ -156,7 +156,7 @@ describe("A&R report decision quality", () => {
       vocalArrangementAnalysis: { inferredSections: [], arrangementAnalysis: { sections: [], transitions: [] } },
     };
     const plan = buildDays130Plan(input);
-    expect(plan).toContain("Days 1–14");
+    expect(plan).toContain("Days 1–30");
     expect(plan).toContain("Complete a human listening review");
     expect(plan).not.toMatch(/user-reviewed ending|confirmed by user listening review/i);
     const day60 = buildDays3160Plan(input);
