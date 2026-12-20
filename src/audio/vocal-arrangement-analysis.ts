@@ -485,7 +485,7 @@ export interface AudioAnalysisWindow {
 }
 export type VocalWindowVerdict = "vocal_like" | "voice_like" | "ambiguous_instrument" | "non_vocal";
 export interface ScoredVocalWindow {
-  index: number; startSec: number; endSec: number; vocalScore: number; score: number; f0Hz: number | null;
+  index: number; startSec: number; endSec: number; vocalScore: number; score: number; f0Hz?: number | null;
   classification: VocalWindowVerdict;
   components: { bandAndHarmonic: number; syllabicModulation: number; pitchContourMotion: number; spectralShape: number; spectralShapeMotion: number; spectralBandMotion: number; instrumentPenalty: number; f0Smoothness: number; harmonicFormantScore: number };
   activeCueFamilies: string[];
