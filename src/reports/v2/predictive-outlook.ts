@@ -184,7 +184,7 @@ function artistPositioningBlock(input: { evidence?: unknown; assessment?: unknow
 
   lines.push(proposition
     ? "CREATIVE PROPOSITION · A&R HYPOTHESIS: " + proposition
-    : "CREATIVE PROPOSITION: Not established. The artist story, point of view and approved creative identity were not supplied; do not infer them from one recording.");
+    : "CREATIVE PROPOSITION: Not supplied. Request an artist-approved bio, creative point of view, goals and wider repertoire; do not infer the artist story from one recording.");
   if (sourceGenre) lines.push("RECORDING GENRE CUE: " + sourceGenre + " is a source-returned recording descriptor; it is not, by itself, a complete artist identity or proof of audience demand.");
   if (proposedLane && proposedLane.toLowerCase() !== sourceGenre.toLowerCase()) {
     lines.push("PROPOSED REPERTOIRE LANE: " + proposedLane + (adjacent.length ? " · adjacent comparisons to test: " + adjacent.join(" / ") : "") + ". Treat as an A&R hypothesis and validate against the wider catalogue.");
@@ -319,7 +319,7 @@ function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResul
   const releaseLine = releaseMaturityLine(context.evidence, context.generatedAt);
   const hypotheses = conditionalRegionalHypotheses(context.sonicDna, context.evidence, context.assessment);
   if (!result.marketMomentum.length) {
-    const lines=[releaseLine,"MARKET MOMENTUM: NOT GENERATED — no attributable territory or audience-performance telemetry was supplied; audience size, growth, acceleration and territory concentration are not established."];
+    const lines=[releaseLine,"MARKET MOMENTUM: No attributable territory or audience-performance telemetry was supplied; reach, growth and demand are not inferred. Action: establish a first-party baseline and review source-attributed performance by territory and reporting period."];
     if(hypotheses.length)lines.push("CONDITIONAL TERRITORY RESEARCH DIRECTIONS (PROPOSED; NOT A DEMAND RANKING):",...hypotheses);
     return lines.join("\n");
   }
@@ -550,10 +550,10 @@ export function ensurePredictiveOutlookBlocks(
   const rebuilt=input?buildPredictiveOutlookBlocks(input):[];
   const regional=rebuilt.find(block=>block.label==="REGIONAL MARKET MAP")
     ??(input?blocks.find(block=>block.label==="REGIONAL MARKET MAP"):undefined)
-    ??{label:"REGIONAL MARKET MAP",value:"NOT GENERATED — no track-specific regional evidence was available to build this map.",provenance:"NOT GENERATED",marketVisuals:[]};
+    ??{label:"REGIONAL MARKET MAP",value:"No regional evidence is available to build a track-specific map. Request artist-approved context and gather dated cultural research before assigning a target territory.",provenance:"RESEARCH CONTEXT REQUIRED",marketVisuals:[]};
   const recommendations=rebuilt.find(block=>block.label==="A&R RECOMMENDATIONS")
     ??(input?blocks.find(block=>block.label==="A&R RECOMMENDATIONS"):undefined)
-    ??{label:"A&R RECOMMENDATIONS",value:"NOT GENERATED — no track-specific A&R recommendation data was available to rebuild this section.",provenance:"NOT GENERATED"};
+    ??{label:"A&R RECOMMENDATIONS",value:"No A&R recommendation input is available. Complete recording identity, human listening review and an approved artist brief before making track-specific recommendations.",provenance:"RESEARCH ACTION REQUIRED"};
   return [regional,recommendations];
 }
 
@@ -656,12 +656,12 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     result.marketMomentum.some(item=>item.status==="OBSERVED")
       ? "Observed market records are shown separately; they are not inferred from cultural references."
       : "No attributable territory or audience-performance telemetry was supplied; audience reach, growth and territory performance are not inferred.",
-  ].join(" ") : "NOT GENERATED — no track-specific regional observations, qualified cultural-context matches or eligible research references were available for this map. No attributable territory or audience-performance telemetry was supplied; audience reach and territory performance are not inferred.";
+  ].join(" ") : "No track-specific regional observations or qualified cultural-context matches are available. Request artist-approved origin, language and scene context, then collect current source-backed research; no audience reach or territory performance is inferred.";
   return [
     {
       label: "REGIONAL MARKET MAP",
       value: mapDisclosure,
-      provenance: visuals.length ? "CURATED GLOBAL RESEARCH COVERAGE / SOURCE-ATTRIBUTED MARKET OBSERVATIONS / QUALIFIED CULTURAL CONTEXT" : "NOT GENERATED",
+      provenance: visuals.length ? "CURATED GLOBAL RESEARCH COVERAGE / SOURCE-ATTRIBUTED MARKET OBSERVATIONS / QUALIFIED CULTURAL CONTEXT" : "RESEARCH CONTEXT REQUIRED",
       marketVisuals: visuals,
     },
     {
