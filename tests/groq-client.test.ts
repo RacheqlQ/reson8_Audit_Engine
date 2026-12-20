@@ -2340,7 +2340,6 @@ describe("Gemini concise-field acceptance across assessment groups", () => {
     { group: "comparables", path: "laneHypothesis", words: 10 },
     { group: "promotion", path: "promotionPlan.preRelease", words: 10 },
     { group: "label-fit", path: "labelPartnerFit.partnerProfile", words: 19 },
-    { group: "timeline", path: "executionPlan.days30", words: 10 },
    ])("accepts concise $group fields without a padding retry", async ({ group, path, words }) => {
     const budgets: number[] = [];
     let calls = 0;
@@ -2372,6 +2371,30 @@ describe("Gemini concise-field acceptance across assessment groups", () => {
     expect(result.assessmentVersion).toBe("3.0");
     expect(calls).toBe(1);
     expect(budgets).toHaveLength(1);
+  });
+
+  it("accepts a concise timeline phase only when every execution gate is present", async () => {
+    let calls = 0;
+    const budgets: number[] = [];
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      const value = p(payload.sectionGroup) as any;
+      if (payload.sectionGroup === "timeline") {
+        calls++;
+        budgets.push(Number(body.max_tokens));
+        value.executionPlan.days30 = "Days 1–30 — Reconcile source records. Owner: A&R role. Deliverables: identity register. Evidence: provider records. Success measure: fields attributed. Deadline: Day 30. Dependencies: source access. Go / hold: hold until cleared.";
+      }
+      return new Response(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(value) } }] }), { status: 200 });
+    });
+
+    const result = await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: { artist: "Gemini concise timeline fixture" }, sonicDna: null });
+
+    expect(result.assessmentVersion).toBe("3.0");
+    expect(calls).toBe(1);
+    expect(budgets).toHaveLength(1);
+    expect(result.executionPlan.days30).toContain("Success measure:");
   });
 });
 
