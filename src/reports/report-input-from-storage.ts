@@ -63,7 +63,7 @@ export function compactStoredReportReplayInput(input: AuditReportInput): JsonRec
     marketObservations: input.marketObservations ?? [],
     tonalResolution: input.tonalResolution ?? null,
     vocalAndSectionPageData: compactReportData(input.vocalAndSectionPageData ?? null),
-    sonicDnaHash: sonicDnaSnapshotHash(input.sonicDna),
+    sonicDnaHash: sonicDnaSnapshotHash({ sonicDna: input.sonicDna, vocalAndSectionPageData: input.vocalAndSectionPageData ?? null }),
     sonicDnaAnalysisVersion: string(sonicDna.analysisVersion) || null,
     arrangementVersion: string(arrangement.analysisVersion) || string(arrangement.version) || null,
   };
@@ -152,13 +152,16 @@ export function buildStoredAuditReportInput(input: {
     vocalFeatures,
     rhythmFeatures,
   } : null;
+  const recoveredVocalAndSectionPageData = rawFeatures.vocalArrangementAnalysis ??
+    vocalFeatures.vocalArrangementAnalysis ??
+    dna?.vocal_arrangement_analysis ?? dna?.vocalArrangementAnalysis ?? null;
 
   // New report snapshots are authoritative for report-ready evidence and
   // assessment inputs. The large sonic_dna payload remains in its canonical
   // row and must match the immutable hash recorded with the PDF.
   if (string(storedReportInput.schemaVersion) === "2.0.0") {
     const expectedSonicDnaHash = string(storedReportInput.sonicDnaHash) || null;
-    const actualSonicDnaHash = sonicDnaSnapshotHash(sonicDna);
+    const actualSonicDnaHash = sonicDnaSnapshotHash({ sonicDna, vocalAndSectionPageData: recoveredVocalAndSectionPageData });
     if (expectedSonicDnaHash !== actualSonicDnaHash) return null;
     const snapshotEvidence = record(storedReportInput.evidence);
     const snapshotAssessment = record(storedReportInput.assessment);
@@ -256,9 +259,7 @@ export function buildStoredAuditReportInput(input: {
   // The analysis writer persists this object as a top-level sonic_dna field
   // (dnaEvidence.vocalArrangementAnalysis). Older rows may instead place it
   // inside raw_features or vocal_features. Recover all supported shapes.
-  const vocalAndSectionPageData = rawFeatures.vocalArrangementAnalysis ??
-    vocalFeatures.vocalArrangementAnalysis ??
-    dna?.vocal_arrangement_analysis ?? dna?.vocalArrangementAnalysis ?? null;
+  const vocalAndSectionPageData = recoveredVocalAndSectionPageData;
   return {
     auditId: string(job.id),
     generatedAt,
