@@ -95,6 +95,45 @@ export function hasIndependentPhraseBoundaryEvidence(
     (Number.isFinite(energyChangeDb) && energyChangeDb >= 1.25) ||
     (Number.isFinite(vocalChange) && vocalChange >= 0.18);
 }
+
+export interface OpeningRoleEvidence {
+  energyLiftDb: number;
+  featureSimilarity: number;
+  boundaryNovelty: number;
+  vocalCoverageLift: number;
+}
+
+/**
+ * Opening position and an energy lift are not enough to establish an Intro.
+ * Require a distinct measured texture plus a transition cue and either a
+ * meaningful vocal-activity change or unusually strong novelty.
+ */
+export function hasIndependentOpeningRoleEvidence(evidence: OpeningRoleEvidence): boolean {
+  return Number.isFinite(evidence.energyLiftDb) && evidence.energyLiftDb >= 1.5 &&
+    Number.isFinite(evidence.featureSimilarity) && evidence.featureSimilarity <= 0.78 &&
+    Number.isFinite(evidence.boundaryNovelty) && evidence.boundaryNovelty >= 0.35 &&
+    ((Number.isFinite(evidence.vocalCoverageLift) && evidence.vocalCoverageLift >= 0.18) ||
+      evidence.boundaryNovelty >= 0.65);
+}
+
+export interface ClosingRoleEvidence {
+  energyDropDb: number;
+  fadeSlope: number;
+  featureSimilarity: number;
+  boundaryNovelty: number;
+}
+
+/**
+ * A final position and falling level are not enough to establish an Outro.
+ * Require a sustained fade and an independently measured change into a
+ * distinct closing texture. Otherwise retain the measured interval neutrally.
+ */
+export function hasIndependentClosingRoleEvidence(evidence: ClosingRoleEvidence): boolean {
+  return Number.isFinite(evidence.energyDropDb) && evidence.energyDropDb >= 1.5 &&
+    Number.isFinite(evidence.fadeSlope) && evidence.fadeSlope <= -0.025 &&
+    Number.isFinite(evidence.featureSimilarity) && evidence.featureSimilarity <= 0.78 &&
+    Number.isFinite(evidence.boundaryNovelty) && evidence.boundaryNovelty >= 0.35;
+}
 const clamp = (value: number, low = 0, high = 1) => Math.max(low, Math.min(high, value));
 const mean = (values: number[]) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
 const median = (values: number[]) => {
@@ -482,9 +521,22 @@ export function analyzeEnergyFirstArrangement(
     const scores: Record<ReferenceSectionRole, number> = { Intro: 0, Verse: 0, "Pre-Chorus": 0, Chorus: 0, Bridge: 0, Breakdown: 0, Instrumental: 0, "Final Chorus": 0, Outro: 0 };
     const previous = raw[index - 1], next = raw[index + 1];
     const openingBuild = first && segment.vocal < .12 && segment.slope >= .025 && segment.end - segment.start >= 6;
-    if (first && ((segment.relativeEnergy <= .45 && next && segment.meanDb <= next.meanDb - 1.5) || openingBuild)) scores.Intro = .68;
+    const openingRoleSupported = Boolean(first && next && hasIndependentOpeningRoleEvidence({
+      energyLiftDb: next.meanDb - segment.meanDb,
+      featureSimilarity: similarity(segment.vector, next.vector),
+      boundaryNovelty: next.boundaryNovelty ?? 0,
+      vocalCoverageLift: next.vocal - segment.vocal,
+    }));
+    if (first && openingRoleSupported && (segment.relativeEnergy <= .45 || openingBuild)) scores.Intro = .68;
+
     const closingFade = last && segment.slope <= -.025 && segment.end - segment.start >= 6;
-    if (last && previous && (segment.meanDb <= previous.meanDb - 1.5 || closingFade)) scores.Outro = .68;
+    const closingRoleSupported = Boolean(last && previous && hasIndependentClosingRoleEvidence({
+      energyDropDb: previous.meanDb - segment.meanDb,
+      fadeSlope: segment.slope,
+      featureSimilarity: similarity(segment.vector, previous.vector),
+      boundaryNovelty: segment.boundaryNovelty ?? 0,
+    }));
+    if (last && closingRoleSupported && closingFade) scores.Outro = .68;
     // A repeated lower-energy cluster is a defensible Verse hypothesis; a
     // repeated higher-energy cluster is a Chorus hypothesis. Keep both
     // provisional and abstain when recurrence is absent.
