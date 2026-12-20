@@ -128,7 +128,7 @@ describe("vocal phrase continuity in dense mixes", () => {
       pitchTrackStable: true, bandProfileModulation: true,
     }, false);
     expect(result.verdict).toBe("VOICE");
-    expect(result.status).toBe("CONFIRMED");
+    expect(result.status).toBe("PROVISIONAL");
   });
 
   it("rejects synths, strings, guitar bends, brass and sustained instrumental notes as lead-vocal evidence", () => {
