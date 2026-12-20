@@ -7,7 +7,7 @@ import { type CatalogMetadata } from "../providers/dsp/catalog.js";
 import type { IsrcProviderOutcome } from "../providers/dsp/isrc-catalog.js";
 import { normalizeDspTrackLinks } from "../providers/dsp/intake.js";
 import { getAuditProgress, getAuditProgressStep, type AuditProgressSnapshot } from "../jobs/audit-progress.js";
-import type { MetadataReconciliation } from "../metadata/ReconciliationEngine.js";
+import { metadataEvidenceStatus, type MetadataReconciliation } from "../metadata/ReconciliationEngine.js";
 import { SONIC_DNA_ANALYSIS_VERSION, type SonicDnaFeatures } from "../audio/sonic-dna.js";
 import { parseHumanKeyReview, type HumanKeyReview } from "../audio/tonal-resolution.js";
 import { AUDIO_DECODER_VERSION } from "../audio/decoder.js";
@@ -985,9 +985,7 @@ export function createSupabaseAuditStore(
       }, signal);
     },
     async saveEvidence(jobId, claimToken, recognition, reconciliation, metadata, signal, additionalMetadataSources) {
-      const identity = reconciliation.identity;
-      const hasIdentity = Boolean(identity.artist || identity.title || identity.album || identity.isrc || identity.label || identity.releaseDate);
-      const evidenceStatus = reconciliation.status === "reconciled" ? "verified" : hasIdentity ? "partial" : "unresolved";
+      const evidenceStatus = metadataEvidenceStatus(reconciliation);
       const metadataSources: readonly CatalogMetadata[] = additionalMetadataSources?.length
         ? additionalMetadataSources
         : metadata ? [metadata] : [];
