@@ -485,7 +485,7 @@ export interface AudioAnalysisWindow {
 }
 export type VocalWindowVerdict = "vocal_like" | "voice_like" | "ambiguous_instrument" | "non_vocal";
 export interface ScoredVocalWindow {
-  index: number; startSec: number; endSec: number; vocalScore: number; score: number;
+  index: number; startSec: number; endSec: number; vocalScore: number; score: number; f0Hz: number | null;
   classification: VocalWindowVerdict;
   components: { bandAndHarmonic: number; syllabicModulation: number; pitchContourMotion: number; spectralShape: number; spectralShapeMotion: number; spectralBandMotion: number; instrumentPenalty: number; f0Smoothness: number; harmonicFormantScore: number };
   activeCueFamilies: string[];
@@ -597,8 +597,15 @@ function deriveVocalEvidenceDecision(input: {
   const multiCueVoice = active >= 2 && (input.score ?? 0) >= .6 &&
     ((input.activeFamilies.includes("f0") && independentArticulationContour) ||
       stemPlusIndependentCue) && !pitchFormantOnlyWithoutArticulation;
-  const singleCueVoiceLike = input.verdict === "voice_like" &&
-    input.activeFamilies.length >= 1 && (input.score ?? 0) >= .4 &&
+  // A sustained vowel may have stable F0 and coordinated formant/syllabic
+  // movement but little consonant activity or pitch excursion. Retain that
+  // combination as VOICE-LIKE when instrument counter-evidence is low; it is
+  // deliberately not enough to promote the window to confirmed VOICE.
+  const sustainedVowelVoiceLike = input.activeFamilies.includes("f0") &&
+    input.activeFamilies.includes("formant") && input.activeFamilies.includes("syllabic") &&
+    (c.syllabic ?? 0) >= .5 && pitchTrackStable && counterEvidence < .18;
+  const singleCueVoiceLike = (input.verdict === "voice_like" || sustainedVowelVoiceLike) &&
+    input.activeFamilies.length >= 2 && (input.score ?? 0) >= .4 &&
     !instrumentFormantOverlap;
   const ambiguousEvidence = input.verdict === "ambiguous_instrument" ||
     Boolean(input.instrumentOverlapRisk) || instrumentFormantOverlap;
@@ -615,7 +622,7 @@ export interface VocalScoringOptions {
   vocalThreshold?: number; ambiguousThreshold?: number; minPitchMotionHz?: number;
   minF0Hz?: number; maxF0Hz?: number; minActiveRmsDb?: number; maxStepSemitones?: number;
 }
-export interface VocalPhraseOptions { mergeGapSeconds?: number; minimumPhraseSeconds?: number; }
+export interface VocalPhraseOptions { mergeGapSeconds?: number; continuityGapSeconds?: number; minimumPhraseSeconds?: number; }
 
 function clamp(v:number,min:number,max:number):number{return Math.max(min,Math.min(max,v));}
 function finiteValue(value:number|null|undefined):value is number{return typeof value==="number"&&Number.isFinite(value);}
@@ -816,7 +823,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const rounded=(value:number)=>Number(value.toFixed(3));
     return {
       index,startSec:validTime?win.startSec:0,endSec:validTime?win.endSec:0,
-      vocalScore:rounded(fusedScore),score:rounded(fusedScore),verdict,classification:verdict,instrumentOverlapRisk,pitchContourIndependent,pitchTrackStable,bandProfileModulation,
+      vocalScore:rounded(fusedScore),score:rounded(fusedScore),f0Hz:f0InRegister?Number(f0.toFixed(2)):null,verdict,classification:verdict,instrumentOverlapRisk,pitchContourIndependent,pitchTrackStable,bandProfileModulation,
       activeCueFamilies:cueResult.activeFamilies,
       cueContributions:{
         stem:rounded(cueResult.contributions.stem),f0:rounded(cueResult.contributions.f0),
@@ -940,10 +947,17 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
   if(classification!=="vocal_like"&&classification!=="voice_like"){start++;continue;}
   let end=start+1;
   while(end<output.length&&output[end]!.verdict===classification)end++;
-  // Keep supported short runs until phrase refinement can bridge their gaps.
-  // The 0.5 s minimum belongs after merging; applying it here destroys the
-  // 0.14–0.33 s syllabic bursts that the phrase stage is designed to join.
-  const reject=end-start<MIN_DEFLICKER_WINDOWS;
+  const run=output.slice(start,end);
+  const independentlySupportedVowelRun=run.some(item=>
+    (item.cueContributions.f0??0)>=.3 &&
+    (item.cueContributions.formant??0)>=.45 &&
+    (item.cueContributions.syllabic??0)>=.5 &&
+    (item.cueContributions.instrumentCounterEvidence??0)<.18 &&
+    item.pitchTrackStable!==false);
+  // Keep short, multi-cue vowel runs for phrase-level continuity analysis.
+  // The minimum phrase duration remains downstream; a single weak pitch cue
+  // still cannot survive this gate or become confirmed voice.
+  const reject=end-start<MIN_DEFLICKER_WINDOWS&&!independentlySupportedVowelRun;
   if(reject)for(let index=start;index<end;index++){output[index]!.verdict="ambiguous_instrument";output[index]!.classification="ambiguous_instrument";}
   start=end;
  }
@@ -951,26 +965,56 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
 }
 /** Merge only vocal-like windows; short gaps are treated as breath/syllable joins, long pauses split phrases. */
 /** Merge voice and voice-like windows; retain the classification and cue rule on every interval. */
+type VocalPhraseWindow = Pick<ScoredVocalWindow,"startSec"|"endSec"|"verdict"|"cueContributions"> &
+ Partial<Pick<ScoredVocalWindow,"f0Hz"|"pitchTrackStable"|"instrumentOverlapRisk">>;
+
+function canBridgeVocalGap(left:VocalPhraseWindow,right:VocalPhraseWindow,gap:VocalPhraseWindow[]):boolean{
+ if(!gap.length)return false;
+ const sequence=[left,...gap,right];
+ const pitches=sequence.map(item=>item.f0Hz).filter((value):value is number=>finiteValue(value)&&value>=70&&value<=1100);
+ if(pitches.length<3)return false;
+ const midi=(hz:number)=>69+12*Math.log2(hz/440);
+ const pitchSpan=Math.max(...pitches.map(midi))-Math.min(...pitches.map(midi));
+ const meanCue=(key:"syllabic"|"formant"|"instrumentCounterEvidence")=>
+  sequence.reduce((sum,item)=>sum+(item.cueContributions[key]??0),0)/sequence.length;
+ const flanksSupported=(left.cueContributions.f0??0)>=.3&&(right.cueContributions.f0??0)>=.3&&
+  (left.cueContributions.syllabic??0)>=.45&&(right.cueContributions.syllabic??0)>=.45;
+ return pitchSpan<=3.5&&meanCue("syllabic")>=.45&&meanCue("formant")>=.35&&
+  meanCue("instrumentCounterEvidence")<.18&&flanksSupported&&
+  sequence.every(item=>item.pitchTrackStable!==false&&!item.instrumentOverlapRisk);
+}
+
+/** Merge short interruptions only when pitch, syllabic and formant evidence supports one phrase. */
 export function refineVocalPhrases(
- windows:Array<Pick<ScoredVocalWindow,"startSec"|"endSec"|"verdict"|"cueContributions">>,durationSeconds:number,options:VocalPhraseOptions={},
+ windows:VocalPhraseWindow[],durationSeconds:number,options:VocalPhraseOptions={},
  onPhraseTrace?:(trace:{candidatePhrases:number;shortPhraseDrops:number;dropReasons:Record<string,number>})=>void
 ):VocalActivityInterval[]{
- const mergeGap=Math.max(0,options.mergeGapSeconds??.4),minimum=Math.max(0,options.minimumPhraseSeconds??.5);
+ const mergeGap=Math.max(0,options.mergeGapSeconds??.4);
+ const continuityGap=Math.max(mergeGap,options.continuityGapSeconds??1.2);
+ const minimum=Math.max(0,options.minimumPhraseSeconds??.5);
  const active=windows.filter(w=>(w.verdict==="vocal_like"||w.verdict==="voice_like")&&
    Number.isFinite(w.startSec)&&Number.isFinite(w.endSec)&&w.endSec>w.startSec).sort((a,b)=>a.startSec-b.startSec);
  const phrases:Array<VocalActivityInterval & {cueSums:Record<string,number>;cueCount:number;classification:"VOICE"|"VOICE_LIKE"}>=[];
+ let previousActive:VocalPhraseWindow|undefined;
  for(const item of active){
   const start=Math.max(0,item.startSec),end=Math.min(durationSeconds,item.endSec),previous=phrases[phrases.length-1];
   if(end<=start)continue;
   const classification=item.verdict==="vocal_like"?"VOICE":"VOICE_LIKE";
-  if(previous&&start-previous.endSeconds<=mergeGap){
+  const gapSeconds=previousActive?start-previousActive.endSec:Number.POSITIVE_INFINITY;
+  const gapWindows=previousActive&&gapSeconds>mergeGap
+   ?windows.filter(candidate=>candidate.startSec>=previousActive!.endSec&&candidate.endSec<=start)
+   :[];
+  const continuitySupported=Boolean(previousActive&&gapSeconds<=continuityGap&&
+   canBridgeVocalGap(previousActive,item,gapWindows));
+  if(previous&&(gapSeconds<=mergeGap||continuitySupported)){
    previous.endSeconds=Math.max(previous.endSeconds,end);
-   // A mixed-confidence phrase is retained as a candidate, never upgraded.
-   if(classification==="VOICE_LIKE")previous.classification="VOICE_LIKE";
+   // A phrase bridged across uncertain mixed-master windows remains provisional.
+   if(classification==="VOICE_LIKE"||continuitySupported)previous.classification="VOICE_LIKE";
   }else phrases.push({startSeconds:start,endSeconds:end,classification,cueSums:{},cueCount:0});
   const target=phrases[phrases.length-1]!;
   for(const [key,value] of Object.entries(item.cueContributions??{}))target.cueSums[key]=(target.cueSums[key]??0)+value;
   target.cueCount++;
+  previousActive=item;
  }
  const keptPhrases=phrases.filter(p=>p.endSeconds-p.startSeconds>=minimum);
  // Observation only: report the funnel without changing which phrases survive.
