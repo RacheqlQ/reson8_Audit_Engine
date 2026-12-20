@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { AuditReportInput } from "./generate-audit-report.js";
 import { buildMarketPlacementPlan } from "../strategy/market-placement.js";
 import { isReleaseDateIndependentlyReconciled } from "../strategy/release-lifecycle.js";
@@ -12,20 +13,46 @@ const array = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 const string = (value: unknown): string => typeof value === "string" ? value : "";
 const unique = (values: string[]): string[] => [...new Set(values.filter(Boolean))];
 
+function stableJson(value: unknown): string {
+  if (value === null || value === undefined) return "null";
+  if (typeof value === "number" && !Number.isFinite(value)) return "null";
+  if (typeof value !== "object") return JSON.stringify(value) ?? "null";
+  if (Array.isArray(value)) return "[" + value.map(stableJson).join(",") + "]";
+  const object = value as Record<string, unknown>;
+  return "{" + Object.keys(object).filter(key => object[key] !== undefined).sort()
+    .map(key => JSON.stringify(key) + ":" + stableJson(object[key])).join(",") + "}";
+}
+
+function sonicDnaSnapshotHash(value: unknown): string | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return createHash("sha256").update(stableJson(value)).digest("hex");
+}
+
 /**
- * The audit_events replay snapshot only needs fields that cannot be rebuilt
- * from audit_jobs, sonic_dna, audit_assessments and the event stream itself.
- * Keep bulky signal diagnostics in sonic_dna; do not duplicate them in a
- * multi-megabyte report_generated event payload.
+ * Persist the exact report-ready evidence, assessment and strategy inputs while
+ * referencing the large sonic_dna row by a content hash and analysis versions.
+ * This keeps multi-megabyte signal arrays out of audit_events without allowing
+ * a later replay to silently substitute changed analysis or assessment data.
  */
-export function compactStoredReportReplayInput(input: AuditReportInput): { evidence: JsonRecord } {
-  const evidence = record(input.evidence);
-  const replayEvidence: JsonRecord = {};
-  for (const key of ["externalResearch", "playlistDiscovery", "providerOutcomes"] as const) {
-    const value = evidence[key];
-    if (value !== undefined && value !== null) replayEvidence[key] = value;
-  }
-  return { evidence: replayEvidence };
+export function compactStoredReportReplayInput(input: AuditReportInput): JsonRecord {
+  const sonicDna = record(input.sonicDna);
+  const arrangement = record(input.vocalAndSectionPageData ?? sonicDna.vocalArrangementAnalysis);
+  return {
+    schemaVersion: "2.0.0",
+    auditId: input.auditId,
+    generatedAt: input.generatedAt,
+    executionMode: input.executionMode ?? null,
+    evidence: record(input.evidence),
+    assessment: input.assessment,
+    realMasterContract: input.realMasterContract ?? null,
+    marketPlacement: input.marketPlacement ?? null,
+    marketObservations: input.marketObservations ?? [],
+    tonalResolution: input.tonalResolution ?? null,
+    vocalAndSectionPageData: input.vocalAndSectionPageData ?? null,
+    sonicDnaHash: sonicDnaSnapshotHash(input.sonicDna),
+    sonicDnaAnalysisVersion: string(sonicDna.analysisVersion) || null,
+    arrangementVersion: string(arrangement.analysisVersion) || string(arrangement.version) || null,
+  };
 }
 
 export function buildStoredAuditReportInput(input: {
@@ -111,6 +138,43 @@ export function buildStoredAuditReportInput(input: {
     vocalFeatures,
     rhythmFeatures,
   } : null;
+
+  // New report snapshots are authoritative for report-ready evidence and
+  // assessment inputs. The large sonic_dna payload remains in its canonical
+  // row and must match the immutable hash recorded with the PDF.
+  if (string(storedReportInput.schemaVersion) === "2.0.0") {
+    const expectedSonicDnaHash = string(storedReportInput.sonicDnaHash) || null;
+    const actualSonicDnaHash = sonicDnaSnapshotHash(sonicDna);
+    if (expectedSonicDnaHash !== actualSonicDnaHash) return null;
+    const snapshotEvidence = record(storedReportInput.evidence);
+    const snapshotAssessment = record(storedReportInput.assessment);
+    if (!Object.keys(snapshotEvidence).length || !Object.keys(snapshotAssessment).length) return null;
+    const snapshotMode = string(storedReportInput.executionMode);
+    const executionModeFromSnapshot: AuditReportInput["executionMode"] =
+      snapshotMode === "master" || snapshotMode === "combined" || snapshotMode === "dsp_link"
+        ? snapshotMode : executionMode;
+    const snapshotMarketPlacement = record(storedReportInput.marketPlacement);
+    const snapshotTonalResolution = record(storedReportInput.tonalResolution);
+    const snapshotVocalData = record(storedReportInput.vocalAndSectionPageData);
+    const snapshotMasterContract = record(storedReportInput.realMasterContract);
+    return {
+      auditId: string(storedReportInput.auditId) || string(job.id),
+      generatedAt: string(storedReportInput.generatedAt) || generatedAt,
+      evidence: { ...snapshotEvidence, reportInputRecovery: "PERSISTED_REPORT_INPUT_SNAPSHOT" },
+      sonicDna,
+      assessment: snapshotAssessment as unknown as AuditReportInput["assessment"],
+      executionMode: executionModeFromSnapshot,
+      realMasterContract: Object.keys(snapshotMasterContract).length
+        ? snapshotMasterContract as unknown as AuditReportInput["realMasterContract"] : undefined,
+      marketPlacement: Object.keys(snapshotMarketPlacement).length
+        ? snapshotMarketPlacement as unknown as AuditReportInput["marketPlacement"] : undefined,
+      marketObservations: array(storedReportInput.marketObservations) as unknown as AuditReportInput["marketObservations"],
+      tonalResolution: Object.keys(snapshotTonalResolution).length
+        ? snapshotTonalResolution as unknown as AuditReportInput["tonalResolution"] : null,
+      vocalAndSectionPageData: Object.keys(snapshotVocalData).length
+        ? snapshotVocalData as unknown as AuditReportInput["vocalAndSectionPageData"] : null,
+    };
+  }
 
   const evidenceStatus = string(reconciliation.evidenceStatus) || "not_available";
   const evidenceClass = string(reconciliation.evidenceClass) || "NOT_ESTABLISHED";
