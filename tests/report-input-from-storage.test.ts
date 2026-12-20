@@ -218,6 +218,8 @@ it("replays immutable report inputs and refuses changed sonic DNA", () => {
     vocalFeatures,
     rhythmFeatures,
     vocalArrangementAnalysis: arrangement,
+    loudnessRangeLu: null,
+    truePeakDbfs: null,
     genreClassification: null,
     genreContext: [],
   };
