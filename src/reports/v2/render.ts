@@ -2368,7 +2368,7 @@ export function buildRegionalFitHypothesisLine(input:AuditReportInput):string{
   return "Regional fit hypothesis: test "+anchors.join(" / ")+" through local tastemakers and comparable releases; scene relevance, not evidence of demand.";
  }
  if(sourceLine&&sourceLine.length<=200)return sourceLine;
- return "REGIONAL FIT: NOT GENERATED — no track-specific regional-fit inference was returned from the supplied artist and market context.";
+ return "No target territory is proposed: artist origin, language, cultural context and scene affiliations were not supplied. Action: request artist-approved context, then research local scenes and comparable releases; do not infer audience demand from genre alone.";
 }
 
 function formatAssessmentAnswer(input:AuditReportInput,index:number,label:string,max=170):string|null{
@@ -2511,7 +2511,27 @@ function uniqueFindingLines(items:string[]):string[]{
  });
 }
 
-export function buildSwotSmartSections(input: AuditReportInput, assessmentOverride?: Record<string,unknown>): SwotReviewerSection[] {
+export function buildSwotEvidenceGapAction(label:string,input:AuditReportInput):string{
+ const evidence=rec(input.evidence);
+ const identity=buildIdentityReconciliationRows(input);
+ const unresolvedIdentity=identity.filter(row=>["Artist","Track","Album","Recording code","Release code","Label"].includes(row.field)&&!["Cross-checked","Matched","DETERMINED"].includes(row.status)).map(row=>row.field);
+ const rightsCleared=evidence.rightsClearanceVerified===true&&evidence.masterApprovalVerified===true;
+ if(label==="STRENGTHS")return "No creative strength is asserted without a human listening finding. Action: complete a time-coded review of the hook, performance, arrangement and production; record only audible features with timestamps.";
+ if(label==="WEAKNESSES")return "No creative weakness is inferred from spectral measurements or catalogue discrepancies alone. Action: review vocal/instrument balance, mix translation, dynamics and the ending against approved references before documenting a specific issue.";
+ if(label==="OPPORTUNITIES")return "Artist-approved goals, target audience and cultural context are not established. Action: request the artist's positioning, repertoire, language, goals and approved assets, then research relevant scenes and channels using dated attributable sources.";
+ if(label==="THREATS"){
+  const risks:string[]=[];
+  if(unresolvedIdentity.length)risks.push("recording/release fields still need source checks ("+unresolvedIdentity.join(", ")+")");
+  if(!rightsCleared)risks.push("master/composition ownership, splits, sample clearance or master approval need documentary confirmation");
+  if(!hasVerifiedCommercialMetrics(evidence))risks.push("no attributable audience or campaign-performance baseline was supplied");
+  return risks.length
+   ?"Business/delivery risks to close: "+risks.join("; ")+". Action: assign a responsible role, retain source documents and hold external activation until applicable gates are cleared."
+   :"No additional business threat is established by the supplied record. Maintain a dated rights, delivery and first-party measurement register before expanding activity.";
+ }
+ return "No track-specific finding is supported by the current evidence. Complete a time-coded human review and retain source references before making a decision.";
+}
+
+function buildSwotSmartSections(input: AuditReportInput, assessmentOverride?: Record<string,unknown>): SwotReviewerSection[] {
  const intelligence=buildArIntelligence(input);
  const canonicalAssessment=assessmentOverride??sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution));
  const creative=buildStrengthRiskSummary(input,canonicalAssessment);
@@ -2524,12 +2544,13 @@ export function buildSwotSmartSections(input: AuditReportInput, assessmentOverri
   .filter(item=>!/(audience|territory|marketability|commercial performance|telemetry|demand forecast)/i.test(item)));
  const threats=existingThreats;
  const readable=(items:string[])=>items.map(item=>readerFacingCopy(sanitizePublicReportLine(item))).filter(Boolean);
- const countNonProposed=(items:string[])=>items.filter(item=>!/^\s*\[PROPOSED\]/i.test(item)).length;
+ const countNonProposed=(items:string[])=>items.filter(item=>!/^\\s*\\[PROPOSED\\]/i.test(item)).length;
+ const withGap=(label:string,items:string[])=>items.length?readable(items):[buildSwotEvidenceGapAction(label,input)];
  return [
-  {label:"STRENGTHS",items:readable(strengths),inferenceCount:strengths.length},
-  {label:"WEAKNESSES",items:readable(weaknesses),inferenceCount:weaknesses.length},
-  {label:"OPPORTUNITIES",items:readable(opportunities),inferenceCount:countNonProposed(existingOpportunities)},
-  {label:"THREATS",items:readable(threats),inferenceCount:countNonProposed(existingThreats)}
+  {label:"STRENGTHS",items:withGap("STRENGTHS",strengths),inferenceCount:strengths.length},
+  {label:"WEAKNESSES",items:withGap("WEAKNESSES",weaknesses),inferenceCount:weaknesses.length},
+  {label:"OPPORTUNITIES",items:withGap("OPPORTUNITIES",opportunities),inferenceCount:countNonProposed(existingOpportunities)},
+  {label:"THREATS",items:withGap("THREATS",threats),inferenceCount:countNonProposed(existingThreats)}
  ];
 }
 
@@ -2545,7 +2566,7 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
   .filter(item=>!/(audience|territory|marketability|commercial performance|telemetry|demand forecast)/i.test(item)));
  const threats=existingThreats;
  const compact=(value:string)=>readerFacingCopy(completeCardCopy(value,145));
- const render=(label:string,prefix:string,items:string[])=>label+": "+(items.length?items.map((item,index)=>prefix+(index+1)+" — "+compact(item)).join(" "):"NOT GENERATED — no track-specific finding was returned for this category.");
+ const render=(label:string,prefix:string,items:string[])=>{const findings=items.length?items:[buildSwotEvidenceGapAction(label,input)];return label+": "+findings.map((item,index)=>prefix+(index+1)+" — "+compact(item)).join(" ");};
  return [
   render("STRENGTHS","S",strengths),
   render("WEAKNESSES","W",weaknesses),
@@ -2594,10 +2615,10 @@ export function buildReleasePrioritiesLine(input:AuditReportInput):string{
  const evidence=rec(input.evidence);
  if(evidence.rightsClearanceVerified!==true||evidence.masterApprovalVerified!==true)
   priorities.unshift("Confirm rights, credits and master delivery approvals, including master/composition ownership, composition splits and sample clearance, before external use.");
- return priorities.length?priorities.slice(0,5).join(" "):"NOT GENERATED — no evidence-backed release priorities were returned.";
+ return priorities.length?priorities.slice(0,5).join(" "):"No additional release blocker is supported by the supplied record. Confirm artist-approved objectives, rights clearance and delivery requirements before committing campaign resources.";
 }
 export function buildPublishingRolesLine(input:AuditReportInput):string{
- if(!hasExecutableCampaignBriefForReport(input))return "NOT GENERATED — no approved campaign brief or confirmed campaign owners were supplied.";
+ if(!hasExecutableCampaignBriefForReport(input))return "No campaign or publishing owner assignments were supplied. Confirm writer/publisher splits, publishing administration and assign responsible A&R, rights and campaign roles before outreach; do not invent named owners.";
  const assessment=rec(input.assessment),strategy=rec(assessment.releaseStrategy);
  const roles=arr(assessment.publishingRoles??strategy.publishingRoles)
   .map(value=>{
@@ -2605,7 +2626,7 @@ export function buildPublishingRolesLine(input:AuditReportInput):string{
    const item=rec(value);
    return [str(item.role,""),str(item.owner,""),str(item.responsibility,"")].filter(Boolean).join(": ");
   }).filter(Boolean).slice(0,5);
- return roles.length?roles.join(" | "):"NOT GENERATED — no track-specific publishing roles or confirmed campaign owners were supplied.";
+ return roles.length?roles.join(" | "):"No publishing or campaign role assignments were supplied. Request the rights/credit contact and assign an accountable campaign lead before external activity.";
 }
 export function buildPlaylistArchetypesLine(input:AuditReportInput):string{
  const assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution));
@@ -2625,7 +2646,7 @@ export function buildPlaylistArchetypesLine(input:AuditReportInput):string{
   break;
  }
  const categories=selected.length?selected.join("; "):"";
- return categories?prefix+categories:"NOT GENERATED — no track-specific playlist categories were returned by the assessment.";
+ return categories?prefix+categories:"No playlist category is selected. Action: research current category-level programming from official platform and curator sources; record source, date, eligibility and submission route. No playlist name, placement or curator relationship is asserted.";
 }
 export function buildCommercialStrategyLines(input: AuditReportInput): string[] {
  const plan=rec(input.marketPlacement),strategy=rec(plan.commercialStrategy);
@@ -3296,7 +3317,7 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
  const source=mergedVocalArrangementSource(input);
  const sections=getReportableArrangementSequence(arrangementSectionsFrom(source));
  if(!sections.length)
-  return ["NOT GENERATED — no section sequence cleared the evidence threshold; no section-specific arrangement recommendation is issued."];
+  return ["No section-specific edit is proposed because no sequence cleared the role-evidence threshold. Action: review the full master, confirm measured boundaries by listening and only then propose edits; do not infer Verse, Chorus, Bridge, Intro or Outro labels."];
  const clock=(seconds:number)=>{
   const safe=Math.max(0,Math.round(seconds));
   return Math.floor(safe/60)+":"+String(safe%60).padStart(2,"0");
@@ -3471,8 +3492,8 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
    ?"Review the provisional "+selected+" reading alongside alternative candidate readings "+alternatives.join(", ")+". No key is confirmed; listen for melodic resolution and bass-root movement before approving key metadata."
    :"Review "+selected+" as the provisional tonal-centre reading; it is not a confirmed key. Listen for melodic resolution and bass-root movement before approving key metadata.");
  }
- if(!hasMaster&&!checks.length)return ["NOT GENERATED — no uploaded master or explicit human review was available for track-specific listening actions."];
- if(hasMaster&&!checks.length)return ["NOT GENERATED — no track-specific listening action passed the evidence checks."];
+ if(!hasMaster&&!checks.length)return ["Obtain the approved master and complete a time-coded listening review of the opening, hook, transitions, vocal-like intervals and ending before making arrangement or campaign decisions."];
+ if(hasMaster&&!checks.length)return ["Review the full master for hook recall, section boundaries, vocal/instrument distinction and ending; record each decision with timestamps and retain uncertain observations as provisional."];
  return checks;
 }
 function identityStatusLabel(status:string):string{
