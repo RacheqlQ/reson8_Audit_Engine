@@ -3126,11 +3126,21 @@ function hasExecutableCampaignBriefForReport(input:AuditReportInput):boolean{
 export function assessmentExecutionPhase(input:AuditReportInput,phase:"days30"|"days60"|"days90"):string{
  const assessment=rec(input.assessment),execution=rec(assessment.executionPlan),provenance=rec(assessment.generationProvenance);
  const storedValue=str(execution[phase]??rec(assessment.releaseStrategy)[phase]??assessment[phase],"").trim();
- const completePhase=(value:string)=>/owner:/i.test(value)&&/deliverables?:/i.test(value)&&/evidence:/i.test(value)&&/success measure:/i.test(value)&&/deadline:/i.test(value)&&/dependencies:/i.test(value)&&/go\s*\/\s*hold:/i.test(value);
- if(provenance.executionPlanSource==="deterministic_fallback"&&completePhase(storedValue))return storedValue;
+ const completePhase=(value:string)=>/owner:/i.test(value)&&/deliverables?:/i.test(value)&&/evidence:/i.test(value)&&/success measure:/i.test(value)&&/deadline:/i.test(value)&&/dependencies:/i.test(value)&&/go\\s*\\/\\s*hold:/i.test(value);
+ const evidence=rec(input.evidence);
+ const postRelease=hasSubmittedDspDestination(evidence)||buildReleaseDateStatus(input).context==="POST-RELEASE";
+ if(provenance.executionPlanSource==="deterministic_fallback"&&completePhase(storedValue)){
+  let lifecycleAligned=storedValue;
+  if(phase==="days60"&&!/(?:hold.*pitches|pitches.*on hold|cutdown approvals)/i.test(lifecycleAligned)){
+   lifecycleAligned=lifecycleAligned.replace(/Go \/ hold:[^.!?]*(?:[.!?]|$)/i,"Go / hold: hold curator and creator activation until recording identity, release version, rights, human-listening and asset-approval gates are documented.");
+  }
+  if(phase==="days90"&&!/For this (?:post-release review|pre-release readiness review)/i.test(lifecycleAligned)){
+   const prefix=postRelease?"For this post-release review, ":"For this pre-release readiness review, ";
+   lifecycleAligned=lifecycleAligned.replace(/^Days 61[–-]90\\s*[—:-]\\s*/i,"Days 61–90 — "+prefix);
+  }
+  return lifecycleAligned;
+ }
  if(!hasExecutableCampaignBriefForReport(input)){
-  const evidence=rec(input.evidence);
-  const postRelease=hasSubmittedDspDestination(evidence)||buildReleaseDateStatus(input).context==="POST-RELEASE";
   const identityRows=buildIdentityReconciliationRows(input);
   const conflicts=identityRows.filter(row=>["Conflict","Release variant"].includes(row.status)).map(row=>row.field.toLowerCase());
   const unresolved=identityRows.filter(row=>["Artist","Track","Album","Release date","Recording code","Release code","Label"].includes(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status)).map(row=>row.field.toLowerCase());
