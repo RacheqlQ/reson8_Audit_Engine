@@ -984,7 +984,13 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       postRelease: retainEvidenceBackedGapCopy(mutable.promotionPlan.postRelease),
       contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "",
     };
-    if (mutable.executionPlan) mutable.executionPlan = {
+    const executionGenerationProvenance = mutable.generationProvenance && typeof mutable.generationProvenance === "object"
+      ? mutable.generationProvenance as Record<string, unknown> : {};
+    const hasDeterministicTimeline = executionGenerationProvenance.executionPlanSource === "deterministic_fallback";
+    // The deterministic timeline is already an evidence-gap plan, not an
+    // unsupported model campaign. Preserve its three distinct phases even
+    // when no uploaded master or campaign brief exists.
+    if (mutable.executionPlan && !hasDeterministicTimeline) mutable.executionPlan = {
       days30: retainEvidenceBackedGapCopy(mutable.executionPlan.days30),
       days60: retainEvidenceBackedGapCopy(mutable.executionPlan.days60),
       days90: retainEvidenceBackedGapCopy(mutable.executionPlan.days90),
