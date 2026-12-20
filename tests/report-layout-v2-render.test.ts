@@ -1659,6 +1659,19 @@ describe("Human Nature tonal-key report consistency", () => {
     expect(summary).not.toContain("Provisional song key: E minor");
   });
 
+  it("keeps the Page 4 A&R narrative on the human-reviewed key, not stale signal candidates", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.tonalResolution = {
+      status: "PROVISIONAL", tonic: "E", mode: "minor", windowAgreement: 0.31,
+      candidates: [{ tonic: "E", mode: "minor" }, { tonic: "D", mode: "major" }],
+      humanReview: { tonic: "D", mode: "major", relativeMinor: "B", source: "operator_review", reviewedAt: "2026-12-16T22:00:00.000Z" },
+    };
+    input.sonicDna = { ...input.sonicDna, key: "E", mode: "minor", tonalResolution: input.tonalResolution };
+    const narrative = reportV2Render.buildMandatoryArAnswerLines(input)[0];
+    expect(narrative).toContain("Human-reviewed key: D major");
+    expect(narrative).not.toMatch(/Competing key readings|too close to assign one key|E minor/i);
+  });
+
   it("prints one selected provisional key and the listening action without alternatives", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.tonalResolution = {
