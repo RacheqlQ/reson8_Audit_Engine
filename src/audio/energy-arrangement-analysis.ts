@@ -521,7 +521,7 @@ export function analyzeEnergyFirstArrangement(
     const scores: Record<ReferenceSectionRole, number> = { Intro: 0, Verse: 0, "Pre-Chorus": 0, Chorus: 0, Bridge: 0, Breakdown: 0, Instrumental: 0, "Final Chorus": 0, Outro: 0 };
     const previous = raw[index - 1], next = raw[index + 1];
     const openingBuild = first && segment.vocal < .12 && segment.slope >= .025 && segment.end - segment.start >= 6;
-    const openingRoleSupported = Boolean(first && next && hasIndependentOpeningRoleEvidence({
+    const openingRoleSupported = Boolean(first && next && segment.vector.length > 0 && next.vector.length > 0 && hasIndependentOpeningRoleEvidence({
       energyLiftDb: next.meanDb - segment.meanDb,
       featureSimilarity: similarity(segment.vector, next.vector),
       boundaryNovelty: next.boundaryNovelty ?? 0,
@@ -530,7 +530,7 @@ export function analyzeEnergyFirstArrangement(
     if (first && openingRoleSupported && (segment.relativeEnergy <= .45 || openingBuild)) scores.Intro = .68;
 
     const closingFade = last && segment.slope <= -.025 && segment.end - segment.start >= 6;
-    const closingRoleSupported = Boolean(last && previous && hasIndependentClosingRoleEvidence({
+    const closingRoleSupported = Boolean(last && previous && segment.vector.length > 0 && previous.vector.length > 0 && hasIndependentClosingRoleEvidence({
       energyDropDb: previous.meanDb - segment.meanDb,
       fadeSlope: segment.slope,
       featureSimilarity: similarity(segment.vector, previous.vector),
