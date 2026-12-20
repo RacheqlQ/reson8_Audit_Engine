@@ -3739,7 +3739,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    ?[paragraph("Genre direction",genreDisclosure),...(releaseDisclosure?[paragraph("Release identity",releaseDisclosure)]:[])]
    :[
     ...(hasAssessmentCopy(a.laneHypothesis)?[paragraph("Comparable lane hypothesis",a.laneHypothesis)]:[]),
-    ...(arr(a.referencesToVerify).filter(hasAssessmentCopy).length?[list("Listening and reference checks",arr(a.referencesToVerify).filter(hasAssessmentCopy))]:[]),
+    ...(arr(a.referencesToVerify).filter(hasAssessmentCopy).length?[list("Listening and reference checks",arr(a.referencesToVerify).filter(hasAssessmentCopy),"Select verified reference recordings after human listening and identity checks; compare arrangement, vocal/instrument balance, pulse and production with time-coded notes.")]:[]),
     ...(hasAssessmentCopy(a.verificationMethod)?[paragraph("Review approach",a.verificationMethod)]:[]),
     ...(releaseDisclosure?[paragraph("Release identity",releaseDisclosure)]:[])
    ];
@@ -3756,11 +3756,11 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     paragraph("Production and arrangement guidance",buildProductionArrangementGuidance(input)),
     paragraph("Arrangement sequence observations",buildArrangementGuidanceSummary(input)+"\n\n"+buildSectionArrangementRecommendations(input).join("\n"),"No reliable structural signal analysis was available."),
     paragraph("Transition energy continuity",buildTransitionEnergyContinuityLine(input)),
-    list("Human listening checks",buildHumanListeningChecks(input))
+    list("Human listening checks",buildHumanListeningChecks(input),"Complete a time-coded review of the approved master: identify the hook, confirm section boundaries, distinguish human vocal from instrument-like activity, and review the ending.")
    ],kind:"narrative"},
    {title:"Comparable lanes and listening references",blocks:comparableBlocks,
     lines:(!comparableBlocks.length&&!data.sonicAxes&&!buildPage8EnergyContourModel(input).original.available)
-    ?["Comparator status: NOT CALCULATED — no source-backed comparable-lane hypothesis or reference was supplied; no match is asserted."]:[]
+    ?["No source-backed comparable lane is supplied. Action: select verified reference recordings after human listening and recording-identity review; compare audible arrangement, performance and production features without claiming similarity scores."]:[]
    ,kind:"narrative"},
    {title:"Promotion and campaign strategy",blocks:[
     paragraph(campaignLabels.postRelease,isPostRelease
@@ -3799,7 +3799,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     paragraph("Song key and tuning diagnostics",buildKeyDiagnosticLines(input).join(" ")),
     paragraph("Vocal cadence analysis",hasSubmittedMasterAudio(e,sonic)?buildVocalCadenceSummaryLine(input):"No uploaded master was supplied; vocal cadence analysis is unavailable."),
     paragraph("Arrangement reference",buildArrangementReferenceLine(input)),
-    list("Human listening actions",buildHumanListeningChecks(input)),
+    list("Human listening actions",buildHumanListeningChecks(input),"Review the approved master for vocal-like intervals, provisional section labels, hook boundaries and transitions; record decisions with timestamps and retain uncertainty where needed."),
     ...(buildHumanListeningReviewLines(input).length?[list("Human review decisions",buildHumanListeningReviewLines(input))]:[]),
     ...(data.moments?.length?[list("Flagged audio moments",data.moments.slice(0,8).map(m=>m.timestampSeconds.toFixed(2)+"s · "+m.tag+" · "+m.title+" — "+m.note))]:[]),
     // Integrated loudness and other measured signal values already appear in the cover and track snapshot; avoid duplicating them on this dense listening-notes page.
