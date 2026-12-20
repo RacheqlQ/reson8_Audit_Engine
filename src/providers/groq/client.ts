@@ -193,7 +193,7 @@ function hasArtistDevelopmentContext(evidence: Record<string, unknown> | undefin
  * no named people, budgets, audience targets, placements or outcomes are added.
  */
 export function buildEvidenceBasedTimelineFallback(evidence: Record<string, unknown>) {
- const hasDspLink = typeof evidence.dspLink === "string" && evidence.dspLink.trim().length > 0;
+ const hasDspLink = (typeof evidence.dspLink === "string" && evidence.dspLink.trim().length > 0) || evidence.sourceType === "dsp_link" || evidence.auditType === "POST_RELEASE";
  const identity = evidence.reconciliation && typeof evidence.reconciliation === "object"
   ? evidence.reconciliation as Record<string, unknown> : {};
  const conflicts = Array.isArray(identity.conflicts) ? identity.conflicts.length : 0;
