@@ -2324,17 +2324,17 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    if(regionalFit&&!/NOT GENERATED/i.test(regionalFit)){
     answer="Audience hypotheses, not analytics; proposed groups are research hypotheses, not observed listener groups; "+regionalFit.replace(/[.]$/,"")+"; this is not audience-demand evidence.";
    }else{
-    answer="Audience and territory: NOT GENERATED — no artist-approved audience context or source-attributed listener evidence was supplied; no audience groups or regional fit are inferred.";
+    answer="Audience and territory: No audience groups or target territory are assigned. Request artist-approved positioning, language, origin and goals; then collect attributable audience data or conduct documented listener research before proposing segments.";
    }
   }
   if(index===6&&!hasExecutableCampaignBriefForReport(input)){
-   answer="NOT GENERATED — no approved campaign brief with a documented objective, target audience and execution resources was supplied; no generic campaign template is issued.";
+   answer="No external campaign activation is proposed. Request an approved campaign brief with objective, target audience, resources and owner roles; prepare internal research only until approvals are recorded.";
   }
   if(index===7){
    const nextAction=buildNextActionLine(input);
    answer=nextAction.startsWith("Recommended next step:")
     ?"Next market decision: "+nextAction.slice("Recommended next step:".length).trim()
-    :"NOT GENERATED — no evidence-backed next market decision was returned.";
+     :"Request artist-approved objectives, audience context and territory preferences; complete dated research before considering market activation.";
   }
   answer=normalizeTempoKeyCopy(answer,input);
   if(index===0){
@@ -3679,8 +3679,8 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   {title:"Predictive A&R & Regional Micro-Trend Outlook",kind:"predictive-outlook",blocks:buildPredictiveOutlookBlocks(input)},
   {title:"Strengths, risks and actions",blocks:buildSwotSmartSections(input).map(section=>({
    label:section.label,
-   value:section.items.map((item,index)=>(section.label==="STRENGTHS"?"S":section.label==="WEAKNESSES"?"W":section.label==="OPPORTUNITIES"?"O":"T")+(index+1)+" — "+item).join(" ||| ")||"NOT GENERATED — no track-specific finding was returned for this category."
-  })),lines:[buildSwotSmartLines(input).find(line=>line.startsWith("NEXT ACTIONS:"))??"NEXT ACTIONS: NOT GENERATED — no evidence-backed action was available for this recording."]},
+   value:section.items.map((item,index)=>(section.label==="STRENGTHS"?"S":section.label==="WEAKNESSES"?"W":section.label==="OPPORTUNITIES"?"O":"T")+(index+1)+" — "+item).join(" ||| ")||"No supported finding is available in this category. Complete the relevant human review and source checks before recording a conclusion."
+  })),lines:[buildSwotSmartLines(input).find(line=>line.startsWith("NEXT ACTIONS:"))??"NEXT ACTIONS: Request artist-approved objectives, complete source-backed identity and rights checks, and record a human listening review before external activation."]},
   {title:"Release and promotion plan",blocks:[],lines:[
    buildReleaseFramingLine(input),
    buildLaneConstellationSummaryLine(input),
@@ -3694,7 +3694,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   const rawAssessment=rec(input.assessment),promotion=promotionPlan,execution=rec(a.executionPlan??rawAssessment.executionPlan);
   const releaseStatus=buildReleaseDateStatus(input),campaignLabels=buildReleaseCampaignLabels(input);
   const isPostRelease=buildArIntelligence(input).marketingContext.lifecycle==="POST_RELEASE";
-  const missingSpecificResult="NOT GENERATED — the assessment did not return a track-specific result for this field.";
+  const missingSpecificResult="No track-specific assessment was supplied for this field. Action: request the relevant source or artist approval and complete the appropriate review before making a recommendation.";
    const paragraph=(label:string,value:unknown,fallback=missingSpecificResult):Block=>{
     const rendered=str(value,"");
     const guarded=sanitizeCampaignIdentityClaims(rendered,input);
