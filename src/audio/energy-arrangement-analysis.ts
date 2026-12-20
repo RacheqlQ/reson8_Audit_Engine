@@ -537,15 +537,18 @@ export function analyzeEnergyFirstArrangement(
       boundaryNovelty: segment.boundaryNovelty ?? 0,
     }));
     if (last && closingRoleSupported && closingFade) scores.Outro = .68;
-    // A repeated lower-energy cluster is a defensible Verse hypothesis; a
-    // repeated higher-energy cluster is a Chorus hypothesis. Keep both
-    // provisional and abstain when recurrence is absent.
-    if (!first && !last && repeats && segment.relativeEnergy < .72) scores.Verse = .65;
-    if (!first && !last && repeats && segment.relativeEnergy >= .72) scores.Chorus = .55 + segment.relativeEnergy * .22;
-    // Pre-Chorus requires a measured upward build that hands into a materially
-    // higher-energy following section, not merely a short section before a hook.
-    if (!first && !last && segment.slope >= .08 && segment.end - segment.start <= 24 &&
-      next && next.relativeEnergy >= segment.relativeEnergy + .12) scores["Pre-Chorus"] = .65;
+    // Recurrence and energy alone cannot distinguish a Verse/Chorus from a
+    // repeated instrumental motif. Require vocal-like activity as an additional
+    // independent family; the role remains provisional and may still abstain.
+    const vocalRoleSupport = segment.vocal >= .18;
+    if (!first && !last && repeats && vocalRoleSupport && segment.relativeEnergy < .72) scores.Verse = .65;
+    if (!first && !last && repeats && vocalRoleSupport && segment.relativeEnergy >= .72) scores.Chorus = .55 + segment.relativeEnergy * .22;
+    // Pre-Chorus requires a measured vocal-supported build into a repeated,
+    // higher-energy section. Energy movement alone is not a song-form role.
+    const nextRepeats = Boolean(next && (clusterCounts.get(next.cluster) ?? 1) >= 2);
+    if (!first && !last && segment.vocal >= .12 && segment.slope >= .08 &&
+      segment.end - segment.start <= 24 && next && nextRepeats && next.vocal >= .18 &&
+      next.relativeEnergy >= segment.relativeEnergy + .12) scores["Pre-Chorus"] = .65;
     const distinctBridge = Boolean(previous && next && segment.vector.length &&
       similarity(segment.vector, previous.vector) < .78 && similarity(segment.vector, next.vector) < .78);
     if (!first && !last && !repeats && ratio > .38 && ratio < .84 &&
