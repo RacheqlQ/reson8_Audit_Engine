@@ -2531,7 +2531,7 @@ export function buildSwotEvidenceGapAction(label:string,input:AuditReportInput):
  return "No track-specific finding is supported by the current evidence. Complete a time-coded human review and retain source references before making a decision.";
 }
 
-function buildSwotSmartSections(input: AuditReportInput, assessmentOverride?: Record<string,unknown>): SwotReviewerSection[] {
+export function buildSwotSmartSections(input: AuditReportInput, assessmentOverride?: Record<string,unknown>): SwotReviewerSection[] {
  const intelligence=buildArIntelligence(input);
  const canonicalAssessment=assessmentOverride??sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution));
  const creative=buildStrengthRiskSummary(input,canonicalAssessment);
