@@ -9,6 +9,8 @@ export type ReconciliationStatus = "reconciled" | "conflict" | "partial";
 export interface MetadataConflict {
   field: "title" | "artist" | "album" | "isrc" | "upc" | "label" | "releaseDate";
   values: readonly string[];
+  /** Original field claims in caller-supplied provider order. */
+  sources?: readonly { provider: string; value: string }[];
 }
 
 export type MetadataEvidenceStatus = "verified" | "partial" | "unresolved";
@@ -124,8 +126,16 @@ export function reconcileMetadata(
   const conflicts: MetadataConflict[] = [];
   const releaseContextDifferences: MetadataConflict[] = [];
 
+  // The canonical identity still uses MetadataEngine provider precedence.
+  // Discrepancy presentation follows input order so source values remain stable
+  // and traceable to the provider response order supplied by the caller.
+  const providerOrder = Object.keys(input)
+    .filter((provider): provider is (typeof PROVIDERS)[number] =>
+      (PROVIDERS as readonly string[]).includes(provider),
+    );
+
   for (const field of FIELDS) {
-    const claims = PROVIDERS
+    const claims = providerOrder
       .map((provider) => ({
         provider,
         value: normalizeForComparison(
@@ -140,15 +150,16 @@ export function reconcileMetadata(
     const uniqueValues = [...new Set(claims.map((claim) => claim.value))];
 
     if (uniqueValues.length >= 2) {
+      const sourceClaims = claims.map((claim) => ({
+        provider: claim.provider,
+        value: clean(providerMetadata(input, claim.provider)?.[field]) ?? claim.value,
+      }));
       const difference: MetadataConflict = {
         field,
-        values: claims
-          .filter((claim, index) => claims.findIndex((other) => other.value === claim.value) === index)
-          .map((claim) => {
-            const original = providerMetadata(input, claim.provider)?.[field];
-            return clean(original) ?? claim.value;
-          })
-          .filter((value): value is string => Boolean(value)),
+        values: sourceClaims
+          .filter((claim, index) => sourceClaims.findIndex((other) => other.value === claim.value) === index)
+          .map((claim) => claim.value),
+        sources: sourceClaims,
       };
       if (RELEASE_CONTEXT_FIELDS.has(field)) releaseContextDifferences.push(difference);
       else conflicts.push(difference);
