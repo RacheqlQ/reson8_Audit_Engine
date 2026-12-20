@@ -949,6 +949,27 @@ describe("canonical uploaded-master evidence gate", () => {
 
 });
 
+describe("deterministic timeline fallback preservation", () => {
+  it("retains all three evidence-based fallback phases when artist campaign context is absent", () => {
+    const executionPlan = {
+      days30: "Days 1–30 — Reconcile recording identity and rights evidence, complete human listening review, and deliver a dated evidence register with unresolved fields clearly marked.",
+      days60: "Days 31–60 — Prepare an internal A&R pack, research curator and territory categories from attributable sources, and approve only rights-cleared assets before any external use.",
+      days90: "Days 61–90 — Review attributable results where analytics exist, document missing telemetry without estimating demand, close rights actions, and record a go / hold next-cycle decision.",
+    };
+    const assessment = {
+      ...structuredClone(baseAssessment),
+      executionPlan,
+      generationProvenance: { executionPlanSource: "deterministic_fallback" },
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, {
+      provenance: "uploaded_audio_master",
+      durationSeconds: 180,
+    }, {});
+
+    expect(result.executionPlan).toEqual(executionPlan);
+  });
+});
+
 describe("production evidence claim reconciliation", () => {
   it("does not treat one-provider identifiers, unresolved keys or spectral proxies as creative strengths", () => {
     const assessment = structuredClone(baseAssessment);
