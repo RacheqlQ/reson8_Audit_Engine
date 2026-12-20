@@ -144,9 +144,9 @@ function canonicalizeCreativeIdentityTonalClaims(value:string,input:{tonalResolu
  const audio=record(input.sonicDna);
  const resolution=record(input.tonalResolution)??record(audio.tonalResolution)??record(record(audio.harmonicFeatures).tonalResolution);
  const review=record(resolution.humanReview);
- const hasTonalClaim=/\\b(?:key|tonic|tonal cent(?:re|er)|circle of fifths|key reading|key candidate)\\b/i.test(value);
+ const hasTonalClaim=/\b(?:key|tonic|tonal cent(?:re|er)|circle of fifths|key reading|key candidate)\b/i.test(value);
  if(!hasTonalClaim)return value;
- const retained=value.split(/(?<=[.!?])\\s+/).filter(sentence=>! /\\b(?:key|tonic|tonal cent(?:re|er)|circle of fifths|key reading|key candidate)\\b/i.test(sentence.trim()));
+ const retained=value.split(/(?<=[.!?])\s+/).filter(sentence=>! /\b(?:key|tonic|tonal cent(?:re|er)|circle of fifths|key reading|key candidate)\b/i.test(sentence.trim()));
  let canonical="";
  if(text(review.source)==="operator_review"&&text(review.tonic)&&(review.mode==="major"||review.mode==="minor")){
   canonical="Human-reviewed key: "+text(review.tonic)+" "+review.mode+". The signal-only estimator remains provisional; use the reviewed key as the approved tonal reference.";
