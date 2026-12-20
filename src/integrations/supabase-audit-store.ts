@@ -232,7 +232,15 @@ export function createSupabaseAuditStore(
       const payload = event.payload as Record<string, unknown> | null;
       if (payload && payload.reportInput) {
         let reportInput = payload.reportInput as Record<string, unknown>;
-        const reviewEvent = [...(events ?? [])].reverse().find((item) => item.event_type === "human_listening_review");
+        const snapshotGeneratedAt = Math.max(
+          Date.parse(String(event.created_at ?? "")) || 0,
+          Date.parse(String(reportInput.generatedAt ?? "")) || 0,
+        );
+        const reviewEvent = [...(events ?? [])].reverse().find((item) =>
+          item.event_type === "human_listening_review" &&
+          Number.isFinite(Date.parse(String(item.created_at ?? ""))) &&
+          Date.parse(String(item.created_at)) > snapshotGeneratedAt
+        );
         const reviewPayload = reviewEvent?.payload as Record<string, unknown> | null;
         const review = reviewPayload?.review;
         if (review && typeof review === "object" && !Array.isArray(review)) {
@@ -253,7 +261,11 @@ export function createSupabaseAuditStore(
         // Operator key decisions are append-only evidence. Replay the latest
         // approved key into regenerated PDFs; otherwise a stale report payload
         // would silently ignore a later human key correction.
-        const keyReviewEvent = [...(events ?? [])].reverse().find((item) => item.event_type === "human_key_review");
+        const keyReviewEvent = [...(events ?? [])].reverse().find((item) =>
+          item.event_type === "human_key_review" &&
+          Number.isFinite(Date.parse(String(item.created_at ?? ""))) &&
+          Date.parse(String(item.created_at)) > snapshotGeneratedAt
+        );
         const humanKeyReview = parseHumanKeyReview(keyReviewEvent?.payload);
         if (humanKeyReview) {
           const sonic = reportInput.sonicDna && typeof reportInput.sonicDna === "object" && !Array.isArray(reportInput.sonicDna)
