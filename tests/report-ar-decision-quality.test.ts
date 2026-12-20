@@ -161,7 +161,7 @@ describe("A&R report decision quality", () => {
     expect(plan).not.toMatch(/user-reviewed ending|confirmed by user listening review/i);
     const day60 = buildDays3160Plan(input);
     const day90 = buildDays6190Plan(input);
-    expect(day60).toContain("version-controlled pitch pack");
+    expect(day60).toContain("version-controlled internal pitch pack");
     expect(day90).toContain("dated 90-day decision log");
     expect([plan, day60, day90].join(" ")).not.toContain("NOT GENERATED");
   });
