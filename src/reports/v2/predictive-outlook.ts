@@ -9,7 +9,7 @@ import { isReliableTempo, sanitizeAssessmentForEvidence } from "../evidence-guar
 type RecordValue = Record<string, unknown>;
 export type RegionalMarketVisual = { territory: string; city?: string; cityPoint?: readonly [number, number]; metric: string; status: string; kind?: "OBSERVED" | "PREDICTED_CULTURAL_FIT" | "RESEARCH_COVERAGE"; growthRate: number | null; acceleration: number | null; concentrationShare: number | null; observationCount: number; basis?: string[]; sourceTitle?: string; sourceUrl?: string };
 type OutlookBlock = { label: string; value: string; provenance: string; marketVisuals?: RegionalMarketVisual[] };
-type PredictiveOutlookInput = { generatedAt: string; sonicDna: unknown; evidence?: unknown; assessment?: unknown; vocalAndSectionPageData?: unknown; marketObservations?: readonly MarketObservation[] };
+type PredictiveOutlookInput = { generatedAt: string; sonicDna: unknown; evidence?: unknown; assessment?: unknown; tonalResolution?: unknown; vocalAndSectionPageData?: unknown; marketObservations?: readonly MarketObservation[] };
 const record = (value: unknown): RecordValue =>
   value && typeof value === "object" && !Array.isArray(value) ? value as RecordValue : {};
 const array = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
@@ -138,6 +138,24 @@ function measuredAudioFeatures(input: {
 
 function formatMetric(value: number, suffix = ""): string {
   return Number(value.toFixed(2)).toString() + suffix;
+}
+
+function canonicalizeCreativeIdentityTonalClaims(value:string,input:{tonalResolution?:unknown;sonicDna?:unknown}):string{
+ const audio=record(input.sonicDna);
+ const resolution=record(input.tonalResolution)??record(audio.tonalResolution)??record(record(audio.harmonicFeatures).tonalResolution);
+ const review=record(resolution.humanReview);
+ const hasTonalClaim=/\\b(?:key|tonic|tonal cent(?:re|er)|circle of fifths|key reading|key candidate)\\b/i.test(value);
+ if(!hasTonalClaim)return value;
+ const retained=value.split(/(?<=[.!?])\\s+/).filter(sentence=>! /\\b(?:key|tonic|tonal cent(?:re|er)|circle of fifths|key reading|key candidate)\\b/i.test(sentence.trim()));
+ let canonical="";
+ if(text(review.source)==="operator_review"&&text(review.tonic)&&(review.mode==="major"||review.mode==="minor")){
+  canonical="Human-reviewed key: "+text(review.tonic)+" "+review.mode+". The signal-only estimator remains provisional; use the reviewed key as the approved tonal reference.";
+ }else if(resolution.status==="CONFIRMED"&&text(resolution.tonic)&&(resolution.mode==="major"||resolution.mode==="minor")){
+  canonical="Confirmed key: "+text(resolution.tonic)+" "+resolution.mode+".";
+ }else{
+  canonical="The signal-derived tonal centre remains unconfirmed. Do not set key-dependent metadata or make key-specific arrangement changes until listening review resolves it.";
+ }
+ return [...retained,canonical].filter(Boolean).join(" ");
 }
 
 function artistPositioningBlock(input: { evidence?: unknown; assessment?: unknown; sonicDna?: unknown }): string {
@@ -448,7 +466,7 @@ function recommendationsBlock(
   const promotion=fixture?{}:record(assessment.promotionPlan??assessment.releaseStrategy);
   const suppliedGenre=clean(evidence.genre);
   const audioGenre=clean(record(audio.genreClassification).primaryGenre);
-  const creativeIdentity=fixture?"":clean(assessment.creativeIdentity);
+  const creativeIdentity=fixture?"":canonicalizeCreativeIdentityTonalClaims(clean(assessment.creativeIdentity),input);
   const recordingOpportunity=recordingLedCreativeOpportunity(input);
   const normalizeCopy=(value:string)=>value.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
   const repeatedCreativeCopy=new Set([creativeIdentity,recordingOpportunity].filter(Boolean).map(normalizeCopy));
