@@ -484,16 +484,16 @@ function recommendationsBlock(
   ].filter(Boolean).length;
   if(!specificCount){
     return [
-      "NOT GENERATED — no track-specific A&R finding or recommendation passed the evidence checks. This is a single-recording review; artist story, career stage, live capability, audience demand and deal readiness are not inferred without an approved artist profile, wider repertoire and source-backed market context.",
-      "PLAYLIST STRATEGY: NOT GENERATED — no track-specific playlist research direction passed the evidence checks.",
-      "PITCH ANGLE: NOT GENERATED — no artist-approved positioning or campaign brief supports an external pitch.",
-      "CONTENT CONCEPTS: NOT GENERATED — no approved visual direction or campaign reference material was supplied.",
-      "REGIONAL FIT: NOT GENERATED — no independent artist-approved language, identity or source-backed territory context was supplied.",
-      "VISUAL DIRECTION: NOT GENERATED — no approved artist visual identity or reference assets were supplied.",
-      "RIGHTS / DELIVERY: NOT GENERATED — ownership, sample clearance and delivery approvals were not supplied.",
-      "ROLL-OUT: NOT GENERATED — no approved campaign brief, asset schedule or release-team responsibilities were supplied.",
+      "A&R SCOPE: This review covers the submitted recording only. Artist story, career stage, live capability, audience demand and deal readiness require an approved artist profile, wider repertoire and source-backed market context; they are not inferred here.",
+      "PLAYLIST STRATEGY: No named playlist target is supported by this audit. Research current playlist archetypes only after human listening review and confirmation of the recording lane; verify eligibility and submission routes, and do not imply placement or audience fit.",
+      "PITCH ANGLE: External pitching remains on hold until the artist approves a positioning statement and campaign objective. Build any later pitch from confirmed credits, a human-reviewed excerpt and source-backed recording details.",
+      "CONTENT CONCEPTS: No visual concept is approved. Request the artist's visual direction and approved assets before commissioning content; do not infer visual identity or story from the audio alone.",
+      "REGIONAL FIT: No target territory is established. Obtain artist-approved language, origin and community context before selecting regional research leads; do not infer demand from genre alone.",
+      "VISUAL DIRECTION: Request an artist-approved visual identity, references and asset permissions before artwork or campaign production.",
+      "RIGHTS / DELIVERY: Confirm master and composition ownership, splits, sample clearance and delivery permissions before external pitching or distribution.",
+      "ROLL-OUT: Keep activation on hold until the campaign brief, rights approvals, asset schedule and accountable release-team owners are approved.",
       "COMMERCIAL EVIDENCE BOUNDARY: No attributable commercial-performance, audience or territory telemetry was supplied; demand and campaign outcomes are not inferred.",
-    ].join("\n");
+    ].join("\\n");
   }
   if(creativeIdentity)lines.push("A&R CREATIVE READ: "+creativeIdentity);
   if(recordingOpportunity)lines.push(recordingOpportunity);
