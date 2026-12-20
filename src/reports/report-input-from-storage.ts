@@ -200,9 +200,10 @@ export function buildStoredAuditReportInput(input: {
     vocalFeatures,
     rhythmFeatures,
   }) : null;
-  const recoveredVocalAndSectionPageData = rawFeatures.vocalArrangementAnalysis ??
-    vocalFeatures.vocalArrangementAnalysis ??
-    dna?.vocal_arrangement_analysis ?? dna?.vocalArrangementAnalysis ?? null;
+  const recoveredVocalAndSectionPageData = isImmutableSnapshot
+    ? rawFeatures.vocalArrangementAnalysis ?? dna?.vocal_arrangement_analysis ?? dna?.vocalArrangementAnalysis ?? null
+    : rawFeatures.vocalArrangementAnalysis ?? vocalFeatures.vocalArrangementAnalysis ??
+      dna?.vocal_arrangement_analysis ?? dna?.vocalArrangementAnalysis ?? null;
 
   // New report snapshots are authoritative for report-ready evidence and
   // assessment inputs. The large sonic_dna payload remains in its canonical
