@@ -640,11 +640,16 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     };
     const execution=mutableAssessment.executionPlan&&typeof mutableAssessment.executionPlan==="object"&&!Array.isArray(mutableAssessment.executionPlan)
       ?mutableAssessment.executionPlan as Record<string,unknown>:{};
-    mutableAssessment.executionPlan={
-      days30:retainEvidenceBackedGapCopy(execution.days30),
-      days60:retainEvidenceBackedGapCopy(execution.days60),
-      days90:retainEvidenceBackedGapCopy(execution.days90),
-    };
+    const generationProvenance=mutableAssessment.generationProvenance&&typeof mutableAssessment.generationProvenance==="object"
+      ?mutableAssessment.generationProvenance as Record<string,unknown>:{};
+    const deterministicTimeline=generationProvenance.executionPlanSource==="deterministic_fallback";
+    mutableAssessment.executionPlan=deterministicTimeline
+      ?{days30:execution.days30,days60:execution.days60,days90:execution.days90}
+      :{
+        days30:retainEvidenceBackedGapCopy(execution.days30),
+        days60:retainEvidenceBackedGapCopy(execution.days60),
+        days90:retainEvidenceBackedGapCopy(execution.days90),
+      };
     const release=mutableAssessment.releaseStrategy&&typeof mutableAssessment.releaseStrategy==="object"&&!Array.isArray(mutableAssessment.releaseStrategy)
       ?mutableAssessment.releaseStrategy as Record<string,unknown>:{};
     mutableAssessment.releaseStrategy={
