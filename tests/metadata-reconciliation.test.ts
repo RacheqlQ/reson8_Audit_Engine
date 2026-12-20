@@ -79,9 +79,9 @@ describe("Metadata reconciliation", () => {
 
     expect(result.status).toBe("conflict");
     expect(result.conflicts).toEqual([
-      { field: "title", values: ["Dock of the Bay", "Wrong Track"] },
-      { field: "artist", values: ["Otis Redding", "Wrong Artist"] },
-      { field: "isrc", values: ["USAT26600001", "USAT26600002"] },
+      { field: "title", values: ["Dock of the Bay", "Wrong Track"], sources: [{ provider: "spotify", value: "Dock of the Bay" }, { provider: "tidal", value: "Wrong Track" }] },
+      { field: "artist", values: ["Otis Redding", "Wrong Artist"], sources: [{ provider: "spotify", value: "Otis Redding" }, { provider: "tidal", value: "Wrong Artist" }] },
+      { field: "isrc", values: ["USAT26600001", "USAT26600002"], sources: [{ provider: "spotify", value: "USAT26600001" }, { provider: "tidal", value: "USAT26600002" }] },
     ]);
     expect(result.identity.title).toBe("Dock of the Bay");
     expect(result.identity.artist).toBe("Otis Redding");
@@ -144,10 +144,10 @@ describe("Metadata reconciliation", () => {
     expect(result.reconciledRecordingFields).toEqual(["title", "artist", "isrc"]);
     expect(result.releaseContextFields).toEqual([]);
     expect(result.releaseContextDifferences).toEqual([
-      { field: "album", values: ["Original Album", "Deluxe Edition"] },
-      { field: "upc", values: ["111111111111", "222222222222"] },
-      { field: "label", values: ["Original Label", "Deluxe Label"] },
-      { field: "releaseDate", values: ["2024-01-01", "2025-02-01"] },
+      { field: "album", values: ["Original Album", "Deluxe Edition"], sources: [{ provider: "spotify", value: "Original Album" }, { provider: "tidal", value: "Deluxe Edition" }] },
+      { field: "upc", values: ["111111111111", "222222222222"], sources: [{ provider: "spotify", value: "111111111111" }, { provider: "tidal", value: "222222222222" }] },
+      { field: "label", values: ["Original Label", "Deluxe Label"], sources: [{ provider: "spotify", value: "Original Label" }, { provider: "tidal", value: "Deluxe Label" }] },
+      { field: "releaseDate", values: ["2024-01-01", "2025-02-01"], sources: [{ provider: "spotify", value: "2024-01-01" }, { provider: "tidal", value: "2025-02-01" }] },
     ]);
     expect(result.identity).toMatchObject({
       title: "Don't Stop", artist: "Example Artist", isrc: "USABC2400001", album: "Original Album",
@@ -169,9 +169,57 @@ describe("Metadata reconciliation", () => {
     expect(result.status).toBe("reconciled");
     expect(result.reconciledRecordingFields).toEqual(["title", "artist"]);
     expect(result.releaseContextDifferences).toEqual([
-      { field: "releaseDate", values: ["1982-11-29", "1982-11-30"] },
+      { field: "releaseDate", values: ["1982-11-29", "1982-11-30"], sources: [{ provider: "apple_music", value: "1982-11-29" }, { provider: "tidal", value: "1982-11-30" }] },
     ]);
     expect(metadataEvidenceStatus(result)).toBe("partial");
+  });
+
+  it("preserves release-date claim order when provider response order is reversed", () => {
+    const result = reconcileMetadata({
+      tidal: { title: "Human Nature", artist: "Michael Jackson", releaseDate: "1982-11-30" },
+      apple_music: { title: "Human Nature", artist: "Michael Jackson", releaseDate: "1982-11-29" },
+    });
+    expect(result.releaseContextDifferences).toEqual([
+      { field: "releaseDate", values: ["1982-11-30", "1982-11-29"], sources: [
+        { provider: "tidal", value: "1982-11-30" },
+        { provider: "apple_music", value: "1982-11-29" },
+      ] },
+    ]);
+  });
+
+  it("keeps a single available release date as single-source when another provider omits it", () => {
+    const result = reconcileMetadata({
+      apple_music: { title: "Example", artist: "Artist", releaseDate: "2024-03-01" },
+      tidal: { title: "Example", artist: "Artist" },
+    });
+    expect(result.releaseContextDifferences).toEqual([]);
+    expect(metadataFieldStatuses(result).releaseDate).toBe("single_source");
+  });
+
+  it("reconciles identical release dates while retaining a single-source ISRC", () => {
+    const result = reconcileMetadata({
+      apple_music: { title: "Example", artist: "Artist", releaseDate: "2024-03-01" },
+      tidal: { title: "Example", artist: "Artist", releaseDate: "2024-03-01", isrc: "USABC2400001" },
+    });
+    expect(result.releaseContextDifferences).toEqual([]);
+    expect(result.releaseContextFields).toContain("releaseDate");
+    expect(metadataFieldStatuses(result).isrc).toBe("single_source");
+    expect(metadataEvidenceStatus(result)).toBe("partial");
+  });
+
+  it("retains every source claim when three providers disagree on release date", () => {
+    const result = reconcileMetadata({
+      apple_music: { title: "Example", artist: "Artist", releaseDate: "2024-03-01" },
+      tidal: { title: "Example", artist: "Artist", releaseDate: "2024-03-02" },
+      deezer: { title: "Example", artist: "Artist", releaseDate: "2024-03-01" },
+    });
+    expect(result.releaseContextDifferences).toEqual([
+      { field: "releaseDate", values: ["2024-03-01", "2024-03-02"], sources: [
+        { provider: "apple_music", value: "2024-03-01" },
+        { provider: "tidal", value: "2024-03-02" },
+        { provider: "deezer", value: "2024-03-01" },
+      ] },
+    ]);
   });
 
   it("retains source-difference, single-source and unavailable status per field", () => {
