@@ -315,7 +315,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
   it("keeps Page 4 to the regional map and detailed recommendations when telemetry panels have no data", () => {
     const blocks = buildPredictiveOutlookBlocks(fullAudioFixture as any);
     expect(blocks.map(block => block.label)).toEqual(["REGIONAL MARKET MAP", "A&R RECOMMENDATIONS"]);
-    expect(blocks[0]?.value).toMatch(/No attributable territory or audience-performance telemetry was supplied/i);
+    expect(blocks[0]?.value).toMatch(/No track-specific regional observations or qualified cultural-context matches are available/i);
     expect(blocks[0]?.value).not.toMatch(/SONIC IDENTITY|POCKET ALIGNMENT|MARKET TELEMETRY|BREAKOUT|OPPORTUNITY OUTLOOK|A&R DECISION CONTEXT/i);
      expect(blocks[1]?.value).toContain("PLAYLIST STRATEGY: No named playlist target is supported");
   });
