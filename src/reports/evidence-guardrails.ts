@@ -543,12 +543,45 @@ function deduplicateAssessmentFindings(value:unknown):unknown{
  });
 }
 
+function validatedDeterministicFallbackPlan(assessment: Record<string, any>): Record<string, string> | null {
+  const provenance = assessment.generationProvenance;
+  if (!provenance || typeof provenance !== "object" || provenance.executionPlanSource !== "deterministic_fallback") return null;
+  const plan = assessment.executionPlan;
+  if (!plan || typeof plan !== "object" || Array.isArray(plan)) return null;
+  const phases = [
+    { key: "days30", prefix: /^Days 1[–-]30\s*[—:-]/i, evidence: /identity|rights|listening|evidence register/i },
+    { key: "days60", prefix: /^Days 31[–-]60\s*[—:-]/i, evidence: /A\s*&\s*R pack|curator|territory|rights-cleared/i },
+    { key: "days90", prefix: /^Days 61[–-]90\s*[—:-]/i, evidence: /attributable results|analytics|telemetry|next-cycle|go\s*\/\s*hold/i },
+  ] as const;
+  const normalized = new Set<string>();
+  const result: Record<string, string> = {};
+  for (const phase of phases) {
+    const value = plan[phase.key];
+    if (typeof value !== "string" || value.trim().length < 24 || !phase.prefix.test(value.trim()) || !phase.evidence.test(value)
+      || /\b(?:guaranteed streams|guaranteed placement|guaranteed audience|projected demand|will achieve commercial success)\b/i.test(value)) return null;
+    const key = value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    if (normalized.has(key)) return null;
+    normalized.add(key);
+    result[phase.key] = value;
+  }
+  if (deterministicFallbackPlan) {
+    // Restore only the three distinct, phase-labelled and evidence-gated fallback
+    // actions. Model-authored timelines remain subject to narrative sanitization.
+    (result as Record<string, any>).executionPlan = { ...deterministicFallbackPlan };
+  }
+  return result;
+}
+
 export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   assessment: T,
   sonicDna: Record<string, unknown> | null | undefined,
   evidence?: Record<string,unknown> | null,
   reviewedTonalResolution?: Record<string,unknown> | null,
 ): T {
+  // Snapshot only a TypeScript-generated fallback. The generic narrative sanitizer
+  // can misread the final phase's explicit "do not estimate demand" disclaimer
+  // as a positive commercial claim and remove an otherwise valid execution phase.
+  const deterministicFallbackPlan = validatedDeterministicFallbackPlan(assessment);
   const reliableTempo = isReliableTempo(sonicDna as TempoEvidence);
   const classification = sonicDna?.genreClassification;
   const genre = classification && typeof classification === "object"
