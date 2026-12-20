@@ -692,13 +692,12 @@ it("does not manufacture SWOT findings when the assessment has no category evide
   expect(sections.map(section => section.label)).toEqual(["STRENGTHS", "WEAKNESSES", "OPPORTUNITIES", "THREATS"]);
   for (const section of sections) {
     expect(section.inferenceCount).toBe(0);
-    expect(section.items).toHaveLength(1);
-    expect(section.items[0]).toMatch(/Action:/i);
+    expect(section.items).toEqual([]);
   }
-  const gapText=JSON.stringify(sections);
-  expect(gapText).not.toMatch(/NOT GENERATED|undefined|null/i);
-  expect(gapText).toMatch(/time-coded review|human listening/i);
-  expect(gapText).toMatch(/artist-approved goals|target audience/i);
+  const gapLines=buildSwotSmartLines(input).join(" ");
+  expect(gapLines).not.toMatch(/NOT GENERATED|undefined|null/i);
+  expect(gapLines).toMatch(/time-coded review|human listening/i);
+  expect(gapLines).toMatch(/artist-approved goals|target audience/i);
 });
 
 it("builds the SWOT chart from all four evidence-backed categories",()=>{
