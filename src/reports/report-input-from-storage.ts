@@ -215,12 +215,17 @@ export function buildStoredAuditReportInput(input: {
     const snapshotEvidence = { ...record(storedReportInput.evidence) };
     const snapshotAssessment = record(storedReportInput.assessment);
     if (!Object.keys(snapshotEvidence).length || !Object.keys(snapshotAssessment).length) return null;
-    // A later approved listening/key review is a new evidence input for the
-    // next report version; the prior report_generated snapshot remains intact.
-    const listeningReviewPayload = eventPayload("human_listening_review");
+    // A review submitted after the stored report timestamp is a new input
+    // for the next report version; never rewrite the original snapshot.
+    const snapshotGeneratedAt = Date.parse(string(storedReportInput.generatedAt));
+    const eventAfterSnapshot = (type: string): JsonRecord => events
+      .filter(event => event.event_type === type && Number.isFinite(Date.parse(string(event.created_at))) &&
+        Date.parse(string(event.created_at)) > snapshotGeneratedAt)
+      .sort((left, right) => Date.parse(string(right.created_at)) - Date.parse(string(left.created_at)))[0] ?? {};
+    const listeningReviewPayload = record(eventAfterSnapshot("human_listening_review").payload);
     const humanListeningReview = record(listeningReviewPayload.review);
     if (Object.keys(humanListeningReview).length) snapshotEvidence.humanListeningReview = humanListeningReview;
-    const humanKeyReview = parseHumanKeyReview(eventPayload("human_key_review"));
+    const humanKeyReview = parseHumanKeyReview(eventAfterSnapshot("human_key_review").payload);
     const hasNewReviews = Object.keys(humanListeningReview).length > 0 || Boolean(humanKeyReview);
     const snapshotMode = string(storedReportInput.executionMode);
     const executionModeFromSnapshot: AuditReportInput["executionMode"] =
