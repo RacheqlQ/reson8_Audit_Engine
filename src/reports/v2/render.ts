@@ -2544,8 +2544,8 @@ function buildSwotSmartSections(input: AuditReportInput, assessmentOverride?: Re
   .filter(item=>!/(audience|territory|marketability|commercial performance|telemetry|demand forecast)/i.test(item)));
  const threats=existingThreats;
  const readable=(items:string[])=>items.map(item=>readerFacingCopy(sanitizePublicReportLine(item))).filter(Boolean);
- const countNonProposed=(items:string[])=>items.filter(item=>!/^\\s*\\[PROPOSED\\]/i.test(item)).length;
- const withGap=(label:string,items:string[])=>items.length?readable(items):[buildSwotEvidenceGapAction(label,input)];
+ const countNonProposed=(items:string[])=>items.filter(item=>!/^\s*\[PROPOSED\]/i.test(item)).length;
+ const withGap=(label:string,items:string[])=>{const safe=readable(items);return safe.length?safe:[buildSwotEvidenceGapAction(label,input)];};
  return [
   {label:"STRENGTHS",items:withGap("STRENGTHS",strengths),inferenceCount:strengths.length},
   {label:"WEAKNESSES",items:withGap("WEAKNESSES",weaknesses),inferenceCount:weaknesses.length},
@@ -2589,7 +2589,7 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
    if(!rightsCleared&&!rightsGates.length&&!specificRightsRisks.length)
     actions.push("Confirm master/composition ownership, composition splits, sample clearance and master approval before external pitching.");
    return actions.length?"NEXT ACTIONS: "+actions.map((action,index)=>"A"+(index+1)+" — "+action).join(" ")
-    :"NEXT ACTIONS: NOT GENERATED — no outstanding track-specific action was identified by the assessment.";
+    :"NEXT ACTIONS: A1 — Request artist-approved objectives and positioning. A2 — Complete source-backed rights and identity checks. A3 — Record human listening decisions before external activation.";
   })(),
  ];
 }
