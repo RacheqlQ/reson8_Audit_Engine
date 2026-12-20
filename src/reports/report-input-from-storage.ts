@@ -29,8 +29,8 @@ function sonicDnaSnapshotHash(value: unknown): string | null {
 }
 
 const HEAVY_REPORT_REPLAY_KEYS = new Set([
-  "windowStages", "windows", "frames", "rawWindows", "debugWindows",
-  "windowDiagnostics", "cueTraces", "featureWindows", "scoredWindows",
+  "windowStages", "window_stages", "windows", "frames", "rawWindows", "debugWindows",
+  "windowDiagnostics", "window_diagnostics", "cueTraces", "featureWindows", "feature_windows", "scoredWindows", "scored_windows",
 ]);
 
 function compactReportData(value: unknown): unknown {
@@ -51,6 +51,9 @@ function compactReportData(value: unknown): unknown {
 export function compactStoredReportReplayInput(input: AuditReportInput): JsonRecord {
   const sonicDna = record(input.sonicDna);
   const arrangement = record(input.vocalAndSectionPageData ?? sonicDna.vocalArrangementAnalysis);
+  const compactVocalAndSectionPageData = compactReportData(input.vocalAndSectionPageData ?? null);
+  const storedVocalAndSectionPageData = Object.keys(record(compactVocalAndSectionPageData)).length
+    ? compactVocalAndSectionPageData : null;
   return {
     schemaVersion: "2.0.0",
     auditId: input.auditId,
@@ -62,7 +65,7 @@ export function compactStoredReportReplayInput(input: AuditReportInput): JsonRec
     marketPlacement: input.marketPlacement ?? null,
     marketObservations: input.marketObservations ?? [],
     tonalResolution: input.tonalResolution ?? null,
-    vocalAndSectionPageData: compactReportData(input.vocalAndSectionPageData ?? null),
+    vocalAndSectionPageData: storedVocalAndSectionPageData,
     sonicDnaHash: sonicDnaSnapshotHash({ sonicDna: input.sonicDna, vocalAndSectionPageData: input.vocalAndSectionPageData ?? null }),
     sonicDnaAnalysisVersion: string(sonicDna.analysisVersion) || null,
     arrangementVersion: string(arrangement.analysisVersion) || string(arrangement.version) || null,
