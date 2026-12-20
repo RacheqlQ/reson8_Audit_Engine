@@ -82,7 +82,7 @@ export function buildStoredAuditReportInput(input: {
   const dna = input.sonicDna ? record(input.sonicDna) : null;
   const assessmentRow = record(input.assessment);
   const assessment = record(assessmentRow.assessment ?? assessmentRow);
-  if (!string(job.id) || !Object.keys(assessment).length) return null;
+  if (!string(job.id)) return null;
 
   const events = input.events ?? [];
   const latest = (type: string): StoredEvent | undefined =>
@@ -95,6 +95,7 @@ export function buildStoredAuditReportInput(input: {
   );
   const storedReportInput = record(record(storedFullReportEvent?.payload).reportInput);
   const storedReportEvidence = record(storedReportInput.evidence);
+  if (!Object.keys(assessment).length && !Object.keys(record(storedReportInput.assessment)).length) return null;
   const storedExternalResearch = record(storedReportEvidence.externalResearch);
   const storedPlaylistDiscovery = record(storedReportEvidence.playlistDiscovery);
   const playlistDiscoveryEvent = eventPayload("playlist_discovery");
