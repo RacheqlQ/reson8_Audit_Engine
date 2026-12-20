@@ -747,8 +747,8 @@ it("withholds generic campaign and execution templates when artist-development c
   executionPlan:{days30:"Assign a generic campaign manager.",days60:"Create generic promotional content.",days90:"Review generic campaign KPIs."}
  };
  const report=planAuditReportPages(input,"full").flatMap(page=>page.text).join(" ");
- expect(report).toContain("no current artist campaign brief");
- expect(report).toContain("dated artist campaign brief");
+ expect(report.toLowerCase()).toContain("no campaign is authorised");
+ expect(report.toLowerCase()).toContain("artist-approved objective");
  expect(report).not.toContain("generic teaser campaign");
  expect(report).not.toContain("Create a lyric video");
 });
