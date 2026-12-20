@@ -340,7 +340,7 @@ describe("conservative vocal cue-family fusion", () => {
     expect(refineVocalPhrases(smoothed, 1.2)).toEqual([]);
   });
 
-  it("persists a one-family VOICE-LIKE run as provisional rather than discarding it", () => {
+  it("does not preserve an F0-only run as voice-like without independent articulation evidence", () => {
     const windows=Array.from({length:12},(_,index)=>({
       index,startSec:index*.1,endSec:(index+1)*.1,vocalScore:.45,score:.45,
       verdict:"voice_like" as const,classification:"voice_like" as const,instrumentOverlapRisk:false,
@@ -351,10 +351,8 @@ describe("conservative vocal cue-family fusion", () => {
     }));
     const smoothed=smoothVocalStates(windows);
     const intervals=refineVocalPhrases(smoothed,1.2,{mergeGapSeconds:.4,minimumPhraseSeconds:.5});
-    expect(intervals).toHaveLength(1);
-    expect(intervals[0]?.classification).toBe("VOICE_LIKE");
-    expect(intervals[0]?.ruleFired).toBe("SINGLE_CUE_FAMILY_VOICE_LIKE_AMBIGUOUS");
-    expect(intervals[0]?.status).toBe("PROVISIONAL");
+    expect(smoothed.every(item => item.verdict !== "voice_like" && item.verdict !== "vocal_like")).toBe(true);
+    expect(intervals).toEqual([]);
   });
 
   it("returns NON_VOCAL when no independent cue family fires", () => {
