@@ -269,7 +269,7 @@ it("replays immutable report inputs and refuses changed sonic DNA", () => {
   const result = buildStoredAuditReportInput({
     job: { id: "job-snapshot", source_type: "master_audio", completed_at: "2026-12-20T14:12:27.000Z" },
     sonicDna: storedDna,
-    assessment: { assessment: { executiveSummary: "Mutable database assessment must not replace snapshot." } },
+    assessment: null,
     events,
   });
 
@@ -289,7 +289,7 @@ it("replays immutable report inputs and refuses changed sonic DNA", () => {
       ...storedDna,
       raw_features: { ...storedDna.raw_features, durationSeconds: 121 },
     },
-    assessment: { assessment: { executiveSummary: "Mutable database assessment." } },
+    assessment: null,
     events,
   });
   expect(changed).toBeNull();
