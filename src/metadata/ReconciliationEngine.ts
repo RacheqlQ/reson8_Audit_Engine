@@ -53,6 +53,24 @@ const FIELDS = [
   "label",
   "releaseDate",
 ] as const;
+
+export type MetadataFieldStatus = "conflict" | "source_difference" | "reconciled" | "single_source" | "unavailable";
+
+/** Field-level verification status; release-context differences are not recording-identity conflicts. */
+export function metadataFieldStatuses(reconciliation: MetadataReconciliation): Record<(typeof FIELDS)[number], MetadataFieldStatus> {
+  const recordingConflicts = new Set(reconciliation.conflicts.map(item => item.field));
+  const releaseDifferences = new Set(reconciliation.releaseContextDifferences.map(item => item.field));
+  const statuses = Object.fromEntries(FIELDS.map(field => {
+    const matched = reconciliation.reconciledFields.includes(field);
+    const source = reconciliation.identity.fieldProvenance[field];
+    return [field, recordingConflicts.has(field) ? "conflict"
+      : releaseDifferences.has(field) ? "source_difference"
+      : matched ? "reconciled"
+      : source ? "single_source"
+      : "unavailable"];
+  }));
+  return statuses as Record<(typeof FIELDS)[number], MetadataFieldStatus>;
+}
 const RECORDING_FIELDS = new Set<string>(["title", "artist", "isrc"]);
 const RELEASE_CONTEXT_FIELDS = new Set<string>(["album", "upc", "label", "releaseDate"]);
 
