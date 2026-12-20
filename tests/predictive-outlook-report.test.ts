@@ -122,10 +122,10 @@ describe("Page 4 A&R recommendations and regional map", () => {
     const recommendations = rebuilt.find(block => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
     expect(recommendations).toContain("A&R CREATIVE READ:");
     expect(recommendations).toContain("PLAYLIST STRATEGY:");
-    expect(recommendations).toContain("PITCH ANGLE: NOT GENERATED");
-    expect(recommendations).toContain("CONTENT CONCEPTS: NOT GENERATED");
-    expect(recommendations).toContain("CONTENT CONCEPTS: NOT GENERATED");
-    expect(recommendations).toContain("RIGHTS / DELIVERY: NOT GENERATED");
+    expect(recommendations).toContain("PITCH ANGLE: External pitching remains on hold");
+    expect(recommendations).toContain("CONTENT CONCEPTS: No visual concept is approved");
+    expect(recommendations).toContain("CONTENT CONCEPTS: No visual concept is approved");
+    expect(recommendations).toContain("RIGHTS / DELIVERY: Confirm master and composition ownership");
     expect(recommendations).not.toMatch(/PRESS KIT \/ EPK: Prepare|VISUAL CAMPAIGN: Develop|RELEASE ROLL-OUT: Confirm/);
     expect(recommendations).not.toBe(stale[1].value);
   });
@@ -265,7 +265,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(blocks[0]?.marketVisuals?.some(item => item.kind === "RESEARCH_COVERAGE" && item.sourceUrl?.startsWith("https://"))).toBe(true);
     expect(blocks[0]?.value).toContain("No track-specific cultural-fit hypothesis is assigned");
     expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed/i);
-    expect(blocks[1]?.value).toContain("REGIONAL FIT: NOT GENERATED");
+    expect(blocks[1]?.value).toContain("REGIONAL FIT: No target territory is established");
   });
 
   it("shows only source-backed cultural-fit markers for Pop when artist identity and language match", () => {
@@ -302,7 +302,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     const blocks = buildPredictiveOutlookBlocks(fullAudioFixture as any);
     const recommendations = blocks[1]?.value ?? "";
     expect(recommendations).toContain("PLAYLIST");
-    expect(recommendations).toContain("PLAYLIST STRATEGY: NOT GENERATED");
+    expect(recommendations).toContain("PLAYLIST STRATEGY: No named playlist target is supported");
     expect(recommendations).toContain("VISUAL");
     expect(recommendations).toContain("RIGHTS");
     expect(recommendations).toContain("ROLL-OUT");
@@ -332,12 +332,12 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(recommendations).toContain("restrained, nocturnal vocal-led recording");
     expect(recommendations).toContain("restrained opening leaves clear space");
     expect(recommendations).toContain("central refrain needs a human memorability check");
-    expect(recommendations).toContain("PLAYLIST STRATEGY: NOT GENERATED");
-    expect(recommendations).toContain("PITCH ANGLE: NOT GENERATED");
-    expect(recommendations).toContain("CONTENT CONCEPTS: NOT GENERATED");
-    expect(recommendations).toContain("ROLL-OUT: NOT GENERATED");
+    expect(recommendations).toContain("PLAYLIST STRATEGY: No named playlist target is supported");
+    expect(recommendations).toContain("PITCH ANGLE: External pitching remains on hold");
+    expect(recommendations).toContain("CONTENT CONCEPTS: No visual concept is approved");
+    expect(recommendations).toContain("ROLL-OUT: Keep activation on hold");
     expect(recommendations).toContain("COMMERCIAL EVIDENCE BOUNDARY");
-    expect(recommendations).toContain("RIGHTS / DELIVERY: NOT GENERATED");
+    expect(recommendations).toContain("RIGHTS / DELIVERY: Confirm master and composition ownership");
     expect(recommendations).toMatch(/COMMERCIAL EVIDENCE BOUNDARY:.*No attributable commercial-performance, audience or territory telemetry was supplied/i);
     expect(recommendations).not.toMatch(/confirmed audience demand|guaranteed placement|breakout probability/i);
   });
@@ -390,7 +390,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(recommendations).not.toMatch(/Intro\\s+00:00|Verse 1\\s+00:18|Chorus 1\\s+00:54|Outro\\s+02:42/i);
     expect(recommendations).toMatch(/provisional|human listening review/i);
     expect(recommendations).toContain("PLAYLIST STRATEGY:");
-    expect(recommendations).toContain("CONTENT CONCEPTS: NOT GENERATED");
+    expect(recommendations).toContain("CONTENT CONCEPTS: No visual concept is approved");
     expect(recommendations).not.toMatch(/confirmed hook|a memorable melody is established|proven audience demand|demonstrated playlist traction/i);
   });
 
