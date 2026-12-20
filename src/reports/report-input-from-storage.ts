@@ -173,15 +173,22 @@ export function buildStoredAuditReportInput(input: {
     const expectedSonicDnaHash = string(storedReportInput.sonicDnaHash) || null;
     const actualSonicDnaHash = sonicDnaSnapshotHash({ sonicDna, vocalAndSectionPageData: recoveredVocalAndSectionPageData });
     if (expectedSonicDnaHash !== actualSonicDnaHash) return null;
-    const snapshotEvidence = record(storedReportInput.evidence);
+    const snapshotEvidence = { ...record(storedReportInput.evidence) };
     const snapshotAssessment = record(storedReportInput.assessment);
     if (!Object.keys(snapshotEvidence).length || !Object.keys(snapshotAssessment).length) return null;
+    // A later approved listening/key review is a new evidence input for the
+    // next report version; the prior report_generated snapshot remains intact.
+    const listeningReviewPayload = eventPayload("human_listening_review");
+    const humanListeningReview = record(listeningReviewPayload.review);
+    if (Object.keys(humanListeningReview).length) snapshotEvidence.humanListeningReview = humanListeningReview;
+    const humanKeyReview = parseHumanKeyReview(eventPayload("human_key_review"));
     const snapshotMode = string(storedReportInput.executionMode);
     const executionModeFromSnapshot: AuditReportInput["executionMode"] =
       snapshotMode === "master" || snapshotMode === "combined" || snapshotMode === "dsp_link"
         ? snapshotMode : executionMode;
     const snapshotMarketPlacement = record(storedReportInput.marketPlacement);
-    const snapshotTonalResolution = record(storedReportInput.tonalResolution);
+    const snapshotTonalResolution = { ...record(storedReportInput.tonalResolution) };
+    if (humanKeyReview) snapshotTonalResolution.humanReview = humanKeyReview;
     const snapshotVocalData = record(storedReportInput.vocalAndSectionPageData);
     const snapshotMasterContract = record(storedReportInput.realMasterContract);
     return {
