@@ -5,7 +5,7 @@ import { fullAudioFixture,partialAudioFixture,metadataOnlyFixture,longFormAudioF
 import { buildMarketPlacementPlan } from "../src/strategy/market-placement.js";
 import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
 import { buildStrengthRiskChartRows,chartEvidenceIntegrityErrors,chartPanelDisplayStatus,chartPanelHeight,constellationLabelLineCount } from "../src/reports/charts.js";
-import { buildSwotSmartSections } from "../src/reports/v2/render.js";
+import { buildSwotSmartLines, buildSwotSmartSections } from "../src/reports/v2/render.js";
 const fixtures=[fullAudioFixture,partialAudioFixture,metadataOnlyFixture,longFormAudioFixture] as unknown as AuditReportInput[];
 const allFixtures=[...fixtures,ambiguousAudioFixture as unknown as AuditReportInput];
 const reportTiers=["sample","full"] as const;
