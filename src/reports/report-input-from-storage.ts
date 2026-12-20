@@ -28,6 +28,20 @@ function sonicDnaSnapshotHash(value: unknown): string | null {
   return createHash("sha256").update(stableJson(value)).digest("hex");
 }
 
+const HEAVY_REPORT_REPLAY_KEYS = new Set([
+  "windowStages", "windows", "frames", "rawWindows", "debugWindows",
+  "windowDiagnostics", "cueTraces", "featureWindows", "scoredWindows",
+]);
+
+function compactReportData(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(compactReportData);
+  if (!value || typeof value !== "object") return value;
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([key]) => !HEAVY_REPORT_REPLAY_KEYS.has(key))
+    .map(([key, nested]) => [key, compactReportData(nested)] as const);
+  return Object.fromEntries(entries);
+}
+
 /**
  * Persist the exact report-ready evidence, assessment and strategy inputs while
  * referencing the large sonic_dna row by a content hash and analysis versions.
@@ -48,7 +62,7 @@ export function compactStoredReportReplayInput(input: AuditReportInput): JsonRec
     marketPlacement: input.marketPlacement ?? null,
     marketObservations: input.marketObservations ?? [],
     tonalResolution: input.tonalResolution ?? null,
-    vocalAndSectionPageData: input.vocalAndSectionPageData ?? null,
+    vocalAndSectionPageData: compactReportData(input.vocalAndSectionPageData ?? null),
     sonicDnaHash: sonicDnaSnapshotHash(input.sonicDna),
     sonicDnaAnalysisVersion: string(sonicDna.analysisVersion) || null,
     arrangementVersion: string(arrangement.analysisVersion) || string(arrangement.version) || null,
