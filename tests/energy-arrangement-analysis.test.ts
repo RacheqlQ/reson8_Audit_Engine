@@ -88,7 +88,7 @@ describe("energy-first arrangement analysis", () => {
     expect(result.sections.every(section => section.durationSec >= 12)).toBe(true);
   });
 
-  it("labels a repeated instrumental energy arc without relying on vocal activity", () => {
+  it("withholds Verse and Chorus labels for a repeated instrumental energy arc without vocal support", () => {
     const base = windowsForTrack(72, [-27, -19, -10, -19, -10, -26], 12);
     const windows = base.map(window => {
       const block = Math.floor(window.startSeconds / 12);
@@ -112,8 +112,8 @@ describe("energy-first arrangement analysis", () => {
       section.role === "Section" ? section.confidence === 0.25 && section.status === "ABSTAINED"
         : section.confidence >= 0.63 && section.status === "PROVISIONAL"
     )).toBe(true);
-    expect(roles).toContain("Verse");
-    expect(roles).toContain("Chorus");
+    expect(roles).not.toContain("Verse");
+    expect(roles).not.toContain("Chorus");
     const labels = result.sections.map(section => section.displayLabel);
     expect(new Set(labels).size).toBe(labels.length);
   });
