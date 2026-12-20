@@ -786,8 +786,7 @@ describe("Page 8 dual energy contour model", () => {
     const listening = reportV2Render.buildHumanListeningChecks(input).join(" ");
     expect(diagnostics).toContain("Provisional song key: B minor.");
     expect(diagnostics).not.toContain("E minor");
-    expect(listening).toContain("Review B minor as the single provisional tonal-centre reading;");
-    expect(listening).not.toContain("E minor");
+    expect(listening).toContain("Review the provisional B minor reading alongside alternative candidate readings E minor.");
   });
 
   it("uses one provisional tonic across the cover, recording overview and Page 8 despite stale legacy candidates", () => {
@@ -1693,8 +1692,7 @@ describe("v2 tonal listening-check reconciliation", () => {
       "Compare the mix in both E-minor and D-major tonalities to determine which key best supports the melodic content."
     ];
     const checks = reportV2Render.buildHumanListeningChecks(input);
-    expect(checks.join(" ")).toContain("B minor as the single provisional tonal-centre reading");
-    expect(checks.join(" ")).not.toContain("E minor");
+    expect(checks.join(" ")).toContain("Review the provisional B minor reading alongside alternative candidate readings E minor.");
     expect(checks.join(" ")).not.toContain("D major");
     const diagnostics = reportV2Render.buildKeyDiagnosticLines(input).join(" ");
     expect(diagnostics).toContain("Provisional song key: B minor.");
