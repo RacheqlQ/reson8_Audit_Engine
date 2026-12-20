@@ -131,7 +131,7 @@ describe("A4 report layout and fixture coverage",()=>{
  });
 
  
-  it("withholds generic campaign rollouts and artist-level release plans without a campaign or development brief",()=>{
+  it("withholds campaign rollouts while retaining artist-development evidence gaps",()=>{
    const input=structuredClone(fullAudioFixture) as any;
    for(const key of ["artistMarketContext","artistDevelopmentContext","campaignBrief","artistGoals","repertoire","creativePriorities","careerStage","teamContext","currentCampaignBrief"])delete input.evidence[key];
    input.marketPlacement=buildMarketPlacementPlan({executionMode:"master",evidence:input.evidence,sonicDna:input.sonicDna});
@@ -738,7 +738,7 @@ it("uses post-release context and removes lyric-based promotion concepts",()=>{
  expect(report).not.toContain("SHOULD_NOT_APPEAR_ORIGINAL_RELEASE_WINDOW");
  expect(report).not.toMatch(/lyric video/i);
 });
-it("withholds generic campaign and execution templates when artist-development context is absent",()=>{
+it("withholds promotional templates while retaining evidence-gathering actions without an artist brief",()=>{
  const input=structuredClone(fullAudioFixture) as any;
  delete input.evidence.artistDevelopmentContext;
  for(const key of ["artistGoals","repertoire","creativePriorities","careerStage","teamContext","currentCampaignBrief"])delete input.evidence[key];
