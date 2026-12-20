@@ -3161,6 +3161,7 @@ export function assessmentExecutionPhase(input:AuditReportInput,phase:"days30"|"
  const resources=str(brief.resources??brief.teamCapacity??brief.owner??brief.budget,arr(brief.assets).map(item=>str(item,"")).filter(Boolean).join("; "));
  const release=rec(assessment.releaseStrategy);
  if(!storedValue)return "No phase-specific action is recorded. Define an owner role, deliverable, evidence requirement, success measure, deadline, dependency and go/hold gate against the approved campaign brief before authorising this phase.";
+ if(!completePhase(storedValue))return "Complete this phase against the approved campaign brief. Owner: campaign lead role. Deliverables: revised phase plan. Evidence: approved brief, objectives and source data. Success measure: each action maps to an objective and measurable exit gate. Deadline: before phase activation. Dependencies: approved resources and rights-cleared assets. Go / hold: hold activation until all fields are documented.";
  const stop=new Set(["about","after","against","artist","campaign","complete","create","from","into","music","release","supplied","that","their","these","this","with"]);
  const objectiveTerms=(objective+" "+audience).toLowerCase().match(/[a-z]{5,}/g)?.filter(term=>!stop.has(term))??[];
  const valueLower=storedValue.toLowerCase();
