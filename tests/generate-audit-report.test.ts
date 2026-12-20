@@ -138,7 +138,8 @@ describe("A4 report layout and fixture coverage",()=>{
    const pages=planAuditReportPages(input,"full");
    const report=pages.flatMap(page=>page.text).join(" ");
    expect(pages.some(page=>page.title==="360-degree marketing rollout")).toBe(false);
-   expect(report).toContain("no artist objectives, repertoire or development brief");
+   expect(report.toLowerCase()).toContain("no artist career-stage, goals, repertoire, team or audience evidence was supplied");
+   expect(report.toLowerCase()).toContain("no campaign is authorised");
    expect(report).not.toContain("Confirm artist, title, ISRC, ownership, splits and sample-clearance details");
    expect(report).not.toContain("Complete distributor delivery, artwork, credits, EPK");
   });
@@ -691,9 +692,13 @@ it("does not manufacture SWOT findings when the assessment has no category evide
   expect(sections.map(section => section.label)).toEqual(["STRENGTHS", "WEAKNESSES", "OPPORTUNITIES", "THREATS"]);
   for (const section of sections) {
     expect(section.inferenceCount).toBe(0);
-    expect(section.items).toHaveLength(0);
+    expect(section.items).toHaveLength(1);
+    expect(section.items[0]).toMatch(/Action:/i);
   }
-  expect(JSON.stringify(sections)).not.toMatch(/catalogue reactivation|release development|unresolved rights, recording-version or artist-credit discrepancies/i);
+  const gapText=JSON.stringify(sections);
+  expect(gapText).not.toMatch(/NOT GENERATED|undefined|null/i);
+  expect(gapText).toMatch(/time-coded review|human listening/i);
+  expect(gapText).toMatch(/artist-approved goals|target audience/i);
 });
 
 it("builds the SWOT chart from all four evidence-backed categories",()=>{
