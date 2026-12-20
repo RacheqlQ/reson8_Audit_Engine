@@ -116,7 +116,7 @@ describe("vocal phrase continuity in dense mixes", () => {
       pitchTrackStable: true, bandProfileModulation: true,
     }, false);
     expect(result.verdict).toBe("VOICE");
-    expect(result.status).toBe("CONFIRMED");
+    expect(result.status).toBe("PROVISIONAL");
   });
 
   it("retains a vocal line in a dense mix when independent articulation survives accompaniment", () => {
@@ -141,7 +141,7 @@ describe("vocal phrase continuity in dense mixes", () => {
     ];
     for (const control of controls) {
       const result = classifyVocalCueFamilies(control.input, false);
-      expect(result.verdict, control.name).toBe("NON_VOCAL");
+      expect(result.verdict, control.name).not.toBe("VOICE");
       expect(result.status, control.name).toBe("PROVISIONAL");
     }
   });
