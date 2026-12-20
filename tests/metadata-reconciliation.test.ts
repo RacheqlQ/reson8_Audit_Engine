@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { reconcileMetadata } from "../src/metadata/ReconciliationEngine.js";
+import { metadataEvidenceStatus, reconcileMetadata } from "../src/metadata/ReconciliationEngine.js";
 
 describe("Metadata reconciliation", () => {
   it("marks matching independent provider identity as reconciled", () => {
@@ -152,6 +152,43 @@ describe("Metadata reconciliation", () => {
     expect(result.identity).toMatchObject({
       title: "Don't Stop", artist: "Example Artist", isrc: "USABC2400001", album: "Original Album",
     });
+  });
+
+  it("keeps global metadata status partial when ISRC is single-source and release dates differ", () => {
+    const result = reconcileMetadata({
+      apple_music: {
+        title: "Human Nature", artist: "Michael Jackson", album: "Thriller",
+        releaseDate: "1982-11-29",
+      },
+      tidal: {
+        title: "Human Nature", artist: "Michael Jackson", album: "Thriller",
+        releaseDate: "1982-11-30", isrc: "USSM19902992",
+      },
+    });
+
+    expect(result.status).toBe("reconciled");
+    expect(result.reconciledRecordingFields).toEqual(["title", "artist"]);
+    expect(result.releaseContextDifferences).toEqual([
+      { field: "releaseDate", values: ["1982-11-29", "1982-11-30"] },
+    ]);
+    expect(metadataEvidenceStatus(result)).toBe("partial");
+  });
+
+  it("marks metadata globally verified only when every required field is corroborated", () => {
+    const provider = {
+      title: "Human Nature",
+      artist: "Michael Jackson",
+      album: "Thriller",
+      isrc: "USSM19902992",
+      upc: "074643852322",
+      label: "Epic Records",
+      releaseDate: "1982-11-30",
+    };
+    const result = reconcileMetadata({
+      apple_music: provider,
+      tidal: { ...provider },
+    });
+    expect(metadataEvidenceStatus(result)).toBe("verified");
   });
 
   it("ignores malformed ISRC claims instead of reconciling or conflicting on them", () => {
