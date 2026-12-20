@@ -1979,7 +1979,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         .replace(/^days?\s*\d+(?:\s*[–-]\s*\d+)?\s*[—:-]\s*/i, "")
         .replace(/[^a-z0-9]+/g, " ").trim());
       const invalidPhase = phases.some(value => typeof value !== "string" || value.trim().length < 24
-        || /^(?:not generated|not available|n\\/?a|none|tbd|undefined|null)\\b/i.test(value.trim()));
+        || /^(?:not generated|not available|n\/?a|none|tbd|undefined|null)\b/i.test(value.trim()));
       const duplicatePhases = new Set(normalized).size !== normalized.length;
       if (invalidPhase || duplicatePhases) {
         previousAttempt = result.data;
