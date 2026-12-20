@@ -1922,39 +1922,40 @@ function drawAandRRecommendationsPanel(page:PDFPage, block:Block, x:number, top:
  const bottom=top-height;
  page.drawRectangle({x,y:bottom,width,height,color:C.white,borderColor:C.line,borderWidth:.75});
  page.drawRectangle({x,y:top-3,width,height:3,color:C.gold});
- drawPublicText(page,"DETAILED A&R RECOMMENDATIONS",{x:x+14,y:top-19,size:8.2,font:fonts.bold,color:C.charcoal});
- drawPublicText(page,"CREATIVE DEVELOPMENT  ·  DISCOVERY  ·  CAMPAIGN EXECUTION",{x:x+14,y:top-31,size:5.0,font:fonts.bold,color:C.teal});
+ drawPublicText(page,"DETAILED A&R RECOMMENDATIONS",{x:x+12,y:top-19,size:8.2,font:fonts.bold,color:C.charcoal});
+ drawPublicText(page,"CREATIVE DEVELOPMENT  ·  DISCOVERY  ·  CAMPAIGN EXECUTION",{x:x+12,y:top-31,size:5.0,font:fonts.bold,color:C.teal});
  const paragraphs=normalizePdfText(block.value).split(/\r?\n/).filter(Boolean).map(paragraph=>{
   const colon=paragraph.indexOf(":");
   const hasHeading=colon>2&&colon<52;
   return {heading:hasHeading?paragraph.slice(0,colon+1):"",body:hasHeading?paragraph.slice(colon+1).trim():paragraph};
  });
- const availableHeight=top-46-(bottom+19);
+ const availableHeight=top-43-(bottom+17);
  let bodySize=8.0;
- let lineStep=bodySize*1.2;
- let laidOut=paragraphs.map(item=>({...item,lines:wrap(item.body,fonts.regular,bodySize,width-30)}));
- const requiredHeight=()=>laidOut.reduce((sum,item)=>sum+(item.heading?bodySize*1.3:0)+item.lines.length*lineStep+bodySize*.3,0);
- // Never silently drop the final A&R workstreams. Reduce typography only as
- // much as needed to fit the complete recommendation set inside its panel.
- while(requiredHeight()>availableHeight&&bodySize>6.6){
-  bodySize=Math.max(6.6,bodySize-.2);
-  lineStep=bodySize*1.2;
-  laidOut=paragraphs.map(item=>({...item,lines:wrap(item.body,fonts.regular,bodySize,width-30)}));
+ let lineStep=bodySize*1.14;
+ let textWidth=width-24;
+ let laidOut=paragraphs.map(item=>({...item,lines:wrap(item.body,fonts.regular,bodySize,textWidth)}));
+ const requiredHeight=()=>laidOut.reduce((sum,item)=>sum+(item.heading?bodySize*1.18:0)+item.lines.length*lineStep+bodySize*.18,0);
+ // Preserve every evidence-gated workstream. Use the panel width and compact
+ // but readable leading before reducing type; never clip or silently omit copy.
+ while(requiredHeight()>availableHeight&&bodySize>6.4){
+  bodySize=Math.max(6.4,bodySize-.2);
+  lineStep=bodySize*1.14;
+  laidOut=paragraphs.map(item=>({...item,lines:wrap(item.body,fonts.regular,bodySize,textWidth)}));
  }
  if(requiredHeight()>availableHeight){
   throw new Error(`Page 4 A&R recommendations exceed the available panel height (${requiredHeight().toFixed(1)}pt required, ${availableHeight.toFixed(1)}pt available at ${bodySize.toFixed(1)}pt); preserve the complete recommendation set instead of truncating it.`);
  }
- let y=top-46;
+ let y=top-43;
  for(const item of laidOut){
   if(item.heading){
-   drawPublicText(page,normalizePdfText(item.heading).toUpperCase(),{x:x+14,y,size:bodySize,font:fonts.bold,color:C.gold});
-   y-=bodySize*1.3;
+   drawPublicText(page,normalizePdfText(item.heading).toUpperCase(),{x:x+12,y,size:bodySize,font:fonts.bold,color:C.gold});
+   y-=bodySize*1.18;
   }
   for(const line of item.lines){
-   drawPublicText(page,line,{x:x+14,y,size:bodySize,font:fonts.regular,color:C.ink});
+   drawPublicText(page,line,{x:x+12,y,size:bodySize,font:fonts.regular,color:C.ink});
    y-=lineStep;
   }
-  y-=bodySize*.3;
+  y-=bodySize*.18;
  }
  if(block.provenance&&y>bottom+10){
   drawPublicText(page,normalizePdfText(block.provenance),{x:x+14,y:bottom+8,size:4.35,font:fonts.italic,color:C.muted});
@@ -2393,6 +2394,10 @@ export function buildAandRCreativeLines(input:AuditReportInput):string[]{
   formatAssessmentAnswer(input,1,"Arrangement development assessment",180),
   formatAssessmentAnswer(input,2,"Production craft assessment",180),
  ].filter((line):line is string=>Boolean(line));
+ if(!lines.some(line=>/^Arrangement development assessment:/i.test(line))){
+  const arrangementSummary=buildArrangementGuidanceSummary(input);
+  if(arrangementSummary)lines.push("Arrangement development assessment: "+arrangementSummary);
+ }
  const assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution));
  const zeroConfidence=typeof assessment.confidence==="number"&&Number.isFinite(assessment.confidence)&&assessment.confidence<=0;
  if(zeroConfidence){
@@ -3103,11 +3108,41 @@ export function assessmentExecutionPhase(input:AuditReportInput,phase:"days30"|"
   const intelligence=buildArIntelligence(input);
   const windows=phase==="days30"?["Days 1–14","Days 15–30"]:phase==="days60"?["Days 31–60"]:["Days 61–90"];
   const actions=intelligence.smartActions.filter(action=>windows.includes(action.window));
-  if(actions.length){
-   return actions.map(action=>action.window+": "+action.specific+" Deliverable: "+action.measurable+" Owner / resources: "+action.achievable+" Exit: "+action.timeBound).join(" ");
+  const executableActions=actions.filter(action=>
+   !/\b(?:keep|hold|do not activate|do not scale|on hold)\b/i.test(action.specific)
+   &&/\b(?:prepare|build|create|compile|research|document|review|measure|test|confirm|obtain|record|collect|audit|reconcile)\b/i.test(action.specific));
+  const executableWindows=new Set<string>(executableActions.map(action=>action.window));
+  if(executableActions.length&&(phase!=="days30"||windows.every(window=>executableWindows.has(window)))){
+   return executableActions.map(action=>action.window+": "+action.specific+" Deliverable: "+action.measurable+" Owner / resources: "+action.achievable+"; any unassigned resources are to be assigned by the release lead. Exit: "+action.timeBound).join(" ");
   }
   const postRelease=hasSubmittedDspDestination(evidence)||buildReleaseDateStatus(input).context==="POST-RELEASE";
-  return "NOT GENERATED — no evidence gap or approved campaign brief requires an execution action for this "+(postRelease?"post-release":"pre-release")+" review.";
+  const conflicts=buildIdentityReconciliationRows(input)
+   .filter(row=>["Conflict","Release variant"].includes(row.status)).map(row=>row.field.toLowerCase());
+  const unresolved=buildIdentityReconciliationRows(input)
+   .filter(row=>["Artist","Track","Album","Release date","Recording code","Release code","Label"].includes(row.field)
+     &&!["Cross-checked","DETERMINED"].includes(row.status)).map(row=>row.field.toLowerCase());
+  const rightsCleared=evidence.rightsClearanceVerified===true&&evidence.masterApprovalVerified===true;
+  const arrangement=buildPage3ArrangementEvidence(input),source=mergedVocalArrangementSource(input);
+  const reviewNeeded=arrangement.sections.length>0
+   &&!hasHumanReviewedFinalChorusOutro(normalizeArrangementSections(arrangementSectionsFrom(source)),source.humanArrangementReview);
+  const identityTask=conflicts.length
+   ?"Resolve the conflicting "+conflicts.join(", ")+" records against the distributor's source of truth."
+   :unresolved.length
+     ?"Complete source checks for "+unresolved.join(", ")+"; retain unknown values as not established rather than filling gaps."
+     :"Archive the source-backed recording identity and release metadata with the approved master.";
+  const rightsTask=rightsCleared
+   ?"Archive the existing rights and master-approval evidence with the release pack."
+   :"Obtain written master/composition ownership, split, sample-clearance and master-approval evidence before external pitching.";
+  const listeningTask=reviewNeeded
+   ?"Complete a human listening review of the mapped section labels, hook boundaries and transitions; correct or reject unsupported roles."
+   :arrangement.sections.length
+    ?"Record a human listening sign-off for the selected excerpt and arrangement map."
+    :"Complete a human listening review of the full master and establish the section map and strongest excerpt without assigning unsupported song-form labels.";
+  if(phase==="days30")return "Days 1–14: "+identityTask+" Deliverable: dated source-reconciliation record. Owner: A&R / catalogue lead; resource assignment: release lead assigns any unallocated capacity. Exit: every supplied identity field is either source-backed or explicitly unresolved. Days 15–30: "+rightsTask+" "+listeningTask+" Deliverable: rights checklist and signed listening notes. Owner: label operations / A&R; resource assignment: release lead assigns any unallocated capacity. Exit: no external pitch is authorised while a rights or identity gate remains open.";
+  if(phase==="days60")return postRelease&&!isPostReleaseCampaignReady(input)
+   ?"Days 31–45: Research and prepare an internal, source-attributed release-performance baseline; record unavailable metrics as gaps and do not estimate audience or demand. Keep external pitches, curator follow-up and creator cutdowns on hold until recording identity, release version, rights, genre lane and human-listening gates are cleared. Days 46–60: Build an internal draft pitch pack from confirmed recording details, reviewed excerpts and verified credits only. Deliverable: version-controlled internal pitch pack and evidence register. Owner: A&R / artist team. Exit: no external activation until every approval gate is documented."
+   :"Days 31–45: "+(postRelease?"Prepare a release-performance baseline from dated, source-attributed DSP and distributor records; if unavailable, record the gap and do not estimate audience or demand.":"Prepare the approved release asset pack and confirm the distributor's delivery requirements; do not assign an unconfirmed release date.")+" Days 46–60: Build a concise pitch pack using only confirmed recording details, reviewed excerpts, verified credits and the approved creative positioning. Deliverable: version-controlled pitch pack and evidence register. Owner: A&R / artist team. Exit: all claims trace to approved evidence; otherwise retain the pack as internal draft.";
+  return (postRelease?"For this post-release review, ":"")+"Days 61–90: Review only documented outcomes from any authorised outreach or release activity. Record submissions, responses, platform observations and next actions with dates and source links; do not infer acceptance, playlist placement, audience growth or commercial performance. "+(postRelease&&!isPostReleaseCampaignReady(input)?"Do not activate or scale any external campaign activity while recording identity, release version, rights, genre lane or human-listening gates remain open. ":"If identity, rights or listening gates remain open, keep external activation on hold and close the outstanding actions. ")+"Deliverable: dated 90-day decision log and next-quarter priorities. Owner: campaign lead / A&R. Decision gate: record a final go / hold decision against the approved evidence and outstanding gates. Exit: each next step is supported by recorded evidence or explicitly marked as a test.";
  }
  const evidence=rec(input.evidence),development=rec(evidence.artistDevelopmentContext);
  const brief=rec(evidence.currentCampaignBrief??evidence.campaignBrief??development.currentCampaignBrief??development.campaignBrief);
@@ -3386,6 +3421,7 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
  const signal=hasMaster?buildArIntelligence(input).vocalCadence:{vocalActivityIntervals:[]};
  const arrangement=hasMaster?buildPage3ArrangementEvidence(input):{sections:[],transitions:[]};
  const formatTime=(seconds:number)=>String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(Math.floor(seconds%60)).padStart(2,"0");
+ const formatCueTime=(seconds:number)=>String(Math.floor(seconds/60)).padStart(2,"0")+":"+(seconds%60).toFixed(2).padStart(5,"0");
  const checks:string[]=[];
  const suppliedChecks=arr(rec(input.assessment).listeningChecks).map(value=>str(value,"").trim()).filter(Boolean);
  if(hasMaster&&suppliedChecks.some(value=>/masking/i.test(value))){
@@ -3399,7 +3435,7 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
  if(humanReviewConfirmed){
   checks.push("human-vocal presence is confirmed by user review; performer identity and singer count remain unassessed.");
  }else if(signal.vocalActivityIntervals.length){
-  const intervals=signal.vocalActivityIntervals.slice(0,5).map(item=>formatTime(item.startSeconds)+"–"+formatTime(item.endSeconds)).join(", ");
+  const intervals=signal.vocalActivityIntervals.slice(0,5).map(item=>formatCueTime(item.startSeconds)+"–"+formatCueTime(item.endSeconds)).join(", ");
   checks.push("Review the cue-supported vocal-like intervals at "+intervals+" against the master; these cues do not independently confirm human voice.");
  }
  if(arrangement.sections.length){
@@ -3426,7 +3462,14 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
  if(humanKeyReview.source==="operator_review"&&tonic&&(mode==="major"||mode==="minor")){
   checks.push("Use the human-reviewed song key "+tonic+" "+mode+" as the approved tonal reference; the signal-only estimate remains provisional.");
  }else if(tonal.status==="PROVISIONAL"&&tonic&&(mode==="major"||mode==="minor")){
-  checks.push("Review "+tonic+" "+mode+" as the single provisional tonal-centre reading; listen for melodic resolution and bass-root movement before approving key metadata.");
+  const selected=tonic+" "+mode;
+  const alternatives=[...new Set(arr(tonal.candidates).map(value=>{
+   const item=rec(value),candidateTonic=str(item.tonic??item.key,"").trim(),candidateMode=str(item.mode,"").trim();
+   return candidateTonic&&(candidateMode==="major"||candidateMode==="minor")?candidateTonic+" "+candidateMode:"";
+  }).filter(value=>value&&value!==selected))];
+  checks.push(alternatives.length
+   ?"Review the provisional "+selected+" reading alongside alternative candidate readings "+alternatives.join(", ")+". No key is confirmed; listen for melodic resolution and bass-root movement before approving key metadata."
+   :"Review "+selected+" as the provisional tonal-centre reading; it is not a confirmed key. Listen for melodic resolution and bass-root movement before approving key metadata.");
  }
  if(!hasMaster&&!checks.length)return ["NOT GENERATED — no uploaded master or explicit human review was available for track-specific listening actions."];
  if(hasMaster&&!checks.length)return ["NOT GENERATED — no track-specific listening action passed the evidence checks."];

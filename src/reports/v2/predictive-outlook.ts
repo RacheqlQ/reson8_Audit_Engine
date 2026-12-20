@@ -380,9 +380,23 @@ function recordingLedCreativeOpportunity(input: {
   const audio = record(input.sonicDna);
   const durationSeconds = audio.durationSeconds;
   if (audio.provenance !== "uploaded_audio_master" || typeof durationSeconds !== "number" || !finite(durationSeconds) || durationSeconds < 12) return "";
-  const arrangement = record(audio.vocalArrangementAnalysis ?? input.vocalAndSectionPageData);
-  const analysis = record(arrangement.arrangementAnalysis);
-  const sections = array(analysis.sections).length ? array(analysis.sections) : array(arrangement.inferredSections);
+  // Page 3's persisted page-level projection has the same precedence as
+  // mergedVocalArrangementSource in render.ts. Do not let Page 4 independently
+  // fall back to a stale nested arrangement map when a newer page projection
+  // exists: that was producing different Verse/Chorus boundaries on one PDF.
+  const persisted = record(audio.vocalArrangementAnalysis);
+  const arrangement = {
+    ...record(audio.vocalFeatures),
+    ...persisted,
+    ...record(persisted.vocalAndSectionPageData),
+    ...record(input.vocalAndSectionPageData),
+  };
+  const analysis = record(arrangement.arrangementAnalysis ?? persisted.arrangementAnalysis);
+  const sections = array(analysis.sections).length
+    ? array(analysis.sections)
+    : array(arrangement.inferredSections).length
+      ? array(arrangement.inferredSections)
+      : array(persisted.inferredSections);
   const usable = sections.map(record).filter(section =>
     typeof (section.label ?? section.displayLabel ?? section.role) === "string" &&
     finite(section.startSeconds) && finite(section.endSeconds) &&
@@ -418,9 +432,9 @@ function recordingLedCreativeOpportunity(input: {
   const actionableReview = sequence.length
     ? transitionNote
     : "These are timestamped candidate boundaries only; no Verse, Chorus, Bridge or Outro role is assigned without corroborating evidence.";
-  return "RECORDING-LED CREATIVE OPPORTUNITY: " + structureSummary +
-    " " + confidenceNote + " " + actionableReview +
-    " This supports a timestamped listening and excerpt-selection task; it does not establish lyrical meaning, melody quality, hook memorability or audience response.";
+  return "RECORDING-LED CREATIVE OPPORTUNITY: Use the canonical section and transition map on page 3 as the single reference for song-form labels and boundaries. " +
+    (sequence.length ? confidenceNote + " " + actionableReview : structureSummary + " " + actionableReview) +
+    " Select an excerpt only after listening review; this does not establish lyrical meaning, melody quality, hook memorability or audience response.";
 }
 
 function recommendationsBlock(
@@ -470,14 +484,14 @@ function recommendationsBlock(
   ].filter(Boolean).length;
   if(!specificCount){
     return [
-      "NOT GENERATED — no track-specific A&R finding or recommendation passed the evidence checks. This is a single-recording review; artist story, career stage, live capability, audience demand and deal readiness are not inferred without an approved artist profile, wider repertoire and source-backed market context.",
-      "PLAYLIST STRATEGY: NOT GENERATED — no track-specific playlist research direction passed the evidence checks.",
-      "PITCH ANGLE: NOT GENERATED — no artist-approved positioning or campaign brief supports an external pitch.",
-      "CONTENT CONCEPTS: NOT GENERATED — no approved visual direction or campaign reference material was supplied.",
-      "REGIONAL FIT: NOT GENERATED — no independent artist-approved language, identity or source-backed territory context was supplied.",
-      "VISUAL DIRECTION: NOT GENERATED — no approved artist visual identity or reference assets were supplied.",
-      "RIGHTS / DELIVERY: NOT GENERATED — ownership, sample clearance and delivery approvals were not supplied.",
-      "ROLL-OUT: NOT GENERATED — no approved campaign brief, asset schedule or release-team responsibilities were supplied.",
+      "A&R SCOPE: This review covers the submitted recording only. artist story, career stage, live capability, audience demand and deal readiness require an approved artist profile, wider repertoire and source-backed market context; they are not inferred here.",
+      "PLAYLIST STRATEGY: No named playlist target is supported by this audit. Research current playlist archetypes only after human listening review and confirmation of the recording lane; verify eligibility and submission routes, and do not imply placement or audience fit.",
+      "PITCH ANGLE: External pitching remains on hold until the artist approves a positioning statement and campaign objective. Build any later pitch from confirmed credits, a human-reviewed excerpt and source-backed recording details.",
+      "CONTENT CONCEPTS: No visual concept is approved. Request the artist's visual direction and approved assets before commissioning content; do not infer visual identity or story from the audio alone.",
+      "REGIONAL FIT: No target territory is established. Obtain artist-approved language, origin and community context before selecting regional research leads; do not infer demand from genre alone.",
+      "VISUAL DIRECTION: Request an artist-approved visual identity, references and asset permissions before artwork or campaign production.",
+      "RIGHTS / DELIVERY: Confirm master and composition ownership, splits, sample clearance and delivery permissions before external pitching or distribution.",
+      "ROLL-OUT: Keep activation on hold until the campaign brief, rights approvals, asset schedule and accountable release-team owners are approved.",
       "COMMERCIAL EVIDENCE BOUNDARY: No attributable commercial-performance, audience or territory telemetry was supplied; demand and campaign outcomes are not inferred.",
     ].join("\n");
   }
@@ -490,22 +504,22 @@ function recommendationsBlock(
   if(strengths.length)lines.push("RECORDING STRENGTHS: "+strengths.join(" "));
   if(risks.length)lines.push("DEVELOPMENT POINTS: "+risks.join(" "));
   if(playlistCategories.length)lines.push("PLAYLIST STRATEGY: Research categories returned by the assessment: "+playlistCategories.join("; ")+". These are research directions, not named playlists or placement claims.");
-  else lines.push("PLAYLIST STRATEGY: NOT GENERATED — no track-specific playlist research direction passed the evidence checks.");
+  else lines.push("PLAYLIST STRATEGY: No named playlist target is supported by this audit. Research current playlist archetypes for the source-returned genre cue after human listening review; verify eligibility and submission routes, and do not imply placement or audience fit.");
   if(pitchingAngles.length)lines.push("PITCH ANGLE: "+pitchingAngles.join(" "));
-  else lines.push("PITCH ANGLE: NOT GENERATED — no artist-approved positioning or campaign brief supports an external pitch.");
+  else lines.push("PITCH ANGLE: External pitching remains on hold until the artist approves a positioning statement and campaign objective. Build any later pitch from confirmed credits, a human-reviewed excerpt and source-backed recording details.");
   if(contentIdeas.length)lines.push("CONTENT CONCEPTS: "+contentIdeas.join(" "));
-  else lines.push("CONTENT CONCEPTS: NOT GENERATED — no approved visual direction or campaign reference material was supplied.");
+  else lines.push("CONTENT CONCEPTS: No visual concept is approved. Request the artist’s visual direction and approved assets before commissioning content; do not infer visual identity or story from the audio alone.");
   if(careerStage||artistGoals.length||repertoire.length){
     lines.push("ARTIST DEVELOPMENT CONTEXT: "+[careerStage?"Career stage: "+careerStage:"",artistGoals.length?"Artist goals: "+artistGoals.join("; "):"",repertoire.length?"Supplied repertoire: "+repertoire.join("; "):""].filter(Boolean).join(" · "));
   }else{
     lines.push("SCOPE LIMIT: This review covers a single recording; artist story, career stage, live capability and deal readiness are not established without an approved artist profile and wider repertoire.");
   }
   if(culturalReferences.length)lines.push("REGIONAL RESEARCH LEADS: "+culturalReferences.slice(0,3).map(reference=>reference.territory+" / "+reference.genreLane+"; match basis: "+reference.matchBasis+"; source: "+reference.sourceTitle).join(" | ")+". These are proposed research leads, not demand rankings.");
-  else lines.push("REGIONAL FIT: NOT GENERATED — no independent artist-approved language, identity or source-backed territory context was supplied.");
+  else lines.push("REGIONAL FIT: No target territory is established. Obtain artist-approved language, origin and community context before selecting regional research leads; do not infer demand from genre alone.");
   if(rightsGates.length)lines.push("RIGHTS / DELIVERY FINDINGS: "+rightsGates.join(" "));
-  else lines.push("RIGHTS / DELIVERY: NOT GENERATED — ownership, sample clearance and delivery approvals were not supplied.");
-  if(!hasApprovedVisualContext)lines.push("VISUAL DIRECTION: NOT GENERATED — no approved artist visual identity or reference assets were supplied.");
-  if(!promotion.preRelease&&!promotion.releaseWindow&&!promotion.postRelease)lines.push("ROLL-OUT: NOT GENERATED — no approved campaign brief, asset schedule or release-team responsibilities were supplied.");
+  else lines.push("RIGHTS / DELIVERY: Confirm master and composition ownership, splits, sample clearance and delivery permissions before external pitching or distribution.");
+  if(!hasApprovedVisualContext)lines.push("VISUAL DIRECTION: Request an artist-approved visual identity, references and asset permissions before artwork or campaign production.");
+  if(!promotion.preRelease&&!promotion.releaseWindow&&!promotion.postRelease)lines.push("ROLL-OUT: Keep activation on hold until the campaign brief, rights approvals, asset schedule and accountable release-team owners are approved.");
   if(partnerCriteria.length)lines.push("PARTNER READINESS CRITERIA: "+partnerCriteria.join(" "));
   return lines.join("\n");
 }

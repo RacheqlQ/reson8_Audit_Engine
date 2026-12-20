@@ -122,10 +122,10 @@ describe("Page 4 A&R recommendations and regional map", () => {
     const recommendations = rebuilt.find(block => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
     expect(recommendations).toContain("A&R CREATIVE READ:");
     expect(recommendations).toContain("PLAYLIST STRATEGY:");
-    expect(recommendations).toContain("PITCH ANGLE: NOT GENERATED");
-    expect(recommendations).toContain("CONTENT CONCEPTS: NOT GENERATED");
-    expect(recommendations).toContain("CONTENT CONCEPTS: NOT GENERATED");
-    expect(recommendations).toContain("RIGHTS / DELIVERY: NOT GENERATED");
+    expect(recommendations).toContain("PITCH ANGLE: External pitching remains on hold");
+    expect(recommendations).toContain("CONTENT CONCEPTS: No visual concept is approved");
+    expect(recommendations).toContain("CONTENT CONCEPTS: No visual concept is approved");
+    expect(recommendations).toContain("RIGHTS / DELIVERY: Confirm master and composition ownership");
     expect(recommendations).not.toMatch(/PRESS KIT \/ EPK: Prepare|VISUAL CAMPAIGN: Develop|RELEASE ROLL-OUT: Confirm/);
     expect(recommendations).not.toBe(stale[1].value);
   });
@@ -265,7 +265,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(blocks[0]?.marketVisuals?.some(item => item.kind === "RESEARCH_COVERAGE" && item.sourceUrl?.startsWith("https://"))).toBe(true);
     expect(blocks[0]?.value).toContain("No track-specific cultural-fit hypothesis is assigned");
     expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed/i);
-    expect(blocks[1]?.value).toContain("REGIONAL FIT: NOT GENERATED");
+    expect(blocks[1]?.value).toContain("REGIONAL FIT: No target territory is established");
   });
 
   it("shows only source-backed cultural-fit markers for Pop when artist identity and language match", () => {
@@ -295,14 +295,14 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(blocks.map(block => block.label)).toEqual(["REGIONAL MARKET MAP", "A&R RECOMMENDATIONS"]);
     expect(blocks[0]?.value).toMatch(/No attributable territory or audience-performance telemetry was supplied/i);
     expect(blocks[0]?.value).not.toMatch(/SONIC IDENTITY|POCKET ALIGNMENT|MARKET TELEMETRY|BREAKOUT|OPPORTUNITY OUTLOOK|A&R DECISION CONTEXT/i);
-     expect(blocks[1]?.value).toMatch(/NOT GENERATED/);
+     expect(blocks[1]?.value).toContain("PLAYLIST STRATEGY: No named playlist target is supported");
   });
 
   it("withholds A&R workstreams when no track-specific recommendations were supplied", () => {
     const blocks = buildPredictiveOutlookBlocks(fullAudioFixture as any);
     const recommendations = blocks[1]?.value ?? "";
     expect(recommendations).toContain("PLAYLIST");
-    expect(recommendations).toContain("PLAYLIST STRATEGY: NOT GENERATED");
+    expect(recommendations).toContain("PLAYLIST STRATEGY: No named playlist target is supported");
     expect(recommendations).toContain("VISUAL");
     expect(recommendations).toContain("RIGHTS");
     expect(recommendations).toContain("ROLL-OUT");
@@ -332,12 +332,12 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(recommendations).toContain("restrained, nocturnal vocal-led recording");
     expect(recommendations).toContain("restrained opening leaves clear space");
     expect(recommendations).toContain("central refrain needs a human memorability check");
-    expect(recommendations).toContain("PLAYLIST STRATEGY: NOT GENERATED");
-    expect(recommendations).toContain("PITCH ANGLE: NOT GENERATED");
-    expect(recommendations).toContain("CONTENT CONCEPTS: NOT GENERATED");
-    expect(recommendations).toContain("ROLL-OUT: NOT GENERATED");
+    expect(recommendations).toContain("PLAYLIST STRATEGY: No named playlist target is supported");
+    expect(recommendations).toContain("PITCH ANGLE: External pitching remains on hold");
+    expect(recommendations).toContain("CONTENT CONCEPTS: No visual concept is approved");
+    expect(recommendations).toContain("ROLL-OUT: Keep activation on hold");
     expect(recommendations).toContain("COMMERCIAL EVIDENCE BOUNDARY");
-    expect(recommendations).toContain("RIGHTS / DELIVERY: NOT GENERATED");
+    expect(recommendations).toContain("RIGHTS / DELIVERY: Confirm master and composition ownership");
     expect(recommendations).toMatch(/COMMERCIAL EVIDENCE BOUNDARY:.*No attributable commercial-performance, audience or territory telemetry was supplied/i);
     expect(recommendations).not.toMatch(/confirmed audience demand|guaranteed placement|breakout probability/i);
   });
@@ -370,18 +370,27 @@ describe("Page 4 A&R recommendations and regional map", () => {
           },
         },
       },
+      vocalAndSectionPageData: {
+        arrangementAnalysis: {
+          sections: [
+            { label: "Section 1", startSeconds: 0, endSeconds: 18 },
+            { label: "Verse 1", startSeconds: 18, endSeconds: 54 },
+            { label: "Chorus 1", startSeconds: 54, endSeconds: 90 },
+            { label: "Section 6", startSeconds: 162, endSeconds: 180 },
+          ],
+        },
+      },
       assessment: {},
       marketObservations: [],
     };
     const recommendations = buildPredictiveOutlookBlocks(input)
       .find(block => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
     expect(recommendations).toContain("RECORDING-LED CREATIVE OPPORTUNITY:");
-    expect(recommendations).toContain("Verse 1");
-    expect(recommendations).toContain("Chorus 1");
-    expect(recommendations).toContain("00:54");
+    expect(recommendations).toContain("canonical section and transition map on page 3");
+    expect(recommendations).not.toMatch(/Intro\\s+00:00|Verse 1\\s+00:18|Chorus 1\\s+00:54|Outro\\s+02:42/i);
     expect(recommendations).toMatch(/provisional|human listening review/i);
     expect(recommendations).toContain("PLAYLIST STRATEGY:");
-    expect(recommendations).toContain("CONTENT CONCEPTS: NOT GENERATED");
+    expect(recommendations).toContain("CONTENT CONCEPTS: No visual concept is approved");
     expect(recommendations).not.toMatch(/confirmed hook|a memorable melody is established|proven audience demand|demonstrated playlist traction/i);
   });
 
@@ -453,6 +462,33 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(recommendations).not.toMatch(/Demonstrate Provide|Demonstrate Show/);
   });
 
+  it("uses the same page-level canonical arrangement projection as Page 3 when nested persisted maps conflict", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      generatedAt: "2026-12-19T04:00:00.000Z",
+      evidence: { fixture: false },
+      sonicDna: {
+        provenance: "uploaded_audio_master",
+        durationSeconds: 180,
+        vocalArrangementAnalysis: { arrangementAnalysis: { sections: [
+          { label: "Verse 1", startSeconds: 10, endSeconds: 35, provenance: "MACHINE_INFERRED" },
+          { label: "Chorus 1", startSeconds: 35, endSeconds: 65, provenance: "MACHINE_INFERRED" },
+          { label: "Verse 4", startSeconds: 65, endSeconds: 95, provenance: "MACHINE_INFERRED" },
+        ] } },
+      },
+      vocalAndSectionPageData: { arrangementAnalysis: { sections: [
+        { label: "Verse 1", startSeconds: 12, endSeconds: 38, provenance: "MACHINE_INFERRED" },
+        { label: "Chorus 1", startSeconds: 38, endSeconds: 70, provenance: "MACHINE_INFERRED" },
+        { label: "Verse 2", startSeconds: 70, endSeconds: 100, provenance: "MACHINE_INFERRED" },
+      ] } },
+      assessment: {},
+      marketObservations: [],
+    });
+    const recommendations = blocks.find(block => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
+    expect(recommendations).toContain("canonical section and transition map on page 3");
+    expect(recommendations).not.toContain("Verse 4");
+    expect(recommendations).toContain("00:38");
+  });
+
   it("rebuilds missing Page 4 blocks from the current report input instead of discarding track evidence", async () => {
     const { ensurePredictiveOutlookBlocks } = await import("../src/reports/v2/predictive-outlook.js");
     const input = {
@@ -471,8 +507,8 @@ describe("Page 4 A&R recommendations and regional map", () => {
     };
     const blocks = ensurePredictiveOutlookBlocks([], input);
     expect(blocks[1]?.value).toContain("RECORDING-LED CREATIVE OPPORTUNITY:");
-    expect(blocks[1]?.value).toContain("Verse 1");
-    expect(blocks[1]?.value).toContain("00:42");
+    expect(blocks[1]?.value).toContain("canonical section and transition map on page 3");
+    expect(blocks[1]?.value).not.toMatch(/Verse 1\\s+00:42|Chorus 1\\s+01:10/i);
     expect(blocks[1]?.provenance).not.toMatch(/safe fallback/i);
   });
 

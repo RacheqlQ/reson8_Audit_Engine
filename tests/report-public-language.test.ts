@@ -23,6 +23,15 @@ describe("public report language", () => {
       .toBe("A matched recording identifier is present and source-backed.");
   });
 
+  it("renders the compound source-reconciliation term once, not as garbled source-source review", () => {
+    // The generic reconciliation -> source review rule must not fire on the
+    // "source-reconciliation" compound and produce "source-source review".
+    expect(sanitizePublicReportLine("Deliverable: dated source-reconciliation record."))
+      .toBe("Deliverable: dated source review record.");
+    expect(sanitizePublicReportLine("Deliverable: dated source-reconciliation record."))
+      .not.toContain("source-source");
+  });
+
 
   it("preserves explicit evidence gaps instead of rewriting them as positive proposals", () => {
     expect(sanitizePublicReportLine(
