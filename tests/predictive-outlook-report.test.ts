@@ -484,7 +484,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
       marketObservations: [],
     });
     const recommendations = blocks.find(block => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
-    expect(recommendations).toContain("Verse 2");
+    expect(recommendations).toContain("canonical section and transition map on page 3");
     expect(recommendations).not.toContain("Verse 4");
     expect(recommendations).toContain("00:38");
   });
