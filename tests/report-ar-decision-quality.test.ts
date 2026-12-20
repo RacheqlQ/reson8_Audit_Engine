@@ -23,7 +23,7 @@ describe("A&R report decision quality", () => {
 
     const playlistResearch = buildPlaylistArchetypesLine(input);
     expect(playlistResearch).toContain("No playlist category is selected");
-    expect(playlistResearch).toContain("source, date, eligibility and submission route");
+    expect(playlistResearch).toContain("source, date, eligibility and route");
     expect(playlistResearch).not.toContain("NOT GENERATED");
 
     const phases = [buildDays130Plan(input), buildDays3160Plan(input), buildDays6190Plan(input)];
