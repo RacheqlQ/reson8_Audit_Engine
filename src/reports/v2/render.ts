@@ -2544,7 +2544,7 @@ export function buildSwotSmartSections(input: AuditReportInput, assessmentOverri
  const creative=buildStrengthRiskSummary(input,canonicalAssessment);
  const strengths=uniqueFindingLines(creative.strengths.map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input)));
  const weaknesses=uniqueFindingLines([...creative.risks,...buildEvidenceBackedIdentityRisks(input)]);
- const existingOpportunities=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items??[]).filter(isReportableSwotItem).filter(item=>!/(?:artist-approved goals|target audience and cultural context|not established|not supplied|no (?:audience|territory|campaign|market)\b)/i.test(item)));
+ const existingOpportunities=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items??[]).filter(isReportableSwotItem).filter(item=>hasExecutableCampaignBriefForReport(input)||!/(?:artist-approved|audience|territory|cultural context|positioning|campaign brief|not established|not supplied|no (?:audience|territory|campaign|market)\b)/i.test(item)));
  const opportunities=existingOpportunities;
  const existingThreats=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="threats")?.items??[])
   .filter(isReportableSwotItem)
@@ -2566,7 +2566,7 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution)));
  const strengths=uniqueFindingLines(creative.strengths.map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input)));
  const weaknesses=uniqueFindingLines(creative.risks);
- const existingOpportunities=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items??[]).filter(isReportableSwotItem).filter(item=>!/(?:artist-approved goals|target audience and cultural context|not established|not supplied|no (?:audience|territory|campaign|market)\b)/i.test(item)));
+ const existingOpportunities=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items??[]).filter(isReportableSwotItem).filter(item=>hasExecutableCampaignBriefForReport(input)||!/(?:artist-approved|audience|territory|cultural context|positioning|campaign brief|not established|not supplied|no (?:audience|territory|campaign|market)\b)/i.test(item)));
  const opportunities=existingOpportunities;
  const existingThreats=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="threats")?.items??[])
   .filter(isReportableSwotItem)
