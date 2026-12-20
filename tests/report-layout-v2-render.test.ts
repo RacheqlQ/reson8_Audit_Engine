@@ -4256,7 +4256,7 @@ it("does not apply the Phillo listening override to a same-ID fixture with a dif
 it("keeps Phillo positioning strategic, evidence-bounded and deliverable-led", () => {
   const lines = reportV2Render.buildMandatoryArAnswerLines(philloAuditInput).join(" ");
   expect(lines).toMatch(/starting point for track discovery/i);
-  expect(lines).toMatch(/Audience and territory: No audience groups|No target territory is proposed/i);
+  expect(lines).toMatch(/5\. Audience\/territory:.*No audience segment is supported|No territory priority is established/i);
   expect(lines).not.toMatch(/West and Southern African|contemporary West African soul scenes|global Afro-fusion/i);
   expect(lines).not.toMatch(/Audience hypotheses, not analytics|one-page EPK|short-form edits/i);
   expect(lines).toMatch(/recording identity|rights|master/i);
