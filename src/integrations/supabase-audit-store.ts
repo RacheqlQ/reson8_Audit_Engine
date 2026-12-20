@@ -994,6 +994,8 @@ export function createSupabaseAuditStore(
         url: source.canonicalUrl,
         sourceUrl: source.sourceUrl,
         catalogId: source.catalogId,
+        sourceId: source.catalogId,
+        retrievedAt: source.retrievedAt ?? null,
         evidenceClass: identity.sourceProviders.some((provider) => provider === source.platform) ? "RECOGNIZED" : null,
       }));
       for (const provider of identity.sourceProviders) {
@@ -1037,9 +1039,10 @@ export function createSupabaseAuditStore(
         musicbrainzId: recognition.matched ? recognition.musicbrainzId ?? null : null,
         evidenceStatus, reconciliationStatus: reconciliation.status, sources,
         eventPayload: {
-          evidenceClass: reconciliation.status === "reconciled" ? "RECONCILED" : hasIdentity ? "RECOGNIZED" : null,
-          evidenceStatus, sources, reconciledFields: reconciliation.reconciledFields,
-          conflicts: reconciliation.conflicts, identity,
+          evidenceClass: evidenceStatus === "verified" ? "RECONCILED" : hasIdentity ? "RECOGNIZED" : null,
+          evidenceStatus, sources, fieldStatus, fieldEvidence, recordingIdentityStatus, releaseContextStatus,
+          reconciledFields: reconciliation.reconciledFields,
+          conflicts: reconciliation.conflicts, releaseContextDifferences: reconciliation.releaseContextDifferences, identity,
         },
       }, signal);
     },
