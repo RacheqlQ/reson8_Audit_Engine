@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { GroqClient, GeminiClient, type ProviderAttemptDiagnostic } from "../src/providers/groq/client.js";
+import { GroqClient, GeminiClient, buildEvidenceBasedTimelineFallback, type ProviderAttemptDiagnostic } from "../src/providers/groq/client.js";
 
 /** Production estimator: serialized prompt bytes / 2 + 256 framing tokens. */
 function estimatedInputTokens(messages: unknown, responseFormat: unknown): number {
@@ -327,5 +327,49 @@ describe("iterative A&R section refinement", () => {
     expect(narrativeCalls).toBe(2);
     expect(payloads[1].correction).toContain("Correct every reported field");
     expect(payloads[1].previousAttempt).toMatchObject({ creativeIdentity: "Too short" });
+  });
+});
+
+
+describe("evidence-based timeline completion fallback", () => {
+  it("does not accept empty model phases as a completed timeline and records deterministic fallback provenance", async () => {
+    let timelineCalls = 0;
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      if (payload.sectionGroup === "timeline") {
+        timelineCalls++;
+        const invalid = { executionPlan: { days30: "", days60: "", days90: "" } };
+        return new Response(JSON.stringify({
+          choices: [{ finish_reason: "stop", message: { content: JSON.stringify(invalid) } }],
+          usage: { prompt_tokens: 2500, completion_tokens: 80, total_tokens: 2580 },
+        }), { status: 200 });
+      }
+      return okResponse(payload.sectionGroup, 2500);
+    });
+
+    const result = await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: productionEvidence("dsp_link"), sonicDna: null });
+
+    expect(timelineCalls).toBeGreaterThan(1);
+    expect(result.generationProvenance.executionPlanSource).toBe("deterministic_fallback");
+    expect(result.executionPlan.days30.length).toBeGreaterThan(24);
+    expect(result.executionPlan.days60.length).toBeGreaterThan(24);
+    expect(result.executionPlan.days90.length).toBeGreaterThan(24);
+    expect(result.executionPlan.days30).not.toBe(result.executionPlan.days60);
+    expect(result.executionPlan.days60).not.toBe(result.executionPlan.days90);
+    expect(result.executionPlan.days90).toMatch(/go \/ hold decision/i);
+  });
+
+  it("keeps deterministic fallback phases evidence-safe and does not invent commercial outcomes", () => {
+    const fallback = buildEvidenceBasedTimelineFallback({
+      dspLink: "https://example.invalid/track",
+      reconciliation: { conflicts: [{ field: "releaseDate" }] },
+    }).executionPlan;
+
+    expect(fallback.days30).toMatch(/release-edition|identifier conflict/i);
+    expect(fallback.days60).toMatch(/research relevant curator|playlist/i);
+    expect(fallback.days90).toMatch(/attributable results|do not estimate audience/i);
+    expect(JSON.stringify(fallback)).not.toMatch(/\b(?:streams|listeners|sales|revenue)\s*[:=]\s*\d+/i);
   });
 });
