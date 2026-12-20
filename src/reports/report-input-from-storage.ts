@@ -28,6 +28,29 @@ function sonicDnaSnapshotHash(value: unknown): string | null {
   return createHash("sha256").update(stableJson(value)).digest("hex");
 }
 
+/**
+ * Hash only the report-facing Sonic DNA projection that can be reconstructed
+ * from the persisted analysis row. Raw DSP windows and unrelated diagnostics
+ * are intentionally excluded; otherwise a valid replay would mismatch simply
+ * because the in-memory object contains fields not persisted in report storage.
+ */
+function sonicDnaReportProjection(value: unknown): JsonRecord {
+  const source = record(value);
+  const keys = [
+    "provenance", "evidenceClass", "analysisVersion", "decoderVersion",
+    "sampleRate", "channels", "durationSeconds", "bpm", "tempoCandidateBpm",
+    "alternateTempo", "tempoConfidence", "key", "keyCandidates", "tonalResolution",
+    "tuningEvidenceWindows", "mode", "keyConfidence", "keyTuningCents",
+    "keySegmentAgreement", "keyAnalysisFftButterflyCount", "limitations",
+    "loudnessLufs", "loudnessRangeLu", "truePeakDbfs", "rmsLevelDbfs",
+    "rmsEnergy", "dynamicRangeDb", "spectralCentroidHz", "spectralBandwidthHz",
+    "spectralRolloffHz", "zeroCrossingRate", "rhythmFeatures", "harmonicFeatures",
+    "vocalFeatures", "vocalArrangementAnalysis", "acousticFeatureProfile",
+    "audioGenreInference", "moodTags", "genreContext", "genreClassification",
+  ];
+  return Object.fromEntries(keys.filter(key => source[key] !== undefined).map(key => [key, source[key]]));
+}
+
 const HEAVY_REPORT_REPLAY_KEYS = new Set([
   "windowStages", "window_stages", "windows", "frames", "rawWindows", "debugWindows",
   "windowDiagnostics", "window_diagnostics", "cueTraces", "featureWindows", "feature_windows", "scoredWindows", "scored_windows",
@@ -66,7 +89,7 @@ export function compactStoredReportReplayInput(input: AuditReportInput): JsonRec
     marketObservations: input.marketObservations ?? [],
     tonalResolution: input.tonalResolution ?? null,
     vocalAndSectionPageData: storedVocalAndSectionPageData,
-    sonicDnaHash: sonicDnaSnapshotHash({ sonicDna: input.sonicDna, vocalAndSectionPageData: input.vocalAndSectionPageData ?? null }),
+    sonicDnaHash: sonicDnaSnapshotHash({ sonicDna: sonicDnaReportProjection(input.sonicDna), vocalAndSectionPageData: input.vocalAndSectionPageData ?? null }),
     sonicDnaAnalysisVersion: string(sonicDna.analysisVersion) || null,
     sonicDnaGenreClassification: sonicDna.genreClassification ?? null,
     sonicDnaGenreContext: array(sonicDna.genreContext),
@@ -210,7 +233,7 @@ export function buildStoredAuditReportInput(input: {
   // row and must match the immutable hash recorded with the PDF.
   if (string(storedReportInput.schemaVersion) === "2.0.0") {
     const expectedSonicDnaHash = string(storedReportInput.sonicDnaHash) || null;
-    const actualSonicDnaHash = sonicDnaSnapshotHash({ sonicDna, vocalAndSectionPageData: recoveredVocalAndSectionPageData });
+    const actualSonicDnaHash = sonicDnaSnapshotHash({ sonicDna: sonicDnaReportProjection(sonicDna), vocalAndSectionPageData: recoveredVocalAndSectionPageData });
     if (expectedSonicDnaHash !== actualSonicDnaHash) return null;
     const snapshotEvidence = { ...record(storedReportInput.evidence) };
     const snapshotAssessment = record(storedReportInput.assessment);
