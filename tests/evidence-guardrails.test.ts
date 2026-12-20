@@ -968,6 +968,43 @@ describe("deterministic timeline fallback preservation", () => {
 
     expect(result.executionPlan).toEqual(executionPlan);
   });
+
+  it("retains all deterministic phases when assessment confidence is low and no master is submitted", () => {
+    const executionPlan = {
+      days30: "Days 1–30 — Reconcile recording identity and rights evidence, complete human listening review, and deliver a dated evidence register with unresolved fields clearly marked.",
+      days60: "Days 31–60 — Prepare an internal A&R pack, research curator and territory categories from attributable sources, and approve only rights-cleared assets before any external use.",
+      days90: "Days 61–90 — Review attributable results where analytics exist, document missing telemetry without estimating demand, close rights actions, and record a go / hold next-cycle decision.",
+    };
+    const assessment = {
+      ...structuredClone(baseAssessment),
+      confidence: 0.42,
+      executionPlan,
+      generationProvenance: { executionPlanSource: "deterministic_fallback" },
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, { provenance: "provider_metadata" }, {});
+    expect(result.executionPlan).toEqual(executionPlan);
+  });
+
+  it("does not preserve malformed deterministic phases or model-authored timelines", () => {
+    const valid = {
+      days30: "Days 1–30 — Reconcile recording identity and rights evidence, complete human listening review, and deliver a dated evidence register with unresolved fields clearly marked.",
+      days60: "Days 31–60 — Prepare an internal A&R pack, research curator and territory categories from attributable sources, and approve only rights-cleared assets before any external use.",
+      days90: "Days 61–90 — Review attributable results where analytics exist, document missing telemetry without estimating demand, close rights actions, and record a go / hold next-cycle decision.",
+    };
+    const malformed = sanitizeAssessmentForEvidence({
+      ...structuredClone(baseAssessment),
+      executionPlan: { ...valid, days90: "" },
+      generationProvenance: { executionPlanSource: "deterministic_fallback" },
+    }, { provenance: "uploaded_audio_master", durationSeconds: 180 }, {});
+    expect(malformed.executionPlan.days90).toBe("");
+
+    const modelAuthored = sanitizeAssessmentForEvidence({
+      ...structuredClone(baseAssessment),
+      executionPlan: valid,
+      generationProvenance: { executionPlanSource: "model" },
+    }, { provenance: "uploaded_audio_master", durationSeconds: 180 }, {});
+    expect(modelAuthored.executionPlan.days90).toBe("");
+  });
 });
 
 describe("production evidence claim reconciliation", () => {
