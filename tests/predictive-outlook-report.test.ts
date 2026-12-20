@@ -295,7 +295,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(blocks.map(block => block.label)).toEqual(["REGIONAL MARKET MAP", "A&R RECOMMENDATIONS"]);
     expect(blocks[0]?.value).toMatch(/No attributable territory or audience-performance telemetry was supplied/i);
     expect(blocks[0]?.value).not.toMatch(/SONIC IDENTITY|POCKET ALIGNMENT|MARKET TELEMETRY|BREAKOUT|OPPORTUNITY OUTLOOK|A&R DECISION CONTEXT/i);
-     expect(blocks[1]?.value).toMatch(/NOT GENERATED/);
+     expect(blocks[1]?.value).toContain("PLAYLIST STRATEGY: No named playlist target is supported");
   });
 
   it("withholds A&R workstreams when no track-specific recommendations were supplied", () => {
