@@ -985,6 +985,8 @@ export function createSupabaseAuditStore(
       }, signal);
     },
     async saveEvidence(jobId, claimToken, recognition, reconciliation, metadata, signal, additionalMetadataSources) {
+      const identity = reconciliation.identity;
+      const hasIdentity = Boolean(identity.artist || identity.title || identity.album || identity.isrc || identity.label || identity.releaseDate);
       const evidenceStatus = metadataEvidenceStatus(reconciliation);
       const metadataSources: readonly CatalogMetadata[] = additionalMetadataSources?.length
         ? additionalMetadataSources
