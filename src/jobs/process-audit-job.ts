@@ -11,7 +11,7 @@ import { parseRealMasterAuditContract, buildUnavailableMetric, requireRealMaster
 import { fuseGenreEvidence, type ProviderGenreTags } from "../genre/fusion.js";
 import { DEFAULT_GENRE_MODEL } from "../genre/model.js";
 import type { TrackIdentity } from "../metadata/MetadataEngine.js";
-import { reconcileMetadata, type MetadataReconciliation } from "../metadata/ReconciliationEngine.js";
+import { metadataEvidenceStatus, reconcileMetadata, type MetadataReconciliation } from "../metadata/ReconciliationEngine.js";
 import { readAudioTags } from "../metadata/audio-tags.js";
 import { normalizeDspTrackLinks } from "../providers/dsp/intake.js";
 import { collectDspMetadata, type DspMetadataResult } from "../providers/dsp/registry.js";
@@ -478,11 +478,31 @@ function catalogLookupReason(status: string): string {
 }
 
 function reconciliationEvidence(reconciliation: MetadataReconciliation): Record<string, unknown> {
+  const evidenceStatus = metadataEvidenceStatus(reconciliation);
+  const fieldProvenance = reconciliation.identity.fieldProvenance as Record<string, unknown>;
+  const allConflicts = [...reconciliation.conflicts, ...reconciliation.releaseContextDifferences];
+  const fields = ["title", "artist", "album", "isrc", "upc", "label", "releaseDate"];
+  const fieldStatus = Object.fromEntries(fields.map(field => {
+    const conflict = allConflicts.some(item => item.field === field);
+    const matched = reconciliation.reconciledFields.includes(field);
+    const singleSource = typeof fieldProvenance[field] === "string" && Boolean(fieldProvenance[field]);
+    return [field, conflict ? "conflict" : matched ? "reconciled" : singleSource ? "single_source" : "unavailable"];
+  }));
+  const recordingIdentityStatus = reconciliation.conflicts.length > 0
+    ? "conflict"
+    : ["title", "artist"].every(field => reconciliation.reconciledFields.includes(field)) ? "reconciled" : "partial";
+  const releaseContextStatus = reconciliation.releaseContextDifferences.length > 0
+    ? "conflict"
+    : ["album", "upc", "label", "releaseDate"].every(field => reconciliation.reconciledFields.includes(field)) ? "reconciled" : "partial";
   return {
-    status: reconciliation.status,
-    evidenceClass: reconciliation.status === "reconciled"
+    status: evidenceStatus === "verified" ? "reconciled" : reconciliation.status === "conflict" ? "conflict" : "partial",
+    evidenceStatus,
+    evidenceClass: evidenceStatus === "verified"
       ? "RECONCILED"
       : reconciliation.identity.sourceProviders.length > 0 ? "RECOGNIZED" : null,
+    recordingIdentityStatus,
+    releaseContextStatus,
+    fieldStatus,
     reconciledFields: reconciliation.reconciledFields,
     reconciledRecordingFields: reconciliation.reconciledRecordingFields,
     releaseContextFields: reconciliation.releaseContextFields,
