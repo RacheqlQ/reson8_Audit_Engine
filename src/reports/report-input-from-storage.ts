@@ -91,6 +91,9 @@ export function compactStoredReportReplayInput(input: AuditReportInput): JsonRec
     vocalAndSectionPageData: storedVocalAndSectionPageData,
     sonicDnaHash: sonicDnaSnapshotHash({ sonicDna: sonicDnaReportProjection(input.sonicDna), vocalAndSectionPageData: storedVocalAndSectionPageData }),
     sonicDnaAnalysisVersion: string(sonicDna.analysisVersion) || null,
+    sonicDnaArrangementVersion: string(record(sonicDna.vocalArrangementAnalysis).analysisVersion) ||
+      string(record(sonicDna.vocalArrangementAnalysis).version) ||
+      string(record(record(input.vocalAndSectionPageData).arrangementAnalysis).analysisVersion) || null,
     sonicDnaGenreClassification: sonicDna.genreClassification ?? null,
     sonicDnaGenreContext: array(sonicDna.genreContext),
     arrangementVersion: string(arrangement.analysisVersion) || string(arrangement.version) || null,
