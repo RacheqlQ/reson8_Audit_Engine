@@ -135,7 +135,8 @@ export function reconcileMetadata(
     );
 
   for (const field of FIELDS) {
-    const claims = providerOrder
+    const fieldProviders = field === "releaseDate" ? providerOrder : PROVIDERS;
+    const claims = fieldProviders
       .map((provider) => ({
         provider,
         value: normalizeForComparison(
@@ -159,7 +160,7 @@ export function reconcileMetadata(
         values: sourceClaims
           .filter((claim, index) => sourceClaims.findIndex((other) => other.value === claim.value) === index)
           .map((claim) => claim.value),
-        sources: sourceClaims,
+        ...(RELEASE_CONTEXT_FIELDS.has(field) ? { sources: sourceClaims } : {}),
       };
       if (RELEASE_CONTEXT_FIELDS.has(field)) releaseContextDifferences.push(difference);
       else conflicts.push(difference);
@@ -189,10 +190,12 @@ export function reconcileMetadata(
     conflicts: Object.freeze(conflicts.map((conflict) => Object.freeze({
       ...conflict,
       values: Object.freeze([...conflict.values]),
+      ...(conflict.sources ? { sources: Object.freeze(conflict.sources.map(source => Object.freeze({ ...source }))) } : {}),
     }))),
     releaseContextDifferences: Object.freeze(releaseContextDifferences.map((difference) => Object.freeze({
       ...difference,
       values: Object.freeze([...difference.values]),
+      ...(difference.sources ? { sources: Object.freeze(difference.sources.map(source => Object.freeze({ ...source }))) } : {}),
     }))),
   });
 }
