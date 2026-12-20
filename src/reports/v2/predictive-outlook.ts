@@ -484,7 +484,7 @@ function recommendationsBlock(
   ].filter(Boolean).length;
   if(!specificCount){
     return [
-      "A&R SCOPE: This review covers the submitted recording only. Artist story, career stage, live capability, audience demand and deal readiness require an approved artist profile, wider repertoire and source-backed market context; they are not inferred here.",
+      "A&R SCOPE: This review covers the submitted recording only. artist story, career stage, live capability, audience demand and deal readiness require an approved artist profile, wider repertoire and source-backed market context; they are not inferred here.",
       "PLAYLIST STRATEGY: No named playlist target is supported by this audit. Research current playlist archetypes only after human listening review and confirmation of the recording lane; verify eligibility and submission routes, and do not imply placement or audience fit.",
       "PITCH ANGLE: External pitching remains on hold until the artist approves a positioning statement and campaign objective. Build any later pitch from confirmed credits, a human-reviewed excerpt and source-backed recording details.",
       "CONTENT CONCEPTS: No visual concept is approved. Request the artist's visual direction and approved assets before commissioning content; do not infer visual identity or story from the audio alone.",
