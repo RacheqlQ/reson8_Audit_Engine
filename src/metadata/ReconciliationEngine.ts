@@ -11,6 +11,23 @@ export interface MetadataConflict {
   values: readonly string[];
 }
 
+export type MetadataEvidenceStatus = "verified" | "partial" | "unresolved";
+
+/**
+ * A global verified status is reserved for complete field-level corroboration.
+ * Recording identity can be matched while release-edition fields or identifiers
+ * remain single-source, absent or conflicting; those cases are partial.
+ */
+export function metadataEvidenceStatus(reconciliation: MetadataReconciliation): MetadataEvidenceStatus {
+  const requiredFields = ["title", "artist", "album", "isrc", "upc", "label", "releaseDate"];
+  const fullyReconciled = requiredFields.every(field => reconciliation.reconciledFields.includes(field)) &&
+    reconciliation.conflicts.length === 0 && reconciliation.releaseContextDifferences.length === 0;
+  if (fullyReconciled) return "verified";
+  const identity = reconciliation.identity;
+  return identity.artist || identity.title || identity.album || identity.isrc || identity.label || identity.releaseDate
+    ? "partial" : "unresolved";
+}
+
 export interface MetadataReconciliation {
   status: ReconciliationStatus;
   identity: TrackIdentity;
