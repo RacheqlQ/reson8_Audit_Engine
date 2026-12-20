@@ -653,16 +653,17 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
   const rawPromotion=a.promotionPlan??{};
   const categories=Array.isArray(rawPromotion.playlistCategories)?rawPromotion.playlistCategories.map(value=>String(value??"").trim()).filter(Boolean).slice(0,3):[];
   const angles=Array.isArray(rawPromotion.pitchingAngles)?rawPromotion.pitchingAngles.map(value=>String(value??"").trim()).filter(Boolean).slice(0,3):[];
+  const researchAction="Research current category-level programming from official platform and curator sources; record source, date, eligibility, fit rationale and submission route. Do not infer placement or curator interest.";
   const rows=categories.length?categories.map((category,index)=>({
    label:category,
-   value:angles[index]||"NOT GENERATED — no track-specific pitch angle was returned for this category.",
-   rationale:angles[index]?"Assessment-supplied pitch angle; verify current eligibility and source details before external use.":"NOT GENERATED — no category-specific pitch rationale was returned."
+   value:angles[index]||"Prepare a category-specific pitch angle after human listening review, identity/rights checks and artist approval.",
+   rationale:angles[index]?"Assessment-supplied research direction; verify current eligibility, source details and artist approval before external use.":"Pitch angle requires a human-reviewed excerpt and approved artist positioning."
   })):[{
-   label:"Playlist categories",
-   value:"NOT GENERATED — no track-specific playlist categories were returned by the assessment.",
-   rationale:"No playlist placement or curator relationship is claimed."
+   label:"Playlist research action",
+   value:researchAction,
+   rationale:"No named playlist target, placement, curator relationship or audience demand is asserted."
   }];
-  return [{title:"DSP playlist & pitch matrix",kind:"matrix",evidenceClass:"inferred",rows,shows:"Only assessment-supplied playlist categories and pitch angles; missing results are marked NOT GENERATED.",cantShow:"Playlist placement, curator acceptance, listener demand or campaign performance.",evidenceRefs:["assessment.promotionPlan.playlistCategories","assessment.promotionPlan.pitchingAngles"]}];
+  return [{title:"DSP playlist & pitch matrix",kind:"matrix",evidenceClass:"inferred",rows,shows:"Category-level research actions and any assessment-supplied pitch directions; no named playlist target or placement is asserted.",cantShow:"Playlist placement, curator acceptance, listener demand or campaign performance.",evidenceRefs:["assessment.promotionPlan.playlistCategories","assessment.promotionPlan.pitchingAngles"]}];
  }
  if(title==="30 / 60 / 90-day execution plan"){
   const hasBrief=hasExecutableCampaignBrief(i.evidence as Record<string,unknown>);
@@ -675,9 +676,14 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    {label:"Days 31–60",value:String(plan.days60??"").trim(),derived:hasBrief?"":renderActions(["Days 31–60"])},
    {label:"Days 61–90",value:String(plan.days90??"").trim(),derived:hasBrief?"":renderActions(["Days 61–90"])},
   ].map(phase=>({...phase,usedDerived:!phase.value&&Boolean(phase.derived),resolved:phase.value||phase.derived}));
+  const phaseFallback:Record<string,string>={
+   "Days 1–30":"Reconcile recording identity and rights, then complete a human listening review. Owner: A&R / catalogue role. Deliverables: dated identity register, rights checklist and listening notes. Evidence: provider records, clearance documents and time-coded reviewer notes. Success measure: each field is sourced or marked unresolved and each gate has a decision. Deadline: Day 30. Dependencies: approved master, source access and reviewer availability. Go / hold: hold external pitching until identity and rights gates are closed.",
+   "Days 31–60":"Prepare an internal A&R pack and research current curator, playlist and territory categories. Owner: A&R / campaign role. Deliverables: version-controlled pitch pack, research register and approved-asset checklist. Evidence: verified credits, human-reviewed excerpt, dated sources and asset permissions. Success measure: every claim and asset is traceable and approved. Deadline: Day 60. Dependencies: identity/rights register, artist objectives and approved assets. Go / hold: activate externally only after approvals and eligibility checks.",
+   "Days 61–90":"Review attributable results, close rights/delivery actions and record the next-cycle decision. Owner: campaign lead / A&R role. Deliverables: dated performance review, outstanding-rights register and next-cycle decision log. Evidence: provider analytics, dated outreach records and rights/delivery documents. Success measure: every outcome is attributable and unresolved actions have an owner. Deadline: Day 90. Dependencies: authorised analytics and approved activation records. Go / hold: decide from evidence; do not claim unmeasured outcomes."
+  };
   const rows=phases.map(phase=>({
    label:phase.label,
-   value:phase.resolved||"NOT GENERATED — no track-specific milestone was returned for this phase."
+   value:phase.resolved||phaseFallback[phase.label]!
   }));
   const usesDerivedActions=phases.some(phase=>phase.usedDerived);
   return [{title:"30 / 60 / 90-day execution plan",kind:"timeline",evidenceClass:usesDerivedActions?"inferred":"assessment-derived",chartState:"PROPOSED",unavailable:!phases.some(phase=>Boolean(phase.resolved)),rows,
