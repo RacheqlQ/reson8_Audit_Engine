@@ -1667,8 +1667,8 @@ describe("Human Nature tonal-key report consistency", () => {
       humanReview: { tonic: "D", mode: "major", relativeMinor: "B", source: "operator_review", reviewedAt: "2026-12-16T22:00:00.000Z" },
     };
     input.sonicDna = { ...input.sonicDna, key: "E", mode: "minor", tonalResolution: input.tonalResolution };
-    const narrative = reportV2Render.buildMandatoryArAnswerLines(input)[0];
-    expect(narrative).toContain("Human-reviewed key: D major");
+    const narrative = reportV2Render.buildAandRCreativeLines(input).join(" ");
+    expect(narrative).toContain("Human-reviewed song key: D major");
     expect(narrative).not.toMatch(/Competing key readings|too close to assign one key|E minor/i);
   });
 
