@@ -375,6 +375,15 @@ describe("evidence-based timeline completion fallback", () => {
     expect(fallback.days30).toMatch(/release-edition|identifier conflict/i);
     expect(fallback.days60).toMatch(/research relevant curator|playlist/i);
     expect(fallback.days90).toMatch(/attributable results|do not estimate audience/i);
+    for (const phase of [fallback.days30, fallback.days60, fallback.days90]) {
+      expect(phase).toMatch(/Owner:/i);
+      expect(phase).toMatch(/Deliverables:/i);
+      expect(phase).toMatch(/Evidence|source|attributable/i);
+      expect(phase).toMatch(/Success measure:/i);
+      expect(phase).toMatch(/Deadline: Day/i);
+      expect(phase).toMatch(/Dependencies:/i);
+      expect(phase).toMatch(/Go \/ hold:/i);
+    }
     expect(buildEvidenceBasedTimelineFallback({ sourceType: "combined" }).executionPlan.days60).toMatch(/post-release catalogue review/i);
     expect(JSON.stringify(fallback)).not.toMatch(/\b(?:streams|listeners|sales|revenue)\s*[:=]\s*\d+/i);
   });
