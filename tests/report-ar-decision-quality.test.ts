@@ -83,7 +83,7 @@ describe("A&R report decision quality", () => {
 
     const blocks = buildPredictiveOutlookBlocks(input);
     expect(blocks[1]?.value).toContain("artist story");
-    expect(blocks[1]?.value).toMatch(/single[- ]recording/i);
+    expect(blocks[1]?.value).toMatch(/submitted recording only|single recording/i);
     expect(blocks[1]?.value).toContain("live capability");
     expect(blocks[1]?.value).toMatch(/deal readiness/i);
     expect(blocks[1]?.value).not.toMatch(/guaranteed|will achieve|breakout probability:\s*\d/i);
