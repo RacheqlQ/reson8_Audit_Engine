@@ -2426,6 +2426,17 @@ export function buildAandRCreativeLines(input:AuditReportInput):string[]{
    :" Do not finalize audience positioning or external pitch copy yet.";
   lines.push("A&R disposition: Research hold — "+gates.join("; ")+". "+genreCaveat);
  }
+ // Preserve an explicit operator-approved key in the Page 4 creative narrative.
+ // Assessment prose is deliberately stripped of uncorroborated machine key names;
+ // the separately recorded human review is authoritative and must remain visible.
+ const canonicalTonal = rec(adaptReportV2(input).tonalResolution ?? input.tonalResolution ?? rec(input.sonicDna).tonalResolution);
+ const reviewedKey = rec(canonicalTonal.humanReview);
+ if (reviewedKey.source === "operator_review" && str(reviewedKey.tonic, "") && (reviewedKey.mode === "major" || reviewedKey.mode === "minor")) {
+  const keyLabel = str(reviewedKey.tonic, "") + " " + String(reviewedKey.mode);
+  if (!lines.some(line => line.includes("Human-reviewed song key:"))) {
+   lines.push("Human-reviewed song key: " + keyLabel + ". The signal-only estimator remains provisional; use the reviewed key as the report's human-approved reference.");
+  }
+ }
  return lines;
 }
 export function buildMarketStrategyAnswerLines(input:AuditReportInput):string[]{
