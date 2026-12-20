@@ -2368,7 +2368,7 @@ export function buildRegionalFitHypothesisLine(input:AuditReportInput):string{
   return "Regional fit hypothesis: test "+anchors.join(" / ")+" through local tastemakers and comparable releases; scene relevance, not evidence of demand.";
  }
  if(sourceLine&&sourceLine.length<=200)return sourceLine;
- return "No target territory is proposed: artist origin, language, cultural context and scene affiliations were not supplied. Action: request artist-approved context, then research local scenes and comparable releases; do not infer audience demand from genre alone.";
+ return "No target territory is proposed. Request artist-approved origin, language and scene context, then research local scenes and comparable releases; do not infer demand from genre alone.";
 }
 
 function formatAssessmentAnswer(input:AuditReportInput,index:number,label:string,max=170):string|null{
@@ -2646,7 +2646,7 @@ export function buildPlaylistArchetypesLine(input:AuditReportInput):string{
   break;
  }
  const categories=selected.length?selected.join("; "):"";
- return categories?prefix+categories:"No playlist category is selected. Action: research current category-level programming from official platform and curator sources; record source, date, eligibility and submission route. No playlist name, placement or curator relationship is asserted.";
+ return categories?prefix+categories:"No playlist category is selected. Research current categories from official platform/curator sources; log source, date, eligibility and submission route. No placement is claimed.";
 }
 export function buildCommercialStrategyLines(input: AuditReportInput): string[] {
  const plan=rec(input.marketPlacement),strategy=rec(plan.commercialStrategy);
@@ -3312,7 +3312,7 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
  const source=mergedVocalArrangementSource(input);
  const sections=getReportableArrangementSequence(arrangementSectionsFrom(source));
  if(!sections.length)
-  return ["No section-specific edit is proposed because no sequence cleared the role-evidence threshold. Action: review the full master, confirm measured boundaries by listening and only then propose edits; do not infer Verse, Chorus, Bridge, Intro or Outro labels."];
+  return ["No section-specific edit is proposed because no sequence cleared the role-evidence threshold. Action: complete a human listening review of the full master, confirm measured boundaries and only then propose edits; do not infer Verse, Chorus, Bridge, Intro or Outro labels."];
  const clock=(seconds:number)=>{
   const safe=Math.max(0,Math.round(seconds));
   return Math.floor(safe/60)+":"+String(safe%60).padStart(2,"0");
