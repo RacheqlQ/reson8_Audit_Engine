@@ -3126,7 +3126,7 @@ function hasExecutableCampaignBriefForReport(input:AuditReportInput):boolean{
 export function assessmentExecutionPhase(input:AuditReportInput,phase:"days30"|"days60"|"days90"):string{
  const assessment=rec(input.assessment),execution=rec(assessment.executionPlan),provenance=rec(assessment.generationProvenance);
  const storedValue=str(execution[phase]??rec(assessment.releaseStrategy)[phase]??assessment[phase],"").trim();
- const completePhase=(value:string)=>/owner:/i.test(value)&&/deliverables?:/i.test(value)&&/evidence:/i.test(value)&&/success measure:/i.test(value)&&/deadline:/i.test(value)&&/dependencies:/i.test(value)&&/go\\s*\\/\\s*hold:/i.test(value);
+ const completePhase=(value:string)=>/owner:/i.test(value)&&/deliverables?:/i.test(value)&&/evidence:/i.test(value)&&/success measure:/i.test(value)&&/deadline:/i.test(value)&&/dependencies:/i.test(value)&&/go\s*\/\s*hold:/i.test(value);
  if(provenance.executionPlanSource==="deterministic_fallback"&&completePhase(storedValue))return storedValue;
  if(!hasExecutableCampaignBriefForReport(input)){
   const evidence=rec(input.evidence);
