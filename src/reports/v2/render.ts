@@ -3700,7 +3700,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    buildReleaseFramingLine(input),
    buildLaneConstellationSummaryLine(input),
    "Release priorities: "+buildReleasePrioritiesLine(input),
-   "Release readiness: "+((!str(a.releaseReadiness,"").trim()||/^(?:not supplied|not provided|not available)/i.test(str(a.releaseReadiness,"").trim()))?"NOT GENERATED — no track-specific release-readiness result was returned.":completeCardCopy(str(a.releaseReadiness),180)),
+   "Release readiness: "+((!str(a.releaseReadiness,"").trim()||/^(?:not supplied|not provided|not available)/i.test(str(a.releaseReadiness,"").trim()))?"Confirm recording identity, rights, credits, master approval and distributor delivery specifications before release; no release-readiness conclusion is asserted.":completeCardCopy(str(a.releaseReadiness),180)),
    ...buildCommercialStrategyLines(input),
    buildPublishingRolesLine(input)
   ]},
@@ -3710,18 +3710,20 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   const releaseStatus=buildReleaseDateStatus(input),campaignLabels=buildReleaseCampaignLabels(input);
   const isPostRelease=buildArIntelligence(input).marketingContext.lifecycle==="POST_RELEASE";
   const missingSpecificResult="NOT GENERATED — the assessment did not return a track-specific result for this field.";
-   const paragraph=(label:string,value:unknown,_fallback=""):Block=>{
+   const paragraph=(label:string,value:unknown,fallback=missingSpecificResult):Block=>{
     const rendered=str(value,"");
     const guarded=sanitizeCampaignIdentityClaims(rendered,input);
+    const fallbackCopy=normalizeTempoKeyCopy(sanitizePublicReportLine(sanitizeCampaignIdentityClaims(fallback,input)),input,data);
     const candidate=!rendered.trim()||/^(?:not supplied|not provided|not available)(?: in the assessment)?\.?$/i.test(rendered)
-     ?missingSpecificResult
+     ?fallbackCopy
      :normalizeTempoKeyCopy(sanitizePublicReportLine(guarded),input,data);
-    return {label,value:candidate||missingSpecificResult};
+    return {label,value:candidate||fallbackCopy};
    };
    const compact=(value:unknown,max=220):string=>completeCardCopy(str(value,""),max);
-   const list=(label:string,value:unknown[],_fallback=""):Block=>{
+   const list=(label:string,value:unknown[],fallback=missingSpecificResult):Block=>{
     const items=value.map(item=>normalizeTempoKeyCopy(sanitizePublicReportLine(sanitizeCampaignIdentityClaims(str(item,""),input)),input,data)).filter(line=>line&&!/^(?:not supplied|not provided|not available)(?: in the assessment)?\.?$/i.test(line));
-    return {label,value:items.join("\n\n")||missingSpecificResult};
+    const fallbackCopy=normalizeTempoKeyCopy(sanitizePublicReportLine(sanitizeCampaignIdentityClaims(fallback,input)),input,data);
+    return {label,value:items.join("\n\n")||fallbackCopy};
    };
    const postReleasePhase=(label:string,value:unknown):Block=>{
     const safeFallback=missingSpecificResult;
@@ -3788,10 +3790,14 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
        paragraph("Curator pitching","HOLD: keep curator pitching on hold until recording identity, rights, genre lane and human-listening gates are cleared.")
       ]
       :[]),
-    list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100))),
-    list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),
-    paragraph("Regional fit",buildRegionalFitHypothesisLine(input)),
-    paragraph("Pitch execution",str(promotion.pitchExecution,"")),
+    list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100)),
+      "No visual concept is approved. Request the artist's visual direction, campaign brief and rights-cleared assets before commissioning content."),
+    list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100)),
+      "No pitch angle is approved. Confirm recording identity, rights, artist positioning and a human-reviewed excerpt before drafting source-backed pitch copy."),
+    paragraph("Regional fit",buildRegionalFitHypothesisLine(input),
+      "No target territory is proposed. Request artist-approved origin, language, cultural context and scene affiliations, then research relevant local scenes without inferring demand."),
+    paragraph("Pitch execution",str(promotion.pitchExecution,""),
+      "No external pitching is authorized yet. Assign an A&R owner, confirm identity and rights, approve pitch copy and record submission eligibility before outreach."),
     ...(buildPlaylistDiscoveryAvailabilityLine(input)
        ?[{label:"Playlist platform status",value:buildPlaylistDiscoveryAvailabilityLine(input)}]
        :[]),
