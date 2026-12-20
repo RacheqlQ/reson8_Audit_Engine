@@ -3124,33 +3124,24 @@ function hasExecutableCampaignBriefForReport(input:AuditReportInput):boolean{
  return hasExecutableCampaignBrief(rec(input.evidence));
 }
 export function assessmentExecutionPhase(input:AuditReportInput,phase:"days30"|"days60"|"days90"):string{
+ const assessment=rec(input.assessment),execution=rec(assessment.executionPlan),provenance=rec(assessment.generationProvenance);
+ const storedValue=str(execution[phase]??rec(assessment.releaseStrategy)[phase]??assessment[phase],"").trim();
+ const completePhase=(value:string)=>/owner:/i.test(value)&&/deliverables?:/i.test(value)&&/evidence:/i.test(value)&&/success measure:/i.test(value)&&/deadline:/i.test(value)&&/dependencies:/i.test(value)&&/go\\s*\\/\\s*hold:/i.test(value);
+ if(provenance.executionPlanSource==="deterministic_fallback"&&completePhase(storedValue))return storedValue;
  if(!hasExecutableCampaignBriefForReport(input)){
   const evidence=rec(input.evidence);
-  const intelligence=buildArIntelligence(input);
-  const windows=phase==="days30"?["Days 1–14","Days 15–30"]:phase==="days60"?["Days 31–60"]:["Days 61–90"];
-  const actions=intelligence.smartActions.filter(action=>windows.includes(action.window));
-  const executableActions=actions.filter(action=>
-   !/\b(?:keep|hold|do not activate|do not scale|on hold)\b/i.test(action.specific)
-   &&/\b(?:prepare|build|create|compile|research|document|review|measure|test|confirm|obtain|record|collect|audit|reconcile)\b/i.test(action.specific));
-  const executableWindows=new Set<string>(executableActions.map(action=>action.window));
-  if(executableActions.length&&(phase!=="days30"||windows.every(window=>executableWindows.has(window)))){
-   return executableActions.map(action=>action.window+": "+action.specific+" Deliverable: "+action.measurable+" Owner / resources: "+action.achievable+"; any unassigned resources are to be assigned by the release lead. Exit: "+action.timeBound).join(" ");
-  }
   const postRelease=hasSubmittedDspDestination(evidence)||buildReleaseDateStatus(input).context==="POST-RELEASE";
-  const conflicts=buildIdentityReconciliationRows(input)
-   .filter(row=>["Conflict","Release variant"].includes(row.status)).map(row=>row.field.toLowerCase());
-  const unresolved=buildIdentityReconciliationRows(input)
-   .filter(row=>["Artist","Track","Album","Release date","Recording code","Release code","Label"].includes(row.field)
-     &&!["Cross-checked","DETERMINED"].includes(row.status)).map(row=>row.field.toLowerCase());
+  const identityRows=buildIdentityReconciliationRows(input);
+  const conflicts=identityRows.filter(row=>["Conflict","Release variant"].includes(row.status)).map(row=>row.field.toLowerCase());
+  const unresolved=identityRows.filter(row=>["Artist","Track","Album","Release date","Recording code","Release code","Label"].includes(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status)).map(row=>row.field.toLowerCase());
   const rightsCleared=evidence.rightsClearanceVerified===true&&evidence.masterApprovalVerified===true;
   const arrangement=buildPage3ArrangementEvidence(input),source=mergedVocalArrangementSource(input);
-  const reviewNeeded=arrangement.sections.length>0
-   &&!hasHumanReviewedFinalChorusOutro(normalizeArrangementSections(arrangementSectionsFrom(source)),source.humanArrangementReview);
+  const reviewNeeded=arrangement.sections.length>0&&!hasHumanReviewedFinalChorusOutro(normalizeArrangementSections(arrangementSectionsFrom(source)),source.humanArrangementReview);
   const identityTask=conflicts.length
-   ?"Resolve the conflicting "+conflicts.join(", ")+" records against the distributor's source of truth."
+   ?"Resolve conflicting "+conflicts.join(", ")+" records against the distributor's source of truth."
    :unresolved.length
-     ?"Complete source checks for "+unresolved.join(", ")+"; retain unknown values as not established rather than filling gaps."
-     :"Archive the source-backed recording identity and release metadata with the approved master.";
+    ?"Complete source checks for "+unresolved.join(", ")+"; retain unknown values as unresolved rather than filling gaps."
+    :"Archive source-backed recording identity and release metadata with the approved master.";
   const rightsTask=rightsCleared
    ?"Archive the existing rights and master-approval evidence with the release pack."
    :"Obtain written master/composition ownership, split, sample-clearance and master-approval evidence before external pitching.";
@@ -3158,30 +3149,23 @@ export function assessmentExecutionPhase(input:AuditReportInput,phase:"days30"|"
    ?"Complete a human listening review of the mapped section labels, hook boundaries and transitions; correct or reject unsupported roles."
    :arrangement.sections.length
     ?"Record a human listening sign-off for the selected excerpt and arrangement map."
-    :"Complete a human listening review of the full master and establish the section map and strongest excerpt without assigning unsupported song-form labels.";
-  if(phase==="days30")return "Days 1–14: "+identityTask+" Deliverable: dated source-reconciliation record. Owner: A&R / catalogue lead; resource assignment: release lead assigns any unallocated capacity. Exit: every supplied identity field is either source-backed or explicitly unresolved. Days 15–30: "+rightsTask+" "+listeningTask+" Deliverable: rights checklist and signed listening notes. Owner: label operations / A&R; resource assignment: release lead assigns any unallocated capacity. Exit: no external pitch is authorised while a rights or identity gate remains open.";
-  if(phase==="days60")return postRelease&&!isPostReleaseCampaignReady(input)
-   ?"Days 31–45: Research and prepare an internal, source-attributed release-performance baseline; record unavailable metrics as gaps and do not estimate audience or demand. Keep external pitches, curator follow-up and creator cutdowns on hold until recording identity, release version, rights, genre lane and human-listening gates are cleared. Days 46–60: Build an internal draft pitch pack from confirmed recording details, reviewed excerpts and verified credits only. Deliverable: version-controlled internal pitch pack and evidence register. Owner: A&R / artist team. Exit: no external activation until every approval gate is documented."
-   :"Days 31–45: "+(postRelease?"Prepare a release-performance baseline from dated, source-attributed DSP and distributor records; if unavailable, record the gap and do not estimate audience or demand.":"Prepare the approved release asset pack and confirm the distributor's delivery requirements; do not assign an unconfirmed release date.")+" Days 46–60: Build a concise pitch pack using only confirmed recording details, reviewed excerpts, verified credits and the approved creative positioning. Deliverable: version-controlled pitch pack and evidence register. Owner: A&R / artist team. Exit: all claims trace to approved evidence; otherwise retain the pack as internal draft.";
-  return (postRelease?"For this post-release review, ":"")+"Days 61–90: Review only documented outcomes from any authorised outreach or release activity. Record submissions, responses, platform observations and next actions with dates and source links; do not infer acceptance, playlist placement, audience growth or commercial performance. "+(postRelease&&!isPostReleaseCampaignReady(input)?"Do not activate or scale any external campaign activity while recording identity, release version, rights, genre lane or human-listening gates remain open. ":"If identity, rights or listening gates remain open, keep external activation on hold and close the outstanding actions. ")+"Deliverable: dated 90-day decision log and next-quarter priorities. Owner: campaign lead / A&R. Decision gate: record a final go / hold decision against the approved evidence and outstanding gates. Exit: each next step is supported by recorded evidence or explicitly marked as a test.";
+    :"Review the full master and establish the strongest excerpt and section map without assigning unsupported song-form labels.";
+  if(phase==="days30")return "Days 1–30 — "+identityTask+" "+rightsTask+" "+listeningTask+" Owner: A&R / catalogue lead and rights role, to be assigned by the release lead. Deliverables: dated source-reconciliation record, rights checklist and time-coded listening notes. Evidence: provider records, ownership/split/sample documents and reviewer notes. Success measure: each supplied identity field is source-backed or explicitly unresolved; each rights and listening gate has a documented decision. Deadline: Day 30. Dependencies: approved master, source-record access and reviewer availability. Go / hold: hold external pitching until identity and rights gates are closed.";
+  if(phase==="days60")return "Days 31–60 — Prepare an internal release-readiness pack and research current curator, playlist, media and territory categories from attributable sources; draft creative assets only after artist approval and rights clearance. Owner: A&R / campaign roles, to be assigned. Deliverables: version-controlled internal pitch pack, dated research register and approved-asset checklist. Evidence: confirmed recording details, verified credits, human-reviewed excerpt, dated source links and asset permissions. Success measure: every pitch claim and proposed asset is traceable and approved for its intended use. Deadline: Day 60. Dependencies: identity/rights register, artist-approved objectives and approved assets. Go / hold: activate externally only when approvals, eligibility and rights checks are recorded.";
+  return "Days 61–90 — Review only attributable outcomes from authorised activity; if analytics or outreach records are unavailable, document the gap rather than estimating audience or demand. Close rights and delivery actions and record the next-cycle decision against artist-approved objectives. Owner: campaign lead / A&R role, to be assigned. Deliverables: dated performance and outreach review, outstanding-rights register and next-cycle decision log. Evidence: provider analytics with reporting period, dated submissions/responses, partner records and rights/delivery documents. Success measure: every reported outcome traces to a source; unresolved actions have an owner and next step. Deadline: Day 90. Dependencies: approved activation records, authorised analytics access and artist-approved objectives. Go / hold: record a go/hold decision from the evidence; do not claim unmeasured outcomes.";
  }
  const evidence=rec(input.evidence),development=rec(evidence.artistDevelopmentContext);
  const brief=rec(evidence.currentCampaignBrief??evidence.campaignBrief??development.currentCampaignBrief??development.campaignBrief);
  const objective=str(brief.objective??brief.goal??arr(brief.objectives??brief.goals)[0],"");
  const audience=str(brief.targetAudience??brief.audience??arr(brief.audienceSegments)[0],"");
- const resources=str(brief.resources??brief.teamCapacity??brief.owner??brief.budget,
-  arr(brief.assets).map(item=>str(item,"")).filter(Boolean).join("; "));
- const assessment=rec(input.assessment);
- const execution=rec(assessment.executionPlan);
+ const resources=str(brief.resources??brief.teamCapacity??brief.owner??brief.budget,arr(brief.assets).map(item=>str(item,"")).filter(Boolean).join("; "));
  const release=rec(assessment.releaseStrategy);
- const value=str(execution[phase]??release[phase]??assessment[phase],"").trim();
- if(!value)return "NOT GENERATED — the assessment did not return a track-specific execution action for this phase.";
+ if(!storedValue)return "No phase-specific action is recorded. Define an owner role, deliverable, evidence requirement, success measure, deadline, dependency and go/hold gate against the approved campaign brief before authorising this phase.";
  const stop=new Set(["about","after","against","artist","campaign","complete","create","from","into","music","release","supplied","that","their","these","this","with"]);
  const objectiveTerms=(objective+" "+audience).toLowerCase().match(/[a-z]{5,}/g)?.filter(term=>!stop.has(term))??[];
- const valueLower=value.toLowerCase();
- if(!objectiveTerms.some(term=>valueLower.includes(term)))
-  return "NOT GENERATED — the returned phase did not demonstrate a direct link to the supplied campaign objective or target audience.";
- return value+" Campaign objective: "+objective+". Target audience: "+audience+". Confirmed resources: "+resources+".";
+ const valueLower=storedValue.toLowerCase();
+ if(!objectiveTerms.some(term=>valueLower.includes(term)))return "Revise this phase so its actions explicitly connect to the approved campaign objective and target audience. Owner: campaign lead role. Deliverable: objective-linked phase plan. Evidence: approved campaign brief. Success measure: each action maps to an objective and source. Deadline: before phase activation. Dependencies: artist approval and assigned resources. Go / hold: hold activation until the link is documented.";
+ return storedValue+" Campaign objective: "+objective+". Target audience: "+audience+". Confirmed resources: "+resources+".";
 }
 export function buildDays130Plan(input:AuditReportInput):string{
  return assessmentExecutionPhase(input,"days30");
