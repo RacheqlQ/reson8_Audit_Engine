@@ -4114,7 +4114,7 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     expect(first30).toMatch(/identity|rights|listening review/i);
     expect(days3160).toMatch(/hold.*pitches|pitches.*on hold|cutdown approvals/i);
     expect(days6190).toMatch(/post-release|go \/ hold|final go/i);
-    expect([first30, days3160, days6190].join(" ")).toMatch(/owner \/ resources.*to be assigned|resources.*to be assigned/i);
+    expect([first30, days3160, days6190].join(" ")).toMatch(/resource assignment: release lead assigns any unallocated capacity/i);
     expect([first30, days3160, days6190].join(" ")).not.toMatch(/EPK|artwork|visual assets/i);
     expect(first30).not.toBe(days3160);
     expect(days3160).not.toBe(days6190);
