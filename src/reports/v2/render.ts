@@ -2118,12 +2118,19 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const identityDetailClause=albumPending&&releasePending?"Album and release date are pending independent source review.":albumPending?"Album details are pending independent source review.":releasePending?"Release date is pending independent source review.":"Some identity fields still need independent source review.";
  const identityClause=identityNeedsReview?" "+identityDetailClause+" Confirm the recording version and identifiers before approving metadata or campaign copy.":"";
  const tonal=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
- const keyAgreement=finite(tonal.windowAgreement)?"Key-window agreement: "+Math.round(Number(tonal.windowAgreement)*100)+"%.":"";
- const keyCandidateClause=tonal.status==="CONFIRMED"&&tonal.tonic&&tonal.mode
-  ?"Confirmed song key: "+String(tonal.tonic)+" "+String(tonal.mode)+"."
-  :tonal.status==="PROVISIONAL"&&tonal.tonic&&tonal.mode
-   ?"Provisional song key: "+String(tonal.tonic)+" "+String(tonal.mode)+"."
-   :"No stable key reading could be established.";
+ const humanKeyReview=rec(tonal.humanReview);
+ const humanReviewedKey=humanKeyReview.source==="operator_review"&&Boolean(str(humanKeyReview.tonic,""))&&
+  (humanKeyReview.mode==="major"||humanKeyReview.mode==="minor");
+ const keyAgreement=finite(tonal.windowAgreement)
+  ?(humanReviewedKey?"Signal-only key-window agreement: ":"Key-window agreement: ")+Math.round(Number(tonal.windowAgreement)*100)+"%."+(humanReviewedKey?" This does not override the human-reviewed reference.":"")
+  :"";
+ const keyCandidateClause=humanReviewedKey
+  ?"Human-reviewed song key: "+String(humanKeyReview.tonic)+" "+String(humanKeyReview.mode)+". The signal-only estimate remains provisional."
+  :tonal.status==="CONFIRMED"&&tonal.tonic&&tonal.mode
+   ?"Confirmed song key: "+String(tonal.tonic)+" "+String(tonal.mode)+"."
+   :tonal.status==="PROVISIONAL"&&tonal.tonic&&tonal.mode
+    ?"Provisional song key: "+String(tonal.tonic)+" "+String(tonal.mode)+"."
+    :"No stable key reading could be established.";
  const defaultSummary="A&R review: "+artist+" — "+title+albumClause+". "+releaseClause+" "+identityClause+" "+keyCandidateClause+" "+keyAgreement+" "+(genre?"Primary style direction: "+genre+". ":"")+(audioDetails.length?"Recording measurements: "+audioDetails.join(", ")+". ":"Recording measurements: no reportable master-signal measurements were available; complete signal analysis before making recording-level claims. ")+signalClause+" Commercial performance, audience demand and campaign outcomes are not inferred from audio or metadata.";
  return normalizeTempoKeyCopy(sanitizeExecutiveSummaryIdentityClaims(defaultSummary,input),input,data);
 }
