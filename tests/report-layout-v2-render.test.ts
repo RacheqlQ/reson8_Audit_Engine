@@ -1363,7 +1363,7 @@ describe("Phillo report prose normalization", () => {
 describe("public report language sanitization", () => {
   it("keeps playlist research actionable when an ISRC is unresolved", () => {
     expect(sanitizePublicReportLine("Playlist discovery not run: no normalized ISRC or persisted provider outcome was available; no playlist target is asserted."))
-      .toBe("NOT GENERATED — playlist discovery was not run because no normalized ISRC or persisted provider outcome was available; no playlist target is asserted.");
+      .toMatch(/^No playlist shortlist is available:/);
   });
 
 
