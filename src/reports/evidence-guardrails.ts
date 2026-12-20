@@ -400,6 +400,15 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
     if (typeof item === "string") {
       let result = item;
       if (!fullyReconciled) {
+        // A single-provider identifier or a partial artist/title match must not
+        // be promoted into a blanket "verified metadata" statement. Preserve
+        // only the field-level identity result and disclose unresolved release
+        // dates/identifiers in the same sentence.
+        result = result.replace(
+          /[^.!?]*\b(?:verified|confirmed|cross[- ]checked|reconciled)\s+(?:metadata|(?:artist\s+)?title|ISRC|UPC|(?:historical\s+)?release date)\b[^.!?]*[.!?]?/gi,
+          identityDisclosure,
+        );
+
         result = result.replace(
           /[^.!?]*\b(?:fully|completely|all)\s+(?:reconciled|matched|confirmed)\s+(?:release\s+)?(?:metadata|catalog(?:ue)?\s+(?:identity|details?))[^.!?]*[.!?]?/gi,
           "Release details remain subject to independent source reconciliation.",
@@ -656,11 +665,19 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   // identity section; never let them inflate SWOT or Page 4 creative findings.
   const sanitizedAssessment = result as Record<string, any>;
   if (Array.isArray(sanitizedAssessment.strengths)) {
-    sanitizedAssessment.strengths = sanitizedAssessment.strengths.filter((item: unknown) =>
-      typeof item === "string" &&
-      !(/\b(?:reconciled|cross-checked|matched|confirmed)\b.{0,100}\b(?:metadata|catalog(?:ue)? metadata|artist identity|recording identity|ISRC|UPC|release date|provider|platform)\b|\b(?:metadata|catalog(?:ue)? metadata|artist identity|recording identity|ISRC|UPC|release date|provider|platform)\b.{0,100}\b(?:reconciled|cross-checked|matched|confirmed)\b/i.test(item)
-        || (/\b(?:metadata|catalog(?:ue)? metadata|catalog(?:ue)? record|ISRC|UPC|release date|provider|platform)\b/i.test(item) && /\b(?:source|record|identity|reconciliation|confidence)\b/i.test(item)))
-    );
+    sanitizedAssessment.strengths = sanitizedAssessment.strengths.filter((item: unknown) => {
+      if (typeof item !== "string") return false;
+      // Catalogue identity and provider-returned identifiers are operational
+      // diligence, not creative strengths, even when one source returned them.
+      if (/\b(?:metadata|catalog(?:ue)? record|ISRC|UPC|release date|provider|platform)\b/i.test(item)) return false;
+      if (!isReliableKey(sonicDna as Record<string, unknown> | null) && /\b(?:key|tonal cent(?:re|er))\b/i.test(item)) return false;
+      if (!reliableTempo && /\b(?:tempo|BPM|beats per minute)\b/i.test(item)) return false;
+      if (/\b(?:spectral distribution|spectral balance|mid[- ]band energy|low[- ]band energy)\b/i.test(item)
+          && /\b(?:high[- ]quality|well[- ]balanced|production quality|professional production|excellent production)\b/i.test(item)) return false;
+      if (!reconciledFields.includes("genre") && /\bgenre\b/i.test(item)
+          && /\b(?:unanimous|unanimously|all providers|multiple providers)\b/i.test(item)) return false;
+      return true;
+    });
   }
   const humanReview=result.humanVocalReview&&typeof result.humanVocalReview==="object"&&!Array.isArray(result.humanVocalReview)
     ?result.humanVocalReview as Record<string,unknown>:{};
