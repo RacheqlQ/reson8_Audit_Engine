@@ -366,6 +366,42 @@ describe("evidence-based timeline completion fallback", () => {
     expect(result.executionPlan.days90).toMatch(/go \/ hold decision/i);
   });
 
+  it("rejects distinct model phases that omit required ownership and execution gates", async () => {
+    let timelineCalls = 0;
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      if (payload.sectionGroup === "timeline") {
+        timelineCalls++;
+        const incomplete = { executionPlan: {
+          days30: "Days 1–30 — Review source identity, rights and listening evidence.",
+          days60: "Days 31–60 — Prepare a release-readiness pack and research relevant categories.",
+          days90: "Days 61–90 — Review attributable results and decide next-cycle priorities.",
+        } };
+        return new Response(JSON.stringify({
+          choices: [{ finish_reason: "stop", message: { content: JSON.stringify(incomplete) } }],
+          usage: { prompt_tokens: 2500, completion_tokens: 220, total_tokens: 2720 },
+        }), { status: 200 });
+      }
+      return okResponse(payload.sectionGroup, 2500);
+    });
+
+    const result = await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: productionEvidence("dsp_link"), sonicDna: null });
+
+    expect(timelineCalls).toBeGreaterThan(1);
+    expect(result.generationProvenance.executionPlanSource).toBe("deterministic_fallback");
+    for (const phase of [result.executionPlan.days30, result.executionPlan.days60, result.executionPlan.days90]) {
+      expect(phase).toMatch(/Owner:/i);
+      expect(phase).toMatch(/Deliverables:/i);
+      expect(phase).toMatch(/Evidence:/i);
+      expect(phase).toMatch(/Success measure:/i);
+      expect(phase).toMatch(/Deadline:/i);
+      expect(phase).toMatch(/Dependencies:/i);
+      expect(phase).toMatch(/Go \/ hold:/i);
+    }
+  });
+
   it("keeps deterministic fallback phases evidence-safe and does not invent commercial outcomes", () => {
     const fallback = buildEvidenceBasedTimelineFallback({
       dspLink: "https://example.invalid/track",
