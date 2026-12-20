@@ -196,6 +196,47 @@ describe("persisted human listening review report regeneration", () => {
     expect(vi.mocked(ensurePdfReport)).toHaveBeenCalledWith(reportInput, "full");
   });
 
+  it("does not overlay human reviews that predate the immutable report snapshot", async () => {
+    process.env.SUPABASE_URL = "https://reson8-test.supabase.co";
+    process.env.SUPABASE_SECRET_KEY = "test-service-role-key";
+    const events = [
+      {
+        event_type: "human_key_review", status: "reviewed", created_at: "2026-12-14T09:00:00.000Z",
+        payload: { tonic: "D", mode: "major", source: "operator_review" },
+      },
+      {
+        event_type: "human_listening_review", status: "saved", created_at: "2026-12-14T09:30:00.000Z",
+        payload: { revision: 1, review: { overallNotes: "An earlier review must not rewrite this report." } },
+      },
+      {
+        event_type: "report_generated", status: "completed", created_at: "2026-12-15T10:00:00.000Z",
+        payload: {
+          tier: "full",
+          reportInput: {
+            auditId: "job-immutable-review",
+            generatedAt: "2026-12-15T09:59:00.000Z",
+            evidence: { sourceCombination: "master_audio" },
+            sonicDna: { durationSeconds: 248, tonalResolution: { tonic: "E", mode: "minor", status: "PROVISIONAL" } },
+            tonalResolution: { tonic: "E", mode: "minor", status: "PROVISIONAL" },
+          },
+        },
+      },
+    ];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      if (url.pathname.endsWith("/rest/v1/audit_events")) {
+        return new Response(JSON.stringify(events), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      throw new Error("Unexpected Supabase request: " + url.pathname);
+    }));
+
+    const payload = await createSupabaseAuditStore().getAuditReportPayload("job-immutable-review", "full") as any;
+
+    expect(payload.tonalResolution).toMatchObject({ tonic: "E", mode: "minor", status: "PROVISIONAL" });
+    expect(payload.sonicDna.tonalResolution).toMatchObject({ tonic: "E", mode: "minor", status: "PROVISIONAL" });
+    expect(payload.evidence).not.toHaveProperty("humanListeningReview");
+  });
+
   it("replays the latest operator-reviewed key and listening notes into a stored report input", async () => {
     process.env.SUPABASE_URL = "https://reson8-test.supabase.co";
     process.env.SUPABASE_SECRET_KEY = "test-service-role-key";
