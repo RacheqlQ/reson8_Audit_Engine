@@ -1037,7 +1037,7 @@ export function createSupabaseAuditStore(
         spotifyId: spotifyId ?? (recognition.matched ? recognition.spotifyId ?? null : null),
         appleMusicId: appleMusicId ?? (recognition.matched ? recognition.appleMusicId ?? null : null),
         musicbrainzId: recognition.matched ? recognition.musicbrainzId ?? null : null,
-        evidenceStatus, reconciliationStatus: reconciliation.status, sources,
+        evidenceStatus, reconciliationStatus: evidenceStatus === "verified" ? "reconciled" : reconciliation.status === "conflict" ? "conflict" : "partial",\n        recordingIdentityStatus, releaseContextStatus, sources,
         eventPayload: {
           evidenceClass: evidenceStatus === "verified" ? "RECONCILED" : hasIdentity ? "RECOGNIZED" : null,
           evidenceStatus, sources, fieldStatus, fieldEvidence, recordingIdentityStatus, releaseContextStatus,
