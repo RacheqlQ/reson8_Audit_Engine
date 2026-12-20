@@ -182,6 +182,7 @@ export function buildStoredAuditReportInput(input: {
     const humanListeningReview = record(listeningReviewPayload.review);
     if (Object.keys(humanListeningReview).length) snapshotEvidence.humanListeningReview = humanListeningReview;
     const humanKeyReview = parseHumanKeyReview(eventPayload("human_key_review"));
+    const hasNewReviews = Object.keys(humanListeningReview).length > 0 || Boolean(humanKeyReview);
     const snapshotMode = string(storedReportInput.executionMode);
     const executionModeFromSnapshot: AuditReportInput["executionMode"] =
       snapshotMode === "master" || snapshotMode === "combined" || snapshotMode === "dsp_link"
@@ -194,7 +195,7 @@ export function buildStoredAuditReportInput(input: {
     return {
       auditId: string(storedReportInput.auditId) || string(job.id),
       generatedAt: string(storedReportInput.generatedAt) || generatedAt,
-      evidence: { ...snapshotEvidence, reportInputRecovery: "PERSISTED_REPORT_INPUT_SNAPSHOT" },
+      evidence: { ...snapshotEvidence, reportInputRecovery: hasNewReviews ? "PERSISTED_REPORT_INPUT_SNAPSHOT_WITH_NEW_REVIEWS" : "PERSISTED_REPORT_INPUT_SNAPSHOT" },
       sonicDna,
       assessment: snapshotAssessment as unknown as AuditReportInput["assessment"],
       executionMode: executionModeFromSnapshot,
