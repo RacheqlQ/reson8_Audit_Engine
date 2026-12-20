@@ -2629,6 +2629,7 @@ export function buildPublishingRolesLine(input:AuditReportInput):string{
  return roles.length?roles.join(" | "):"No publishing or campaign role assignments were supplied. Request the rights/credit contact and assign an accountable campaign lead before external activity.";
 }
 export function buildPlaylistArchetypesLine(input:AuditReportInput):string{
+ if(!hasExecutableCampaignBrief(rec(input.evidence)))return "No playlist category is selected. Action: research current category-level programming from official platform and curator sources after artist objectives, audience and resources are approved; record source, date, eligibility and submission route. No playlist name, placement or curator relationship is asserted.";
  const assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution));
  const promotion=rec(assessment.promotionPlan);
  const archetypes=arr(promotion.playlistCategories).map(value=>str(value,"").trim()).filter(Boolean).slice(0,3);
