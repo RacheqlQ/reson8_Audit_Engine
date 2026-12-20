@@ -1976,7 +1976,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       const plan = (result.data as { executionPlan?: Record<string, unknown> }).executionPlan ?? {};
       const phases = [plan.days30, plan.days60, plan.days90];
       const normalized = phases.map(value => String(value ?? "").trim().toLowerCase()
-        .replace(/^days?\\s*\\d+(?:\\s*[–-]\\s*\\d+)?\\s*[—:-]\\s*/i, "")
+        .replace(/^days?\s*\d+(?:\s*[–-]\s*\d+)?\s*[—:-]\s*/i, "")
         .replace(/[^a-z0-9]+/g, " ").trim());
       const invalidPhase = phases.some(value => typeof value !== "string" || value.trim().length < 24
         || /^(?:not generated|not available|n\\/?a|none|tbd|undefined|null)\\b/i.test(value.trim()));
