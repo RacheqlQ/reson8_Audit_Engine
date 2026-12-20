@@ -4,7 +4,7 @@ import { GROQ_TPM_EFFECTIVE_BUDGET, GEMINI_TPM_EFFECTIVE_BUDGET, ProviderTokenUs
 import { markAssessmentProviderUnavailable } from "../provider-policy.js";
 import { buildMarketPracticeContext } from "../../strategy/market-practice-context.js";
 
-export const GROQ_PROMPT_VERSION = "audit-ar-v23-compact-narrative-contract-2026-12-18";
+export const GROQ_PROMPT_VERSION = "audit-ar-v24-timeline-completeness-2026-12-20";
 export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 
 const EvidenceLabelSchema = z.object({
@@ -76,7 +76,7 @@ const LabelFitSchema = z.object({
 });
 const TimelineSchema = z.object({
   executionPlan: z.object({
-    days30: z.string().min(0), days60: z.string().min(0), days90: z.string().min(0),
+    days30: z.string().trim().min(24), days60: z.string().trim().min(24), days90: z.string().trim().min(24),
   }),
 });
 
@@ -89,6 +89,7 @@ const GenerationProvenanceSchema = z.object({
   // Mixed-provider assessments record the actual generator for each section.
   // Optional for backward compatibility with previously persisted assessments.
   fieldGroupProviders: z.record(z.string(), z.enum(["groq", "gemini", "ollama"])).optional(),
+  executionPlanSource: z.enum(["model", "deterministic_fallback"]).optional(),
 }).strict();
 const AssessmentSchema = NarrativeSchema.extend(PositioningSchema.shape).extend(ReleaseSchema.shape)
   .extend(EvidenceScoreSchema.shape).extend(ProductionSchema.shape).extend(ComparableSchema.shape)
@@ -184,6 +185,29 @@ function hasArtistDevelopmentContext(evidence: Record<string, unknown> | undefin
  if(!evidence)return false;
  return ["artistGoals","repertoire","creativePriorities","careerStage","teamContext","artistDevelopmentContext","artistMarketContext","artistMarketPositioning","artistProfile","campaignBrief","artistStory","positioningStatement"]
   .some(key=>hasMeaningfulArtistContext(evidence[key]));
+}
+
+/**
+ * Deterministic fallback for sparse or incomplete model timeline output.
+ * It creates evidence-gathering and readiness work, not an assumed campaign:
+ * no named people, budgets, audience targets, placements or outcomes are added.
+ */
+export function buildEvidenceBasedTimelineFallback(evidence: Record<string, unknown>) {
+ const hasDspLink = typeof evidence.dspLink === "string" && evidence.dspLink.trim().length > 0;
+ const identity = evidence.reconciliation && typeof evidence.reconciliation === "object"
+  ? evidence.reconciliation as Record<string, unknown> : {};
+ const conflicts = Array.isArray(identity.conflicts) ? identity.conflicts.length : 0;
+ const identityAction = conflicts
+  ? "Reconcile every reported artist, title, release-edition and identifier conflict against distributor and DSP source records; preserve unresolved fields with their source."
+  : "Create a field-level recording and release identity register from supplied source records; mark absent identifiers and unresolved edition details as not supplied.";
+ const lifecycle = hasDspLink ? "post-release catalogue review" : "pre-release readiness review";
+ return {
+  executionPlan: {
+   days30: "Days 1–30 — " + identityAction + " Obtain written master and composition ownership, split and sample-clearance evidence; retain the approved-master decision. Complete a human listening review of vocal presence, uncertain intervals, measured section boundaries and proposed song-form roles. Deliverables: dated metadata reconciliation, rights checklist and signed listening notes. Owner: A&R / catalogue and rights roles, to be assigned by the release lead. Evidence and exit: every supplied field has a source and status; no external pitch proceeds while identity or rights remain unresolved.",
+   days60: "Days 31–60 — Prepare an internal release-readiness and A&R pack for the " + lifecycle + " using only confirmed identity, approved master details, human-reviewed excerpts and verified credits. Research relevant curator, playlist, media and territory categories from current official or otherwise attributable sources; record search date, source, fit rationale and access limitations without implying a placement or relationship. Draft visual and content directions only after artist approval of the creative brief and rights-cleared assets. Deliverables: version-controlled internal pitch pack, dated research register and approved-asset checklist. Owner: A&R / campaign roles, to be assigned. Exit: all claims trace to evidence and external-use approvals are recorded.",
+   days90: "Days 61–90 — Review only attributable results from authorised activity, using provider, metric definition, territory and reporting period; if analytics or outreach records are unavailable, record the gap rather than estimating audience or demand. Document partner responses only where a dated outreach record exists, close rights and delivery actions, and compare completed work with the artist-approved objective once supplied. Deliverables: dated performance and outreach review, outstanding-rights register and next-cycle decision log. Owner: campaign lead / A&R roles, to be assigned. Exit: record a go / hold decision and next-cycle priorities against available evidence; do not claim unmeasured outcomes."
+  }
+ };
 }
 
 const NARRATIVE_SYSTEM_PROMPT = [
@@ -2049,6 +2073,7 @@ export class GroqClient implements GroqAssessmentClient {
     const aAndRContext = hasArtistDevelopmentContext(promptInput.evidence)
       ? A_AND_R_DEVELOPMENT_CONTEXT
       : A_AND_R_DEVELOPMENT_SUMMARY;
+    let timelineFallbackUsed = false;
     const tasks=[
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"narrative","Write the executive assessment, identity, strengths and risks. Keep executiveSummary 45–60 words and creativeIdentity 35–50 words. Aim for 4–8 distinct strengths and 4–8 distinct risks only when supported by supplied recording analysis, artist context or cited records. Return fewer when warranted; never pad, duplicate, speculate or treat missing commercial results as a recording risk.\n" + aAndRContext,NarrativeSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"positioning",POSITIONING_INSTRUCTIONS + "\n" + buildMarketPracticeContext("positioning"),PositioningSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
@@ -2058,7 +2083,17 @@ export class GroqClient implements GroqAssessmentClient {
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"comparables","Build a competitive research brief from artist identity, repertoire, goals, cultural context and market research. Identify the criteria for selecting genuine comparables and whitespace; do not invent named artists, audience overlap or market performance.\\n" + buildMarketPracticeContext("comparables"),ComparableSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"promotion","Build a positioning-led campaign plan only from supplied artist goals, intended audience, territory evidence, current campaign brief and confirmed resources. Follow the actual release lifecycle: for an already released recording, do not create pre-release or original-release-window activity; only propose a current catalog/reissue activation when its objective and timing are explicitly supported. If the required artist context or current campaign brief is absent, leave unsupported strings empty and arrays empty rather than filling a generic template. Never invent dates, anniversary windows, platforms features, playlist targets, KPIs, owners, budgets, clearances or audience outcomes. Do not suggest lyric videos, lyric content or lyric-based concepts. Keep fields concise and distinct; do not repeat material or derive audience/positioning from audio or metadata. Include INDUSTRY PRACTICE separately only when a named source is supplied.\\n" + RELEASE_DEVELOPMENT_CONTEXT + "\\n" + "\\n" + aAndRContext + "\\n" + buildMarketPracticeContext("promotion"),PromotionSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"label-fit","Assess artist-development needs and category-level partner fit from career stage, goals, repertoire, team, rights and audience evidence; separate development potential from deal readiness. No claims of label interest. Include INDUSTRY PRACTICE separately.\n" + aAndRContext + "\n" + buildMarketPracticeContext("label-fit"),LabelFitSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
-      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"timeline","Build actionable 30/60/90-day artist-development and positioning-led campaign steps. Tie actions to objectives, audience, channel, asset, owner/dependency and a measurable outcome. Do not invent dates, budgets, targets or performance.\n" + aAndRContext + "\n" + buildMarketPracticeContext("timeline"),TimelineSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName)
+      async ()=>{
+        try {
+          return await requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"timeline",
+            "Build actionable 30/60/90-day artist-development and positioning-led campaign steps. Tie actions to objectives, audience, channel, asset, owner/dependency and a measurable outcome. Do not invent dates, budgets, targets or performance. Return three substantive, distinct phases; never return empty strings or placeholder text. When campaign inputs are absent, propose evidence-gathering and readiness actions without assuming an artist objective, audience, budget, owner or campaign result.\\n" + aAndRContext + "\\n" + buildMarketPracticeContext("timeline"),
+            TimelineSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName);
+        } catch (error) {
+          if (signal?.aborted) throw error;
+          timelineFallbackUsed = true;
+          return buildEvidenceBasedTimelineFallback(promptInput.evidence);
+        }
+      }
     ];
     const groups:unknown[]=new Array(tasks.length);let cursor=0;
     const settled=await Promise.allSettled(Array.from({length:1},async()=>{while(cursor<tasks.length){const index=cursor++;groups[index]=await tasks[index]();}}));
@@ -2101,6 +2136,7 @@ export class GroqClient implements GroqAssessmentClient {
     if(typeof dna?.bpm!=="number"){
       assembled.scorecard.tempoLaneFit={score:null,rationale:"No verified tempo measurement is available in the supplied evidence. Tempo and lane fit therefore remain unscored until a suitable source measurement for this specific recording is supplied."};
     }
+    assembled.generationProvenance.executionPlanSource = timelineFallbackUsed ? "deterministic_fallback" : "model";
     const combined=AssessmentSchema.safeParse(assembled);
     if(!combined.success)throw new Error("Combined Groq assessment failed Zod validation: "+combined.error.message);
     // The evidence guardrail removes unsupported claims from narrative fields.
