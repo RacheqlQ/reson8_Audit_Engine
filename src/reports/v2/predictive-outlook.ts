@@ -493,7 +493,7 @@ function recommendationsBlock(
       "RIGHTS / DELIVERY: Confirm master and composition ownership, splits, sample clearance and delivery permissions before external pitching or distribution.",
       "ROLL-OUT: Keep activation on hold until the campaign brief, rights approvals, asset schedule and accountable release-team owners are approved.",
       "COMMERCIAL EVIDENCE BOUNDARY: No attributable commercial-performance, audience or territory telemetry was supplied; demand and campaign outcomes are not inferred.",
-    ].join("\\n");
+    ].join("\n");
   }
   if(creativeIdentity)lines.push("A&R CREATIVE READ: "+creativeIdentity);
   if(recordingOpportunity)lines.push(recordingOpportunity);
