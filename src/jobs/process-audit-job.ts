@@ -490,7 +490,7 @@ function reconciliationEvidence(reconciliation: MetadataReconciliation): Record<
   }));
   const recordingIdentityStatus = reconciliation.conflicts.length > 0
     ? "conflict"
-    : ["title", "artist"].every(field => reconciliation.reconciledFields.includes(field)) ? "reconciled" : "partial";
+    : ["title", "artist", "isrc"].every(field => reconciliation.reconciledFields.includes(field)) ? "reconciled" : "partial";
   const releaseContextStatus = reconciliation.releaseContextDifferences.length > 0
     ? "conflict"
     : ["album", "upc", "label", "releaseDate"].every(field => reconciliation.reconciledFields.includes(field)) ? "reconciled" : "partial";
