@@ -221,11 +221,11 @@ export function buildArNotesDecisionContextFull(input:AuditReportInput):ArNotesD
   }
   return result||fallback;
  };
- const selectedOpenItems=openItems.slice(0,2).map(item=>boundedSentences(item,140,"NOT GENERATED — no track-specific diligence statement was returned."));
+ const selectedOpenItems=openItems.slice(0,2).map(item=>boundedSentences(item,140,"Confirm the remaining identity, rights and delivery evidence gaps and record the owner and next decision."));
  const openDiligence=selectedOpenItems.join(" ")+(openItems.length>selectedOpenItems.length?" "+(openItems.length-selectedOpenItems.length)+" additional diligence item(s) are detailed in the evidence and action sections.":"");
- const rawSummary=professionalEvidenceLanguage(val(safeAssessment.executiveSummary,"NOT GENERATED — no track-specific executive summary was returned by the assessment."));
- const fullSummary=boundedSentences(rawSummary,480,"NOT GENERATED — no track-specific executive summary was returned by the assessment.");
- const nextAction=val((safeAssessment as unknown as Record<string,unknown>).nextAction, val(reportRecord(safeAssessment.releaseStrategy).recommendation,"NOT GENERATED — no track-specific next action was returned by the assessment."));
+ const rawSummary=professionalEvidenceLanguage(val(safeAssessment.executiveSummary,"No track-specific executive summary was returned. Use the evidence ledger and action plan below; do not infer creative or commercial outcomes."));
+ const fullSummary=boundedSentences(rawSummary,480,"No track-specific executive summary was returned. Use the evidence ledger and action plan below; do not infer creative or commercial outcomes.");
+ const nextAction=val((safeAssessment as unknown as Record<string,unknown>).nextAction, val(reportRecord(safeAssessment.releaseStrategy).recommendation,"Request artist-approved objectives, complete source-backed identity and rights checks, and record a human listening review before external activation."));
  const sampleContext=buildArNotesDecisionContext(input);
  const summary=rawSummary.length>480
   ?sampleContext.summary.split("...").join("")+(selectedOpenItems[1]?" Additional diligence: "+selectedOpenItems[1]:"")+(openItems.length>2?" "+(openItems.length-2)+" further diligence item(s) are detailed in the evidence and action sections.":"")
@@ -945,8 +945,8 @@ const curatorCampaignBody=[
  ]:["No artist career-stage, goals, repertoire, team or audience evidence was supplied. Request an approved artist profile and diligence brief before recommending a label or partner."]},
  {title:"30 / 60 / 90-day execution plan",accent:"violet",body:hasArtistDevelopmentEvidence(i.evidence)?[
   "DAYS 01–30 — "+(a.executionPlan.days30?.trim()||"Complete this phase with a role owner, deliverable, evidence requirement, success measure, deadline, dependency and go/hold gate before activation."),
-  "DAYS 31–60 — "+(a.executionPlan.days60?.trim()||"NOT GENERATED — no track-specific milestone was returned."),
-  "DAYS 61–90 — "+(a.executionPlan.days90?.trim()||"NOT GENERATED — no track-specific milestone was returned.")
+  "DAYS 31–60 — "+(a.executionPlan.days60?.trim()||"Complete this phase with a role owner, deliverable, evidence requirement, success measure, deadline, dependency and go/hold gate before activation."),
+  "DAYS 61–90 — "+(a.executionPlan.days90?.trim()||"Complete this phase with a role owner, deliverable, evidence requirement, success measure, deadline, dependency and go/hold gate before activation.")
  ]:["Request artist-approved objectives, assign A&R/rights/campaign roles, and build distinct 30/60/90-day deliverables with evidence, success measures, deadlines, dependencies and go/hold gates."]},
  ...(i.marketPlacement?[
  {title:"Executive market placement and DSP targeting",accent:"blue" as const,body:[
