@@ -36,6 +36,28 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(identityAndLanguageMatch.value).toMatch(/track-specific cultural-fit hypotheses are separately marked/i);
   });
 
+  it("replaces stale creative-identity key claims with the canonical human-reviewed key", () => {
+    const tonalResolution = {
+      status: "PROVISIONAL",
+      tonic: "E",
+      mode: "minor",
+      humanReview: { tonic: "D", mode: "major", source: "operator_review", reviewedAt: "2026-12-16T22:00:00.000Z" },
+    };
+    const block = buildPredictiveOutlookBlocks({
+      generatedAt: "2026-12-20T14:12:27.000Z",
+      evidence: { fixture: false },
+      sonicDna: { tonalResolution, harmonicFeatures: { tonalResolution } },
+      tonalResolution,
+      assessment: {
+        creativeIdentity: "Competing key readings: E minor. These readings are too close to assign one key. Listen for melodic resolution and bass-root movement before setting key metadata.",
+      },
+      marketObservations: [],
+    }).find(item => item.label === "A&R RECOMMENDATIONS")!;
+    expect(block.value).toContain("Human-reviewed key: D major");
+    expect(block.value).not.toContain("E minor");
+    expect(block.value).not.toContain("too close to assign one key");
+  });
+
   it("matches multilingual phrases with longer supplied language labels without inferring artist identity", () => {
     const outlook = buildPredictiveOutlookBlocks({
       generatedAt: "2026-12-15T06:00:00.000Z",
