@@ -1646,6 +1646,19 @@ describe("reader-facing A&R report editorial standard", () => {
 
 
 describe("Human Nature tonal-key report consistency", () => {
+  it("uses the operator-reviewed key in the executive summary instead of the signal-only candidate", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.tonalResolution = {
+      status: "PROVISIONAL", tonic: "E", mode: "minor", windowAgreement: 0.31,
+      humanReview: { tonic: "D", mode: "major", relativeMinor: "B", source: "operator_review", reviewedAt: "2026-12-16T22:00:00.000Z" },
+    };
+    input.sonicDna = { ...input.sonicDna, tonalResolution: input.tonalResolution };
+    const summary = reportV2Render.buildExecutiveSummary(input);
+    expect(summary).toContain("Human-reviewed song key: D major.");
+    expect(summary).toContain("Signal-only key-window agreement: 31%");
+    expect(summary).not.toContain("Provisional song key: E minor");
+  });
+
   it("prints one selected provisional key and the listening action without alternatives", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.tonalResolution = {
