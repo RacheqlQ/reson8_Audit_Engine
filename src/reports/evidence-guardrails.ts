@@ -5,7 +5,7 @@ import { isReleaseDateIndependentlyReconciled } from "../strategy/release-lifecy
 import { hasSubmittedMasterAudio } from "../audio/master-audio-evidence.js";
 export { MIN_RELIABLE_KEY_CONFIDENCE, MIN_RELIABLE_TEMPO_CONFIDENCE };
 
-const SWOT_OUT_OF_SCOPE = /(?:\bBPM\b|tempo reading|musical key|key reading|tonal centre|LUFS|loudness|RMS|dBFS|true peak|sample rate|spectral|vocal-band|vocal-range activity|vocal feature detection|vocal presence|vocal-like activity|voice identity|singer count|stream(?:s|ing)? count|listener count|revenue|commercial metrics|\bISRC\b|\bUPC\b|territory audience|audience data|marketability(?:\s+(?:score|cannot be scored))?|release[- ]edition metadata|release[- ]date differences|catalogue metadata|recording[- ]identity|distributor record)/i;
+const SWOT_OUT_OF_SCOPE = /(?:\bBPM\b|tempo reading|musical key|key reading|tonal centre|LUFS|loudness|RMS|dBFS|true peak|sample rate|spectral|vocal-band|vocal-range activity|vocal feature detection|vocal presence|vocal-like activity|voice identity|singer count|stream(?:s|ing)? count|listener count|revenue|commercial metrics|\bISRC\b|\bUPC\b|territory audience|audience data|marketability(?:\s+(?:score|cannot be scored))?|release[- ]edition metadata|release[- ]date differences|catalogue metadata|recording[- ]identity)/i;
 
 /** True only for creative A&R observations suitable for the SWOT page. */
 export function isReportableSwotItem(value: unknown): boolean {
