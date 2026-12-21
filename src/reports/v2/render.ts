@@ -26,9 +26,9 @@ export const PAGE8_CONTOUR_PALETTE={
  transition:[176,141,87] as const
 };
 export const PAGE8_SURFACE_LAYOUT={
- scaleY:45,depthX:-12,depthY:27,
- measuredDepthOffset:0,proposedDepthOffset:2.7,ribbonDepth:.82,totalDepth:3.52,
- measuredLabelDepth:.4,proposedLabelDepth:3.1,sectionLabelDepth:3.1
+ scaleY:40,depthX:-11.5,depthY:22,
+ measuredDepthOffset:0,proposedDepthOffset:2.85,ribbonDepth:.82,totalDepth:3.67,
+ measuredLabelDepth:.4,proposedLabelDepth:3.3,sectionLabelDepth:3.3
 } as const;
 const C={
  paper:rgb(246/255,244/255,239/255),white:rgb(1,1,1),ink:rgb(15/255,23/255,42/255),
@@ -1330,11 +1330,10 @@ export function calculatePage8ContourLayout(top:number,summaryLineCount:number):
  const summaryY=top-23;
  const summaryLineGap=8.2;
  const titleY=summaryY-Math.max(0,summaryLineCount-1)*summaryLineGap-16;
- // Reserve enough vertical room for two separated terrain bands and the
- // section labels above the proposed band. Longer summaries move the complete
- // chart down without changing the relationship between the surfaces.
- const originY=Math.min(top-219,titleY-192);
- return {summaryY,summaryLineGap,titleY,originY,chartTopY:originY+178};
+ // Keep the chart within its original page allocation. The separated
+ // surface bands are compressed into the reserved 150-point chart zone.
+ const originY=Math.min(top-205,titleY-166);
+ return {summaryY,summaryLineGap,titleY,originY,chartTopY:originY+150};
 }
 
 function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:AuditReportInput):number{
