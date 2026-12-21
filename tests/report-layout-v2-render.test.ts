@@ -2643,9 +2643,9 @@ describe("v2 final-page and executive report contracts", () => {
 
 describe("public PDF measurement formatting", () => {
   it("preserves loudness units and labels while removing dead-end market verdicts", () => {
-    const metrics = sanitizePublicReportLine("Integrated loudness -11.4 LUFS · Loudness range 5.0 LU · True peak +0.8 dBFS · RMS signal level -13.2 dBFS");
+    const metrics = sanitizePublicReportLine("Integrated loudness -11.4 LUFS · Loudness range 5.0 LU · True peak +0.8 dBTP · RMS signal level -13.2 dBFS");
     expect(metrics).toContain("Integrated loudness -11.4 LUFS");
-    expect(metrics).toContain("True peak +0.8 dBFS");
+    expect(metrics).toContain("True peak +0.8 dBTP");
     expect(metrics).toContain("RMS signal level -13.2 dBFS");
     expect(metrics).not.toMatch(/overall playback level|peak level/i);
     expect(sanitizePublicReportLine("Market evidence: Insufficient — no verified commercial record.")).toContain("Market proposition: PROPOSED");
