@@ -85,6 +85,36 @@ describe("tonal resolution payload-to-report mapping", () => {
     expect(sanitized.productionArrangementGuidance).not.toContain("E minor");
   });
 
+  it("replaces stale assessment key candidates whenever an operator review exists, even if the machine status is not PROVISIONAL", () => {
+    const reportInput = input("PROVISIONAL");
+    const review = parseHumanKeyReview({
+      tonic: "D", mode: "major", source: "operator_review",
+      reviewedAt: "2026-12-16T22:00:00.000Z",
+    });
+    const sonicDna = {
+      ...reportInput.sonicDna,
+      tonalResolution: {
+        ...reportInput.tonalResolution,
+        status: "AMBIGUOUS",
+        candidates: [
+          { tonic: "E", mode: "minor" },
+          { tonic: "D", mode: "major" },
+        ],
+        humanReview: review,
+      },
+    };
+    const sanitized = sanitizeAssessmentForEvidence({
+      creativeIdentity: "The tonal centre is E minor.",
+      risks: ["Competing key readings: E minor and D major. These readings are too close to assign one key."],
+      productionArrangementGuidance: "Use E minor when changing the arrangement.",
+    }, sonicDna, reportInput.evidence);
+    const serialized = JSON.stringify(sanitized);
+    expect(serialized).toContain("Human-reviewed song key: D major.");
+    expect(serialized).not.toContain("E minor");
+    expect(serialized).not.toContain("Competing key readings");
+    expect(serialized).toContain("signal-only estimator remains provisional");
+  });
+
   it("preserves the multiple-tuning-window limitation in reader-facing key diagnostics", () => {
     const reportInput = input("PROVISIONAL");
     reportInput.sonicDna = {
