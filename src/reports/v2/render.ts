@@ -4863,7 +4863,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    const narrativeBlocks=compactNarrative
     ?spec.blocks.map(b=>({...b,value:completeCardCopy(b.value,200)}))
     :compactProduction
-     ?spec.blocks.map(b=>({...b,value:boundedCardCopy(b.value,b.label==="Arrangement and vocal provenance"?260:b.label==="Production and arrangement guidance"?260:200)}))
+     ?spec.blocks.map(b=>({...b,value:boundedCardCopy(b.value,b.label==="Vocal evidence limits"?320:b.label==="Arrangement and vocal provenance"?260:b.label==="Production and arrangement guidance"?260:200)}))
      :spec.blocks;
    let arrangementContourRendered=false;
    for(const b of narrativeBlocks){
