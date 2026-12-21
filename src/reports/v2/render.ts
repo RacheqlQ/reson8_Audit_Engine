@@ -3850,7 +3850,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     ...(buildPlaylistDiscoveryAvailabilityLine(input)
        ?[{label:"Playlist platform status",value:buildPlaylistDiscoveryAvailabilityLine(input)}]
        :[]),
-    paragraph("DSP playlist archetypes to investigate",buildPlaylistArchetypesDisclosureLine(input)),
+    paragraph("Music platform playlist archetypes to investigate",buildPlaylistArchetypesDisclosureLine(input)),
     paragraph("Catalogue identity coverage",buildRecordingIdentityCoverageLine(input)
       .replace(" Confirm the recording code and release-version mapping before catalogue-level pitching.","")),
     paragraph("Discovery context",buildDiscoveryContextLine(input))
