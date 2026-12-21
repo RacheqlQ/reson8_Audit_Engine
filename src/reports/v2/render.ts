@@ -3927,7 +3927,7 @@ function drawMetricCard(page:PDFPage,x:number,top:number,width:number,block:Bloc
   valueLines.forEach((line,index)=>drawPublicText(page,line,{x:x+pad,y:top-45-index*13,size:block.label==="TEMPO"?14:10.5,font:fonts.bold,color:C.ink}));
   if(block.confidence){
    const badgeWidth=fonts.bold.widthOfTextAtSize(block.confidence,5.2)+10,badgeX=x+width-pad-badgeWidth;
-   const fill=block.confidence==="CONFIRMED"?C.teal:block.confidence==="CANDIDATE"?C.amber:C.paper;
+   const fill=block.confidence==="CONFIRMED"?C.teal:block.confidence==="CANDIDATE"?C.amber:block.confidence==="HUMAN REVIEWED"?C.violet:C.paper;
    page.drawRectangle({x:badgeX,y:top-27,width:badgeWidth,height:10,color:fill,borderColor:C.line,borderWidth:.35});
    drawPublicText(page,normalizePdfText(block.confidence),{x:badgeX+5,y:top-23.8,size:5.2,font:fonts.bold,color:block.confidence==="NOT ANALYSED"?C.muted:C.white});
   }
