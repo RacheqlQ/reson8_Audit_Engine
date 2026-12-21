@@ -1705,6 +1705,7 @@ describe("Human Nature tonal-key report consistency", () => {
     expect(buildCoverKeyLabel(input, data)).toContain("D major · human-reviewed");
     expect(buildRecordingOverviewKeyLabel(data)).toContain("D major · human-reviewed");
     expect(buildAandRCreativeLines(input).join(" ")).toContain("Human-reviewed song key: D major");
+    expect(reportV2Render.buildMandatoryArAnswerLines(input).join(" ")).toContain("Human-reviewed song key: D major");
     expect(reportV2Render.buildKeyDiagnosticLines(input).join(" ")).toContain("Human-reviewed song key: D major.");
   });
 
