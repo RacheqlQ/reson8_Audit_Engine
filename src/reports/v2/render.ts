@@ -2031,7 +2031,7 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
  const audio=rec(input.sonicDna),harmonic=rec(audio.harmonicFeatures);
  const canonical=adaptReportV2(input);
  // Preserve the original operator-review subrecord when an adapter projection is partial.
- const resolution={...rec(canonical.tonalResolution),...rec(harmonic.tonalResolution),...rec(audio.tonalResolution),...rec(input.tonalResolution)};
+ const resolution=rec(canonical.tonalResolution);
  const review=rec(resolution.humanReview);
  const humanReviewed=review.source==="operator_review"&&Boolean(str(review.tonic,""))&&(review.mode==="major"||review.mode==="minor");
  const tonic=str(resolution.tonic,""),mode=str(resolution.mode,"");
