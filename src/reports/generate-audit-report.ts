@@ -514,7 +514,7 @@ export function sonicDashboardRowsForReport(s:Record<string,unknown>|null,hasAud
  ...(tuningOffsetReportable?[{label:"TUNING OFFSET CANDIDATE CENTS",value:metric(s?.keyTuningCents,0)+" (multiple tonal windows; provisional)"}]:[]),
   {label:"INTEGRATED LOUDNESS LUFS",value:hasAudio?metric(s?.loudnessLufs,1):null},
   {label:"LOUDNESS RANGE LRA",value:hasAudio?metric(s?.loudnessRangeLu,1):null},
-  {label:"TRUE PEAK dBFS",value:hasAudio?metric(s?.truePeakDbfs,1):null},
+  {label:"TRUE PEAK dBTP",value:hasAudio?metric(s?.truePeakDbfs,1):null},
   {label:"RMS LEVEL dBFS",value:hasAudio?metric(s?.rmsLevelDbfs,1):null},
   {label:"RMS ENVELOPE SPREAD (PROXY) dB",value:hasAudio?metric(s?.dynamicRangeDb,1):null},
   {label:"RMS ENERGY",value:hasAudio?metric(s?.rmsEnergy,2):null},
@@ -607,7 +607,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
   const vocalBandEnergy=hasAudio?(vocalBandEnergyDbfs===null?"Not determined":signed(vocalBandEnergyDbfs,"dBFS")):"Not measured";
   return [{title:"Master signal & delivery headroom",kind:"signal",evidenceClass:"measured",unavailable:!hasAudio,rows:[
    {label:"Integrated loudness",value:hasAudio?loudness:"Not measured",rationale:"Reference only; not a mastering verdict"},
-   {label:"True peak",value:hasAudio?signed(s?.truePeakDbfs,"dBFS")+" vs. -1.0 dBTP target":"Not measured",rationale:"Review delivery ceiling against partner specification"},
+   {label:"True peak",value:hasAudio?signed(s?.truePeakDbfs,"dBTP")+" vs. -1.0 dBTP target":"Not measured",rationale:"Review delivery ceiling against partner specification"},
    {label:"RMS",value:hasAudio?signed(s?.rmsLevelDbfs,"dBFS"):"Not measured",rationale:"Measured signal level"},
    {label:"Loudness range",value:hasAudio?signed(s?.loudnessRangeLu,"LU"):"Not measured",rationale:"Measured programme variation"},
    {label:"Vocal-band energy",value:vocalBandEnergy,rationale:"Signal-derived proxy; not proof of human vocals"}
