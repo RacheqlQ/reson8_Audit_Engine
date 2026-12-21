@@ -106,7 +106,7 @@ export function normalizePdfText(value:string):string {
   .replace(/±/g,"+/-")
   .replace(/\b(a)\s+\1\b/gi,"$1")
   .replace(/\buploaded mas\b/gi,"uploaded master")
-  .replace(/True peak violation of ([+-]?\d+(?:\.\d+)?) dBFS/gi,"True peak measures +$1 dBFS; compare against the -1.0 dBTP delivery target")
+  .replace(/True peak violation of ([+-]?\d+(?:\.\d+)?) dBFS/gi,"True peak measures +$1 dBTP; compare against the -1.0 dBTP delivery target")
   .replace(/safe ceiling of -1\.0 dBFS/gi,"delivery target of -1.0 dBTP")
   .replace(/\u2022/g,"-")
   .replace(/\u00a0/g," ")
@@ -760,7 +760,7 @@ export function metricBlock(data:ReportV2Data,input:AuditReportInput):Block[]{
  const lufs=hasMasterAudio&&finite(measuredLufs)?(measuredLufs===0?"0.0":"-"+Math.abs(measuredLufs).toFixed(1))+" LUFS":null;
  const signalMetrics=[
   hasMasterAudio&&finite(audio.rmsLevelDbfs)?"RMS "+signed(audio.rmsLevelDbfs)+" dBFS":null,
-  hasMasterAudio&&finite(audio.truePeakDbfs)?"True peak "+signed(audio.truePeakDbfs)+" dBFS":null,
+  hasMasterAudio&&finite(audio.truePeakDbfs)?"True peak "+signed(audio.truePeakDbfs)+" dBTP":null,
   hasMasterAudio&&finite(audio.loudnessRangeLu)?"LRA "+audio.loudnessRangeLu.toFixed(1)+" LU":null
  ].filter((value):value is string=>Boolean(value));
  const primarySignal=lufs??signalMetrics[0]??(dspOnly?"Not measured":"NOT ANALYSED");
@@ -3316,7 +3316,7 @@ export function buildProductionArrangementGuidance(input:AuditReportInput):strin
  const signedReading=(value:number)=>(value>0?"+":"")+value.toFixed(1);
  const truePeakCorrection=unsupportedTruePeakLimiterAdvice
   ?(finite(audio.truePeakDbfs)
-    ?"The reported true-peak reading is "+signedReading(Number(audio.truePeakDbfs))+" dBFS; reduce output gain and remeasure against the delivery ceiling. Do not infer a limiter setting from this reading alone."
+    ?"The reported true-peak reading is "+signedReading(Number(audio.truePeakDbfs))+" dBTP; reduce output gain and remeasure against the delivery ceiling. Do not infer a limiter setting from this reading alone."
     :"Compare the true-peak reading with the delivery ceiling; adjust output gain and remeasure rather than reducing limiting by assumption.")
   :"";
  return readerFacingCopy([retained,unsupportedLoudnessInference?correction:"",truePeakCorrection].filter(Boolean).join(" "));
