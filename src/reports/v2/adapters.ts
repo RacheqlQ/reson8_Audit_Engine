@@ -349,10 +349,24 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
   const explicitResolution = record(input.tonalResolution);
   const harmonicResolution = record(harmonic?.tonalResolution);
   const audioResolution = record(audio?.tonalResolution);
-  const explicitResolutionRecord = explicitResolution ?? {};
-  const harmonicResolutionRecord = harmonicResolution ?? {};
-  const resolutionValue = Object.keys(explicitResolutionRecord).length ? explicitResolutionRecord
-    : Object.keys(harmonicResolutionRecord).length ? harmonicResolutionRecord : audioResolution;
+  // Persisted report projections can be partial: the top-level resolver record
+  // may carry the latest machine candidate while the nested Sonic DNA record
+  // still carries the separately recorded operator review. Merge machine
+  // fields in canonical precedence order, but retain the highest-precedence
+  // valid human review independently so a partial projection cannot erase it.
+  const resolutionSources = [audioResolution, harmonicResolution, explicitResolution]
+    .filter((source): source is UnknownRecord => source !== null);
+  const mergedResolution = resolutionSources.reduce<UnknownRecord>(
+    (merged, source) => ({ ...merged, ...source }),
+    {},
+  );
+  const validOperatorReview = [explicitResolution, harmonicResolution, audioResolution]
+    .map(source => record(source?.humanReview))
+    .find(review => nonEmpty(review?.tonic) !== null
+      && (review?.mode === "major" || review?.mode === "minor")
+      && review?.source === "operator_review");
+  if (validOperatorReview) mergedResolution.humanReview = validOperatorReview;
+  const resolutionValue = resolutionSources.length ? mergedResolution : null;
   const humanKeyReview = record(resolutionValue?.humanReview);
   const humanKeyReviewed = nonEmpty(humanKeyReview?.tonic) !== null
     && (humanKeyReview?.mode === "major" || humanKeyReview?.mode === "minor")
