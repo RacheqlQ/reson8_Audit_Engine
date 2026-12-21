@@ -2440,7 +2440,7 @@ export function buildAandRCreativeLines(input:AuditReportInput):string[]{
   for(let index=lines.length-1;index>=0;index--){
    if(/signal-only estimator|reviewed (?:value|key)|tonal reference|key candidate|competing key readings/i.test(lines[index]??""))lines.splice(index,1);
   }
-  lines.push("Human-reviewed key: " + keyLabel + ". The signal-only estimator remains provisional; use the reviewed key as the approved tonal reference.");
+  lines.push("Human-reviewed song key: " + keyLabel + ". The signal-only estimator remains provisional; use the reviewed key as the approved tonal reference.");
  }
  return lines;
 }
