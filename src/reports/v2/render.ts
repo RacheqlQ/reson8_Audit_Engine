@@ -3808,8 +3808,10 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    ];
   pages.push(
    {title:"Production and arrangement guidance",blocks:[
-    ...(userListeningReviewLines.length?[list("USER LISTENING REVIEW — PRIORITY",userListeningReviewLines)]:[]),
+    // Keep the mandatory evidence qualification at the top of Page 7 so
+    // preceding listening-check content cannot push it below the page boundary.
     paragraph("Vocal evidence limits",buildVocalEvidenceDisclosureLine(input)),
+    ...(userListeningReviewLines.length?[list("USER LISTENING REVIEW — PRIORITY",userListeningReviewLines)]:[]),
     paragraph("Dedicated vocal-band energy",buildVocalBandEnergyDisclosure(input)),
     paragraph("Production and arrangement guidance",buildProductionArrangementGuidance(input)),
     {
