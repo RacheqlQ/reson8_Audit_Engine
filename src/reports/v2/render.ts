@@ -3420,7 +3420,7 @@ export function buildVocalEvidenceDisclosureLine(input:AuditReportInput):string{
   return "Vocal-range activity was measured in the full mix; human-vocal presence is supported by the supplied vocal analysis, while performer identity and singer count are not assessed; section labels and transition timings remain listening guides.";
  if(status==="VOCAL-RANGE ACTIVITY DETECTED")
   return "Vocal-range activity was measured in the full mix and may include instruments. Human-vocal identity is not established; performer identity and singer count are not assessed; section labels and transition timings remain listening guides.";
- return "Human-vocal presence is not established because usable vocal evidence is unavailable or did not clear the confirmation threshold. Review section labels and transition timings against the recording.";
+ return "Vocal-range activity was measured in the full mix, but human-vocal presence is not established because usable vocal evidence is unavailable or did not clear the confirmation threshold; performer identity and singer count are not assessed; section labels and transition timings remain listening guides.";
 }
 export function buildVocalBandEnergyDisclosure(input:AuditReportInput):string{
  const audio=rec(input.sonicDna);
