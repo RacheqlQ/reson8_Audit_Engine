@@ -155,7 +155,7 @@ function canonicalizeCreativeIdentityTonalClaims(value:string,input:{tonalResolu
  });
  if(reviewedResolution)resolution.humanReview=reviewedResolution.humanReview;
  const review=record(resolution.humanReview);
- const tonalClaimPattern=/\\b(?:key|tonic|tonal cent(?:re|er)|circle of fifths|(?:competing\\s+)?key\\s+(?:readings?|candidates?))\\b|signal-only estimator|reviewed (?:value|key)|tonal reference/i;
+ const tonalClaimPattern=/\b(?:key|tonic|tonal cent(?:re|er)|circle of fifths|(?:competing\s+)?key\s+(?:readings?|candidates?))\b|signal-only estimator|reviewed (?:value|key)|tonal reference/i;
  const hasTonalClaim=tonalClaimPattern.test(value);
  if(!hasTonalClaim)return value;
  const retained=value.split(/(?<=[.!?])\s+/).filter(sentence=>!tonalClaimPattern.test(sentence.trim()));
@@ -499,9 +499,9 @@ function recommendationsBlock(
   const humanReview=record(tonalResolution.humanReview);
   const humanKeyReviewed=humanReview.source==="operator_review"&&Boolean(clean(humanReview.tonic))
     &&(humanReview.mode==="major"||humanReview.mode==="minor");
-  const supersededTonalClaim=/\\b(?:key|tonic|tonal cent(?:re|er)|circle of fifths|(?:competing\\s+)?key\\s+(?:readings?|candidates?)|key[- ]dependent)\\b|signal-only estimator|reviewed (?:value|key)|tonal reference|too close to assign one key/i;
+  const supersededTonalClaim=/\b(?:key|tonic|tonal cent(?:re|er)|circle of fifths|(?:competing\s+)?key\s+(?:readings?|candidates?)|key[- ]dependent)\b|signal-only estimator|reviewed (?:value|key)|tonal reference|too close to assign one key/i;
   const removeSupersededTonalSentence=(value:string)=>humanKeyReviewed
-    ?value.split(/(?<=[.!?])\\s+/).filter(sentence=>!supersededTonalClaim.test(sentence.trim())).join(" ").trim()
+    ?value.split(/(?<=[.!?])\s+/).filter(sentence=>!supersededTonalClaim.test(sentence.trim())).join(" ").trim()
     :value;
   const risks=(fixture?[]:array(assessment.risks)).map(clean).map(removeSupersededTonalSentence)
     .filter(value=>value.length>=20&&trackSpecificCopy(value)&&!/fixture|synthetic test|not supplied|not provided/i.test(value)
