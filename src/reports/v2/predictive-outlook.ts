@@ -147,12 +147,13 @@ function canonicalizeCreativeIdentityTonalClaims(value:string,input:{tonalResolu
  const harmonicResolution=record(record(audio.harmonicFeatures).tonalResolution);
  const resolution=Object.keys(explicitResolution).length?explicitResolution:Object.keys(audioResolution).length?audioResolution:harmonicResolution;
  const review=record(resolution.humanReview);
- const hasTonalClaim=/\b(?:key|tonic|tonal cent(?:re|er)|circle of fifths|key reading|key candidate)\b/i.test(value);
+ const tonalClaimPattern=/\b(?:key|tonic|tonal cent(?:re|er)|circle of fifths|key reading|key candidate)\b|signal-only estimator|reviewed (?:value|key)|tonal reference/i;
+ const hasTonalClaim=tonalClaimPattern.test(value);
  if(!hasTonalClaim)return value;
- const retained=value.split(/(?<=[.!?])\s+/).filter(sentence=>! /\b(?:key|tonic|tonal cent(?:re|er)|circle of fifths|key reading|key candidate)\b/i.test(sentence.trim()));
+ const retained=value.split(/(?<=[.!?])\s+/).filter(sentence=>!tonalClaimPattern.test(sentence.trim()));
  let canonical="";
  if(String(review.source??"")==="operator_review"&&String(review.tonic??"").trim()&&(review.mode==="major"||review.mode==="minor")){
-  canonical="Human-reviewed key: "+String(review.tonic).trim()+" "+review.mode+". The signal-only estimator remains provisional; use the reviewed key as the approved tonal reference.";
+  canonical="Human-reviewed song key: "+String(review.tonic).trim()+" "+review.mode+". The signal-only estimator remains provisional; use the reviewed key as the approved tonal reference.";
  }else if(resolution.status==="CONFIRMED"&&String(resolution.tonic??"").trim()&&(resolution.mode==="major"||resolution.mode==="minor")){
   canonical="Confirmed key: "+String(resolution.tonic).trim()+" "+resolution.mode+".";
  }else{
@@ -460,7 +461,7 @@ function recordingLedCreativeOpportunity(input: {
 
 function recommendationsBlock(
   culturalReferences: readonly ((typeof CURATED_REGIONAL_CONTEXT_REFERENCES)[number] & { matchBasis: string })[],
-  input: { evidence?: unknown; assessment?: unknown; sonicDna?: unknown; vocalAndSectionPageData?: unknown },
+  input: { evidence?: unknown; assessment?: unknown; sonicDna?: unknown; tonalResolution?: unknown; vocalAndSectionPageData?: unknown },
   marketEvidenceAvailable: boolean,
 ): string {
   const evidence=record(input.evidence),rawAssessment=record(input.assessment),audio=record(input.sonicDna);
@@ -477,7 +478,14 @@ function recommendationsBlock(
     .filter(value=>value.length>=20&&trackSpecificCopy(value)&&!/fixture|synthetic test|not supplied|not provided/i.test(value)
       &&!(/\b(?:measured|median|mean|ratio|percentile|confidence score|RMS|LUFS|spectral centroid|spectral rolloff|zero[- ]crossing rate|dynamic range|crest factor|BPM|Hz|kHz|dB)\b/i.test(value)&&/\d/.test(value))
       &&!/\b(?:metadata|catalog(?:ue)? identity|recording identity|ISRC|UPC|release date|provider records?)\b/i.test(value)).slice(0,3);
-  const risks=(fixture?[]:array(assessment.risks)).map(clean)
+  const tonalResolution=record(input.tonalResolution??record(audio).tonalResolution??record(record(audio).harmonicFeatures).tonalResolution);
+  const humanReview=record(tonalResolution.humanReview);
+  const humanKeyReviewed=humanReview.source==="operator_review"&&Boolean(clean(humanReview.tonic))
+    &&(humanReview.mode==="major"||humanReview.mode==="minor");
+  const removeSupersededTonalSentence=(value:string)=>humanKeyReviewed
+    ?value.split(/(?<=[.!?])\s+/).filter(sentence=>! /\b(?:key|tonic|tonal cent(?:re|er)|circle of fifths|key reading|key candidate)\b|signal-only estimator|reviewed (?:value|key)|tonal reference/i.test(sentence.trim())).join(" ").trim()
+    :value;
+  const risks=(fixture?[]:array(assessment.risks)).map(clean).map(removeSupersededTonalSentence)
     .filter(value=>value.length>=20&&trackSpecificCopy(value)&&!/fixture|synthetic test|not supplied|not provided/i.test(value)
       &&!repeatedCreativeCopy.has(normalizeCopy(value))).slice(0,3);
   const playlistCategories=array(promotion.playlistCategories).map(clean).filter(trackSpecificCopy).slice(0,4);
