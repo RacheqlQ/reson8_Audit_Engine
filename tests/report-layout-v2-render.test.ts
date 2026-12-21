@@ -1650,7 +1650,7 @@ describe("Human Nature tonal-key report consistency", () => {
   it("uses the operator-reviewed key in the executive summary instead of the signal-only candidate", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.tonalResolution = {
-      status: "PROVISIONAL", tonic: "E", mode: "minor", windowAgreement: 0.31,
+      status: "PROVISIONAL", tonic: "E", mode: "minor", humanReview: null, windowAgreement: 0.31,
       humanReview: { tonic: "D", mode: "major", relativeMinor: "B", source: "operator_review", reviewedAt: "2026-12-16T22:00:00.000Z" },
     };
     input.sonicDna = { ...input.sonicDna, tonalResolution: input.tonalResolution };
