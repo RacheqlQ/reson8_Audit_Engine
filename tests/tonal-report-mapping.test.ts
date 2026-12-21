@@ -167,7 +167,8 @@ describe("tonal resolution payload-to-report mapping", () => {
       productionArrangementGuidance: "Competing key readings remain provisional; confirm the key before changing the arrangement.",
     }, reportInput.sonicDna as Record<string, unknown>, reportInput.evidence, reportInput.tonalResolution as Record<string, unknown>);
     expect(sanitized.risks).not.toContain("Competing key readings: A minor, A major and B minor remain unresolved.");
-    expect(sanitized.productionArrangementGuidance).toBe("");
+    expect(sanitized.productionArrangementGuidance).toContain("Human-reviewed song key: D major.");
+    expect(sanitized.productionArrangementGuidance).not.toContain("E minor");
 
   });
 
