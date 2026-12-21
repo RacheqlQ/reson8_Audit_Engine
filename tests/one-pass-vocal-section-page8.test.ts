@@ -9,6 +9,7 @@ import {
   getProposedArrangementContourStyle,
   getReadableAxisLabelPlacement,
   PAGE8_CONTOUR_PALETTE,
+  PAGE8_SURFACE_LAYOUT,
 } from "../src/reports/v2/render.js";
 import { classifyVocalCueFamilies, estimateVibratoFrequency, refineRepeatedSectionBoundaries, computeArrangementPerturbationAgreement, smoothVocalStates, refineVocalPhrases } from "../src/audio/vocal-arrangement-analysis.js";
 import { humanNaturePage8ContractInput, humanNaturePage8ExpectedSections } from "../scripts/fixtures/human-nature-page8-contract.mjs";
@@ -33,6 +34,33 @@ describe("Page 8 measured/proposed energy contract", () => {
     expect(PAGE8_CONTOUR_PALETTE.proposed[0]).toBeGreaterThan(PAGE8_CONTOUR_PALETTE.proposed[1]);
     expect(PAGE8_CONTOUR_PALETTE.transition).not.toEqual(PAGE8_CONTOUR_PALETTE.measured);
     expect(PAGE8_CONTOUR_PALETTE.transition).not.toEqual(PAGE8_CONTOUR_PALETTE.proposed);
+  });
+
+  it("keeps measured and proposed energy surfaces in separate projected bands", () => {
+    const series=Array.from({length:201},(_,index)=>({
+      progress:index/200,
+      energy:1.1+3.9*Math.exp(-1*(((index/200-.68)/.16)**2)),
+    }));
+    const common={
+      originX:100,originY:80,scaleX:400,
+      scaleY:PAGE8_SURFACE_LAYOUT.scaleY,
+      depthX:PAGE8_SURFACE_LAYOUT.depthX,
+      depthY:PAGE8_SURFACE_LAYOUT.depthY,
+      samples:200,depthRows:9,terrainProfile:"valley" as const,
+      ribbonDepth:PAGE8_SURFACE_LAYOUT.ribbonDepth,
+    };
+    const measured=projectEnergySurface(series,{
+      ...common,depthOffset:PAGE8_SURFACE_LAYOUT.measuredDepthOffset,
+    });
+    const proposed=projectEnergySurface(series,{
+      ...common,depthOffset:PAGE8_SURFACE_LAYOUT.proposedDepthOffset,
+    });
+    const measuredMaxY=Math.max(...measured.rows.flat().map(vertex=>vertex.y));
+    const proposedMinY=Math.min(...proposed.rows.flat().map(vertex=>vertex.y));
+    expect(proposedMinY).toBeGreaterThan(measuredMaxY);
+    expect(PAGE8_SURFACE_LAYOUT.proposedDepthOffset).toBeGreaterThan(
+      PAGE8_SURFACE_LAYOUT.measuredDepthOffset+PAGE8_SURFACE_LAYOUT.ribbonDepth,
+    );
   });
 
   it("uses a premium, clearly differentiated 3D surface presentation without changing the measured data contract", () => {
