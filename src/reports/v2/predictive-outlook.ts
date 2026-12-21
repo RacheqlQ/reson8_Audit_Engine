@@ -145,9 +145,17 @@ function canonicalizeCreativeIdentityTonalClaims(value:string,input:{tonalResolu
  const explicitResolution=record(input.tonalResolution);
  const audioResolution=record(audio.tonalResolution);
  const harmonicResolution=record(record(audio.harmonicFeatures).tonalResolution);
- const resolution=Object.keys(explicitResolution).length?explicitResolution:Object.keys(audioResolution).length?audioResolution:harmonicResolution;
+ // Merge partial resolver projections without allowing a machine-only
+ // top-level record to erase the operator review persisted with Sonic DNA.
+ const resolution={...harmonicResolution,...audioResolution,...explicitResolution};
+ const reviewedResolution=[explicitResolution,audioResolution,harmonicResolution].find(source=>{
+  const candidate=record(source.humanReview);
+  return String(candidate.source??"")==="operator_review"&&String(candidate.tonic??"").trim()
+   &&(candidate.mode==="major"||candidate.mode==="minor");
+ });
+ if(reviewedResolution)resolution.humanReview=reviewedResolution.humanReview;
  const review=record(resolution.humanReview);
- const tonalClaimPattern=/\b(?:key|tonic|tonal cent(?:re|er)|circle of fifths|key reading|key candidate)\b|signal-only estimator|reviewed (?:value|key)|tonal reference/i;
+ const tonalClaimPattern=/\\b(?:key|tonic|tonal cent(?:re|er)|circle of fifths|(?:competing\\s+)?key\\s+(?:readings?|candidates?))\\b|signal-only estimator|reviewed (?:value|key)|tonal reference/i;
  const hasTonalClaim=tonalClaimPattern.test(value);
  if(!hasTonalClaim)return value;
  const retained=value.split(/(?<=[.!?])\s+/).filter(sentence=>!tonalClaimPattern.test(sentence.trim()));
@@ -478,12 +486,22 @@ function recommendationsBlock(
     .filter(value=>value.length>=20&&trackSpecificCopy(value)&&!/fixture|synthetic test|not supplied|not provided/i.test(value)
       &&!(/\b(?:measured|median|mean|ratio|percentile|confidence score|RMS|LUFS|spectral centroid|spectral rolloff|zero[- ]crossing rate|dynamic range|crest factor|BPM|Hz|kHz|dB)\b/i.test(value)&&/\d/.test(value))
       &&!/\b(?:metadata|catalog(?:ue)? identity|recording identity|ISRC|UPC|release date|provider records?)\b/i.test(value)).slice(0,3);
-  const tonalResolution=record(input.tonalResolution??record(audio).tonalResolution??record(record(audio).harmonicFeatures).tonalResolution);
+  const explicitTonalResolution=record(input.tonalResolution);
+  const audioTonalResolution=record(audio.tonalResolution);
+  const harmonicTonalResolution=record(record(audio.harmonicFeatures).tonalResolution);
+  const tonalResolution={...harmonicTonalResolution,...audioTonalResolution,...explicitTonalResolution};
+  const reviewedTonalSource=[explicitTonalResolution,audioTonalResolution,harmonicTonalResolution].find(source=>{
+    const candidate=record(source.humanReview);
+    return candidate.source==="operator_review"&&Boolean(clean(candidate.tonic))
+      &&(candidate.mode==="major"||candidate.mode==="minor");
+  });
+  if(reviewedTonalSource)tonalResolution.humanReview=reviewedTonalSource.humanReview;
   const humanReview=record(tonalResolution.humanReview);
   const humanKeyReviewed=humanReview.source==="operator_review"&&Boolean(clean(humanReview.tonic))
     &&(humanReview.mode==="major"||humanReview.mode==="minor");
+  const supersededTonalClaim=/\\b(?:key|tonic|tonal cent(?:re|er)|circle of fifths|(?:competing\\s+)?key\\s+(?:readings?|candidates?)|key[- ]dependent)\\b|signal-only estimator|reviewed (?:value|key)|tonal reference|too close to assign one key/i;
   const removeSupersededTonalSentence=(value:string)=>humanKeyReviewed
-    ?value.split(/(?<=[.!?])\s+/).filter(sentence=>! /\b(?:key|tonic|tonal cent(?:re|er)|circle of fifths|key reading|key candidate)\b|signal-only estimator|reviewed (?:value|key)|tonal reference/i.test(sentence.trim())).join(" ").trim()
+    ?value.split(/(?<=[.!?])\\s+/).filter(sentence=>!supersededTonalClaim.test(sentence.trim())).join(" ").trim()
     :value;
   const risks=(fixture?[]:array(assessment.risks)).map(clean).map(removeSupersededTonalSentence)
     .filter(value=>value.length>=20&&trackSpecificCopy(value)&&!/fixture|synthetic test|not supplied|not provided/i.test(value)
