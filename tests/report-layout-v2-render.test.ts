@@ -1683,6 +1683,30 @@ describe("Human Nature tonal-key report consistency", () => {
     expect(pageKeyDiagnostics).not.toContain("E minor");
   });
 
+  it("preserves a valid operator key review stored in Sonic DNA when the top-level resolver projection omits it", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    const reviewed = {
+      tonic: "D", mode: "major", relativeMinor: "B", source: "operator_review",
+      reviewedAt: "2026-12-16T22:00:00.000Z",
+    };
+    input.tonalResolution = {
+      status: "PROVISIONAL", tonic: "E", mode: "minor", windowAgreement: 0.31,
+      candidates: [{ tonic: "E", mode: "minor" }, { tonic: "D", mode: "major" }],
+    };
+    input.sonicDna = {
+      ...input.sonicDna,
+      key: "E", mode: "minor",
+      tonalResolution: { ...input.tonalResolution, humanReview: reviewed },
+    };
+
+    const data = adaptReportV2(input);
+    expect(data.tonalResolution?.humanReview).toEqual(reviewed);
+    expect(buildCoverKeyLabel(input, data)).toContain("D major · human-reviewed");
+    expect(buildRecordingOverviewKeyLabel(data)).toContain("D major · human-reviewed");
+    expect(buildAandRCreativeLines(input).join(" ")).toContain("Human-reviewed song key: D major");
+    expect(reportV2Render.buildKeyDiagnosticLines(input).join(" ")).toContain("Human-reviewed song key: D major.");
+  });
+
   it("prints one selected provisional key and the listening action without alternatives", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.tonalResolution = {
