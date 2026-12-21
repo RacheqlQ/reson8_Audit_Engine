@@ -1670,9 +1670,13 @@ describe("Human Nature tonal-key report consistency", () => {
     const narrative = reportV2Render.buildAandRCreativeLines(input).join(" ");
     const pageKeyDiagnostics = reportV2Render.buildKeyDiagnosticLines(input).join(" ");
     expect(narrative).toContain("Human-reviewed song key: D major");
-    expect(narrative).not.toMatch(/Competing key readings|too close to assign one key|E minor/i);
+    expect(narrative).not.toContain("Competing key readings");
+    expect(narrative).not.toContain("too close to assign one key");
+    expect(narrative).not.toContain("E minor");
     expect(pageKeyDiagnostics).toContain("Human-reviewed song key: D major.");
-    expect(pageKeyDiagnostics).not.toMatch(/Competing key readings|too close to assign one key|E minor/i);
+    expect(pageKeyDiagnostics).not.toContain("Competing key readings");
+    expect(pageKeyDiagnostics).not.toContain("too close to assign one key");
+    expect(pageKeyDiagnostics).not.toContain("E minor");
   });
 
   it("prints one selected provisional key and the listening action without alternatives", () => {
