@@ -3409,6 +3409,19 @@ export function buildPage3ArrangementEvidence(input:AuditReportInput):{sections:
  const transitions=hasMasterAudio&&sections.length?normalizeTransitions(arrangementTransitionsFrom(source),sections):[];
  return {sections,transitions};
 }
+export function buildVocalEvidenceDisclosureLine(input:AuditReportInput):string{
+ const audio=rec(input.sonicDna),evidence=rec(input.evidence),assessment=rec(input.assessment);
+ const source=mergedVocalArrangementSource(input);
+ const hasMasterAudio=hasSubmittedMasterAudio(evidence,Object.keys(audio).length?audio:null);
+ const status=buildVocalConfirmationLabel(source,hasMasterAudio,assessment.humanVocalReview);
+ if(status==="HUMAN VOCALS DETECTED · REVIEW CONFIRMED")
+  return "Human-vocal presence is confirmed by listening review; performer identity and singer count are not assessed; section labels and transition timings remain listening guides.";
+ if(status==="HUMAN VOCALS DETECTED · SIGNAL CONFIRMED")
+  return "Human-vocal presence is supported by the supplied vocal analysis; performer identity and singer count are not assessed; review section labels and transition timings against the recording.";
+ if(status==="VOCAL-RANGE ACTIVITY DETECTED")
+  return "Vocal-range activity was measured in the full mix and may include instruments. Human-vocal identity is not established; performer identity and singer count are not assessed; section labels and transition timings remain listening guides.";
+ return "Human-vocal presence is not established because usable vocal evidence is unavailable or did not clear the confirmation threshold. Review section labels and transition timings against the recording.";
+}
 export function buildVocalBandEnergyDisclosure(input:AuditReportInput):string{
  const audio=rec(input.sonicDna);
  // Only the dedicated Sonic DNA measurement is a reportable dBFS value. Activity-analysis
@@ -3796,12 +3809,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   pages.push(
    {title:"Production and arrangement guidance",blocks:[
     ...(userListeningReviewLines.length?[list("USER LISTENING REVIEW — PRIORITY",userListeningReviewLines)]:[]),
-    paragraph("Vocal evidence limits",
-     hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview)
-      ?"Human-vocal presence is confirmed by listening review; performer identity and singer count are not assessed; section labels and transition timings remain listening guides."
-      :(()=>{const vocal=mergedVocalArrangementSource(input);return vocal.vocalConfidenceStatus==="CONFIRMED"&&vocal.analysisMode==="STEM_ASSISTED"
-       ?"Human-vocal presence is supported by the supplied vocal analysis. Review section labels and transition timings against the recording."
-       :"Vocal-range activity was measured in the full mix and may include instruments. Human-vocal identity is not established; performer identity and singer count are not assessed; section labels and transition timings remain listening guides.";})()),
+    paragraph("Vocal evidence limits",buildVocalEvidenceDisclosureLine(input)),
     paragraph("Dedicated vocal-band energy",buildVocalBandEnergyDisclosure(input)),
     paragraph("Production and arrangement guidance",buildProductionArrangementGuidance(input)),
     {
