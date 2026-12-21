@@ -25,6 +25,11 @@ export const PAGE8_CONTOUR_PALETTE={
  proposed:[126,94,176] as const,
  transition:[176,141,87] as const
 };
+export const PAGE8_SURFACE_LAYOUT={
+ scaleY:45,depthX:-12,depthY:27,
+ measuredDepthOffset:0,proposedDepthOffset:2.7,ribbonDepth:.82,totalDepth:3.52,
+ measuredLabelDepth:.4,proposedLabelDepth:3.1,sectionLabelDepth:1.76
+} as const;
 const C={
  paper:rgb(246/255,244/255,239/255),white:rgb(1,1,1),ink:rgb(15/255,23/255,42/255),
  muted:rgb(108/255,116/255,128/255),line:rgb(226/255,219/255,207/255),
@@ -1359,9 +1364,9 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const summaryCopy=completeCardCopy(model.summary,220);
   const summaryLines=wrap(summaryCopy,fonts.regular,6.2,width);
  const layout=calculatePage8ContourLayout(top,summaryLines.length);
- const originX=x+48,originY=layout.originY,scaleX=width-80,scaleY=45;
+ const originX=x+48,originY=layout.originY,scaleX=width-80,scaleY=PAGE8_SURFACE_LAYOUT.scaleY;
  // High-angle aerial projection: depth dominates the page plane while energy relief remains visible.
- const depthX=-12,depthY=27;
+ const depthX=PAGE8_SURFACE_LAYOUT.depthX,depthY=PAGE8_SURFACE_LAYOUT.depthY;
  const project=(progress:number,energy:number,depth:number)=>({
   x:originX+progress*scaleX+depth*depthX,
   y:originY+(Math.max(0,Math.min(5,energy))/5)*scaleY+depth*depthY
@@ -1377,8 +1382,8 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  summaryLines.forEach((line,index)=>drawPublicText(page,line,{x,y:summaryY-index*summaryLineGap,size:6.2,font:fonts.regular,color:C.ink}));
  drawPublicText(page,model.suggested.available?"SECTION FLOW · EDITORIAL ENERGY TARGET":"MEASURED ENERGY CONTOUR · NO SUPPORTED TARGET",{x,y:titleY,size:7.1,font:fonts.bold,color:C.ink});
  // Open axonometric box: cream floor, left back wall and rear wall.
- const fl=project(0,0,0),fr=project(1,0,0),bl=project(0,0,3.52),br=project(1,0,3.52);
- const flTop=project(0,5,0),blTop=project(0,5,3.52),brTop=project(1,5,3.52);
+ const fl=project(0,0,0),fr=project(1,0,0),bl=project(0,0,PAGE8_SURFACE_LAYOUT.totalDepth),br=project(1,0,PAGE8_SURFACE_LAYOUT.totalDepth);
+ const flTop=project(0,5,0),blTop=project(0,5,PAGE8_SURFACE_LAYOUT.totalDepth),brTop=project(1,5,PAGE8_SURFACE_LAYOUT.totalDepth);
  // pdf-lib SVG paths use a local coordinate system with a downward Y axis.
  const drawPath=(points:Array<{x:number;y:number}>,style:Parameters<PDFPage["drawSvgPath"]>[1],close=true)=>{
   if(points.length<2)return;
@@ -1391,18 +1396,18 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  drawPath([bl,br,brTop,blTop],{color:rgb(241/255,239/255,233/255),opacity:.52,borderColor:C.line,borderOpacity:.55,borderWidth:.35});
  // Light grey gridlines across the back wall and floor; no heavy enclosing frame.
  for(let tick=0;tick<=5;tick++){
-  const left=project(0,tick,1.76),right=project(1,tick,1.76);
+  const left=project(0,tick,PAGE8_SURFACE_LAYOUT.sectionLabelDepth),right=project(1,tick,PAGE8_SURFACE_LAYOUT.sectionLabelDepth);
   page.drawLine({start:left,end:right,color:C.line,thickness:.42,opacity:contourStyle.gridOpacity});
   const axis=project(0,tick,0);
   page.drawLine({start:{x:axis.x-3,y:axis.y},end:{x:axis.x,y:axis.y},color:C.muted,thickness:.45});
   drawPublicText(page,String(tick),{x:axis.x-13,y:axis.y-2,size:5.7,font:fonts.regular,color:C.muted});
  }
  for(let tick=0;tick<=10;tick++){
-  const progress=tick/10,a=project(progress,0,0),b=project(progress,0,3.52);
+  const progress=tick/10,a=project(progress,0,0),b=project(progress,0,PAGE8_SURFACE_LAYOUT.totalDepth);
   page.drawLine({start:a,end:b,color:C.line,thickness:.36,opacity:contourStyle.gridOpacity*.86});
  }
  for(let tick=0;tick<=4;tick++){
-  const depth=tick/4*3.52,a=project(0,0,depth),b=project(1,0,depth);
+  const depth=tick/4*PAGE8_SURFACE_LAYOUT.totalDepth,a=project(0,0,depth),b=project(1,0,depth);
   page.drawLine({start:a,end:b,color:C.line,thickness:tick===0?.8:.36,opacity:tick===0?.82:contourStyle.gridOpacity});
  }
  page.drawLine({start:fl,end:flTop,color:C.muted,thickness:.7});
@@ -1462,21 +1467,21 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  // The measured master and proposed editorial target occupy separate, non-overlapping
  // depth bands in the same time/energy coordinate system. The target is never drawn
  // over the measured surface, and remains explicitly editorial rather than measured.
- if(model.original.points.length>=2)drawSurface(model.original.points,0,.82,C.page8Measured,contourStyle.measuredSurfaceOpacity,false);
+ if(model.original.points.length>=2)drawSurface(model.original.points,PAGE8_SURFACE_LAYOUT.measuredDepthOffset,PAGE8_SURFACE_LAYOUT.ribbonDepth,C.page8Measured,contourStyle.measuredSurfaceOpacity,false);
  const hasProposed=model.suggested.available&&model.suggested.points.length>=2;
- if(hasProposed)drawSurface(model.suggested.points,2.7,.82,C.page8Proposed,contourStyle.suggestedSurfaceOpacity,true);
+ if(hasProposed)drawSurface(model.suggested.points,PAGE8_SURFACE_LAYOUT.proposedDepthOffset,PAGE8_SURFACE_LAYOUT.ribbonDepth,C.page8Proposed,contourStyle.suggestedSurfaceOpacity,true);
  // Direct layer labels distinguish the measured envelope from the proposed contour.
- const originalTag={x:originX+scaleX-82,y:originY+scaleY*.30+depthY*.4};
+ const originalTag={x:originX+scaleX-82,y:originY+scaleY*.30+depthY*PAGE8_SURFACE_LAYOUT.measuredLabelDepth};
  page.drawRectangle({x:originalTag.x-4,y:originalTag.y-2,width:82,height:10,color:C.white,opacity:.96,borderColor:C.page8Measured,borderWidth:.55});
  page.drawRectangle({x:originalTag.x,y:originalTag.y+1,width:3.5,height:3.5,color:C.page8Measured});
  drawPublicText(page,"01 MEASURED MASTER ENERGY",{x:originalTag.x+7,y:originalTag.y,size:5.9,font:fonts.bold,color:C.page8Measured});
- page.drawLine({start:{x:originalTag.x+54,y:originalTag.y-1},end:project(.88,model.original.points.find(point=>point.progress>=.88)?.energy??1,.4),color:C.muted,thickness:.55,opacity:.78});
+ page.drawLine({start:{x:originalTag.x+54,y:originalTag.y-1},end:project(.88,model.original.points.find(point=>point.progress>=.88)?.energy??1,PAGE8_SURFACE_LAYOUT.measuredLabelDepth),color:C.muted,thickness:.55,opacity:.78});
  if(hasProposed){
-  const suggestedTag={x:originX+scaleX-82,y:originY+scaleY*.72+depthY*3.1};
+  const suggestedTag={x:originX+scaleX-82,y:originY+scaleY*.72+depthY*PAGE8_SURFACE_LAYOUT.proposedLabelDepth};
   page.drawRectangle({x:suggestedTag.x-4,y:suggestedTag.y-2,width:82,height:10,color:C.white,opacity:.97,borderColor:C.page8Proposed,borderWidth:.55});
   page.drawRectangle({x:suggestedTag.x,y:suggestedTag.y+1,width:3.5,height:3.5,color:C.page8Proposed});
   drawPublicText(page,"02 EDITORIAL TARGET",{x:suggestedTag.x+7,y:suggestedTag.y,size:6.2,font:fonts.bold,color:C.page8Proposed});
-  page.drawLine({start:{x:suggestedTag.x+54,y:suggestedTag.y-1},end:project(.88,model.suggested.points.find(point=>point.progress>=.88)?.energy??2,3.1),color:C.page8Proposed,thickness:.65,opacity:.9});
+  page.drawLine({start:{x:suggestedTag.x+54,y:suggestedTag.y-1},end:project(.88,model.suggested.points.find(point=>point.progress>=.88)?.energy??2,PAGE8_SURFACE_LAYOUT.proposedLabelDepth),color:C.page8Proposed,thickness:.65,opacity:.9});
  }
  // Winning transitions are marked on the measured time axis and connected as one retained-energy path.
  const winningPoints=model.transitions.transitions.filter(transition=>model.transitions.winningPath.includes(transition.id))
@@ -1501,7 +1506,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   const center=(section.startSeconds+section.endSeconds)/(2*duration);
   const local=model.suggested.points.filter(point=>point.progress>=section.startSeconds/duration&&point.progress<=section.endSeconds/duration);
   const peak=local.length?Math.max(...local.map(point=>point.energy)):section.energy;
-  const anchor=project(center,Math.min(5,peak+.1),1.76);
+  const anchor=project(center,Math.min(5,peak+.1),PAGE8_SURFACE_LAYOUT.sectionLabelDepth);
   const label=section.label;
   const sectionWidth=Math.max(8,(section.endSeconds-section.startSeconds)/duration*scaleX);
   const naturalWidth=fonts.bold.widthOfTextAtSize(label,6.1);
