@@ -3161,7 +3161,7 @@ export function assessmentExecutionPhase(input:AuditReportInput,phase:"days30"|"
  const campaignReady=isPostReleaseCampaignReady(input);
  if(completePhase(storedValue)){
   if(phase==="days60"&&postRelease&&!campaignReady&&!/(?:hold.*pitches|pitches.*on hold|cutdown approvals)/i.test(storedValue)){
-   storedValue=storedValue.replace(/Go \/ hold:[^.!?]*(?:[.!?]|$)/i,"Go / hold: hold curator and creator activation until recording identity, release version, rights, human-listening and asset-approval gates are documented.");
+   storedValue=storedValue.replace(/Go \/ hold:[^.!?]*(?:[.!?]|$)/i,"Go / hold: hold external activation, curator and creator outreach until recording identity, release version, rights, human-listening and asset-approval gates are documented.");
   }
   if(phase==="days90"&&!/For this (?:post-release review|pre-release readiness review)/i.test(storedValue)){
    const prefix=postRelease?"For this post-release review, ":"For this pre-release readiness review, ";
