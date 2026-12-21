@@ -4203,7 +4203,7 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     input.assessment.productionArrangementGuidance = "Address the true peak violation of 0.8 dBFS by reducing overall output limiting to achieve a safe ceiling of -1.0 dBFS. Refine the low-frequency instrumentation and transient response.";
     input.sonicDna.truePeakDbfs = 0.8;
     const guidance = (reportV2Render as any).buildProductionArrangementGuidance(input);
-    expect(guidance).toMatch(/true-peak reading is \+0\.8 dBFS; reduce output gain and remeasure/i);
+    expect(guidance).toMatch(/true-peak reading is \+0\.8 dBTP; reduce output gain and remeasure/i);
     expect(guidance).toMatch(/do not infer a limiter setting/i);
     expect(guidance).not.toMatch(/reducing overall output limiting/i);
     expect(guidance).toContain("Refine the low-frequency instrumentation");
