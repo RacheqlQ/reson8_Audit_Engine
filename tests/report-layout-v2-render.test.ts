@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, snapshotPage3StatusBadgeLayout, snapshotPage3VocalMetricLayout, calculatePage3GuideRowHeight, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, getArrangementIdentityColor, buildArrangementSectionStatusLabel, normalizeCircleNote, normalizePdfText, normalizePublicPdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { WORLD_COUNTRY_OUTLINES } from "../src/reports/v2/world-map-data.js";
+import { buildPredictiveOutlookBlocks } from "../src/reports/v2/predictive-outlook.js";
 import { calculateSwotPageLayout } from "../src/reports/v2/render.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines, buildSwotSmartSections, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine, buildRegionalFitHypothesisLine } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
@@ -1705,6 +1706,44 @@ describe("Human Nature tonal-key report consistency", () => {
     expect(buildRecordingOverviewKeyLabel(data)).toContain("D major · human-reviewed");
     expect(buildAandRCreativeLines(input).join(" ")).toContain("Human-reviewed song key: D major");
     expect(reportV2Render.buildKeyDiagnosticLines(input).join(" ")).toContain("Human-reviewed song key: D major.");
+  });
+
+  it("removes superseded plural key-reading claims from Page 4 while preserving the operator-reviewed reference", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    const reviewed = {
+      tonic: "D", mode: "major", relativeMinor: "B", source: "operator_review",
+      reviewedAt: "2026-12-16T22:00:00.000Z",
+    };
+    input.evidence = { ...input.evidence, fixture: false };
+    input.tonalResolution = {
+      status: "PROVISIONAL", tonic: "E", mode: "minor",
+      candidates: [{ tonic: "E", mode: "minor" }, { tonic: "D", mode: "major" }],
+    };
+    input.sonicDna = {
+      ...input.sonicDna,
+      tonalResolution: { ...input.tonalResolution, humanReview: reviewed },
+    };
+    input.assessment = {
+      ...input.assessment,
+      risks: [
+        "Competing key readings: E minor. These readings are too close to assign one key. Listen for melodic resolution before setting key metadata.",
+        "Vocal identity remains a listening-review item; confirm human-vocal presence before commissioning vocal-led edits.",
+      ],
+    };
+
+    const recommendations = buildPredictiveOutlookBlocks({
+      generatedAt: "2026-12-21T00:00:00.000Z",
+      evidence: input.evidence,
+      sonicDna: input.sonicDna,
+      assessment: input.assessment,
+      tonalResolution: input.tonalResolution,
+    }).find(block => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
+
+    expect(recommendations).toContain("Human-reviewed song key: D major");
+    expect(recommendations).not.toContain("Human-reviewed key: D major");
+    expect(recommendations).not.toContain("Competing key readings");
+    expect(recommendations).not.toContain("E minor");
+    expect(recommendations).toContain("Vocal identity remains a listening-review item");
   });
 
   it("prints one selected provisional key and the listening action without alternatives", () => {
