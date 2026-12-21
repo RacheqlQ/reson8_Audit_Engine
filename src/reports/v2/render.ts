@@ -2432,7 +2432,9 @@ export function buildAandRCreativeLines(input:AuditReportInput):string[]{
  // Preserve an explicit operator-approved key in the Page 4 creative narrative.
  // Assessment prose is deliberately stripped of uncorroborated machine key names;
  // the separately recorded human review is authoritative and must remain visible.
- const canonicalTonal = rec(input.tonalResolution ?? rec(input.sonicDna).tonalResolution ?? adaptReportV2(input).tonalResolution);
+ // Use the adapter's merged canonical record: the persisted top-level resolver
+ // may omit the separately stored operator review that remains in Sonic DNA.
+ const canonicalTonal = rec(adaptReportV2(input).tonalResolution);
  const reviewedKey = rec(canonicalTonal.humanReview);
  if (reviewedKey.source === "operator_review" && str(reviewedKey.tonic, "") && (reviewedKey.mode === "major" || reviewedKey.mode === "minor")) {
   const keyLabel = str(reviewedKey.tonic, "") + " " + String(reviewedKey.mode);
