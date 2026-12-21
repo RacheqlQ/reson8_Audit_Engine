@@ -3805,17 +3805,17 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     paragraph("Production and arrangement guidance",buildProductionArrangementGuidance(input)),
     {
      label:"Arrangement sequence observations",
-     // Keep this evidence-derived block aligned with Page 3's canonical
-     // sequence. The generic paragraph sanitizer was dropping the multi-line
-     // arrangement narrative and replacing it with an incorrect no-analysis
-     // fallback even when Page 3 and Page 8 had persisted section evidence.
+     // Keep Page 7 concise while referencing the same canonical sequence as
+     // Page 3. Detailed section timestamps and transition cues remain on Page 3.
      value:sanitizePublicReportText([
       buildArrangementGuidanceSummary(input),
-      ...buildSectionArrangementRecommendations(input)
+      buildPage3ArrangementEvidence(input).sections.length
+       ?"Use the Page 3 section map as the single edit sequence; validate each role and transition by listening before making structural changes."
+       :"No section-specific edit is proposed because no sequence cleared the role-evidence threshold. Complete a human listening review before assigning section roles."
      ].filter(Boolean).join("\n\n"))||(
       buildPage3ArrangementEvidence(input).sections.length
-       ?"Page 3 contains the canonical candidate section sequence and listening-review actions; use that same sequence for all section-specific edits."
-       :"No section-specific edit is proposed because no sequence cleared the role-evidence threshold. Complete a human listening review before assigning section roles."
+       ?"Page 3 contains the canonical candidate section sequence; use that same sequence for all section-specific edits."
+       :"No section-specific edit is proposed because no sequence cleared the role-evidence threshold."
      )
     },
     {label:"Transition energy continuity",value:buildTransitionEnergyContinuityLine(input)},
