@@ -29,6 +29,7 @@ describe("A4 report layout and fixture coverage",()=>{
   expect(phase).toContain("Deadline:");
   expect(phase).toContain("Dependencies:");
   expect(phase).toContain("Go / hold:");
+  expect(phase).toContain("hold external activation");
  });
  it("defines exactly five generic fixtures across two report tiers",()=>{
   expect(allFixtures).toHaveLength(5);
