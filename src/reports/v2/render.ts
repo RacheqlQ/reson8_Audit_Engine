@@ -28,7 +28,7 @@ export const PAGE8_CONTOUR_PALETTE={
 export const PAGE8_SURFACE_LAYOUT={
  scaleY:45,depthX:-12,depthY:27,
  measuredDepthOffset:0,proposedDepthOffset:2.7,ribbonDepth:.82,totalDepth:3.52,
- measuredLabelDepth:.4,proposedLabelDepth:3.1,sectionLabelDepth:1.76
+ measuredLabelDepth:.4,proposedLabelDepth:3.1,sectionLabelDepth:3.1
 } as const;
 const C={
  paper:rgb(246/255,244/255,239/255),white:rgb(1,1,1),ink:rgb(15/255,23/255,42/255),
@@ -1330,11 +1330,11 @@ export function calculatePage8ContourLayout(top:number,summaryLineCount:number):
  const summaryY=top-23;
  const summaryLineGap=8.2;
  const titleY=summaryY-Math.max(0,summaryLineCount-1)*summaryLineGap-16;
- // The projected rear edge is 150 points above the plot origin. Place it
- // 16 points below the heading so the contour reads as one editorial unit.
- // Longer summaries move the complete chart down without changing that gap.
- const originY=Math.min(top-205,titleY-166);
- return {summaryY,summaryLineGap,titleY,originY,chartTopY:originY+150};
+ // Reserve enough vertical room for two separated terrain bands and the
+ // section labels above the proposed band. Longer summaries move the complete
+ // chart down without changing the relationship between the surfaces.
+ const originY=Math.min(top-219,titleY-192);
+ return {summaryY,summaryLineGap,titleY,originY,chartTopY:originY+178};
 }
 
 function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:AuditReportInput):number{
@@ -1502,6 +1502,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const contourLabelSections=sections.length>10
   ?sections.filter((_,index)=>index%2===0||index===sections.length-1)
   :sections;
+ const labelTopY=originY+scaleY+depthY*(PAGE8_SURFACE_LAYOUT.proposedDepthOffset+PAGE8_SURFACE_LAYOUT.ribbonDepth)+22;
  const labelItems=contourLabelSections.map(section=>{
   const center=(section.startSeconds+section.endSeconds)/(2*duration);
   const local=model.suggested.points.filter(point=>point.progress>=section.startSeconds/duration&&point.progress<=section.endSeconds/duration);
@@ -1517,7 +1518,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const labelRowGap=Math.min(10,Math.max(6.2,60/Math.max(1,labelRows-1)));
  const placements=distributeContourLabelPositions(labelItems.map(item=>({center:item.center,width:item.width})),originX,originX+scaleX,4,labelRows);
  labelItems.forEach((item,index)=>{
-  const placed=placements[index]!,labelY=flTop.y+10-placed.row*labelRowGap;
+  const placed=placements[index]!,labelY=labelTopY-placed.row*labelRowGap;
   const labelColor=C[getArrangementIdentityColor(item.label,index)];
   page.drawLine({start:item.anchor,end:{x:placed.x+item.width/2,y:labelY-2},color:labelColor,thickness:.5,opacity:.9});
   page.drawRectangle({x:placed.x-2,y:labelY-2,width:item.width+4,height:8,color:C.white,opacity:.94,borderColor:labelColor,borderWidth:.45});
