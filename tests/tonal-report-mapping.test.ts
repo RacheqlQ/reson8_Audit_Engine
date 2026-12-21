@@ -68,9 +68,6 @@ describe("tonal resolution payload-to-report mapping", () => {
     data.key.value = "Not determined";
     expect(buildCoverKeyLabel(reportInput, data)).toBe("C major · provisional");
     expect(buildRecordingOverviewKeyLabel(data)).toBe("C major · provisional");
-    const creativeLines = buildAandRCreativeLines(reportInput);
-    expect(creativeLines.filter(line => line.includes("Human-reviewed key: D major."))).toHaveLength(1);
-    expect(creativeLines.join(" ")).not.toContain("E minor");
     const diagnostics = buildKeyDiagnosticLines(reportInput).join(" ");
     expect(diagnostics).toContain("Provisional song key: C major.");
     expect(diagnostics).toContain("Action: listen for melodic resolution and bass-root movement");
@@ -112,6 +109,13 @@ describe("tonal resolution payload-to-report mapping", () => {
       risks: ["Competing key readings: E minor and D major. These readings are too close to assign one key."],
       productionArrangementGuidance: "Use E minor when changing the arrangement.",
     }, sonicDna, reportInput.evidence);
+    const creativeLines = buildAandRCreativeLines({
+      ...reportInput,
+      tonalResolution: sonicDna.tonalResolution as AuditReportInput["tonalResolution"],
+      sonicDna,
+    });
+    expect(creativeLines.filter(line => line.includes("Human-reviewed song key: D major."))).toHaveLength(1);
+    expect(creativeLines.join(" ")).not.toContain("E minor");
     const serialized = JSON.stringify(sanitized);
     expect(serialized).toContain("Human-reviewed song key: D major.");
     expect(serialized).not.toContain("E minor");
