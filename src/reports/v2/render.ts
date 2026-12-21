@@ -744,8 +744,11 @@ export function metricBlock(data:ReportV2Data,input:AuditReportInput):Block[]{
  const tempoDisplay=tempoStatus==="CONFIRMED"?formatTempoDisplayLabel(tempoDisplayBase)+" · CONFIRMED":formatTempoDisplayLabel(tempoDisplayBase); const resolution=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
  const keyRaw=buildCoverKeyLabel(input,data);
  const keyBase=keyRaw.replace(/^Confirmed:\s*/i,"").replace(/^(?:Possible|Provisional):\s*/i,"");
- const keyStatus=keyRaw==="Not measured"?"NOT MEASURED":resolution.status==="CONFIRMED"?"CONFIRMED":resolution.status==="PROVISIONAL"||hasReportableKeyCandidates({...audio,tonalResolution:resolution})?"CANDIDATE":isResolvedKeyLabel(data.key.value)?"CONFIRMED":"NOT ANALYSED";
- const keyDisplay=!hasMasterAudio?(dspOnly?"Not measured":"Not analysed"):keyRaw==="Not measured"||keyRaw==="Unavailable"||keyRaw==="Not determined"?keyRaw:keyStatus==="CONFIRMED"?"Confirmed: "+keyBase:keyStatus==="CANDIDATE"?keyBase.replace(/\s*·\s*(?:candidate|provisional)$/i,"")+" · provisional":"Not analysed";
+ const keyReview=rec(resolution.humanReview);
+ const keyHumanReviewed=keyReview.source==="operator_review"&&Boolean(str(keyReview.tonic,""))
+  &&(keyReview.mode==="major"||keyReview.mode==="minor");
+ const keyStatus=keyRaw==="Not measured"?"NOT MEASURED":keyHumanReviewed?"HUMAN REVIEWED":resolution.status==="CONFIRMED"?"CONFIRMED":resolution.status==="PROVISIONAL"||hasReportableKeyCandidates({...audio,tonalResolution:resolution})?"CANDIDATE":isResolvedKeyLabel(data.key.value)?"CONFIRMED":"NOT ANALYSED";
+ const keyDisplay=!hasMasterAudio?(dspOnly?"Not measured":"Not analysed"):keyRaw==="Not measured"||keyRaw==="Unavailable"||keyRaw==="Not determined"?keyRaw:keyStatus==="HUMAN REVIEWED"?keyBase:keyStatus==="CONFIRMED"?"Confirmed: "+keyBase:keyStatus==="CANDIDATE"?keyBase.replace(/\s*·\s*(?:candidate|provisional)$/i,"")+" · provisional":"Not analysed";
  const signed=(value:unknown)=>finite(value)?(value>0?"+":"")+value.toFixed(1):null;
  const energyLufs=String(data.energy.value??"").match(/Integrated loudness\s+([+-]?\d+(?:\.\d+)?)\s*LUFS/i)?.[1];
  const measuredLufs=hasMasterAudio?(energyLufs!==undefined?Number(energyLufs):audio.loudnessLufs):null;
