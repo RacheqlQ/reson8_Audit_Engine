@@ -2530,6 +2530,10 @@ describe("evidence-adaptive assessment policy", () => {
     expect(systemPrompt).toContain("never impose a fixed tempo weight");
     expect(systemPrompt).toContain("retain neutral/provisional labels");
     expect(systemPrompt).toContain("abstain only on unsupported roles");
+    expect(systemPrompt).toContain("Do not force a fixed number of strengths, risks, campaign actions");
+    expect(systemPrompt).toContain("planning horizons, not mandatory milestones or equal workloads");
+    expect(systemPrompt).toContain("Separate evidence confidence from business priority");
+    expect(systemPrompt).toContain("note counter-evidence");
     expect(systemPrompt).not.toContain("at most 15%");
     expect(systemPrompt).not.toContain("confidence >=0.5");
   });
