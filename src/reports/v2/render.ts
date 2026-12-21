@@ -3415,9 +3415,9 @@ export function buildVocalEvidenceDisclosureLine(input:AuditReportInput):string{
  const hasMasterAudio=hasSubmittedMasterAudio(evidence,Object.keys(audio).length?audio:null);
  const status=buildVocalConfirmationLabel(source,hasMasterAudio,assessment.humanVocalReview);
  if(status==="HUMAN VOCALS DETECTED · REVIEW CONFIRMED")
-  return "Human-vocal presence is confirmed by listening review; performer identity and singer count are not assessed; section labels and transition timings remain listening guides.";
+  return "Vocal-range activity was measured in the full mix; human-vocal presence is confirmed by listening review, while performer identity and singer count are not assessed; section labels and transition timings remain listening guides.";
  if(status==="HUMAN VOCALS DETECTED · SIGNAL CONFIRMED")
-  return "Human-vocal presence is supported by the supplied vocal analysis; performer identity and singer count are not assessed; review section labels and transition timings against the recording.";
+  return "Vocal-range activity was measured in the full mix; human-vocal presence is supported by the supplied vocal analysis, while performer identity and singer count are not assessed; section labels and transition timings remain listening guides.";
  if(status==="VOCAL-RANGE ACTIVITY DETECTED")
   return "Vocal-range activity was measured in the full mix and may include instruments. Human-vocal identity is not established; performer identity and singer count are not assessed; section labels and transition timings remain listening guides.";
  return "Human-vocal presence is not established because usable vocal evidence is unavailable or did not clear the confirmation threshold. Review section labels and transition timings against the recording.";
