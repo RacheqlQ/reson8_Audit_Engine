@@ -449,7 +449,18 @@ export function buildReconciledArIntelligence(input: {
   generatedAt?: string;
 }): ReconciledArIntelligence {
   const evidence = record(input.evidence), audio = record(input.sonicDna), assessment = record(input.assessment);
-  const tonalResolution = record(input.tonalResolution ?? record(audio.harmonicFeatures).tonalResolution ?? audio.tonalResolution);
+  const explicitTonalResolution = record(input.tonalResolution);
+  const audioTonalResolution = record(audio.tonalResolution);
+  const harmonicTonalResolution = record(record(audio.harmonicFeatures).tonalResolution);
+  // Merge partial projections while retaining a separately persisted operator
+  // review when the top-level machine resolver payload does not carry it.
+  const tonalResolution = { ...harmonicTonalResolution, ...audioTonalResolution, ...explicitTonalResolution };
+  const reviewedTonalSource = [explicitTonalResolution, audioTonalResolution, harmonicTonalResolution].find(source => {
+    const review = record(source.humanReview);
+    return review.source === "operator_review" && Boolean(text(review.tonic))
+      && (review.mode === "major" || review.mode === "minor");
+  });
+  if (reviewedTonalSource) tonalResolution.humanReview = reviewedTonalSource.humanReview;
   const hasCanonicalTonalResolution = Object.keys(tonalResolution).length > 0;
   const humanKeyReview = record(tonalResolution.humanReview);
   const humanKeyReviewed = humanKeyReview.source === "operator_review"
@@ -518,7 +529,7 @@ export function buildReconciledArIntelligence(input: {
         ? "The leading tonal candidate is " + text(tonalCandidates[0]!.tonic) + " " + text(tonalCandidates[0]!.mode) + ", but it remains provisional; " + list(tonalResolution.reasonCodes).join(", ").replace(/_/g, " ").toLowerCase() + ". Do not use it as a confirmed pitch reference."
         : "No reliable tonal centre is available; avoid key-dependent transposition or harmony claims.";
   const keyAnswer = humanKeyReviewed
-    ? "Human-reviewed key: " + canonicalKey + (relativeMinor ? "; relative minor " + relativeMinor + " minor." : ".")
+    ? "Human-reviewed song key: " + canonicalKey + (relativeMinor ? "; relative minor " + relativeMinor + " minor." : ".")
     : keyConfirmed ? "Confirmed key: " + (keyReading ?? "not available") + "." : "Key is not confirmed.";
   const tempoAlternatives = Array.isArray(input.tempoResolution?.octaveAlternatives)
     ? input.tempoResolution!.octaveAlternatives.filter(finite).filter(value => value !== tempoReading)
