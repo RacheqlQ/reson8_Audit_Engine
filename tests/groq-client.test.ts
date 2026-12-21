@@ -2516,6 +2516,25 @@ describe("Groq evidence-score completion headroom", () => {
 });
 
 
+describe("evidence-adaptive assessment policy", () => {
+  it("avoids universal tempo weights and permits provisional structural evidence without forced role labels", async () => {
+    let systemPrompt = "";
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      if (payload.sectionGroup === "narrative" && !systemPrompt) systemPrompt = String(body.messages[0].content);
+      return okSectionResponse(payload.sectionGroup);
+    });
+    await new GroqClient("test-groq-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: { artist: "Evidence-adaptive policy fixture" }, sonicDna: null });
+    expect(systemPrompt).toContain("never impose a fixed tempo weight");
+    expect(systemPrompt).toContain("retain neutral/provisional labels");
+    expect(systemPrompt).toContain("abstain only on unsupported roles");
+    expect(systemPrompt).not.toContain("at most 15%");
+    expect(systemPrompt).not.toContain("confidence >=0.5");
+  });
+});
+
 describe("A&R narrative prompt budget", () => {
   it("keeps the narrative system instructions compact enough to leave room for evidence and completion", async () => {
     let narrativeSystemBytes = 0;
