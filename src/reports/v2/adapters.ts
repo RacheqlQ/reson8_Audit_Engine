@@ -376,7 +376,7 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
     || (audio?.key === resolutionValue.tonic && audio?.mode === resolutionValue.mode);
   const keyConfidence = humanKeyReviewed ? null : legacyKeyMatchesResolution ? rawKeyConfidence : null;
   const keyReliable = humanKeyReviewed || isReliableKey(audioWithResolution);
-  const tonalResolution = resolutionValue && (resolutionValue.status === "CONFIRMED" || resolutionValue.status === "PROVISIONAL" || resolutionValue.status === "UNAVAILABLE" || humanKeyReviewed)
+  const tonalResolution = resolutionValue && (resolutionValue.status === "CONFIRMED" || resolutionValue.status === "PROVISIONAL" || resolutionValue.status === "UNAVAILABLE" || resolutionValue.status === "AMBIGUOUS" || humanKeyReviewed)
     ? resolutionValue as unknown as TonalResolution : null;
   const energyValue = firstFinite(audio, ["energy", "rmsEnergy", "loudnessLufs", "rmsLevelDbfs"]);
   const energyConfidence = confidence(audio?.energyConfidence ?? audio?.rmsEnergyConfidence ?? audio?.loudnessConfidence);
