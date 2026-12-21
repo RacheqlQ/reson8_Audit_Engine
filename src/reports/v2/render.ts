@@ -1244,13 +1244,14 @@ export function buildTransitionEnergyContinuityLine(input:AuditReportInput):stri
   if(!model.original.available)return "Measured transition energy continuity was not calculated because timestamped master-energy data is unavailable.";
   const rows=model.transitions.transitions;
   if(!rows.length)return "Measured master energy is available, but transition continuity cannot be calculated without at least two usable section boundaries and timestamped energy samples.";
-  const summary=rows.slice(0,5).map(row=>{
+  const summary=rows.slice(0,2).map(row=>{
     const retention=row.retention===null?"not available":Math.round(row.retention*100)+"%";
     const change=(row.energyChange>=0?"+":"")+row.energyChange.toFixed(3);
-    return row.fromLabel+" to "+row.toLabel+": "+retention+" energy carry-through (change "+change+").";
-  }).join(" ");
+    return row.fromLabel+" to "+row.toLabel+": "+retention+" carry-through (change "+change+")";
+  }).join("; ");
+  const remaining=rows.length>2?"; "+(rows.length-2)+" further transitions are detailed on Page 8":"";
   const ending=model.transitions.endRetention===null?"not available":Math.round(model.transitions.endRetention*100)+"%";
-  return "Measured transition energy continuity: "+summary+" End-of-track energy carry-through: "+ending+" (final 20% relative to the strongest section mean).";
+  return "Measured transition energy continuity: "+summary+remaining+". End-of-track energy carry-through: "+ending+" (final 20% relative to the strongest section mean).";
 }
 
 export function formatProposedArrangementContourLabel(label:string):string{
