@@ -53,7 +53,10 @@ describe("Page 4 A&R recommendations and regional map", () => {
       },
       marketObservations: [],
     }).find(item => item.label === "A&R RECOMMENDATIONS")!;
-    expect(block.value).toContain("Human-reviewed key: D major");
+    expect(block.value).toContain("Human-reviewed song key: D major");
+    expect((block.value.match(/Human-reviewed song key: D major/g) ?? [])).toHaveLength(1);
+    expect(block.value).not.toContain("Human-reviewed key: D major");
+    expect(block.value).not.toContain("signal-only estimator remains candidate");
     expect(block.value).not.toContain("E minor");
     expect(block.value).not.toContain("too close to assign one key");
   });
