@@ -3795,8 +3795,22 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
        :"Vocal-range activity was measured in the full mix and may include instruments. Human-vocal identity is not established; performer identity and singer count are not assessed; section labels and transition timings remain listening guides.";})()),
     paragraph("Vocal-band energy",buildVocalBandEnergyDisclosure(input)),
     paragraph("Production and arrangement guidance",buildProductionArrangementGuidance(input)),
-    paragraph("Arrangement sequence observations",buildArrangementGuidanceSummary(input)+"\n\n"+buildSectionArrangementRecommendations(input).join("\n"),"No reliable structural signal analysis was available."),
-    paragraph("Transition energy continuity",buildTransitionEnergyContinuityLine(input)),
+    {
+     label:"Arrangement sequence observations",
+     // Keep this evidence-derived block aligned with Page 3's canonical
+     // sequence. The generic paragraph sanitizer was dropping the multi-line
+     // arrangement narrative and replacing it with an incorrect no-analysis
+     // fallback even when Page 3 and Page 8 had persisted section evidence.
+     value:sanitizePublicReportText([
+      buildArrangementGuidanceSummary(input),
+      ...buildSectionArrangementRecommendations(input)
+     ].filter(Boolean).join("\n\n"))||(
+      buildPage3ArrangementEvidence(input).sections.length
+       ?"Page 3 contains the canonical candidate section sequence and listening-review actions; use that same sequence for all section-specific edits."
+       :"No section-specific edit is proposed because no sequence cleared the role-evidence threshold. Complete a human listening review before assigning section roles."
+     )
+    },
+    {label:"Transition energy continuity",value:buildTransitionEnergyContinuityLine(input)},
     list("Human listening checks",buildHumanListeningChecks(input),"Complete a time-coded review of the approved master: identify the hook, confirm section boundaries, distinguish human vocal from instrument-like activity, and review the ending.")
    ],kind:"narrative"},
    {title:"Comparable lanes and listening references",blocks:comparableBlocks,
