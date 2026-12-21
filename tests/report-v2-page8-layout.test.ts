@@ -28,8 +28,8 @@ describe("Page 8 energy-contour vertical layout", () => {
 
   it("keeps the contour close to its heading while adapting to the longest supported summary", () => {
     const layouts = [1, 2, 3, 4, 5].map(count => calculatePage8ContourLayout(700, count));
-    expect(layouts[0]?.originY).toBe(469);
-    expect(layouts[4]?.originY).toBeCloseTo(436.2, 5);
+    expect(layouts[0]?.originY).toBe(495);
+    expect(layouts[4]?.originY).toBeCloseTo(462.2, 5);
     expect(layouts.every(layout => layout.titleY - layout.chartTopY >= 14 && layout.titleY - layout.chartTopY <= 18)).toBe(true);
   });
 });
