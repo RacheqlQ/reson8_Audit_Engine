@@ -3796,7 +3796,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   pages.push(
    {title:"Production and arrangement guidance",blocks:[
     ...(userListeningReviewLines.length?[list("USER LISTENING REVIEW — PRIORITY",userListeningReviewLines)]:[]),
-    paragraph("Arrangement and vocal provenance",
+    paragraph("Vocal evidence limits",
      hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview)
       ?"Human-vocal presence is confirmed by listening review; performer identity and singer count are not assessed; section labels and transition timings remain listening guides."
       :(()=>{const vocal=mergedVocalArrangementSource(input);return vocal.vocalConfidenceStatus==="CONFIRMED"&&vocal.analysisMode==="STEM_ASSISTED"
