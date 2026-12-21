@@ -19,7 +19,9 @@ describe("A4 report layout and fixture coverage",()=>{
   expect(disclosure).toContain("target number");
  });
  it("includes a version-controlled evidence register in the 31-60 day fallback deliverables",()=>{
-  const phase=assessmentExecutionPhase(fullAudioFixture as unknown as AuditReportInput,"days60");
+  const input=structuredClone(fullAudioFixture) as any;
+  input.assessment={...input.assessment,executionPlan:{...input.assessment.executionPlan,days60:""}};
+  const phase=assessmentExecutionPhase(input as AuditReportInput,"days60");
   expect(phase).toContain("version-controlled internal pitch pack and evidence register");
   expect(phase).toContain("dated research register");
   expect(phase).toContain("approved-asset checklist");
