@@ -2434,7 +2434,7 @@ export function buildAandRCreativeLines(input:AuditReportInput):string[]{
  if (reviewedKey.source === "operator_review" && str(reviewedKey.tonic, "") && (reviewedKey.mode === "major" || reviewedKey.mode === "minor")) {
   const keyLabel = str(reviewedKey.tonic, "") + " " + String(reviewedKey.mode);
   if (!lines.some(line => line.includes("Human-reviewed song key:"))) {
-   lines.push("Human-reviewed key: " + keyLabel + " (human-reviewed song key: " + keyLabel + "). The signal-only estimator remains provisional; use the reviewed key as the report's human-approved reference.");
+   lines.push("Human-reviewed key: " + keyLabel + ". Human-reviewed song key: " + keyLabel + ". The signal-only estimator remains provisional; use the reviewed key as the report's human-approved reference.");
   }
  }
  return lines;
