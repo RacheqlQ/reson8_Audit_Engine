@@ -2216,7 +2216,13 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    const tempoLabel=buildCoverTempoLabel(canonical,input);
    const tempo=tempoLabel==="Tempo pending"||tempoLabel==="Not measured"?null:tempoLabel;
    const keyLabel=buildCoverKeyLabel(input,canonical);
-   const key=keyLabel==="Key pending"||keyLabel==="Unavailable"||keyLabel==="Not measured"?null:keyLabel;
+   const tonal=rec(canonical.tonalResolution??input.tonalResolution??rec(rec(input.sonicDna).harmonicFeatures).tonalResolution??rec(input.sonicDna).tonalResolution);
+   const humanReview=rec(tonal.humanReview);
+   const humanReviewed=humanReview.source==="operator_review"&&Boolean(str(humanReview.tonic,""))
+    &&(humanReview.mode==="major"||humanReview.mode==="minor");
+   const key=humanReviewed
+    ?"Human-reviewed song key: "+str(humanReview.tonic,"")+" "+String(humanReview.mode)
+    :keyLabel==="Key pending"||keyLabel==="Unavailable"||keyLabel==="Not measured"?null:keyLabel;
    const candidates=[tempo,key].filter(Boolean);
    if(candidates.length){
     answer=answer
@@ -2225,10 +2231,6 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
      .replace(/Tonal center remains provisional due to low window consensus\.?/gi,"")
      .replace(/\s+/g," ").trim();
     answer=candidates.join("; ")+". "+answer;
-    const tonal=rec(canonical.tonalResolution??input.tonalResolution??rec(rec(input.sonicDna).harmonicFeatures).tonalResolution??rec(input.sonicDna).tonalResolution);
-    const humanReview=rec(tonal.humanReview);
-    const humanReviewed=humanReview.source==="operator_review"&&Boolean(str(humanReview.tonic,""))
-     &&(humanReview.mode==="major"||humanReview.mode==="minor");
     if(!humanReviewed&&tonal.status==="PROVISIONAL"&&tonal.tonic&&tonal.mode){
      const selected=String(tonal.tonic)+" "+String(tonal.mode);
      const agreement=finite(tonal.windowAgreement)?" ("+(Number(tonal.windowAgreement)*100).toFixed(0)+"% window agreement)":"";
