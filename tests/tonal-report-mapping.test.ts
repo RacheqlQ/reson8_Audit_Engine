@@ -3,6 +3,7 @@ import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildCoverKeyLabel, buildKeyDiagnosticLines, buildRecordingOverviewKeyLabel } from "../src/reports/v2/render.js";
 import type { AuditReportInput } from "../src/reports/generate-audit-report.js";
 import { parseHumanKeyReview } from "../src/audio/tonal-resolution.js";
+import { buildAandRCreativeLines } from "../src/reports/v2/render.js";
 import { chartsForSection, sonicDashboardRowsForReport } from "../src/reports/generate-audit-report.js";
 import { sanitizeAssessmentForEvidence } from "../src/reports/evidence-guardrails.js";
 
@@ -67,6 +68,9 @@ describe("tonal resolution payload-to-report mapping", () => {
     data.key.value = "Not determined";
     expect(buildCoverKeyLabel(reportInput, data)).toBe("C major · provisional");
     expect(buildRecordingOverviewKeyLabel(data)).toBe("C major · provisional");
+    const creativeLines = buildAandRCreativeLines(reportInput);
+    expect(creativeLines.filter(line => line.includes("Human-reviewed key: D major."))).toHaveLength(1);
+    expect(creativeLines.join(" ")).not.toContain("E minor");
     const diagnostics = buildKeyDiagnosticLines(reportInput).join(" ");
     expect(diagnostics).toContain("Provisional song key: C major.");
     expect(diagnostics).toContain("Action: listen for melodic resolution and bass-root movement");
