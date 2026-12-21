@@ -464,6 +464,15 @@ function provisionalTonalResolution(
   return candidate&&typeof candidate==="object"&&!Array.isArray(candidate)
     ?candidate as Record<string,unknown>:null;
 }
+function operatorReviewedTonalSummary(resolution:Record<string,unknown>|null|undefined):string|null{
+ const reviewValue=resolution?.humanReview;
+ const review=reviewValue&&typeof reviewValue==="object"&&!Array.isArray(reviewValue)
+  ?reviewValue as Record<string,unknown>:resolution??{};
+ const tonic=typeof review.tonic==="string"?review.tonic.trim():"";
+ const mode=review.mode==="major"||review.mode==="minor"?review.mode:"";
+ if(review.source!=="operator_review"||!tonic||!mode)return null;
+ return "Human-reviewed song key: "+tonic+" "+mode+". The signal-only estimator remains provisional; use the reviewed value as the approved tonal reference, not as machine confirmation.";
+}
 function provisionalTonalSummary(resolution:Record<string,unknown>):string{
  const candidates=Array.isArray(resolution.candidates)?resolution.candidates:[];
  const labels=candidates.map(value=>{
@@ -751,7 +760,12 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     mutable.promotionPlan = promotion;
   }
   const reviewedKeyRecord=reviewedTonalResolution&&typeof reviewedTonalResolution==="object"&&!Array.isArray(reviewedTonalResolution)
-    ?reviewedTonalResolution as Record<string,unknown>:{};
+    ?reviewedTonalResolution as Record<string,unknown>
+    :sonicDna?.tonalResolution&&typeof sonicDna.tonalResolution==="object"&&!Array.isArray(sonicDna.tonalResolution)
+      ?sonicDna.tonalResolution as Record<string,unknown>
+      :sonicDna?.harmonicFeatures&&typeof sonicDna.harmonicFeatures==="object"&&!Array.isArray(sonicDna.harmonicFeatures)
+        &&(sonicDna.harmonicFeatures as Record<string,unknown>).tonalResolution&&typeof (sonicDna.harmonicFeatures as Record<string,unknown>).tonalResolution==="object"
+          ?(sonicDna.harmonicFeatures as Record<string,unknown>).tonalResolution as Record<string,unknown>:{};
   const humanKeyRecord=reviewedKeyRecord.humanReview&&typeof reviewedKeyRecord.humanReview==="object"&&!Array.isArray(reviewedKeyRecord.humanReview)
     ?reviewedKeyRecord.humanReview as Record<string,unknown>:reviewedKeyRecord;
   const reviewedTonic=typeof humanKeyRecord.tonic==="string"?humanKeyRecord.tonic.trim():"";
@@ -1034,7 +1048,15 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     if (Array.isArray(mutable.humanListeningChecklist)) mutable.humanListeningChecklist = mutable.humanListeningChecklist.filter(isEvidenceBackedGapText);
   }
   const tonalResolution=provisionalTonalResolution(sonicDna,reviewedTonalResolution);
-  if(tonalResolution?.status==="PROVISIONAL"){
+  // A valid operator review outranks every signal-only candidate regardless of the
+  // resolver's status label. Apply it to the complete assessment before any page
+  // renderer consumes that prose, while keeping machine confidence provisional.
+  const operatorReviewedSummary=operatorReviewedTonalSummary(reviewedTonalResolution)
+    ??operatorReviewedTonalSummary(sonicDna?.tonalResolution as Record<string,unknown>|undefined)
+    ??operatorReviewedTonalSummary((sonicDna?.harmonicFeatures as Record<string,unknown>|undefined)?.tonalResolution as Record<string,unknown>|undefined);
+  if(operatorReviewedSummary){
+    result=reconcileProvisionalTonalCopy(result,operatorReviewedSummary) as T;
+  }else if(tonalResolution?.status==="PROVISIONAL"){
     result=reconcileProvisionalTonalCopy(result,provisionalTonalSummary(tonalResolution)) as T;
   }
   // Legacy provider prose can survive numeric-claim filtering even when the
