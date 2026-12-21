@@ -157,14 +157,16 @@ function canonicalizeCreativeIdentityTonalClaims(value:string,input:{tonalResolu
  const review=record(resolution.humanReview);
  const tonalClaimPattern=/\b(?:key|tonic|tonal cent(?:re|er)|circle of fifths|(?:competing\s+)?key\s+(?:readings?|candidates?))\b|signal-only estimator|reviewed (?:value|key)|tonal reference/i;
  const hasTonalClaim=tonalClaimPattern.test(value);
- if(!hasTonalClaim)return value;
+ const reviewedCanonical=String(review.source??"")==="operator_review"
+  &&String(review.tonic??"").trim()&&(review.mode==="major"||review.mode==="minor")
+  ?"Human-reviewed song key: "+String(review.tonic).trim()+" "+review.mode+". The signal-only estimator remains provisional; use the reviewed key as the approved tonal reference."
+  :"";
+ if(!hasTonalClaim)return reviewedCanonical?[value,reviewedCanonical].filter(Boolean).join(" "):value;
  const retained=value.split(/(?<=[.!?])\s+/).filter(sentence=>!tonalClaimPattern.test(sentence.trim()));
- let canonical="";
- if(String(review.source??"")==="operator_review"&&String(review.tonic??"").trim()&&(review.mode==="major"||review.mode==="minor")){
-  canonical="Human-reviewed song key: "+String(review.tonic).trim()+" "+review.mode+". The signal-only estimator remains provisional; use the reviewed key as the approved tonal reference.";
- }else if(resolution.status==="CONFIRMED"&&String(resolution.tonic??"").trim()&&(resolution.mode==="major"||resolution.mode==="minor")){
+ let canonical=reviewedCanonical;
+ if(!canonical&&resolution.status==="CONFIRMED"&&String(resolution.tonic??"").trim()&&(resolution.mode==="major"||resolution.mode==="minor")){
   canonical="Confirmed key: "+String(resolution.tonic).trim()+" "+resolution.mode+".";
- }else{
+ }else if(!canonical){
   canonical="The signal-derived tonal centre remains unconfirmed. Do not set key-dependent metadata or make key-specific arrangement changes until listening review resolves it.";
  }
  return [...retained,canonical].filter(Boolean).join(" ");
