@@ -1359,9 +1359,9 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const summaryCopy=completeCardCopy(model.summary,220);
   const summaryLines=wrap(summaryCopy,fonts.regular,6.2,width);
  const layout=calculatePage8ContourLayout(top,summaryLines.length);
- const originX=x+42,originY=layout.originY,scaleX=width-80,scaleY=62;
+ const originX=x+48,originY=layout.originY,scaleX=width-80,scaleY=50;
  // High-angle aerial projection: depth dominates the page plane while energy relief remains visible.
- const depthX=-28,depthY=84;
+ const depthX=-22,depthY=45;
  const project=(progress:number,energy:number,depth:number)=>({
   x:originX+progress*scaleX+depth*depthX,
   y:originY+(Math.max(0,Math.min(5,energy))/5)*scaleY+depth*depthY
@@ -1377,8 +1377,8 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  summaryLines.forEach((line,index)=>drawPublicText(page,line,{x,y:summaryY-index*summaryLineGap,size:6.2,font:fonts.regular,color:C.ink}));
  drawPublicText(page,model.suggested.available?"SECTION FLOW · EDITORIAL ENERGY TARGET":"MEASURED ENERGY CONTOUR · NO SUPPORTED TARGET",{x,y:titleY,size:7.1,font:fonts.bold,color:C.ink});
  // Open axonometric box: cream floor, left back wall and rear wall.
- const fl=project(0,0,0),fr=project(1,0,0),bl=project(0,0,1.05),br=project(1,0,1.05);
- const flTop=project(0,5,0),blTop=project(0,5,1.05),brTop=project(1,5,1.05);
+ const fl=project(0,0,0),fr=project(1,0,0),bl=project(0,0,1.8),br=project(1,0,1.8);
+ const flTop=project(0,5,0),blTop=project(0,5,1.8),brTop=project(1,5,1.8);
  // pdf-lib SVG paths use a local coordinate system with a downward Y axis.
  const drawPath=(points:Array<{x:number;y:number}>,style:Parameters<PDFPage["drawSvgPath"]>[1],close=true)=>{
   if(points.length<2)return;
@@ -1391,18 +1391,18 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  drawPath([bl,br,brTop,blTop],{color:rgb(241/255,239/255,233/255),opacity:.52,borderColor:C.line,borderOpacity:.55,borderWidth:.35});
  // Light grey gridlines across the back wall and floor; no heavy enclosing frame.
  for(let tick=0;tick<=5;tick++){
-  const left=project(0,tick,.525),right=project(1,tick,.525);
+  const left=project(0,tick,.9),right=project(1,tick,.9);
   page.drawLine({start:left,end:right,color:C.line,thickness:.42,opacity:contourStyle.gridOpacity});
   const axis=project(0,tick,0);
   page.drawLine({start:{x:axis.x-3,y:axis.y},end:{x:axis.x,y:axis.y},color:C.muted,thickness:.45});
   drawPublicText(page,String(tick),{x:axis.x-13,y:axis.y-2,size:5.7,font:fonts.regular,color:C.muted});
  }
  for(let tick=0;tick<=10;tick++){
-  const progress=tick/10,a=project(progress,0,0),b=project(progress,0,1.05);
+  const progress=tick/10,a=project(progress,0,0),b=project(progress,0,1.8);
   page.drawLine({start:a,end:b,color:C.line,thickness:.36,opacity:contourStyle.gridOpacity*.86});
  }
  for(let tick=0;tick<=4;tick++){
-  const depth=tick/4*1.05,a=project(0,0,depth),b=project(1,0,depth);
+  const depth=tick/4*1.8,a=project(0,0,depth),b=project(1,0,depth);
   page.drawLine({start:a,end:b,color:C.line,thickness:tick===0?.8:.36,opacity:tick===0?.82:contourStyle.gridOpacity});
  }
  page.drawLine({start:fl,end:flTop,color:C.muted,thickness:.7});
@@ -1420,7 +1420,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  }
  const drawSurface=(points:Array<{progress:number;energy:number}>,depthOffset:number,ribbonDepth:number,fill:ReturnType<typeof rgb>,opacity:number,suggested:boolean)=>{
    const mesh=projectEnergySurface(points,{originX,originY,scaleX,scaleY,depthX,depthY,samples:contourStyle.meshSamples,depthRows:contourStyle.depthRows,depthOffset,ribbonDepth,terrainProfile:"valley"});
-  const chartBounds={left:x,right:x+width,bottom:originY-18,top:originY+scaleY+depthY*1.05+4};
+  const chartBounds={left:x,right:x+width,bottom:originY-18,top:originY+scaleY+depthY*(depthOffset+ribbonDepth)+4};
   for(const vertex of mesh.rows.flat())if(vertex.x<chartBounds.left||vertex.x>chartBounds.right||vertex.y<chartBounds.bottom||vertex.y>chartBounds.top)throw new Error("Page 8 terrain vertex exceeded its chart boundary.");
   // Painter's algorithm: rear depth rows first, then the front rows.
   for(let row=mesh.rows.length-2;row>=0;row--){
@@ -1462,21 +1462,21 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  // The measured master surface is the primary evidence: draw it first at full
  // clarity. A proposed contour is only drawn when a reliable section sequence
  // exists, and is layered on top darker so it cannot be mistaken for measured.
- if(model.original.points.length>=2)drawSurface(model.original.points,0,1.05,C.page8Measured,contourStyle.measuredSurfaceOpacity,false);
+ if(model.original.points.length>=2)drawSurface(model.original.points,0,.82,C.page8Measured,contourStyle.measuredSurfaceOpacity,false);
  const hasProposed=model.suggested.available&&model.suggested.points.length>=2;
- if(hasProposed)drawSurface(model.suggested.points,.22,.82,C.page8Proposed,contourStyle.suggestedSurfaceOpacity,true);
+ if(hasProposed)drawSurface(model.suggested.points,.98,.82,C.page8Proposed,contourStyle.suggestedSurfaceOpacity,true);
  // Direct layer labels distinguish the measured envelope from the proposed contour.
- const originalTag={x:originX+scaleX-82,y:originY+scaleY*.30};
+ const originalTag={x:originX+scaleX-82,y:originY+scaleY*.30+depthY*.4};
  page.drawRectangle({x:originalTag.x-4,y:originalTag.y-2,width:82,height:10,color:C.white,opacity:.96,borderColor:C.page8Measured,borderWidth:.55});
  page.drawRectangle({x:originalTag.x,y:originalTag.y+1,width:3.5,height:3.5,color:C.page8Measured});
  drawPublicText(page,"01 MEASURED MASTER ENERGY",{x:originalTag.x+7,y:originalTag.y,size:5.9,font:fonts.bold,color:C.page8Measured});
- page.drawLine({start:{x:originalTag.x+54,y:originalTag.y-1},end:project(.88,model.original.points.find(point=>point.progress>=.88)?.energy??1,.05),color:C.muted,thickness:.55,opacity:.78});
+ page.drawLine({start:{x:originalTag.x+54,y:originalTag.y-1},end:project(.88,model.original.points.find(point=>point.progress>=.88)?.energy??1,.4),color:C.muted,thickness:.55,opacity:.78});
  if(hasProposed){
-  const suggestedTag={x:originX+scaleX-82,y:originY+scaleY*.72};
+  const suggestedTag={x:originX+scaleX-82,y:originY+scaleY*.72+depthY*1.4};
   page.drawRectangle({x:suggestedTag.x-4,y:suggestedTag.y-2,width:82,height:10,color:C.white,opacity:.97,borderColor:C.page8Proposed,borderWidth:.55});
   page.drawRectangle({x:suggestedTag.x,y:suggestedTag.y+1,width:3.5,height:3.5,color:C.page8Proposed});
   drawPublicText(page,"02 EDITORIAL TARGET",{x:suggestedTag.x+7,y:suggestedTag.y,size:6.2,font:fonts.bold,color:C.page8Proposed});
-  page.drawLine({start:{x:suggestedTag.x+54,y:suggestedTag.y-1},end:project(.88,model.suggested.points.find(point=>point.progress>=.88)?.energy??2,.3),color:C.page8Proposed,thickness:.65,opacity:.9});
+  page.drawLine({start:{x:suggestedTag.x+54,y:suggestedTag.y-1},end:project(.88,model.suggested.points.find(point=>point.progress>=.88)?.energy??2,1.4),color:C.page8Proposed,thickness:.65,opacity:.9});
  }
  // Winning transitions are marked on the measured time axis and connected as one retained-energy path.
  const winningPoints=model.transitions.transitions.filter(transition=>model.transitions.winningPath.includes(transition.id))
@@ -1501,7 +1501,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   const center=(section.startSeconds+section.endSeconds)/(2*duration);
   const local=model.suggested.points.filter(point=>point.progress>=section.startSeconds/duration&&point.progress<=section.endSeconds/duration);
   const peak=local.length?Math.max(...local.map(point=>point.energy)):section.energy;
-  const anchor=project(center,Math.min(5,peak+.1),.55);
+  const anchor=project(center,Math.min(5,peak+.1),.9);
   const label=section.label;
   const sectionWidth=Math.max(8,(section.endSeconds-section.startSeconds)/duration*scaleX);
   const naturalWidth=fonts.bold.widthOfTextAtSize(label,6.1);
