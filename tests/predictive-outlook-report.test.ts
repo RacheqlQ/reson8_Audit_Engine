@@ -50,6 +50,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
       tonalResolution,
       assessment: {
         creativeIdentity: "Competing key readings: E minor. These readings are too close to assign one key. Listen for melodic resolution and bass-root movement before setting key metadata.",
+        risks: ["Competing key readings: E minor and D major remain unresolved. These readings are too close to assign one key."],
       },
       marketObservations: [],
     }).find(item => item.label === "A&R RECOMMENDATIONS")!;
@@ -59,6 +60,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(block.value).not.toContain("signal-only estimator remains candidate");
     expect(block.value).not.toContain("E minor");
     expect(block.value).not.toContain("too close to assign one key");
+    expect(block.value).not.toMatch(/DEVELOPMENT POINTS:.*Human-reviewed song key/i);
   });
 
   it("matches multilingual phrases with longer supplied language labels without inferring artist identity", () => {
