@@ -5,7 +5,7 @@ import { fullAudioFixture,partialAudioFixture,metadataOnlyFixture,longFormAudioF
 import { buildMarketPlacementPlan } from "../src/strategy/market-placement.js";
 import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
 import { buildStrengthRiskChartRows,chartEvidenceIntegrityErrors,chartPanelDisplayStatus,chartPanelHeight,constellationLabelLineCount } from "../src/reports/charts.js";
-import { buildSwotSmartLines, buildSwotSmartSections } from "../src/reports/v2/render.js";
+import { assessmentExecutionPhase, buildSwotSmartLines, buildSwotSmartSections } from "../src/reports/v2/render.js";
 const fixtures=[fullAudioFixture,partialAudioFixture,metadataOnlyFixture,longFormAudioFixture] as unknown as AuditReportInput[];
 const allFixtures=[...fixtures,ambiguousAudioFixture as unknown as AuditReportInput];
 const reportTiers=["sample","full"] as const;
@@ -17,6 +17,18 @@ describe("A4 report layout and fixture coverage",()=>{
   expect(disclosure).toContain("generic fallback statements are not counted");
   expect(disclosure).toContain("proposed opportunities");
   expect(disclosure).toContain("target number");
+ });
+ it("includes a version-controlled evidence register in the 31-60 day fallback deliverables",()=>{
+  const phase=assessmentExecutionPhase(fullAudioFixture as unknown as AuditReportInput,"days60");
+  expect(phase).toContain("version-controlled internal pitch pack and evidence register");
+  expect(phase).toContain("dated research register");
+  expect(phase).toContain("approved-asset checklist");
+  expect(phase).toContain("Owner:");
+  expect(phase).toContain("Evidence:");
+  expect(phase).toContain("Success measure:");
+  expect(phase).toContain("Deadline:");
+  expect(phase).toContain("Dependencies:");
+  expect(phase).toContain("Go / hold:");
  });
  it("defines exactly five generic fixtures across two report tiers",()=>{
   expect(allFixtures).toHaveLength(5);
