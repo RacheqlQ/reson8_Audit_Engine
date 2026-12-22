@@ -62,6 +62,7 @@ function sonicDnaReportProjection(value: unknown, compact = false): JsonRecord {
 const HEAVY_REPORT_REPLAY_KEYS = new Set([
   "windowStages", "window_stages", "windows", "frames", "rawWindows", "debugWindows",
   "windowDiagnostics", "window_diagnostics", "cueTraces", "featureWindows", "feature_windows", "scoredWindows", "scored_windows",
+  "frameCueContributions", "frame_cue_contributions",
 ]);
 
 export function compactReportData(value: unknown): unknown {
