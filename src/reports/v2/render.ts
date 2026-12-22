@@ -2152,7 +2152,7 @@ export function buildExecutiveCoverBrief(input:AuditReportInput,data:ReportV2Dat
  const creativeLines=buildAandRCreativeLines(input);
  const suppliedCreativeIdentity=str(assessment.creativeIdentity,"").trim();
  const arrangementOpportunity=creativeLines.find(line=>/^Arrangement development assessment:/i.test(line))?.replace(/^Arrangement development assessment:\s*/i,"")??"";
- const opportunityCandidate=/(?:competing key|key readings?|candidate key|tempo|\\bBPM\\b|tonal|tuning|pulse|key analysis)/i.test(suppliedCreativeIdentity)
+ const opportunityCandidate=/(?:competing key|key readings?|candidate key|tempo|\bBPM\b|tonal|tuning|pulse|key analysis)/i.test(suppliedCreativeIdentity)
   ?arrangementOpportunity
   :suppliedCreativeIdentity||arrangementOpportunity;
  const opportunity=/^(?:no track-specific|no section-specific|not supplied|not provided|not available|insufficient evidence|unable to determine)/i.test(opportunityCandidate)
