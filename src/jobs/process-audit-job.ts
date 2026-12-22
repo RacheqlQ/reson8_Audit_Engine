@@ -196,8 +196,15 @@ export function classifyAuditFailure(error: unknown): AuditFailureCode {
   return "processing_error";
 }
 
-function userSafeFailureMessage(error: unknown): string {
+export function userSafeFailureMessage(error: unknown): string {
   const raw = error instanceof Error ? error.message : "";
+  // Preserve a report-stage timeout through the aggregate error used after both
+  // tiers have been attempted. The timeout is the actionable terminal cause.
+  if (error instanceof Error && error.cause instanceof Error
+    && /^(sample|full) PDF report failed to generate or persist$|^Both sample and full PDF reports failed to generate or persist$/i.test(raw)
+    && error.cause.message.startsWith("AUDIT_STAGE_TIMEOUT:")) {
+    return userSafeFailureMessage(error.cause);
+  }
   if (raw === "AI capacity reached for now, please try again later") return raw;
   if (raw.startsWith("AUDIT_STAGE_TIMEOUT:")) {
     const stage = raw.slice("AUDIT_STAGE_TIMEOUT:".length);
@@ -1346,10 +1353,13 @@ export async function processAuditJob(
     // fails, then stop finalization unless both PDFs were generated and persisted.
     if (reportFailures.length > 0) {
       const failedTiers = reportFailures.map(({ tier }) => tier).join(" and ");
+      const failureCause = reportFailures.find(({ error }) => classifyAuditFailure(error) === "timeout")?.error
+        ?? reportFailures[0].error;
       throw new Error(
         reportFailures.length === 2
           ? "Both sample and full PDF reports failed to generate or persist"
           : `${failedTiers} PDF report failed to generate or persist`,
+        { cause: failureCause },
       );
     }
 
