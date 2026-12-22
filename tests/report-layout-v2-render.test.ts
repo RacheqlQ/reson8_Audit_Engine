@@ -113,7 +113,7 @@ describe("human-vocal report confirmation provenance", () => {
 });
 
 describe("executive cover decision brief",()=>{
- it("surfaces the verdict, creative opportunity, strongest evidence, priority risk, readiness and confidence",()=>{
+ it("surfaces the verdict, creative opportunity, strongest evidence, priority risk, readiness and evidence status",()=>{
   const input=structuredClone(fullAudioFixture) as any;
   input.assessment={
    ...input.assessment,
@@ -128,7 +128,7 @@ describe("executive cover decision brief",()=>{
   expect(brief).toContain("Strongest evidence-backed strength:");
   expect(brief).toContain("Priority creative or delivery risk:");
   expect(brief).toContain("Release readiness:");
-  expect(brief).toContain("Assessment confidence: 84%");
+  expect(brief).toContain("Assessment status: proposed; evidence-led");
   expect(brief).toContain("Evidence:");
   expect(brief).toContain("no audience or commercial outcomes inferred");
   expect(brief.length).toBeLessThanOrEqual(520);
@@ -151,7 +151,7 @@ describe("executive cover decision brief",()=>{
   const brief=reportV2Render.buildExecutiveCoverBrief(input,adaptReportV2(input));
   expect(brief).toContain("track-specific conclusions withheld");
   expect(brief).not.toContain("Unsupported synthetic");
-  expect(brief).toContain("Assessment confidence: 0%");
+  expect(brief).toContain("Assessment status: evidence-limited");
  });
 });
 
