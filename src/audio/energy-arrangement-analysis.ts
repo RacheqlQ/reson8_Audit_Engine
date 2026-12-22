@@ -410,7 +410,7 @@ export function normalizePreChorusSequence<T extends { role: string; confidence:
 
 export function analyzeEnergyFirstArrangement(
   inputWindows: AnalysisWindow[], durationSeconds: number, references = loadReferenceArrangementCorpus(), _genreHint?: string,
-  tempoBpm: number | null = null, downbeatOffsetSeconds = 0
+  _tempoBpm: number | null = null, _downbeatOffsetSeconds = 0
 ): EnergyArrangementResult {
   const windows = [...inputWindows].filter(window => Number.isFinite(window.startSeconds) && Number.isFinite(window.endSeconds) &&
     window.endSeconds > window.startSeconds && Number.isFinite(window.rmsDbfs)).sort((a, b) => a.startSeconds - b.startSeconds);
@@ -419,10 +419,10 @@ export function analyzeEnergyFirstArrangement(
   if (!windows.length || duration <= 0) return { status: "UNAVAILABLE", provenanceLabel: "INFERRED - PROVISIONAL LABELS", durationSec: 0, dynamicRangeDb: 0, sections: [], transitions: [], contourPoints: [],
     vocalSummary: { coverageRatio: 0, intervalCount: 0, medianRegisterHz: null, intervals: [], provenanceNote: "Audio not supplied; arrangement and vocal-band metrics unavailable." } };
   const step = median(windows.slice(1, 80).map((window, index) => window.startSeconds - windows[index]!.startSeconds).filter(value => value > 0)) || 0.05;
-  const hasConfirmedTempo = typeof tempoBpm === "number" && Number.isFinite(tempoBpm) && tempoBpm >= 40 && tempoBpm <= 220;
-  // Tempo is useful for a conservative duration floor, but no meter or
-  // four-beat bar is assumed. Boundaries must be supported by the recording.
-  const minimumSectionSeconds = hasConfirmedTempo ? 6 : MIN_SECTION_SECONDS;
+  // Do not make section granularity depend on a possibly absent or
+  // mis-estimated tempo. A conservative six-second floor applies uniformly;
+  // every retained cut must still clear recording-derived novelty evidence.
+  const minimumSectionSeconds = 6;
   const smooth = movingAverage(windows.map(window => window.rmsDbfs), Math.max(1, Math.round(1.5 / step)));
   const dynamicRangeDb = Number((quantile(smooth, .98) - quantile(smooth, .02)).toFixed(2));
   const vocalSummary = buildVocalSummary(windows, duration);
