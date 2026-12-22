@@ -403,7 +403,7 @@ export function analyzeEnergyFirstArrangement(
     vocalSummary: { coverageRatio: 0, intervalCount: 0, medianRegisterHz: null, intervals: [], provenanceNote: "Audio not supplied; arrangement and vocal-band metrics unavailable." } };
   const step = median(windows.slice(1, 80).map((window, index) => window.startSeconds - windows[index]!.startSeconds).filter(value => value > 0)) || 0.05;
   const hasConfirmedTempo = typeof tempoBpm === "number" && Number.isFinite(tempoBpm) && tempoBpm >= 40 && tempoBpm <= 220;
-  const eightBarPhraseSeconds = hasConfirmedTempo ? 1920 / tempoBpm : 0;
+  const fourBarPhraseSeconds = hasConfirmedTempo ? 960 / tempoBpm : 0;
   // A four-bar phrase is a valid macro-section in many contemporary and
   // non-Western forms. The former 60%-of-eight-bars floor suppressed these
   // sections at common tempos (e.g. 8 s four-bar phrases at 120 BPM).
@@ -456,12 +456,12 @@ export function analyzeEnergyFirstArrangement(
     else if (novelty[index]! > prior.score) candidates[candidates.length - 1] = { index, score: novelty[index]! };
   }
 
-  // A confirmed eight-bar grid can nominate a boundary, but cannot create one
+  // A confirmed four-bar grid can nominate a boundary, but cannot create one
   // without measured evidence from this master. Whole-phrase similarity is not
   // a boundary veto because distinct sections can share their accompaniment.
-  if (hasConfirmedTempo && eightBarPhraseSeconds >= minimumSectionSeconds) {
+  if (hasConfirmedTempo && fourBarPhraseSeconds >= minimumSectionSeconds) {
     const offset = Number.isFinite(downbeatOffsetSeconds) ? downbeatOffsetSeconds : 0;
-    for (let gridTime = offset + eightBarPhraseSeconds; gridTime < duration; gridTime += eightBarPhraseSeconds) {
+    for (let gridTime = offset + fourBarPhraseSeconds; gridTime < duration; gridTime += fourBarPhraseSeconds) {
       // Resolve the actual nearest analysis window rather than assuming a perfectly
       // uniform window cadence from the median step (uploads can contain gaps).
       let index = windows.findIndex(window => window.startSeconds >= gridTime);
