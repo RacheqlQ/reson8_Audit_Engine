@@ -147,6 +147,12 @@ function assertCoverBrief(page,label) {
  for(const phrase of required){
   if(!page.includes(phrase))throw new Error(label+" cover is missing executive decision content: "+phrase);
  }
+ if(!/no commercial outcomes or audience demand inferred/i.test(page)){
+  throw new Error(label+" cover is missing its market non-inference qualification.");
+ }
+ if(label.includes("v2-phillo")&&!page.includes("No specific creative strength is established")){
+  throw new Error(label+" cover silently omitted the evidence gap for creative strengths.");
+ }
 }
 for (const name of ["v2-phillo-stunixx-reference","v2-human-nature-reference"]) {
  const file=new URL(name+".pdf",out);
