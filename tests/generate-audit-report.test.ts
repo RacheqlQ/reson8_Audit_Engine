@@ -94,8 +94,11 @@ describe("A4 report layout and fixture coverage",()=>{
    strengths:["The chorus has a memorable melodic hook."],
    risks:["Vocal presence is undetermined and requires a human listening review.","The ISRC is not supplied.","Territory audience data is unavailable.","Commercial marketability cannot be scored.","The chorus lacks a clear lift into the refrain.","Publishing splits remain undocumented and require rights-holder confirmation."]};
   const panel=chartsForSection(input,"Strengths and creative leverage")[0];
+  const swotSections=buildSwotSmartSections(input);
+  expect(panel?.rows.map(row=>row.value)).toEqual(swotSections.map(section=>section.inferenceCount));
   expect(panel?.rows[0]?.value).toBe(1);
-  expect(panel?.rows[1]?.value).toBe(2);
+  expect(panel?.rows[1]?.value).toBe(1);
+  expect(panel?.rows[3]?.value).toBe(2);
   const report=planAuditReportPages(input,"full").flatMap(page=>page.text).join(" ");
   expect(report).toContain("The chorus lacks a clear lift into the refrain.");
   expect(report).toContain("Publishing splits remain undocumented and require rights-holder confirmation.");
@@ -687,9 +690,13 @@ it("renders four SWOT category counts from the same category items shown in the 
   };
   const panel = chartsForSection(input, "Strengths and creative leverage")[0];
   expect(panel?.kind).toBe("swot");
+  const swotSections=buildSwotSmartSections(input);
   expect(panel?.rows.slice(0, 4).map(row => [row.label, row.value])).toEqual([
-    ["Strengths", 1], ["Weaknesses", 1], ["Opportunities", 1], ["Threats", 1],
+    ["Strengths", 1], ["Weaknesses", 0], ["Opportunities", 1], ["Threats", 2],
   ]);
+  expect(panel?.rows.slice(0, 4).map(row => row.value)).toEqual(swotSections.map(section => section.inferenceCount));
+  expect(swotSections[1].items).toEqual([]);
+  expect(swotSections[3].items.join(" ")).toMatch(/publishing splits/i);
 });
 
 
