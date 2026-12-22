@@ -2163,9 +2163,9 @@ export function buildExecutiveCoverBrief(input:AuditReportInput,data:ReportV2Dat
   :"supplied records only; audio conclusions withheld";
  const fields=[
   "Executive verdict: PROPOSED.",
-  opportunity?"Primary creative opportunity: "+completeCardCopy(readerFacingCopy(sanitizePublicReportLine(opportunity)),70):"",
-  "Strongest evidence-backed strength: "+completeCardCopy(readerFacingCopy(sanitizePublicReportLine(strength)),70),
-  "Priority creative or delivery risk: "+completeCardCopy(readerFacingCopy(sanitizePublicReportLine(priorityRisk)),70),
+  opportunity?"Primary creative opportunity: "+boundedCardCopy(readerFacingCopy(sanitizePublicReportLine(opportunity)),65):"",
+  "Strongest evidence-backed strength: "+boundedCardCopy(readerFacingCopy(sanitizePublicReportLine(strength)),55),
+  "Priority creative or delivery risk: "+boundedCardCopy(readerFacingCopy(sanitizePublicReportLine(priorityRisk)),55),
   "Release readiness: "+(readiness?.status??"NOT ASSESSED")+".",
   "Assessment confidence: "+(confidence===null?"not supplied":Math.round(confidence*100)+"%")+".",
   "Evidence: "+evidenceBasis+"; no audience or commercial outcomes inferred."
