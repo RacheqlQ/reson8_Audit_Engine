@@ -248,11 +248,21 @@ export function buildStoredAuditReportInput(input: {
   if (isImmutableSnapshot) {
     const expectedSonicDnaHash = string(storedReportInput.sonicDnaHash) || null;
     const snapshotVocalData = record(storedReportInput.vocalAndSectionPageData);
+    const snapshotArrangementData = Object.keys(snapshotVocalData).length ? snapshotVocalData : null;
     const actualSonicDnaHash = sonicDnaSnapshotHash({
       sonicDna: sonicDnaReportProjection(sonicDna, isCompactSnapshot),
-      vocalAndSectionPageData: Object.keys(snapshotVocalData).length ? snapshotVocalData : null,
+      vocalAndSectionPageData: snapshotArrangementData,
     });
-    if (expectedSonicDnaHash !== actualSonicDnaHash) return null;
+    // Schema 2.0 snapshots predate compact feature-group storage. Accept both
+    // the original full projection and the compact projection emitted by early
+    // 2.1 migration builds that were incorrectly labelled 2.0.
+    const legacySonicDnaHash = !isCompactSnapshot
+      ? sonicDnaSnapshotHash({
+          sonicDna: sonicDnaReportProjection(sonicDna, true),
+          vocalAndSectionPageData: snapshotArrangementData,
+        })
+      : null;
+    if (expectedSonicDnaHash !== actualSonicDnaHash && expectedSonicDnaHash !== legacySonicDnaHash) return null;
     const snapshotEvidence = { ...record(storedReportInput.evidence) };
     const snapshotAssessment = record(storedReportInput.assessment);
     if (!Object.keys(snapshotEvidence).length || !Object.keys(snapshotAssessment).length) return null;
