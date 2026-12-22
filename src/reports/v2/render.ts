@@ -3899,7 +3899,6 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     paragraph("Recommended decision",buildNextActionLine(input))
    ],kind:"narrative"},
    {title:"30 / 60 / 90-day execution plan",blocks:[
-   {title:"30 / 60 / 90-day execution plan",blocks:[
     postReleasePhase(campaignLabels.first30,days30Plan),
     postReleasePhase(campaignLabels.days3160,days60Plan),
     postReleasePhase(campaignLabels.days6190,days90Plan),
@@ -3909,16 +3908,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   // Keep supplied Sonic DNA axis scores and notes inside the existing
   // comparable-lanes narrative page; do not allocate a redundant thirteenth page.
 
-  const assessment=rec(input.assessment),release=rec(assessment.releaseStrategy),contract=rec(input.realMasterContract);
-  const timeline=Array.isArray(release.executionTimeline)?release.executionTimeline:Array.isArray(assessment.executionTimeline)?assessment.executionTimeline:[];
-  const hasScore=data.headlineScore!==null||(data.scoreDrivers?.length??0)>0;
-  const hasPlaybackMeasurements=["integrated_loudness_lufs","true_peak_dbfs","rms_level_dbfs"].some(key=>typeof contract[key]==="number"&&Number.isFinite(contract[key]));
-  // When the Sonic DNA dashboard is present, keep the full report at its
-  // approved 11-page allocation. The cover already carries the supplied score,
-  // the execution-plan narrative carries the campaign timeline, and the track
-  // snapshot carries available playback measurements; avoid a redundant extra page.
-  if((hasScore||timeline.length>0||hasPlaybackMeasurements)&&!data.sonicAxes)
-   pages.push({title:"Scorecard, execution timeline and loudness",blocks:[],kind:"full-depth"});
+  // Score, execution timeline and playback measurements are integrated into the cover, track snapshot and roadmap; no extra page is allocated.
  }
  // The A&R Notes worksheet is temporarily disabled. Human-listening
  // prompts remain in the assessment data but are not rendered as a separate page.
@@ -4901,7 +4891,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
      arrangementContourRendered=true;
     }
    }
-   if(spec.title==="Comparable lanes and listening references"&&!arrangementContourRendered){
+   if(spec.title==="Comparable recordings and competitive positioning"&&!arrangementContourRendered){
     const barHeight=drawProposedArrangementBar(page,y,fonts,input);
     y-=barHeight+5;
    }
@@ -4946,7 +4936,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    let y=H-92;
    if(spec.blocks.length){for(const b of spec.blocks){const h=card(page,M,y,W-2*M,b.label,[b.value],fonts,{accent:C.gold,provenance:b.provenance});y-=h+8;}}
    if(spec.lines?.length){
-    const body=spec.lines.filter(Boolean),narrativeLayout=reportNarrativeLayout(spec.title),isDenseStrengthsPage=spec.title==="Strengths, risks and actions";
+    const body=spec.lines.filter(Boolean),narrativeLayout=reportNarrativeLayout(spec.title),isDenseStrengthsPage=spec.title==="Creative strengths, risks and SWOT";
     const h=card(page,M,y,W-2*M,spec.title,body,fonts,{accent:C.gold,compact:isDenseStrengthsPage,bodyFontSize:isDenseStrengthsPage?narrativeLayout.bodyFontSize:undefined,bodyLineHeight:isDenseStrengthsPage?narrativeLayout.bodyLineHeight:undefined,bodyGap:isDenseStrengthsPage?narrativeLayout.bodyGap:undefined});
     if(h>y-95)throw new Error("Report v2 page content exceeds available A4 space: "+spec.title);
     chartCursor=y-h-narrativeLayout.chartGap;
