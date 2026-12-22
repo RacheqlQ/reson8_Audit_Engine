@@ -34,8 +34,13 @@ function sonicDnaSnapshotHash(value: unknown): string | null {
  * are intentionally excluded; otherwise a valid replay would mismatch simply
  * because the in-memory object contains fields not persisted in report storage.
  */
-function sonicDnaReportProjection(value: unknown): JsonRecord {
+function sonicDnaReportProjection(value: unknown, compact = false): JsonRecord {
   const source = record(value);
+  const arrangement = record(source.vocalArrangementAnalysis);
+  const originalVocalFeatures = record(source.vocalFeatures);
+  const vocalFeatures = compact
+    ? Object.fromEntries(Object.entries(originalVocalFeatures).filter(([key]) => !(key in arrangement)))
+    : source.vocalFeatures;
   const keys = [
     "provenance", "evidenceClass", "analysisVersion", "decoderVersion",
     "sampleRate", "channels", "durationSeconds", "bpm", "tempoCandidateBpm",
@@ -48,7 +53,10 @@ function sonicDnaReportProjection(value: unknown): JsonRecord {
     "vocalFeatures", "vocalArrangementAnalysis", "acousticFeatureProfile",
     "audioGenreInference", "moodTags", "genreContext", "genreClassification",
   ];
-  return Object.fromEntries(keys.filter(key => source[key] !== undefined).map(key => [key, source[key]]));
+  const projection = Object.fromEntries(keys.filter(key => source[key] !== undefined).map(key => [
+    key, key === "vocalFeatures" ? vocalFeatures : source[key],
+  ]));
+  return compact ? compactReportData(projection) as JsonRecord : projection;
 }
 
 const HEAVY_REPORT_REPLAY_KEYS = new Set([
@@ -56,7 +64,7 @@ const HEAVY_REPORT_REPLAY_KEYS = new Set([
   "windowDiagnostics", "window_diagnostics", "cueTraces", "featureWindows", "feature_windows", "scoredWindows", "scored_windows",
 ]);
 
-function compactReportData(value: unknown): unknown {
+export function compactReportData(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(compactReportData);
   if (!value || typeof value !== "object") return value;
   const entries = Object.entries(value as Record<string, unknown>)
@@ -78,7 +86,7 @@ export function compactStoredReportReplayInput(input: AuditReportInput): JsonRec
   const storedVocalAndSectionPageData = Object.keys(record(compactVocalAndSectionPageData)).length
     ? compactVocalAndSectionPageData : null;
   return {
-    schemaVersion: "2.0.0",
+    schemaVersion: "2.1.0",
     auditId: input.auditId,
     generatedAt: input.generatedAt,
     executionMode: input.executionMode ?? null,
@@ -89,7 +97,7 @@ export function compactStoredReportReplayInput(input: AuditReportInput): JsonRec
     marketObservations: input.marketObservations ?? [],
     tonalResolution: input.tonalResolution ?? null,
     vocalAndSectionPageData: storedVocalAndSectionPageData,
-    sonicDnaHash: sonicDnaSnapshotHash({ sonicDna: sonicDnaReportProjection(input.sonicDna), vocalAndSectionPageData: storedVocalAndSectionPageData }),
+    sonicDnaHash: sonicDnaSnapshotHash({ sonicDna: sonicDnaReportProjection(input.sonicDna, true), vocalAndSectionPageData: storedVocalAndSectionPageData }),
     sonicDnaAnalysisVersion: string(sonicDna.analysisVersion) || null,
     sonicDnaArrangementVersion: string(record(sonicDna.vocalArrangementAnalysis).analysisVersion) ||
       string(record(sonicDna.vocalArrangementAnalysis).version) ||
@@ -174,7 +182,9 @@ export function buildStoredAuditReportInput(input: {
   const harmonicFeatures = record(dna?.harmonic_features ?? rawFeatures.harmonicFeatures);
   const vocalFeatures = record(dna?.vocal_features ?? rawFeatures.vocalFeatures);
   const rhythmFeatures = record(dna?.rhythm_features ?? rawFeatures.rhythmFeatures);
-  const isImmutableSnapshot = string(storedReportInput.schemaVersion) === "2.0.0";
+  const snapshotSchemaVersion = string(storedReportInput.schemaVersion);
+  const isCompactSnapshot = snapshotSchemaVersion === "2.1.0";
+  const isImmutableSnapshot = isCompactSnapshot || snapshotSchemaVersion === "2.0.0";
   const sonicDna = dna ? (isImmutableSnapshot ? {
     provenance: "uploaded_audio_master",
     evidenceClass: "OBSERVED",
@@ -238,7 +248,7 @@ export function buildStoredAuditReportInput(input: {
     const expectedSonicDnaHash = string(storedReportInput.sonicDnaHash) || null;
     const snapshotVocalData = record(storedReportInput.vocalAndSectionPageData);
     const actualSonicDnaHash = sonicDnaSnapshotHash({
-      sonicDna: sonicDnaReportProjection(sonicDna),
+      sonicDna: sonicDnaReportProjection(sonicDna, isCompactSnapshot),
       vocalAndSectionPageData: Object.keys(snapshotVocalData).length ? snapshotVocalData : null,
     });
     if (expectedSonicDnaHash !== actualSonicDnaHash) return null;
