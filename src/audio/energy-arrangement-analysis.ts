@@ -607,7 +607,7 @@ export function analyzeEnergyFirstArrangement(
       fromSectionId: sections[index]!.id, toSectionId: section.id, energyDeltaDb: Number(delta.toFixed(2)),
       noveltyScore: Number(clamp(boundaryNovelty).toFixed(3)),
       reason, ruleFired: "MULTI_DIMENSIONAL_BOUNDARY_NOVELTY", confidence: Number(clamp(.45 + Math.abs(delta) / 12 + boundaryNovelty).toFixed(2)),
-      evidenceRef: "analysis-window:" + nearest.startSeconds.toFixed(3), status: "PROVISIONAL" };
+      evidenceRef: "analysis-window:" + windows[nearestIndex]!.startSeconds.toFixed(3), status: "PROVISIONAL" };
   });
   const contourPoints: EnergyArrangementResult["contourPoints"] = [];
   const rmsMin = quantile(smooth, .02), rmsMax = quantile(smooth, .98), rmsSpan = Math.max(.5, rmsMax - rmsMin);
