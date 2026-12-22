@@ -244,7 +244,7 @@ export function buildStoredAuditReportInput(input: {
   // New report snapshots are authoritative for report-ready evidence and
   // assessment inputs. The large sonic_dna payload remains in its canonical
   // row and must match the immutable hash recorded with the PDF.
-  if (string(storedReportInput.schemaVersion) === "2.0.0") {
+  if (isImmutableSnapshot) {
     const expectedSonicDnaHash = string(storedReportInput.sonicDnaHash) || null;
     const snapshotVocalData = record(storedReportInput.vocalAndSectionPageData);
     const actualSonicDnaHash = sonicDnaSnapshotHash({
