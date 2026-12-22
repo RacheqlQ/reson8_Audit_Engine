@@ -188,7 +188,7 @@ if(forbiddenImplementationDisclosure.test(normalizedUnsafeText))throw new Error(
    throw new Error("Generated PDF exposed an internal analysis status notice: "+notice);
   }
  }
- const failedPlaylistSearchNotices=(normalizedUnsafeText.match(/A music-platform search could not be completed\\./g)||[]).length;
+ const failedPlaylistSearchNotices=(normalizedUnsafeText.match(/A music-platform search could not be completed\./g)||[]).length;
  if(failedPlaylistSearchNotices>0){
   throw new Error("Generated fixture PDF must not expose a failed provider-search notice in the executive report.");
  }
