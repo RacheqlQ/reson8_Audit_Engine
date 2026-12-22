@@ -504,6 +504,7 @@ export function analyzeEnergyFirstArrangement(
   }
   const clusterCounts = new Map<number, number>();
   raw.forEach(segment => clusterCounts.set(segment.cluster, (clusterCounts.get(segment.cluster) ?? 0) + 1));
+  const trackVocalCoverage = mean(raw.map(segment => segment.vocal));
   const scored = mergeAdjacentSameRoleFragments(raw.map((segment, index) => {
     const first = index === 0, last = index === raw.length - 1, ratio = segment.start / duration;
     const count = clusterCounts.get(segment.cluster) ?? 1, repeats = count >= 2;
@@ -531,13 +532,11 @@ export function analyzeEnergyFirstArrangement(
     // independent family; the role remains provisional and may still abstain.
     const vocalRoleSupport = segment.vocal >= .18;
     if (!first && !last && repeats && vocalRoleSupport && segment.relativeEnergy < .72) scores.Verse = .65;
-    const surroundingVocal = previous && next ? (previous.vocal + next.vocal) / 2
-      : previous?.vocal ?? next?.vocal ?? segment.vocal;
     if (!first && !last && hasIndependentChorusRoleEvidence({
       repeated: repeats,
       vocalCoverage: segment.vocal,
       relativeEnergy: segment.relativeEnergy,
-      vocalCoverageLift: segment.vocal - surroundingVocal,
+      vocalCoverageLift: segment.vocal - trackVocalCoverage,
       boundaryNovelty: segment.boundaryNovelty ?? 0,
     })) scores.Chorus = .72;
     // Pre-Chorus requires a measured vocal-supported build into a repeated,
