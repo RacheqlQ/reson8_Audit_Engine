@@ -286,7 +286,7 @@ it("replays immutable report inputs and refuses changed sonic DNA", () => {
     events,
   });
 
-  expect(snapshot.schemaVersion).toBe("2.0.0");
+  expect(snapshot.schemaVersion).toBe("2.1.0");
   expect(snapshot.sonicDnaHash).toMatch(/^[a-f0-9]{64}$/);
   expect(snapshot.sonicDnaArrangementVersion).toBe("arrangement-v3");
   expect(result?.evidence).toMatchObject({
