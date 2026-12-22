@@ -124,10 +124,10 @@ const expectedFullHeadings = [
 const forbiddenReportText = /NOT GENERATED|Predictive A&R|Regional Micro-Trend Outlook|MUSIC PLATFORM COVERAGE|Spotify was not connected|Apple Music: limited metadata access|MusicBrainz lookup was attempted|HTTP 503|HTTP 403|developer token is not configured/i;
 function readPdfPages(file) {
  const text = execFileSync("pdftotext", ["-layout", file.pathname, "-"], {encoding:"utf8"});
- return {text, pages:text.split("\\f").filter(page=>page.trim().length>0)};
+ return {text, pages:text.split("\f").filter(page=>page.trim().length>0)};
 }
 function assertPageHeadings(pages, headings, label) {
- if (pages.length !== headings.length + 1 && pages.length !== headings.length) {
+ if (pages.length !== headings.length + 1) {
   throw new Error(label+" page allocation mismatch: "+pages.length);
  }
  for (let index=0; index<headings.length; index++) {
@@ -138,7 +138,7 @@ function assertPageHeadings(pages, headings, label) {
 }
 function assertNoDeadEnds(text, label) {
  if (forbiddenReportText.test(text)) throw new Error(label+" contains retired report language, provider diagnostics or placeholder content.");
- if (/\\b(?:Supabase|Groq|Gemini|FFmpeg|audiobox|Fastify|PostgreSQL|Redis|Vitest|TypeScript|Node\\.js|npm|node_modules|DATABASE_URL|SUPABASE_SERVICE_ROLE_KEY|GROQ_API_KEY|GEMINI_API_KEY|service_role|localhost|audit-engine-\\d|audiobox-\\d|gemini-\\d|openai\\/gpt-|\\.supabase\\.co|\\.onrender\\.com|\\.render\\.com)\\b/i.test(text)) {
+ if (/\b(?:Supabase|Groq|Gemini|FFmpeg|audiobox|Fastify|PostgreSQL|Redis|Vitest|TypeScript|Node\.js|npm|node_modules|DATABASE_URL|SUPABASE_SERVICE_ROLE_KEY|GROQ_API_KEY|GEMINI_API_KEY|service_role|localhost|audit-engine-\d|audiobox-\d|gemini-\d|openai\/gpt-|\.supabase\.co|\.onrender\.com|\.render\.com)\b/i.test(text)) {
   throw new Error(label+" exposed internal implementation details.");
  }
 }
@@ -175,7 +175,7 @@ for (const [label,file] of [["Phillo Full",philloFullFile],["Human Nature Full",
  }
 }
 const philloText=readPdfPages(philloFullFile).text;
-if(!philloText.includes("Final Chorus")||!philloText.includes("Outro")||/Final Chorus\\s*(?:→|->|to)\\s*Verse 3/i.test(philloText)) {
+if(!philloText.includes("Final Chorus")||!philloText.includes("Outro")||/Final Chorus\s*(?:→|->|to)\s*Verse 3/i.test(philloText)) {
  throw new Error("Phillo Full report lost its human-reviewed Final Chorus-to-Outro ending or introduced an unsupported transition.");
 }
 const humanNatureText=readPdfPages(humanNatureFullFile).text;
@@ -194,4 +194,4 @@ await mkdir(renderedDir,{recursive:true});
 for(let pageNumber=1;pageNumber<=11;pageNumber++){
  execFileSync("pdftoppm",["-f",String(pageNumber),"-l",String(pageNumber),"-png","-r","130","-singlefile",humanNatureFullFile.pathname,new URL("page-"+pageNumber,renderedDir).pathname]);
 }
-process.stdout.write("Executive A&R PDF acceptance: Sample 6 pages; Full 11 pages; all required section headings, evidence boundaries, key/tempo consistency, reviewed arrangement ending, text bounds and overlap checks passed. Human Nature pages rasterised at 130 dpi.\\n");
+process.stdout.write("Executive A&R PDF acceptance: Sample 6 pages; Full 11 pages; all required section headings, evidence boundaries, key/tempo consistency, reviewed arrangement ending, text bounds and overlap checks passed. Human Nature pages rasterised at 130 dpi.\n");
