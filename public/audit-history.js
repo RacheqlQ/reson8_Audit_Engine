@@ -12,6 +12,8 @@ const ORBIT_COUNT = 10;
 
 const els = {
   books: document.getElementById("libraryBooks"),
+  accountMessage: document.getElementById("accountMessage"),
+  accountSignInLink: document.getElementById("accountSignInLink"),
   overflow: document.getElementById("historyOverflow"),
   empty: document.getElementById("auditHistoryEmpty"),
   filterBtn: document.getElementById("historyFilterButton"),
@@ -80,7 +82,7 @@ function mergeRecords() {
     seen.add(r.id);
     return true;
   });
-  all.sort((a, b) => new Date(b.date) - new Date(a.date));
+  all.sort((a, b) => new Date(b.lastActivityAt || b.date) - new Date(a.lastActivityAt || a.date));
   return all;
 }
 
@@ -195,7 +197,7 @@ function openReport(record) {
   const key = STATUS_KEY[record.status] || "processing";
   els.reportId.textContent = `RECORD · ${record.id.slice(0, 8).toUpperCase()}`;
   els.reportTitle.textContent = record.title;
-  els.reportSub.textContent = `Audited ${dateLabel(record.date)} · ${record.artist}`;
+  els.reportSub.textContent = `${record.lastActivityAt && record.submittedAt && record.lastActivityAt !== record.submittedAt ? "Last activity" : "Audited"} ${dateLabel(record.lastActivityAt || record.date)} · ${record.artist}`;
   els.reportStatus.textContent = STATUS_TEXT[key];
   els.reportStatus.dataset.status = key;
   els.reportVerdict.dataset.status = key;
@@ -611,6 +613,11 @@ async function syncAccountHistoryRequest({ throwOnError = false } = {}) {
     accountRecords = [];
     allRecords = mergeRecords();
     applyFilter(filter, els.filterLabel?.textContent || "All audits");
+    if (els.accountMessage) {
+      els.accountMessage.textContent = "Sign in on this device to sync your account audit history.";
+      els.accountMessage.hidden = false;
+    }
+    if (els.accountSignInLink) els.accountSignInLink.hidden = false;
     if (throwOnError) throw new Error("Sign in again before loading your account audit history.");
     return false;
   }
@@ -628,7 +635,9 @@ async function syncAccountHistoryRequest({ throwOnError = false } = {}) {
       id: audit.jobId,
       title: String(audit.displayName || audit.filename || "Untitled audit"),
       artist: String(audit.artistName || "Artist not supplied"),
-      date: audit.submittedAt || new Date().toISOString(),
+      date: audit.lastActivityAt || audit.submittedAt || new Date().toISOString(),
+      submittedAt: audit.submittedAt || null,
+      lastActivityAt: audit.lastActivityAt || audit.submittedAt || new Date().toISOString(),
       status: STATUS_KEY[audit.status] ? audit.status : "in-progress",
       kind: "account",
       accountOwned: true,
@@ -638,12 +647,20 @@ async function syncAccountHistoryRequest({ throwOnError = false } = {}) {
     }));
     allRecords = mergeRecords();
     applyFilter(filter, els.filterLabel?.textContent || "All audits");
-    if (els.accountMessage) els.accountMessage.textContent = accountRecords.length
-      ? accountRecords.length + " account-owned audit record(s) loaded."
-      : "Your account is signed in. No account-owned audits are available yet.";
+    if (els.accountMessage) {
+      els.accountMessage.textContent = accountRecords.length
+        ? accountRecords.length + " account-owned audit record(s) synced."
+        : "Your account is signed in. No account-owned audits are available yet.";
+      els.accountMessage.hidden = false;
+    }
+    if (els.accountSignInLink) els.accountSignInLink.hidden = true;
     return true;
   } catch (error) {
-    if (els.accountMessage) els.accountMessage.textContent = error instanceof Error ? error.message : "Unable to sync account history.";
+    if (els.accountMessage) {
+      els.accountMessage.textContent = error instanceof Error ? error.message : "Unable to sync account history.";
+      els.accountMessage.hidden = false;
+    }
+    if (els.accountSignInLink && error instanceof Error && /session|sign in/i.test(error.message)) els.accountSignInLink.hidden = false;
     if (throwOnError) throw error;
     return false;
   }
