@@ -441,6 +441,8 @@ export function analyzeEnergyFirstArrangement(
   const candidates: Array<{ index: number; score: number }> = [];
   const fluxP95 = Math.max(1e-6, quantile(flux, .95));
   const novelty: number[] = new Array(windows.length).fill(0);
+  const independentEvidence: boolean[] = new Array(windows.length).fill(false);
+  const independentStrength: number[] = new Array(windows.length).fill(0);
   for (let index = radius; index < windows.length - radius; index++) {
     const beforeEnergy = mean(smooth.slice(index - radius, index)), afterEnergy = mean(smooth.slice(index, index + radius));
     const beforeLow = mean(low.slice(index - radius, index)), afterLow = mean(low.slice(index, index + radius));
@@ -456,7 +458,19 @@ export function analyzeEnergyFirstArrangement(
     const beforeVocal = mean(windows.slice(index - radius, index).map(window => window.vocalActivity ? 1 : 0));
     const afterVocal = mean(windows.slice(index, index + radius).map(window => window.vocalActivity ? 1 : 0));
     const vocalChange = Math.abs(afterVocal - beforeVocal);
-    const measuredNovelty = .24 * clamp(Math.abs(afterEnergy - beforeEnergy) / 5) +
+    const energyChangeDb = Math.abs(afterEnergy - beforeEnergy);
+    // Treat the musical dimensions as independent evidence channels. A strong
+    // vocal entrance, harmonic/timbral substitution, or measured level change
+    // may define a real boundary even when the global novelty rank is low.
+    // This is deliberately not a tempo grid: every candidate still needs a
+    // local maximum and recording-derived evidence on both sides.
+    independentEvidence[index] = hasIndependentPhraseBoundaryEvidence(featureChange, energyChangeDb, vocalChange);
+    independentStrength[index] = Math.max(
+      clamp(featureChange / .1),
+      clamp(energyChangeDb / 1.25),
+      clamp(vocalChange / .18),
+    );
+    const measuredNovelty = .24 * clamp(energyChangeDb / 5) +
       .08 * clamp(Math.abs(afterLow - beforeLow) / .25) +
       .14 * clamp(localFlux / fluxScale) +
       .32 * clamp(featureChange / .35) +
@@ -466,13 +480,22 @@ export function analyzeEnergyFirstArrangement(
     novelty[index] = measuredNovelty;
   }
   const novMedian = median(novelty), novMad = median(novelty.map(value => Math.abs(value - novMedian))) || .01;
-  const threshold = Math.max(novMedian + 2.2 * novMad, quantile(novelty, .90));
+  // A whole-track percentile is useful as a noise guard, but must not veto a
+  // genuine local event simply because another part of the song is louder or
+  // more spectrally dramatic. The local robust threshold adapts to the
+  // recording's own novelty distribution; independent cues provide a second
+  // path for quieter, vocal-only and stable-loudness transitions.
+  const threshold = Math.max(novMedian + 1.8 * novMad, quantile(novelty, .82));
   for (let index = radius; index < windows.length - radius; index++) {
-    if (novelty[index]! < threshold || novelty[index]! < novelty[index - 1]! || novelty[index]! < novelty[index + 1]!) continue;
+    const isLocalMaximum = novelty[index]! >= novelty[index - 1]! && novelty[index]! >= novelty[index + 1]!;
+    const robustNovelty = novelty[index]! >= threshold;
+    const independentLocalEvent = independentEvidence[index]!;
+    if (!isLocalMaximum || (!robustNovelty && !independentLocalEvent)) continue;
     const time = windows[index]!.startSeconds;
     const prior = candidates[candidates.length - 1];
-    if (!prior || time - windows[prior.index]!.startSeconds >= minimumSectionSeconds) candidates.push({ index, score: novelty[index]! });
-    else if (novelty[index]! > prior.score) candidates[candidates.length - 1] = { index, score: novelty[index]! };
+    const score = novelty[index]! + (independentLocalEvent ? .08 * clamp(independentStrength[index]!) : 0);
+    if (!prior || time - windows[prior.index]!.startSeconds >= minimumSectionSeconds) candidates.push({ index, score });
+    else if (score > prior.score) candidates[candidates.length - 1] = { index, score };
   }
 
   const boundaries = [0, ...candidates.map(candidate => windows[candidate.index]!.startSeconds).filter(time => time >= minimumSectionSeconds && duration - time >= minimumSectionSeconds), duration];
