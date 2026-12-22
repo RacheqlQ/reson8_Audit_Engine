@@ -608,20 +608,20 @@ async function syncAccountHistory({ throwOnError = false } = {}) {
 }
 async function syncAccountHistoryRequest({ throwOnError = false } = {}) {
   if (!els.books) return false;
-  const token = await getAccountAccessToken();
-  if (!token) {
-    accountRecords = [];
-    allRecords = mergeRecords();
-    applyFilter(filter, els.filterLabel?.textContent || "All audits");
-    if (els.accountMessage) {
-      els.accountMessage.textContent = "Sign in on this device to sync your account audit history.";
-      els.accountMessage.hidden = false;
-    }
-    if (els.accountSignInLink) els.accountSignInLink.hidden = false;
-    if (throwOnError) throw new Error("Sign in again before loading your account audit history.");
-    return false;
-  }
   try {
+    const token = await getAccountAccessToken();
+    if (!token) {
+      accountRecords = [];
+      allRecords = mergeRecords();
+      applyFilter(filter, els.filterLabel?.textContent || "All audits");
+      if (els.accountMessage) {
+        els.accountMessage.textContent = "Sign in on this device to sync your account audit history.";
+        els.accountMessage.hidden = false;
+      }
+      if (els.accountSignInLink) els.accountSignInLink.hidden = false;
+      if (throwOnError) throw new Error("Sign in again before loading your account audit history.");
+      return false;
+    }
     const response = await fetch("/v1/account/audits", {
       headers: { Authorization: "Bearer " + token },
       cache: "no-store",
