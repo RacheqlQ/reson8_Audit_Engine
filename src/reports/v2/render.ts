@@ -2158,16 +2158,16 @@ export function buildExecutiveCoverBrief(input:AuditReportInput,data:ReportV2Dat
  const strength=creative.strengths[0]??"No specific creative strength is established from the supplied evidence; complete a human listening review of the hook, performance and arrangement.";
  const priorityRisk=creative.risks[0]??creative.businessRisks[0]??"No specific creative or delivery risk is established from the supplied evidence; confirm the approved master, identity and rights before external activation.";
  const evidenceBasis=hasSubmittedMasterAudio(evidence,rec(input.sonicDna))
-  ?"uploaded-master measurements and supplied source records"
-  :"supplied source records; no uploaded master was available for audio conclusions";
+  ?"uploaded-master measurements and source records"
+  :"supplied records only; audio conclusions withheld";
  const fields=[
   "Executive verdict: PROPOSED.",
-  opportunity?"Primary creative opportunity: "+completeCardCopy(readerFacingCopy(sanitizePublicReportLine(opportunity)),50):"",
-  "Strongest evidence-backed strength: "+completeCardCopy(readerFacingCopy(sanitizePublicReportLine(strength)),80),
-  "Priority creative or delivery risk: "+completeCardCopy(readerFacingCopy(sanitizePublicReportLine(priorityRisk)),80),
+  opportunity?"Primary creative opportunity: "+completeCardCopy(readerFacingCopy(sanitizePublicReportLine(opportunity)),45):"",
+  "Strongest evidence-backed strength: "+completeCardCopy(readerFacingCopy(sanitizePublicReportLine(strength)),70),
+  "Priority creative or delivery risk: "+completeCardCopy(readerFacingCopy(sanitizePublicReportLine(priorityRisk)),70),
   "Release readiness: "+(readiness?.status??"NOT ASSESSED")+".",
   "Assessment confidence: "+(confidence===null?"not supplied":Math.round(confidence*100)+"%")+".",
-  "Evidence basis: "+evidenceBasis+". Commercial performance and audience demand are not inferred."
+  "Evidence: "+evidenceBasis+"; no commercial outcomes or audience demand inferred."
  ].filter(Boolean);
  return completeSummaryCopy(fields.join(" "),520);
 }
