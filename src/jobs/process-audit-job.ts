@@ -225,6 +225,7 @@ function userSafeFailureMessage(error: unknown): string {
   if (raw === "master unavailable") return "Audio intake: the uploaded master could not be retrieved. Re-upload it and retry.";
   if (raw.includes("evidenceGaps") || raw.includes("scorecard") || raw.includes("Zod validation")) return "AI assessment: the generated response did not meet the report's validation requirements. Please retry later.";
   if (raw.includes("TIDAL credentials unavailable") || raw.includes("provider credentials unavailable")) return "Catalog lookup: the provider credentials or connection are unavailable. Check the submitted link and retry.";
+  if (/^(sample|full) PDF report failed to generate or persist$/i.test(raw)) return "Report generation: one of the required PDF reports could not be generated or saved. The audit was stopped before completion; please retry."; 
   if (raw.startsWith("GROQ_REQUEST_TOO_LARGE")) return "AI assessment: the request exceeded the supported input budget. Please retry later.";
   if (raw.startsWith("GROQ_PROMPT_BUDGET_EXCEEDED")) return "AI assessment: the evidence is too large to process safely in one request. Please retry with a smaller source set.";
   if (raw.includes("Zod validation") || raw.includes("json_validate_failed")) return "AI assessment: the generated response could not be validated. Please retry later.";
