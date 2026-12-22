@@ -2154,7 +2154,7 @@ export function buildExecutiveCoverBrief(input:AuditReportInput,data:ReportV2Dat
   ||creativeLines.find(line=>/^Arrangement development assessment:/i.test(line))?.replace(/^Arrangement development assessment:\s*/i,"")
   ||"";
  const opportunity=/^(?:no track-specific|no section-specific|not supplied|not provided|not available|insufficient evidence|unable to determine)/i.test(opportunityCandidate)
-  ?""
+  ?"No supported creative opportunity; complete a human listening review."
   :opportunityCandidate||"No supported creative opportunity; complete a human listening review.";
  const strength=creative.strengths[0]??"Not established from current evidence; complete a human listening review.";
  const priorityRisk=creative.risks[0]??creative.businessRisks[0]??"No specific risk is evidenced; verify rights, identity and master.";
