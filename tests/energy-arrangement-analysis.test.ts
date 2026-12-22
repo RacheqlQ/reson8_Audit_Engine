@@ -488,3 +488,47 @@ describe("multi-dimensional boundary novelty regression", () => {
     }
   });
 });
+
+
+describe("meter-neutral arrangement boundary policy", () => {
+  it("does not invent phrase cuts from a four-beat grid when measured transitions are absent", () => {
+    const windows: AnalysisWindow[] = [];
+    for (let start = 0; start < 32; start += 0.5) {
+      windows.push({
+        startSeconds: start, endSeconds: start + 0.5,
+        rmsDbfs: -25 + (10 * start / 32),
+        lowBandRatio: 0.2, midBandRatio: 0.3, harmonicity: 0.6,
+        spectralFlux: 0.01, spectralCentroidHz: 1200,
+        chroma: Array.from({ length: 12 }, (_, index) => index === 0 ? 1 : 0),
+        mfcc: Array.from({ length: 13 }, () => 0),
+        spectralContrast: Array.from({ length: 6 }, () => 1),
+        vocalActivity: false,
+      });
+    }
+    const result = analyzeEnergyFirstArrangement(windows, 32, [], undefined, 120, 0);
+    expect(result.sections).toHaveLength(1);
+    expect(result.sections[0]?.role).toBe("Section");
+  });
+});
+
+describe("independent chorus role evidence", () => {
+  it("requires recurrence, vocal prominence, an energy lift and a vocal lift over adjacent sections", async () => {
+    const { hasIndependentChorusRoleEvidence } = await import("../src/audio/energy-arrangement-analysis.js");
+    expect(hasIndependentChorusRoleEvidence({
+      repeated: true, vocalCoverage: 0.72, relativeEnergy: 0.82,
+      vocalCoverageLift: 0.24, boundaryNovelty: 0.55,
+    })).toBe(true);
+    expect(hasIndependentChorusRoleEvidence({
+      repeated: true, vocalCoverage: 0.72, relativeEnergy: 0.82,
+      vocalCoverageLift: 0.02, boundaryNovelty: 0.55,
+    })).toBe(false);
+    expect(hasIndependentChorusRoleEvidence({
+      repeated: true, vocalCoverage: 0.72, relativeEnergy: 0.82,
+      vocalCoverageLift: 0.24, boundaryNovelty: 0.1,
+    })).toBe(false);
+    expect(hasIndependentChorusRoleEvidence({
+      repeated: false, vocalCoverage: 0.72, relativeEnergy: 0.82,
+      vocalCoverageLift: 0.24, boundaryNovelty: 0.55,
+    })).toBe(false);
+  });
+});
