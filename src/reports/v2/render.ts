@@ -1625,24 +1625,21 @@ function publicIdentityStatusLabel(status:string):string{
 export type SwotPageRect = { x:number; y:number; width:number; height:number };
 export function calculateSwotPageLayout(
  cardHeights: readonly [number,number,number,number],
- chartHeight=175,
  actionHeight=44
-): { cards:SwotPageRect[]; actions:SwotPageRect; chart:SwotPageRect; fits:boolean } {
- const width=W-2*M,gutter=12,columnWidth=(width-gutter)/2,top=H-92,rowGap=16,actionGap=14,chartGap=26;
+): { cards:SwotPageRect[]; actions:SwotPageRect; fits:boolean } {
+ const width=W-2*M,gutter=12,columnWidth=(width-gutter)/2,top=H-92,rowGap=16,actionGap=14;
  const firstRowHeight=Math.max(cardHeights[0],cardHeights[1]);
  const secondRowTop=top-firstRowHeight-rowGap;
  const secondRowHeight=Math.max(cardHeights[2],cardHeights[3]);
  const actionsTop=secondRowTop-secondRowHeight-actionGap;
  const actions={x:M,y:actionsTop-actionHeight,width,height:actionHeight};
- const chartTop=actions.y-chartGap;
- const chart={x:M,y:chartTop-chartHeight,width,height:chartHeight};
  const cards:SwotPageRect[]=[
   {x:M,y:top-cardHeights[0],width:columnWidth,height:cardHeights[0]},
   {x:M+columnWidth+gutter,y:top-cardHeights[1],width:columnWidth,height:cardHeights[1]},
   {x:M,y:secondRowTop-cardHeights[2],width:columnWidth,height:cardHeights[2]},
   {x:M+columnWidth+gutter,y:secondRowTop-cardHeights[3],width:columnWidth,height:cardHeights[3]}
  ];
- return {cards,actions,chart,fits:chart.y>=76};
+ return {cards,actions,fits:actions.y>=76};
 }
 
 function cardHeightFor(width:number,body:string[],fonts:Fonts,opts:{compact?:boolean;bodyFontSize?:number;bodyLineHeight?:number;bodyGap?:number;provenance?:string}={}):number{
@@ -2579,8 +2576,8 @@ export function buildSwotSmartSections(input: AuditReportInput, assessmentOverri
  const canonicalAssessment=assessmentOverride??sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution));
  const creative=buildStrengthRiskSummary(input,canonicalAssessment);
  const strengths=uniqueFindingLines(creative.strengths.map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input)));
- const weaknesses=uniqueFindingLines(creative.risks.filter(value=>!isBusinessDeliveryRiskLine(value)));
- const businessRisks=uniqueFindingLines([...creative.risks.filter(isBusinessDeliveryRiskLine),...buildEvidenceBackedIdentityRisks(input)]);
+ const weaknesses=uniqueFindingLines(creative.risks);
+ const businessRisks=uniqueFindingLines(creative.businessRisks);
  const existingOpportunities=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items??[]).filter(isReportableSwotItem).filter(item=>!/(?:artist-approved|target audience|no target territory|no audience segment|not established|not supplied)/i.test(item)));
  const opportunities=existingOpportunities;
  const existingThreats=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="threats")?.items??[])
@@ -2602,8 +2599,8 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const intelligence=buildArIntelligence(input);
  const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution)));
  const strengths=uniqueFindingLines(creative.strengths.map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input)));
- const weaknesses=uniqueFindingLines(creative.risks.filter(value=>!isBusinessDeliveryRiskLine(value)));
- const businessRisks=uniqueFindingLines([...creative.risks.filter(isBusinessDeliveryRiskLine),...buildEvidenceBackedIdentityRisks(input)]);
+ const weaknesses=uniqueFindingLines(creative.risks);
+ const businessRisks=uniqueFindingLines(creative.businessRisks);
  const existingOpportunities=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items??[]).filter(isReportableSwotItem).filter(item=>!/(?:artist-approved|target audience|no target territory|no audience segment|not established|not supplied)/i.test(item)));
  const opportunities=existingOpportunities;
  const existingThreats=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="threats")?.items??[])
@@ -2627,7 +2624,7 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
     actions.push("Complete a human listening review of the hook, section labels and transition map.");
    const rightsGates=arr(rec(rec(input.marketPlacement).commercialStrategy).catalogueAndRightsGates)
     .map(value=>str(value,"").trim()).filter(Boolean).slice(0,2);
-   const specificRightsRisks=creative.risks.filter(value=>/(rights|credit|version|release|sample|ownership|delivery)/i.test(value)).slice(0,1);
+   const specificRightsRisks=creative.businessRisks.filter(value=>/(rights|credit|version|release|sample|ownership|delivery)/i.test(value)).slice(0,1);
    actions.push(...rightsGates,...specificRightsRisks.map(value=>"Confirm master/composition ownership, composition splits, sample clearance and master approval before external pitching. Track-specific rights/delivery finding: "+value));
    const evidence=rec(input.evidence);
    const rightsCleared=evidence.rightsClearanceVerified===true&&evidence.masterApprovalVerified===true;
@@ -3657,7 +3654,7 @@ function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:strin
   risks.push("Rights and delivery readiness: "+completeCardCopy(rightsGates.join(" "),110));
  return {strengths,risks};
 }
-export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverride?:Record<string,unknown>):{strengths:string[];risks:string[];strengthCount:number;riskCount:number}{
+export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverride?:Record<string,unknown>):{strengths:string[];risks:string[];businessRisks:string[];strengthCount:number;riskCount:number;businessRiskCount:number}{
  const assessment=assessmentOverride??rec(input.assessment);
  const clean=(value:unknown)=>arr(value).map(item=>sanitizePublicReportLine(str(item,"")).replace(/\b(a|an|the)\s+\1\b/gi,"$1")).filter(Boolean);
  const business=buildBusinessStrengthRiskItems(input);
@@ -3668,11 +3665,13 @@ export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverri
  const unsupportedVocalRisk=/vocal activity is undetermined due to signal-diagnostic limitations|mixed-master vocal-range activity|vocal (?:feature detection|presence|band activity)|human vocal|singer/i;
  const sourceBackedRisks=clean(assessment.risks).filter(item=>!unsupportedVocalRisk.test(item)&&!/vocal (?:feature detection|presence|band activity)|human vocal|singer/i.test(item));
  const strengths=[...new Set([...reconciledAssessmentItems(sourceBackedStrengths).filter(isReportableSwotItem),...business.strengths])].slice(0,10);
- const risks=[...new Set([
+ const allRisks=[...new Set([
   ...reconciledAssessmentItems(sourceBackedRisks).filter(isReportableSwotItem),
   ...business.risks.filter(item=>!/(?:vocal|singer)/i.test(item))
  ])].slice(0,10);
- return {strengths,risks,strengthCount:strengths.length,riskCount:risks.length};
+ const risks=allRisks.filter(item=>!isBusinessDeliveryRiskLine(item));
+ const businessRisks=allRisks.filter(isBusinessDeliveryRiskLine);
+ return {strengths,risks,businessRisks,strengthCount:strengths.length,riskCount:risks.length,businessRiskCount:businessRisks.length};
 }
 export function buildReleaseCampaignLabels(input:AuditReportInput){
  const marketing=buildArIntelligence(input).marketingContext;
@@ -4913,11 +4912,9 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    if(sections.length!==4)throw new Error("The reviewer-facing SWOT page requires four distinct categories.");
    const bodies=sections.map(block=>block.value.split(/\s*\|\|\|\s*/g).filter(Boolean));
    const actionBody=(spec.lines??[]).filter(Boolean);
-   const panel=chartsForSection(input,"Strengths and creative leverage",safeAssessment as AuditReportInput["assessment"])[0];
-   const panelHeight=chartPanelHeight(panel?.kind??"tension",panel?.rows??[],W-2*M);
    // Preserve every evidence-backed finding while adapting typography to the
-   // actual content. The first successful candidate is the largest readable
-   // type size that keeps all four cards, actions and the chart inside the page.
+   // actual content. The count graph is intentionally omitted: it adds no
+   // decision value and previously crowded the written SWOT findings.
    let compactOptions={compact:true,bodyFontSize:7.1,bodyLineHeight:8.8,bodyGap:1.4};
    let actionOptions={compact:true,bodyFontSize:6.2,bodyLineHeight:7.4,bodyGap:1.2};
    let layout:ReturnType<typeof calculateSwotPageLayout>|null=null;
@@ -4926,17 +4923,17 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
     const candidateActionOptions={compact:true,bodyFontSize:Math.max(5.6,bodyFontSize-.7),bodyLineHeight:Number((Math.max(5.6,bodyFontSize-.7)*1.2).toFixed(2)),bodyGap:1.1};
     const heights=sections.map((block,index)=>cardHeightFor(width,bodies[index]!,fonts,candidateOptions));
     const actionHeight=cardHeightFor(W-2*M,actionBody,fonts,candidateActionOptions);
-    const candidateLayout=calculateSwotPageLayout(heights as [number,number,number,number],panelHeight,actionHeight);
+    const candidateLayout=calculateSwotPageLayout(heights as [number,number,number,number],actionHeight);
     if(candidateLayout.fits){compactOptions=candidateOptions;actionOptions=candidateActionOptions;layout=candidateLayout;break;}
    }
-   if(!layout)throw new Error("The complete SWOT findings and separate comparison chart cannot fit safely on the A&R page.");
+   if(!layout)throw new Error("The complete SWOT findings and next actions cannot fit safely on the A&R page.");
    const accents=[C.teal,C.coral,C.gold,C.violet];
    sections.forEach((block,index)=>{
     const rect=layout.cards[index]!;
     card(page,rect.x,rect.y+rect.height,rect.width,block.label,bodies[index]!,fonts,{...compactOptions,accent:accents[index]});
    });
    card(page,layout.actions.x,layout.actions.y+layout.actions.height,layout.actions.width,"NEXT ACTIONS",actionBody,fonts,{...actionOptions,accent:C.gold});
-   chartCursor=layout.chart.y+layout.chart.height;
+   chartCursor=74;
   }else{
    let y=H-92;
    if(spec.blocks.length){for(const b of spec.blocks){const h=card(page,M,y,W-2*M,b.label,[b.value],fonts,{accent:C.gold,provenance:b.provenance});y-=h+8;}}
@@ -4951,7 +4948,6 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    "Recording identity and release details":"Recording identity and release details",
    "Identity and source reconciliation":"Recording identity and source details",
    "A&R positioning":"Creative identity and A&R positioning",
-   "Creative strengths, risks and SWOT":"Strengths and creative leverage",
    "Release recommendation and evidence summary":"Release recommendation",
    "Production and technical recommendations":"Production and arrangement guidance",
    "30 / 60 / 90-day execution plan":"30 / 60 / 90-day execution plan",
