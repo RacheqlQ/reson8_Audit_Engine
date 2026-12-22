@@ -438,3 +438,27 @@ describe("canonical section occurrence normalization", () => {
     expect(result[1]?.confidence).toBe(0.25);
   });
 });
+
+
+describe("production arrangement short-form segmentation regression", () => {
+  it("retains independently measured four-bar transitions at common confirmed tempos", () => {
+    const windows = windowsForTrack(32, [-28, -18, -11, -23], 8).map((window) => {
+      const block = Math.floor(window.startSeconds / 8);
+      const signature = [0, 1, 2, 3][block]!;
+      return {
+        ...window,
+        lowBandRatio: [0.08, 0.34, 0.12, 0.29][signature]!,
+        spectralCentroidHz: [650, 1800, 950, 2400][signature]!,
+        chroma: Array.from({ length: 12 }, (_, index) => index === [0, 4, 7, 2][signature] ? 1 : 0),
+        mfcc: Array.from({ length: 13 }, (_, index) => index === signature + 1 ? 18 : 0),
+        spectralContrast: Array.from({ length: 6 }, (_, index) => index === signature ? 18 : 0),
+        vocalActivity: signature === 1 || signature === 2,
+        spectralFlux: window.startSeconds % 8 < 0.5 ? 1 : 0.01,
+      };
+    });
+    const result = analyzeEnergyFirstArrangement(windows, 32, [], undefined, 120, 0);
+    expect(result.sections.length).toBe(4);
+    expect(result.sections.map(section => Math.round(section.startSeconds))).toEqual([0, 8, 16, 24]);
+    expect(result.sections.at(-1)?.endSeconds).toBe(32);
+  });
+});
