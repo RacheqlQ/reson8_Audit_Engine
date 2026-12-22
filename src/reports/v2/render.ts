@@ -2150,23 +2150,29 @@ export function buildExecutiveCoverBrief(input:AuditReportInput,data:ReportV2Dat
  }
  const creative=buildStrengthRiskSummary(input,assessment);
  const creativeLines=buildAandRCreativeLines(input);
- const opportunityCandidate=str(assessment.creativeIdentity,"").trim()
-  ||creativeLines.find(line=>/^Arrangement development assessment:/i.test(line))?.replace(/^Arrangement development assessment:\s*/i,"")
-  ||"";
+ const suppliedCreativeIdentity=str(assessment.creativeIdentity,"").trim();
+ const arrangementOpportunity=creativeLines.find(line=>/^Arrangement development assessment:/i.test(line))?.replace(/^Arrangement development assessment:\s*/i,"")??"";
+ const opportunityCandidate=/(?:competing key|key readings?|candidate key|tempo|\\bBPM\\b|tonal|tuning|pulse|key analysis)/i.test(suppliedCreativeIdentity)
+  ?arrangementOpportunity
+  :suppliedCreativeIdentity||arrangementOpportunity;
  const opportunity=/^(?:no track-specific|no section-specific|not supplied|not provided|not available|insufficient evidence|unable to determine)/i.test(opportunityCandidate)
-  ?"No supported creative opportunity; complete a human listening review."
-  :opportunityCandidate||"No supported creative opportunity; complete a human listening review.";
- const strength=creative.strengths[0]??"Not established from current evidence; complete a human listening review.";
- const priorityRisk=creative.risks[0]??creative.businessRisks[0]??"No specific risk is evidenced; verify rights, identity and master.";
- const coverPhrase=(value:string,max:number)=>boundedCardCopy(readerFacingCopy(sanitizePublicReportLine(value)),max);
+  ?"No supported creative opportunity; complete a listening review."
+  :opportunityCandidate||"No supported creative opportunity; complete a listening review.";
+ const strength=creative.strengths[0]??"Not established; complete a human listening review.";
+ const priorityRisk=creative.risks[0]??creative.businessRisks[0]??"No specific risk is evidenced; verify rights and identity.";
+ const coverPhrase=(value:string,max:number)=>{
+  const clean=readerFacingCopy(sanitizePublicReportLine(value));
+  const complete=completeCardCopy(clean,max);
+  return complete.length<=max?complete:boundedCardCopy(clean,max);
+ };
  const evidenceBasis=hasSubmittedMasterAudio(evidence,rec(input.sonicDna))
   ?"master measurements and source records"
   :"supplied records only; audio conclusions withheld";
  const fields=[
   "Executive verdict: PROPOSED.",
-  opportunity?"Primary creative opportunity: "+coverPhrase(opportunity,65):"",
-  "Strongest evidence-backed strength: "+coverPhrase(strength,55),
-  "Priority creative or delivery risk: "+coverPhrase(priorityRisk,55),
+  opportunity?"Primary creative opportunity: "+coverPhrase(opportunity,60):"",
+  "Strongest evidence-backed strength: "+coverPhrase(strength,60),
+  "Priority creative or delivery risk: "+coverPhrase(priorityRisk,60),
   "Release readiness: "+(readiness?.status??"NOT ASSESSED")+".",
   "Assessment confidence: "+(confidence===null?"not supplied":Math.round(confidence*100)+"%")+".",
   "Evidence: "+evidenceBasis+"; no audience or commercial outcomes inferred."
