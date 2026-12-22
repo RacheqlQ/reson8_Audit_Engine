@@ -210,8 +210,8 @@ if(forbiddenImplementationDisclosure.test(normalizedUnsafeText))throw new Error(
  const zeroConfidenceTempoLeak=unsafeText.match(/.{0,120}(?:\b128\s*BPM\b|half-time 64\.0 BPM).{0,120}/is);
  if(zeroConfidenceTempoLeak)throw new Error("Generated PDF exposed a zero-confidence tempo candidate or derived pulse reading: "+JSON.stringify(zeroConfidenceTempoLeak[0]));
  if(/double-time 256\.0 BPM/i.test(unsafeText)) throw new Error("Generated PDF printed an implausible double-time candidate");
- if(!normalizedUnsafeText.includes("The supplied evidence is insufficient; track-specific conclusions are withheld")){
-  throw new Error("Generated PDF lost the zero-confidence A&R Notes decision context");
+ if(!/track-specific conclusions withheld because the supplied evidence is insufficient/i.test(normalizedUnsafeText)){
+  throw new Error("Generated PDF lost the zero-confidence executive decision qualification.");
  }
 
  const longLabels=[
