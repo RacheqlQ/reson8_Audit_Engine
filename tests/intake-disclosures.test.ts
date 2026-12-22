@@ -23,14 +23,14 @@ describe("intake result disclosures", () => {
 
   it("clears listening annotations and consent when a new audit is accepted", () => {
     const resetStart = app.indexOf("function resetListeningReviewDraft()");
-    const resetEnd = app.indexOf("\\nfunction seekReview", resetStart);
+    const resetEnd = app.indexOf("\nfunction seekReview", resetStart);
     const reset = app.slice(resetStart, resetEnd);
     expect(reset).toContain("listeningDecisions=[]");
     expect(reset).toContain("reviewOverallNotes.value=\\"\\"");
     expect(reset).toContain("lastSavedReviewSignature=\\"\\"");
     expect(reset).toContain("learningConsent.checked=false");
     const submitStart = app.indexOf("async function submitAudit()");
-    const submitEnd = app.indexOf("\\nfunction renderAccessToken", submitStart);
+    const submitEnd = app.indexOf("\nfunction renderAccessToken", submitStart);
     expect(app.slice(submitStart, submitEnd)).toContain("resetListeningReviewDraft();");
   });
 
