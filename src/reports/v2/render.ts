@@ -3797,7 +3797,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
  const promotionPlan=rawPromotion;
  const notesContext=buildArNotesDecisionContext(input);
  const pages:PageSpec[]=[
-  {title:"Cover and verdict",kind:"cover",blocks:metricBlock(data,input),lines:[
+  {title:"Executive A&R assessment",kind:"cover",blocks:metricBlock(data,input),lines:[
    "Artist: "+str(e.artist)+"   Track: "+str(e.title),
    "Audit Date: "+dateText(input.generatedAt)+" · Release Date: "+buildCoverReleaseDateLabel(input),
    "Executive summary: "+buildExecutiveSummary(input,data),
