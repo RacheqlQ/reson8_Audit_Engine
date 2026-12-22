@@ -2594,7 +2594,7 @@ export function buildSwotSmartSections(input: AuditReportInput, assessmentOverri
   {label:"STRENGTHS",items:withGap("STRENGTHS",strengths),inferenceCount:strengths.length},
   {label:"WEAKNESSES",items:withGap("WEAKNESSES",weaknesses),inferenceCount:weaknesses.length},
   {label:"OPPORTUNITIES",items:withGap("OPPORTUNITIES",opportunities),inferenceCount:countNonProposed(existingOpportunities)},
-  {label:"THREATS",items:withGap("THREATS",threats),inferenceCount:countNonProposed(existingThreats)}
+  {label:"THREATS",items:withGap("THREATS",threats),inferenceCount:countNonProposed(threats)}
  ];
 }
 
