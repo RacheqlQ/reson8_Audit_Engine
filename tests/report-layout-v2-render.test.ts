@@ -34,8 +34,8 @@ describe("human listening review report time ranges", () => {
 });
 
 describe("reviewer-facing SWOT page geometry", () => {
-  it("keeps four distinct SWOT cards above a separate full-width chart with clear gutters", () => {
-    const layout = calculateSwotPageLayout([108, 116, 96, 104], 175);
+  it("keeps four distinct SWOT cards and a separate next-actions panel with clear gutters", () => {
+    const layout = calculateSwotPageLayout([108, 116, 96, 104]);
     expect(layout.cards).toHaveLength(4);
     expect(layout.cards[0].x).not.toBe(layout.cards[1].x);
     expect(layout.cards[0].y + layout.cards[0].height).toBe(layout.cards[1].y + layout.cards[1].height);
@@ -44,18 +44,15 @@ describe("reviewer-facing SWOT page geometry", () => {
     const secondRowTop = Math.max(layout.cards[2].y + layout.cards[2].height, layout.cards[3].y + layout.cards[3].height);
     const secondRowBottom = Math.min(layout.cards[2].y, layout.cards[3].y);
     expect(secondRowTop).toBeLessThan(firstRowBottom);
-    expect(layout.chart.width).toBeGreaterThan(layout.cards[0].width);
-    expect(layout.chart.y + layout.chart.height).toBeLessThan(secondRowBottom);
     expect(layout.fits).toBe(true);
     expect(firstRowBottom - secondRowTop).toBeGreaterThanOrEqual(16);
     expect(secondRowBottom - layout.actions.y - layout.actions.height).toBeGreaterThanOrEqual(14);
-    expect(layout.actions.y - (layout.chart.y + layout.chart.height)).toBeGreaterThanOrEqual(26);
   });
 
-  it("fails the layout contract instead of allowing long SWOT copy to collide with the chart or footer", () => {
-    const layout = calculateSwotPageLayout([240, 240, 240, 240], 175);
-    expect(layout.fits).toBe(false);
-    expect(layout.chart.y).toBeLessThan(76);
+  it("fits long evidence-backed findings without reserving space for a redundant count graph", () => {
+    const layout = calculateSwotPageLayout([240, 240, 240, 240]);
+    expect(layout.fits).toBe(true);
+    expect(layout.actions.y).toBeGreaterThanOrEqual(76);
   });
 });
 
@@ -63,15 +60,17 @@ describe("complete reviewer-facing SWOT content", () => {
   it("keeps all four categories separate and preserves the full supported finding copy", () => {
     const input = structuredClone(fullAudioFixture) as any;
     const strength = "Distinctive rhythmic phrasing gives the recording a clear musical identity and a repeatable editorial discussion point. ".repeat(2);
-    const weakness = "The release package still requires a source-led review of rights, credits and version identity before partner delivery. ".repeat(2);
-    input.assessment = { ...input.assessment, confidence: 0.8, strengths: [strength], risks: [weakness] };
+    const weakness = "The chorus does not yet create a clear lift from the preceding verse; compare its melodic and rhythmic arrival with the approved master. ".repeat(2);
+    const businessRisk = "The release package still requires a source-led review of rights, credits and version identity before partner delivery. ".repeat(2);
+    input.assessment = { ...input.assessment, confidence: 0.8, strengths: [strength], risks: [weakness, businessRisk] };
     const sections = buildSwotSmartSections(input);
     expect(sections.map(section => section.label)).toEqual(["STRENGTHS", "WEAKNESSES", "OPPORTUNITIES", "THREATS"]);
     expect(sections[0].items[0]).toContain(strength.trim());
+    expect(sections[1].items.join(" ")).toContain(weakness.trim());
     expect(sections[1].items.join(" ")).not.toMatch(/rights, credits and version identity/i);
-    expect(sections[3].items.join(" ")).toMatch(/rights, credits and version identity/i);
+    expect(sections[3].items.join(" ")).toContain(businessRisk.trim());
     expect(sections[0].items.length).toBeGreaterThan(0);
-     expect(sections[1].items.length).toBeGreaterThan(0);
+    expect(sections[1].items.length).toBeGreaterThan(0);
      expect(sections[2].items).toEqual([]);
      expect(sections[3].items.length).toBeGreaterThan(0);
      expect(buildSwotSmartLines(input)[2]).toMatch(/Action:/i);
@@ -2484,11 +2483,12 @@ describe("Page 5 narrative readability", () => {
   });
 });
 
-describe("Page 5 chart spacing", () => {
-  it("moves the compact SWOT count chart lower and gives the written analysis more room", () => {
-    const page5 = reportV2Render.reportNarrativeLayout("Strengths, risks and actions");
+describe("SWOT narrative typography", () => {
+  it("uses more readable body typography than the standard narrative layout", () => {
+    const swot = reportV2Render.reportNarrativeLayout("Creative strengths, risks and SWOT");
     const standard = reportV2Render.reportNarrativeLayout("A&R positioning and artist development");
-    expect(page5.chartGap).toBe(standard.chartGap + 9);
+    expect(swot.bodyFontSize).toBeGreaterThan(standard.bodyFontSize);
+    expect(swot.bodyLineHeight).toBeGreaterThan(standard.bodyLineHeight);
   });
 });
 
