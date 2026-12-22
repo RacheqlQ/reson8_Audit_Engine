@@ -143,7 +143,7 @@ function assertNoDeadEnds(text, label) {
  }
 }
 function assertCoverBrief(page,label) {
- const required=["Executive verdict: PROPOSED","Primary creative opportunity:","Strongest evidence-backed strength:","Priority creative or delivery risk:","Release readiness:","Assessment confidence:","Executive summary and recommended next step"];
+ const required=["Executive verdict: PROPOSED","Primary creative opportunity:","Strongest evidence-backed strength:","Priority creative or delivery risk:","Release readiness:","Assessment confidence:","Evidence:","Executive summary and recommended next step"];
  for(const phrase of required){
   if(!page.includes(phrase))throw new Error(label+" cover is missing executive decision content: "+phrase);
  }
