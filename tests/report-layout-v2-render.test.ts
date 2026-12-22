@@ -4420,7 +4420,7 @@ describe("executive A&R report page architecture", () => {
     const titles = buildReportSectionTitles(editorialInput, "sample");
     expect(titles).toHaveLength(6);
     expect(titles).toEqual([
-      "Cover and verdict",
+      "Executive A&R assessment",
       "Recording identity and release details",
       "Sonic identity and track snapshot",
       "Song structure and creative analysis",
@@ -4434,7 +4434,7 @@ describe("executive A&R report page architecture", () => {
     const titles = buildReportSectionTitles(editorialInput, "full");
     expect(titles).toHaveLength(11);
     expect(titles).toEqual([
-      "Cover and verdict",
+      "Executive A&R assessment",
       "Recording identity and release details",
       "Sonic identity and track snapshot",
       "Song structure and creative analysis",
