@@ -147,14 +147,24 @@ describe("separate audit history page", () => {
     expect(store).not.toContain(".eq(\"owner_id\", ownerId).order(\"created_at\", { ascending: false }).limit(100)");
   });
 
-  it("refreshes account-owned history when an open desktop returns to the page and while visible", async () => {
-    const history = await readFile(new URL("../public/audit-history.js", import.meta.url), "utf8");
+  it("refreshes account-owned history by last audit activity and explains when this device has no session", async () => {
+    const [history, page, store] = await Promise.all([
+      readFile(new URL("../public/audit-history.js", import.meta.url), "utf8"),
+      readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
+      readFile(new URL("../src/integrations/supabase-audit-store.ts", import.meta.url), "utf8"),
+    ]);
     expect(history).toContain("const ACCOUNT_HISTORY_REFRESH_MS = 30_000;");
     expect(history).toContain('window.setInterval(() => {');
     expect(history).toContain('window.addEventListener("focus"');
     expect(history).toContain('document.addEventListener("visibilitychange"');
     expect(history).toContain("accountHistorySyncInFlight");
     expect(history).toContain('fetch("/v1/account/audits"');
+    expect(history).toContain("lastActivityAt: audit.lastActivityAt || audit.submittedAt");
+    expect(history).toContain("new Date(b.lastActivityAt || b.date)");
+    expect(history).toContain("Sign in on this device to sync your account audit history.");
+    expect(page).toContain('id="accountMessage"');
+    expect(store).toContain('.from("audit_events")');
+    expect(store).toContain("lastActivityAt");
   });
 
   it("starts a fresh authenticated session after password reauthentication", async () => {

@@ -284,3 +284,56 @@ describe("persisted human listening review report regeneration", () => {
   });
 
 });
+
+
+describe("account audit history activity ordering", () => {
+  it("moves a retried older audit ahead of newer records using its latest event timestamp", async () => {
+    process.env.SUPABASE_URL = "https://reson8-test.supabase.co";
+    process.env.SUPABASE_SECRET_KEY = "test-service-role-key";
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      if (url.pathname.endsWith("/rest/v1/audit_jobs")) {
+        return new Response(JSON.stringify([
+          {
+            id: "newer-job",
+            status: "completed",
+            source_type: "master",
+            original_filename: "newer.wav",
+            created_at: "2026-12-19T04:38:00.000Z",
+            completed_at: "2026-12-19T04:47:00.000Z",
+            catalog_metadata: {},
+          },
+          {
+            id: "retried-old-job",
+            status: "failed",
+            source_type: "combined",
+            original_filename: "reused.wav",
+            created_at: "2026-12-13T18:18:00.000Z",
+            completed_at: "2026-12-22T12:54:07.000Z",
+            catalog_metadata: {},
+          },
+        ]), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url.pathname.endsWith("/rest/v1/audit_events")) {
+        return new Response(JSON.stringify([
+          { audit_job_id: "retried-old-job", created_at: "2026-12-22T12:52:27.000Z" },
+          { audit_job_id: "newer-job", created_at: "2026-12-19T04:47:00.000Z" },
+        ]), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url.pathname.endsWith("/rest/v1/audit_reports")) {
+        return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+      }
+      throw new Error("Unexpected Supabase request: " + url.pathname);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const audits = await createSupabaseAuditStore().listAccountAudits("owner-1");
+
+    expect(audits[0]).toMatchObject({
+      jobId: "retried-old-job",
+      submittedAt: "2026-12-13T18:18:00.000Z",
+      lastActivityAt: "2026-12-22T12:54:07.000Z",
+    });
+    expect(audits[1].jobId).toBe("newer-job");
+  });
+});

@@ -84,7 +84,7 @@ export interface SupabaseAuditStore {
   markFailed(jobId: string, claimToken: string, message: string, signal?: AbortSignal, errorCode?: AuditFailureCode): Promise<void>;
   recordProviderAttempt(jobId: string, attempt: ProviderAttemptDiagnostic): Promise<void>;
   claimAuditForOwner(jobId: string, token: string, ownerId: string): Promise<boolean>;
-  listAccountAudits(ownerId: string): Promise<Array<{ jobId: string; status: string; sourceType: string | null; filename: string | null; submittedAt: string; completedAt: string | null; sample: { available: boolean; version?: number }; full: { available: boolean; version?: number }; displayName: string | null; artistName: string | null }>>;
+  listAccountAudits(ownerId: string): Promise<Array<{ jobId: string; status: string; sourceType: string | null; filename: string | null; submittedAt: string; lastActivityAt: string; completedAt: string | null; sample: { available: boolean; version?: number }; full: { available: boolean; version?: number }; displayName: string | null; artistName: string | null }>>;
   getAuditStatus(jobId: string): Promise<{
     jobId: string;
     status: "queued" | "processing" | "completed" | "failed";
@@ -1446,6 +1446,25 @@ export function createSupabaseAuditStore(
         if (rows.length < ACCOUNT_AUDIT_PAGE_SIZE) break;
       }
       const ids = jobs.map((job) => String(job.id));
+      const lastActivityByJob = new Map<string, string>();
+      for (let idOffset = 0; idOffset < ids.length; idOffset += ACCOUNT_AUDIT_PAGE_SIZE) {
+        const idPage = ids.slice(idOffset, idOffset + ACCOUNT_AUDIT_PAGE_SIZE);
+        const pageActivity = new Map<string, string>();
+        for (let offset = 0; ; offset += ACCOUNT_AUDIT_PAGE_SIZE) {
+          const { data: page, error: eventsError } = await admin.from("audit_events")
+            .select("audit_job_id,created_at").in("audit_job_id", idPage)
+            .in("event_type", ["audit_retry_requested", "processing_claimed", "processing_started", "audit_completed", "audit_failed", "report_generated", "catalog_links_submitted"])
+            .order("created_at", { ascending: false })
+            .range(offset, offset + ACCOUNT_AUDIT_PAGE_SIZE - 1);
+          if (eventsError) throw new Error("Unable to read account audit activity");
+          const rows = (page ?? []) as Array<{ audit_job_id: string; created_at: string }>;
+          for (const event of rows) {
+            if (!pageActivity.has(event.audit_job_id)) pageActivity.set(event.audit_job_id, event.created_at);
+          }
+          if (pageActivity.size >= idPage.length || rows.length < ACCOUNT_AUDIT_PAGE_SIZE) break;
+        }
+        for (const [jobId, createdAt] of pageActivity) lastActivityByJob.set(jobId, createdAt);
+      }
       const reportsByJob = new Map<string, { sample?: number; full?: number }>();
       for (let idOffset = 0; idOffset < ids.length; idOffset += ACCOUNT_AUDIT_PAGE_SIZE) {
         const idPage = ids.slice(idOffset, idOffset + ACCOUNT_AUDIT_PAGE_SIZE);
@@ -1480,13 +1499,14 @@ export function createSupabaseAuditStore(
           sourceType: typeof job.source_type === "string" ? job.source_type : null,
           filename: typeof job.original_filename === "string" ? job.original_filename : null,
           submittedAt: String(job.created_at),
+          lastActivityAt: [String(job.created_at), typeof job.completed_at === "string" ? job.completed_at : null, lastActivityByJob.get(String(job.id)) ?? null].filter((value): value is string => Boolean(value)).sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? String(job.created_at),
           completedAt: typeof job.completed_at === "string" ? job.completed_at : null,
           sample: { available: reports.sample !== undefined, ...(reports.sample !== undefined ? { version: reports.sample } : {}) },
           full: { available: reports.full !== undefined, ...(reports.full !== undefined ? { version: reports.full } : {}) },
           displayName: title,
           artistName: artist,
         };
-      });
+      }).sort((a, b) => new Date(b.lastActivityAt).getTime() - new Date(a.lastActivityAt).getTime());
     },
     async getAuditStatus(jobId) {
       const statusStartedAt = Date.now();

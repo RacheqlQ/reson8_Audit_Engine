@@ -226,6 +226,25 @@
       color: var(--text);
     }
 
+    .history-account-status {
+      position: relative;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 10px 0 2px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .history-account-status a {
+      color: var(--accent, #d7b66d);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .history-account-status [hidden] { display: none !important; }
+
     .brain-orbit-scene {
       position: relative;
       z-index: 3;
@@ -1162,8 +1181,10 @@
       </div>
       </div>
     </div>
-
-
+    <p class="history-account-status" role="status" aria-live="polite">
+      <span id="accountMessage" hidden></span>
+      <a id="accountSignInLink" href="/login" hidden>Sign in</a>
+    </p>
 
     <div class="brain-orbit-scene" id="brainOrbit" role="group" aria-label="Revolving glassmorphism audit records orbiting the central Reson8 3D Intelligence Core">
       <div class="orbital-stage" id="orbitalStage" tabindex="0" aria-label="Orbital audit carousel. Drag horizontally or use arrow keys to rotate.">
