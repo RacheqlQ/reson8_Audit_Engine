@@ -450,11 +450,11 @@ export function analyzeEnergyFirstArrangement(
     const beforeVocal = mean(windows.slice(index - radius, index).map(window => window.vocalActivity ? 1 : 0));
     const afterVocal = mean(windows.slice(index, index + radius).map(window => window.vocalActivity ? 1 : 0));
     const vocalChange = Math.abs(afterVocal - beforeVocal);
-    const measuredNovelty = .30 * clamp(Math.abs(afterEnergy - beforeEnergy) / 5) +
-      .12 * clamp(Math.abs(afterLow - beforeLow) / .25) +
-      .18 * clamp(localFlux / fluxScale) +
+    const measuredNovelty = .24 * clamp(Math.abs(afterEnergy - beforeEnergy) / 5) +
+      .08 * clamp(Math.abs(afterLow - beforeLow) / .25) +
+      .14 * clamp(localFlux / fluxScale) +
       .32 * clamp(featureChange / .35) +
-      .08 * clamp(vocalChange / .5);
+      .22 * clamp(vocalChange / .5);
     // Boundary novelty is measured from this recording only. Reference
     // arrangements cannot move or reinforce another recording's section cuts.
     novelty[index] = measuredNovelty;
