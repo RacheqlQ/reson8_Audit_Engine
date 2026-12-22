@@ -4862,6 +4862,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    const metricTop=H-(data.headlineScore!==null?420:320),width=(W-2*M-16)/3;
    const metricHeight=Math.max(...spec.blocks.map((block,i)=>drawMetricCard(page,M+i*(width+8),metricTop,width,block,fonts)));
    const coverSummary=buildExecutiveCoverBrief(input,data);
+    const next=buildNextActionLine(input);
     const coverNext=completeCardCopy(next.replace(/^Recommended next step:\s*/,""),160);
     const summaryTop=metricTop-Math.max(130,metricHeight+20);
     const summaryCardHeight=card(page,M,summaryTop,W-2*M,"Executive summary and recommended next step",[
