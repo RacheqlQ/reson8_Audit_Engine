@@ -478,7 +478,6 @@ describe("Sonic DNA diagnostic event persistence", () => {
     expect(payload.rawFeatures.vocalArrangementAnalysis).not.toHaveProperty("windowStages");
     expect(payload.vocalFeatures).not.toHaveProperty("windowStages");
     expect(payload.rhythmFeatures.candidateScores).toEqual([{ bpm: 100, score: 0.91 }]);
-    expect(JSON.stringify(payload)).toHaveLength(expect.any(Number));
     expect(Buffer.byteLength(JSON.stringify(payload), "utf8")).toBeLessThan(500_000);
   });
 });
