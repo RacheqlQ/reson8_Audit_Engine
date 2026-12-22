@@ -69,6 +69,24 @@ describe("audit progress", () => {
   });
 });
 
+describe("assessment progress accounting", () => {
+  it("shows durable A&R section checkpoints while the complete assessment is still being assembled", () => {
+    const events = [
+      { event_type: "recognition" },
+      { event_type: "sonic_dna" },
+      { event_type: "evidence_reconciliation" },
+      { event_type: "assessment_section_completed", payload: { group: "narrative" } },
+      { event_type: "assessment_section_completed", payload: { group: "positioning" } },
+      { event_type: "assessment_section_completed", payload: { group: "release" } },
+      { event_type: "assessment_section_completed", payload: { group: "production" } },
+    ];
+    const progress = getAuditProgress(events, "processing", "master");
+    expect(progress.stages.find((stage) => stage.id === "assessment"))
+      .toMatchObject({ percent: 42, status: "in_progress" });
+    expect(getAuditProgressStep(events, "processing")).toBe(4);
+  });
+});
+
 describe("report progress accounting", () => {
   it("counts distinct report tiers rather than duplicate versions of one tier", () => {
     const progress = getAuditProgress([
