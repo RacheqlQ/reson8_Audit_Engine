@@ -414,8 +414,11 @@ describe("Sonic DNA diagnostic event persistence", () => {
       provenance: { featureVersion: "acoustic-profile-v1", windowCount: 128 },
       predictions: { mood: { labels: ["driving", "tense"] }, energy: { label: "high", score: 81 } },
     });
-    expect(requestBody.p_payload.rawFeatures.rhythmFeatures.candidateScores).toEqual([{ bpm: 100, score: 0.91 }]);
-    expect(requestBody.p_payload.rawFeatures.harmonicFeatures.windowConsensus).toMatchObject({ winner: "C:major", windowCount: 8 });
+    expect(requestBody.p_payload.rhythmFeatures.candidateScores).toEqual([{ bpm: 100, score: 0.91 }]);
+    expect(requestBody.p_payload.harmonicFeatures.windowConsensus).toMatchObject({ winner: "C:major", windowCount: 8 });
+    expect(requestBody.p_payload.rawFeatures).not.toHaveProperty("rhythmFeatures");
+    expect(requestBody.p_payload.rawFeatures).not.toHaveProperty("harmonicFeatures");
+    expect(requestBody.p_payload.rawFeatures).not.toHaveProperty("vocalFeatures");
     expect(requestBody.p_payload.eventPayload.diagnostics).toMatchObject({
       version: 1,
       tempo: {
@@ -434,6 +437,49 @@ describe("Sonic DNA diagnostic event persistence", () => {
     });
     expect(JSON.stringify(requestBody.p_payload.eventPayload)).not.toContain("samples");
     expect(JSON.stringify(requestBody.p_payload.eventPayload)).not.toContain("audioBytes");
+  });
+
+  it("bounds the Sonic DNA persistence payload while preserving report-facing arrangement evidence", async () => {
+    const { store, fetchMock } = makeStore({});
+    const arrangement = {
+      analysisVersion: "arrangement-v2",
+      sections: [{ label: "Verse 1", startSeconds: 0, endSeconds: 8 }],
+      windowStages: Array.from({ length: 3000 }, () => ({
+        windowDiagnostics: Array.from({ length: 8 }, () => ({ confidence: 0.87, reason: "window-level diagnostic" })),
+      })),
+    };
+    const dna = {
+      durationSeconds: 242, sampleRate: 44100, channels: 2,
+      rhythmFeatures: { method: "high_frequency_transient_autocorrelation", candidateScores: [{ bpm: 100, score: 0.91 }] },
+      harmonicFeatures: { method: "fft_harmonic_chroma_ensemble", key: "E", mode: "minor", segmentChroma: [] },
+      vocalFeatures: { analysisMode: "MIXED_MASTER_ONLY", ...arrangement },
+      vocalArrangementAnalysis: arrangement,
+      bpm: 100, alternateTempo: 50, tempoConfidence: 0.91,
+      key: "E", mode: "minor", keyConfidence: 0.8, keyTuningCents: 7.5,
+      keySegmentAgreement: 0.9, keyAnalysisFftButterflyCount: 100,
+      limitations: [], loudnessLufs: null, rmsLevelDbfs: -12, rmsEnergy: 0.2,
+      dynamicRangeDb: 8, spectralCentroidHz: 1000, spectralBandwidthHz: 200,
+      spectralRolloffHz: 3000, zeroCrossingRate: 0.1, moodTags: [], genreContext: [],
+      acousticFeatureProfile: {
+        status: "measured",
+        windowStages: arrangement.windowStages,
+        predictions: { mood: { status: "provisional", labels: ["driving"] } },
+      },
+      audioGenreInference: { primaryGenre: "R&B", confidence: 0.7 },
+    } as import("../src/audio/sonic-dna.js").SonicDnaFeatures;
+
+    await store.saveSonicDna("job-large-dna", "claim-token", dna);
+    const requestBody = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    const payload = requestBody.p_payload;
+    expect(payload.rawFeatures).not.toHaveProperty("rhythmFeatures");
+    expect(payload.rawFeatures).not.toHaveProperty("harmonicFeatures");
+    expect(payload.rawFeatures).not.toHaveProperty("vocalFeatures");
+    expect(payload.rawFeatures.vocalArrangementAnalysis.sections).toEqual(arrangement.sections);
+    expect(payload.rawFeatures.vocalArrangementAnalysis).not.toHaveProperty("windowStages");
+    expect(payload.vocalFeatures).not.toHaveProperty("windowStages");
+    expect(payload.rhythmFeatures.candidateScores).toEqual([{ bpm: 100, score: 0.91 }]);
+    expect(JSON.stringify(payload)).toHaveLength(expect.any(Number));
+    expect(Buffer.byteLength(JSON.stringify(payload), "utf8")).toBeLessThan(500_000);
   });
 });
 
