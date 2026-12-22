@@ -256,13 +256,35 @@ export function buildStoredAuditReportInput(input: {
     // Schema 2.0 snapshots predate compact feature-group storage. Accept both
     // the original full projection and the compact projection emitted by early
     // 2.1 migration builds that were incorrectly labelled 2.0.
+    const legacyProjection = sonicDnaReportProjection(sonicDna, true);
+    // Early compact snapshots serialized absent optional genre fields as [] / null
+    // in the sidecar metadata. The original report hash omitted those undefined
+    // fields, so reconstruct that exact legacy shape as a final compatibility
+    // candidate. This remains hash-checked against the persisted DNA row.
+    const legacyDefaultElidedProjection = { ...legacyProjection };
+    if (Array.isArray(legacyDefaultElidedProjection.genreContext) && legacyDefaultElidedProjection.genreContext.length === 0) {
+      delete legacyDefaultElidedProjection.genreContext;
+    }
+    if (legacyDefaultElidedProjection.genreClassification === null) {
+      delete legacyDefaultElidedProjection.genreClassification;
+    }
     const legacySonicDnaHash = !isCompactSnapshot
       ? sonicDnaSnapshotHash({
-          sonicDna: sonicDnaReportProjection(sonicDna, true),
+          sonicDna: legacyProjection,
           vocalAndSectionPageData: snapshotArrangementData,
         })
       : null;
-    if (expectedSonicDnaHash !== actualSonicDnaHash && expectedSonicDnaHash !== legacySonicDnaHash) return null;
+    const legacyDefaultElidedHash = !isCompactSnapshot
+      ? sonicDnaSnapshotHash({
+          sonicDna: legacyDefaultElidedProjection,
+          vocalAndSectionPageData: snapshotArrangementData,
+        })
+      : null;
+    if (
+      expectedSonicDnaHash !== actualSonicDnaHash
+      && expectedSonicDnaHash !== legacySonicDnaHash
+      && expectedSonicDnaHash !== legacyDefaultElidedHash
+    ) return null;
     const snapshotEvidence = { ...record(storedReportInput.evidence) };
     const snapshotAssessment = record(storedReportInput.assessment);
     if (!Object.keys(snapshotEvidence).length || !Object.keys(snapshotAssessment).length) return null;
