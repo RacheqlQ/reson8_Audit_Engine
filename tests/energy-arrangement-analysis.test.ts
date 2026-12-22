@@ -462,3 +462,29 @@ describe("production arrangement short-form segmentation regression", () => {
     expect(result.sections.at(-1)?.endSeconds).toBe(32);
   });
 });
+
+
+describe("multi-dimensional boundary novelty regression", () => {
+  it("detects timbral and harmonic transitions when loudness, bass and transient level stay continuous", () => {
+    const windows: AnalysisWindow[] = [];
+    for (let start = 0; start < 32; start += 0.5) {
+      const block = Math.min(3, Math.floor(start / 8));
+      windows.push({
+        startSeconds: start, endSeconds: start + 0.5,
+        rmsDbfs: -18 + 2 * Math.sin(start * Math.PI / 2),
+        lowBandRatio: 0.2, midBandRatio: 0.25, harmonicity: 0.6,
+        spectralFlux: 0.01,
+        chroma: Array.from({ length: 12 }, (_, index) => index === [0, 3, 7, 10][block] ? 1 : 0),
+        mfcc: Array.from({ length: 13 }, (_, index) => index === block + 1 ? 20 : 0),
+        spectralContrast: Array.from({ length: 6 }, (_, index) => index === block ? 20 : 0),
+        spectralCentroidHz: [700, 1500, 900, 2200][block]!,
+        vocalActivity: false,
+      });
+    }
+    const result = analyzeEnergyFirstArrangement(windows, 32, [], undefined, 120, 0);
+    expect(result.sections.length).toBeGreaterThanOrEqual(3);
+    for (const expectedBoundary of [8, 16, 24]) {
+      expect(result.sections.some(section => Math.abs(section.startSeconds - expectedBoundary) <= 1)).toBe(true);
+    }
+  });
+});
