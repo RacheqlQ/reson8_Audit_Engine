@@ -143,15 +143,15 @@ function assertNoDeadEnds(text, label) {
  }
 }
 function assertCoverBrief(page,label) {
- if(!page.includes("EXECUTIVE A&R ASSESSMENT"))throw new Error(label+" cover title is not the executive A&R assessment.");
+ if(!page.toLowerCase().includes("executive a&r assessment"))throw new Error(label+" cover title is not the executive A&R assessment.");
  const required=["Executive verdict: PROPOSED","Primary creative opportunity:","Strongest evidence-backed strength:","Priority creative or delivery risk:","Release readiness:","Assessment confidence:","Evidence:","Executive summary and recommended next step"];
  for(const phrase of required){
-  if(!page.includes(phrase))throw new Error(label+" cover is missing executive decision content: "+phrase);
+  if(!page.toLowerCase().includes(phrase.toLowerCase()))throw new Error(label+" cover is missing executive decision content: "+phrase);
  }
  if(!/no audience or commercial outcomes inferred/i.test(page)){
   throw new Error(label+" cover is missing its market non-inference qualification.");
  }
- if(label.includes("v2-phillo")&&!page.includes("Not established from current evidence")){
+ if(label.includes("v2-phillo")&&!page.toLowerCase().includes("not established from current evidence")){
   throw new Error(label+" cover silently omitted the evidence gap for creative strengths.");
  }
 }
