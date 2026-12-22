@@ -4467,7 +4467,7 @@ export function reportNarrativeLayout(title:string):{bodyFontSize:number;bodyLin
  return {bodyFontSize:6.7,bodyLineHeight:7.9,bodyGap:1.5,chartGap:14};
 }
 export function reportChartStartTop(pageNumber:number):number{
- return H-(pageNumber===5?398:380);
+ return H-(pageNumber===6?398:380);
 }
 function drawSnapshot(page:PDFPage,data:ReportV2Data,fonts:Fonts,input:AuditReportInput){
  // Page 3 keeps a compact tonal reference while prioritizing vocal and arrangement evidence.
