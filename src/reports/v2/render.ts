@@ -4443,13 +4443,13 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   : "Sections: no reportable song-form sequence; no roles assigned.")+
   "  "+(energyPoints.length>=2
    ? "Energy: relative whole-master RMS, not LUFS."
-   : "Energy contour: not generated; no timestamped master RMS.");
+   : "Energy contour: no timestamped master-energy series is available; no contour is plotted.");
  const chartNoteTwo=(presence!==null
   ? "Vocal band: "+presence.toFixed(1)+"% in 70–500 Hz;"
   : "Vocal band: no reliable 70–500 Hz coverage;")+
   (pitch!==null
    ? " register estimate "+pitch.toFixed(1)+" Hz is candidate."
-   : " register: not generated.");
+   : " register estimate: no reliable F0/register candidate is available.");
  const notesLayout=snapshotPage3ChartNotesLayout(legendY,bottom);
  drawPublicText(page,"CHART NOTES",{x:left,y:notesLayout.headingY,size:6.3,font:fonts.bold,color:C.label});
  const noteWidthAtOne=Math.max(
