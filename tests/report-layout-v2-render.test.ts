@@ -4468,7 +4468,7 @@ it("retains every required decision field in the executive cover brief", () => {
   expect(brief).toContain("Strongest evidence-backed strength:");
   expect(brief).toContain("Priority creative or delivery risk:");
   expect(brief).toContain("Release readiness:");
-  expect(brief).toContain("Assessment confidence:");
+  expect(brief).toContain("Assessment status:");
   expect(brief).toContain("Evidence:");
   expect(brief).toMatch(/no audience or commercial outcomes inferred/i);
 });
