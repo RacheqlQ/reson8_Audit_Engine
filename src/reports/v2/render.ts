@@ -3694,9 +3694,16 @@ export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverri
  const unsupportedIdentityStrength=/release date[^.]*title[^.]*matched across Apple Music and ID3|catalogue identity:\s*artist,?\s*track[^.]*matched to source records/i;
  const sourceBackedStrengths=clean(assessment.strengths).filter(item=>
   !unsupportedIdentityStrength.test(item)
+  // Narrative placeholders are evidence gaps, not positive creative findings.
+  && !/^(?:not established(?: from current evidence)?|not supplied|not provided|not available)\b/i.test(item)
+  && !/complete a human listening review/i.test(item)
   && !(/\b(?:measured|median|mean|ratio|percentile|confidence score|RMS|LUFS|spectral centroid|spectral rolloff|zero[- ]crossing rate|dynamic range|crest factor|BPM|Hz|kHz|dB)\b/i.test(item)&&/\d/.test(item)));
  const unsupportedVocalRisk=/vocal activity is undetermined due to signal-diagnostic limitations|mixed-master vocal-range activity|vocal (?:feature detection|presence|band activity)|human vocal|singer/i;
- const sourceBackedRisks=clean(assessment.risks).filter(item=>!unsupportedVocalRisk.test(item)&&!/vocal (?:feature detection|presence|band activity)|human vocal|singer/i.test(item));
+ const sourceBackedRisks=clean(assessment.risks).filter(item=>
+  !unsupportedVocalRisk.test(item)
+  && !/vocal (?:feature detection|presence|band activity)|human vocal|singer/i.test(item)
+  // Tonal reference statements are not creative or delivery risks.
+  && !/\b(?:human-reviewed song key|song key|key candidate|competing key readings)\b/i.test(item));
  const strengths=[...new Set([...reconciledAssessmentItems(sourceBackedStrengths).filter(isReportableSwotItem),...business.strengths])].slice(0,10);
  const allRisks=[...new Set([
   ...reconciledAssessmentItems(sourceBackedRisks).filter(isReportableSwotItem),
