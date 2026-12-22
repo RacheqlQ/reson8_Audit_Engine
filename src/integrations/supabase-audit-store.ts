@@ -60,7 +60,7 @@ export interface SupabaseAuditStore {
   downloadMaster(path: string, signal?: AbortSignal): Promise<Uint8Array>;
   getMasterAudio(jobId: string): Promise<{ bytes: Uint8Array; mimeType: string; filename: string } | null>;
   getHumanKeyReview(jobId: string): Promise<HumanKeyReview | null>;
-  saveListeningReview(jobId: string, review: unknown): Promise<{ revision: number; sampleVersion: number; fullVersion: number }>;
+  saveListeningReview(jobId: string, review: unknown, ownerId?: string): Promise<{ revision: number; sampleVersion: number; fullVersion: number }>;
   loadListeningCalibrationProfile?(): Promise<ListeningCalibrationProfile>;
   saveRecognition(jobId: string, claimToken: string, recognition: AuditRecognition, signal?: AbortSignal): Promise<void>;
   saveEvidence(jobId: string, claimToken: string, recognition: AuditRecognition, reconciliation: MetadataReconciliation, metadata?: CatalogMetadata, signal?: AbortSignal, metadataSources?: readonly CatalogMetadata[]): Promise<void>;
@@ -526,12 +526,13 @@ export function createSupabaseAuditStore(
       if (error) throw new Error("Unable to read the operator-reviewed song key");
       return parseHumanKeyReview(data?.payload);
     },
-    async saveListeningReview(jobId, reviewInput) {
+    async saveListeningReview(jobId, reviewInput, ownerId) {
       const { data: job, error: jobError } = await admin.from("audit_jobs")
-        .select("status,source_audio_path,duration_seconds")
+        .select("owner_id,status,source_audio_path,duration_seconds")
         .eq("id", jobId).maybeSingle();
       if (jobError) throw new Error("Unable to read audit job for listening review");
-      if (!job || job.status !== "completed") throw new Error("Listening review can be saved after the audit has completed");
+      if (!job || (ownerId && job.owner_id !== ownerId)) throw new Error("Audit job not found");
+      if (job.status !== "completed") throw new Error("Listening review can be saved after the audit has completed");
       if (typeof job.source_audio_path !== "string" || !job.source_audio_path) {
         throw new Error("A DSP-link-only audit has no uploaded master to review");
       }
