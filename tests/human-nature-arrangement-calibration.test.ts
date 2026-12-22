@@ -25,7 +25,7 @@ describe("Human Nature arrangement calibration reference", () => {
     expect(reference.sections).toHaveLength(10);
     expect(reference.sections.map(section => section.label)).toEqual([
       "Intro", "Verse", "Verse", "Chorus", "Verse", "Chorus",
-      "Bridge / Interlude", "Verse", "Chorus", "Outro",
+      "Bridge / Interlude", "Verse 5", "Chorus", "Outro",
     ]);
     expect(reference.sections[0]?.startSeconds).toBe(0);
     expect(reference.sections.at(-1)?.endSeconds).toBe(246);
