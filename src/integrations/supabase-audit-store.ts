@@ -14,7 +14,7 @@ import { AUDIO_DECODER_VERSION } from "../audio/decoder.js";
 import type { ExternalResearchResult } from "../providers/research/web-research.js";
 import { DEFAULT_GROQ_MODEL, GROQ_PROMPT_VERSION, type ArAssessment, type ProviderAttemptDiagnostic } from "../providers/groq/client.js";
 import type { AuditReportInput, AuditReportTier } from "../reports/generate-audit-report.js";
-import { buildStoredAuditReportInput, compactStoredReportReplayInput } from "../reports/report-input-from-storage.js";
+import { buildStoredAuditReportInput, compactReportData, compactStoredReportReplayInput } from "../reports/report-input-from-storage.js";
 import { ensurePdfReport, isPdf, REPORT_RENDERER_VERSION } from "../reports/pdf-output.js";
 import { sha256 } from "../jobs/content-hash.js";
 import { hashReportAccessKey, normalizeReportAccessKey } from "../jobs/report-access-token.js";
@@ -838,6 +838,14 @@ export function createSupabaseAuditStore(
             tempoContributionCap: dna.genreClassification.evidence.tempoContributionCap,
           }
         : undefined;
+      // Feature groups have canonical columns; duplicating them inside raw_features
+      // inflated the RPC body several-fold. Keep arrangement/profile evidence in
+      // raw_features, but remove repeated feature groups and transient window traces.
+      const rawFeatureValues = Object.fromEntries(Object.entries(dna).filter(([key]) =>
+        !["rhythmFeatures", "harmonicFeatures", "vocalFeatures"].includes(key)));
+      const arrangementKeys = new Set(Object.keys(dna.vocalArrangementAnalysis ?? {}));
+      const compactVocalFeatures = Object.fromEntries(Object.entries(dna.vocalFeatures)
+        .filter(([key]) => !arrangementKeys.has(key)));
       await fencedStep(jobId, claimToken, "sonic_dna", {
         analysisVersion: SONIC_DNA_ANALYSIS_VERSION,
         decoderVersion: AUDIO_DECODER_VERSION,
@@ -846,10 +854,18 @@ export function createSupabaseAuditStore(
         rmsEnergy: dna.rmsEnergy, dynamicRangeDb: dna.dynamicRangeDb,
         spectralCentroidHz: dna.spectralCentroidHz, spectralBandwidthHz: dna.spectralBandwidthHz,
         spectralRolloffHz: dna.spectralRolloffHz, zeroCrossingRate: dna.zeroCrossingRate,
-        rhythmFeatures: dna.rhythmFeatures, harmonicFeatures: dna.harmonicFeatures, vocalFeatures: dna.vocalFeatures,
+        rhythmFeatures: compactReportData(dna.rhythmFeatures),
+        harmonicFeatures: compactReportData(dna.harmonicFeatures),
+        vocalFeatures: compactReportData(compactVocalFeatures),
         moodTags: dna.moodTags, genreContext: dna.genreContext,
-        rawFeatures: { ...dna, analysisVersion: SONIC_DNA_ANALYSIS_VERSION, decoderVersion: AUDIO_DECODER_VERSION, provenance: "uploaded_audio_master", evidenceClass: "OBSERVED" },
-        eventPayload: {
+        rawFeatures: compactReportData({
+          ...rawFeatureValues,
+          analysisVersion: SONIC_DNA_ANALYSIS_VERSION,
+          decoderVersion: AUDIO_DECODER_VERSION,
+          provenance: "uploaded_audio_master",
+          evidenceClass: "OBSERVED",
+        }),
+        eventPayload: compactReportData({
           analysisVersion: SONIC_DNA_ANALYSIS_VERSION,
           decoderVersion: AUDIO_DECODER_VERSION,
           evidenceClass: "OBSERVED",
@@ -877,7 +893,7 @@ export function createSupabaseAuditStore(
           },
           ...(genreEvidenceAudit ? { genreEvidenceAudit } : {}),
           ...(genreFeatureCapture ? { genreFeatureCapture } : {}),
-        },
+        }),
       }, signal);
     },
     async loadExternalResearchMemory(artist, title) {
