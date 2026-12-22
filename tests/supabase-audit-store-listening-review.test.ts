@@ -82,7 +82,7 @@ describe("persisted human listening review report regeneration", () => {
             ...inserted,
             created_at: "2026-12-09T12:02:00.000Z",
           });
-          return new Response(null, { status: 201 });
+          return new Response(JSON.stringify({ id: "event-" + events.length }), { status: 201, headers: { "content-type": "application/json" } });
         }
         return new Response(JSON.stringify(events), { status: 200, headers: { "content-type": "application/json" } });
       }
