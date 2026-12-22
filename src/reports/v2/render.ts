@@ -2155,20 +2155,20 @@ export function buildExecutiveCoverBrief(input:AuditReportInput,data:ReportV2Dat
   ||"";
  const opportunity=/^(?:no track-specific|no section-specific|not supplied|not provided|not available|insufficient evidence|unable to determine)/i.test(opportunityCandidate)
   ?""
-  :opportunityCandidate||"No specific creative opportunity is established from the supplied evidence; complete human listening and confirm artist objectives.";
- const strength=creative.strengths[0]??"No specific creative strength is established from the supplied evidence; complete a human listening review of the hook, performance and arrangement.";
- const priorityRisk=creative.risks[0]??creative.businessRisks[0]??"No specific creative or delivery risk is established from the supplied evidence; confirm the approved master, identity and rights before external activation.";
+  :opportunityCandidate||"No supported creative opportunity; complete a human listening review.";
+ const strength=creative.strengths[0]??"Not established from current evidence; complete a human listening review.";
+ const priorityRisk=creative.risks[0]??creative.businessRisks[0]??"No specific risk is evidenced; verify rights, identity and master.";
  const evidenceBasis=hasSubmittedMasterAudio(evidence,rec(input.sonicDna))
-  ?"uploaded-master measurements and source records"
+  ?"master measurements and source records"
   :"supplied records only; audio conclusions withheld";
  const fields=[
   "Executive verdict: PROPOSED.",
-  opportunity?"Primary creative opportunity: "+completeCardCopy(readerFacingCopy(sanitizePublicReportLine(opportunity)),45):"",
+  opportunity?"Primary creative opportunity: "+completeCardCopy(readerFacingCopy(sanitizePublicReportLine(opportunity)),70):"",
   "Strongest evidence-backed strength: "+completeCardCopy(readerFacingCopy(sanitizePublicReportLine(strength)),70),
   "Priority creative or delivery risk: "+completeCardCopy(readerFacingCopy(sanitizePublicReportLine(priorityRisk)),70),
   "Release readiness: "+(readiness?.status??"NOT ASSESSED")+".",
   "Assessment confidence: "+(confidence===null?"not supplied":Math.round(confidence*100)+"%")+".",
-  "Evidence: "+evidenceBasis+"; no commercial outcomes or audience demand inferred."
+  "Evidence: "+evidenceBasis+"; no audience or commercial outcomes inferred."
  ].filter(Boolean);
  return completeSummaryCopy(fields.join(" "),520);
 }
