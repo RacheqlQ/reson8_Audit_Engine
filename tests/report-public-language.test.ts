@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { sanitizePublicReportLine, sanitizePublicReportLines, sanitizePublicReportText } from "../src/reports/v2/public-language.js";
 
 describe("public report language", () => {
+  it("preserves a wrapped executive release-readiness label", () => {
+    expect(sanitizePublicReportLine("Release readiness:")).toBe("Release readiness:");
+  });
   it("translates incomplete-generation markers into explicit evidence limitations", () => {
     expect(sanitizePublicReportLine("NOT GENERATED — no artist positioning or audience evidence was supplied."))
       .toBe("Not established from the supplied evidence: no artist positioning or audience evidence was supplied.");

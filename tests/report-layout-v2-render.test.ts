@@ -5,7 +5,7 @@ import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { WORLD_COUNTRY_OUTLINES } from "../src/reports/v2/world-map-data.js";
 import { buildPredictiveOutlookBlocks } from "../src/reports/v2/predictive-outlook.js";
 import { calculateSwotPageLayout } from "../src/reports/v2/render.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines, buildSwotSmartSections, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine, buildRegionalFitHypothesisLine } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines, buildSwotSmartSections, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine, buildRegionalFitHypothesisLine, buildReportSectionTitles } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -34,8 +34,8 @@ describe("human listening review report time ranges", () => {
 });
 
 describe("reviewer-facing SWOT page geometry", () => {
-  it("keeps four distinct SWOT cards above a separate full-width chart with clear gutters", () => {
-    const layout = calculateSwotPageLayout([108, 116, 96, 104], 175);
+  it("keeps four distinct SWOT cards and a separate next-actions panel with clear gutters", () => {
+    const layout = calculateSwotPageLayout([108, 116, 96, 104]);
     expect(layout.cards).toHaveLength(4);
     expect(layout.cards[0].x).not.toBe(layout.cards[1].x);
     expect(layout.cards[0].y + layout.cards[0].height).toBe(layout.cards[1].y + layout.cards[1].height);
@@ -44,18 +44,15 @@ describe("reviewer-facing SWOT page geometry", () => {
     const secondRowTop = Math.max(layout.cards[2].y + layout.cards[2].height, layout.cards[3].y + layout.cards[3].height);
     const secondRowBottom = Math.min(layout.cards[2].y, layout.cards[3].y);
     expect(secondRowTop).toBeLessThan(firstRowBottom);
-    expect(layout.chart.width).toBeGreaterThan(layout.cards[0].width);
-    expect(layout.chart.y + layout.chart.height).toBeLessThan(secondRowBottom);
     expect(layout.fits).toBe(true);
     expect(firstRowBottom - secondRowTop).toBeGreaterThanOrEqual(16);
     expect(secondRowBottom - layout.actions.y - layout.actions.height).toBeGreaterThanOrEqual(14);
-    expect(layout.actions.y - (layout.chart.y + layout.chart.height)).toBeGreaterThanOrEqual(26);
   });
 
-  it("fails the layout contract instead of allowing long SWOT copy to collide with the chart or footer", () => {
-    const layout = calculateSwotPageLayout([240, 240, 240, 240], 175);
-    expect(layout.fits).toBe(false);
-    expect(layout.chart.y).toBeLessThan(76);
+  it("fits long evidence-backed findings without reserving space for a redundant count graph", () => {
+    const layout = calculateSwotPageLayout([240, 240, 240, 240]);
+    expect(layout.fits).toBe(true);
+    expect(layout.actions.y).toBeGreaterThanOrEqual(76);
   });
 });
 
@@ -63,18 +60,21 @@ describe("complete reviewer-facing SWOT content", () => {
   it("keeps all four categories separate and preserves the full supported finding copy", () => {
     const input = structuredClone(fullAudioFixture) as any;
     const strength = "Distinctive rhythmic phrasing gives the recording a clear musical identity and a repeatable editorial discussion point. ".repeat(2);
-    const weakness = "The release package still requires a source-led review of rights, credits and version identity before partner delivery. ".repeat(2);
-    input.assessment = { ...input.assessment, confidence: 0.8, strengths: [strength], risks: [weakness] };
+    const weakness = "The chorus does not yet create a clear lift from the preceding verse; compare its melodic and rhythmic arrival with the approved master. ".repeat(2);
+    const businessRisk = "The release package still requires a source-led review of rights, credits and version identity before partner delivery. ".repeat(2);
+    input.assessment = { ...input.assessment, confidence: 0.8, strengths: [strength], risks: [weakness, businessRisk] };
     const sections = buildSwotSmartSections(input);
     expect(sections.map(section => section.label)).toEqual(["STRENGTHS", "WEAKNESSES", "OPPORTUNITIES", "THREATS"]);
     expect(sections[0].items[0]).toContain(strength.trim());
-    expect(sections[1].items[0]).toContain(weakness.trim());
+    expect(sections[1].items.join(" ")).toContain(weakness.trim());
+    expect(sections[1].items.join(" ")).not.toMatch(/rights, credits and version identity/i);
+    expect(sections[3].items.join(" ")).toContain(businessRisk.trim());
     expect(sections[0].items.length).toBeGreaterThan(0);
-     expect(sections[1].items.length).toBeGreaterThan(0);
+    expect(sections[1].items.length).toBeGreaterThan(0);
      expect(sections[2].items).toEqual([]);
-     expect(sections[3].items).toEqual([]);
+     expect(sections[3].items.length).toBeGreaterThan(0);
      expect(buildSwotSmartLines(input)[2]).toMatch(/Action:/i);
-     expect(buildSwotSmartLines(input)[3]).toMatch(/Action:/i);
+     expect(buildSwotSmartLines(input)[3]).toMatch(/THREATS:.*release package.*rights, credits and version identity/i);
      expect(buildSwotSmartLines(input).join(" ")).not.toContain("NOT GENERATED");
   });
 });
@@ -110,6 +110,49 @@ describe("human-vocal report confirmation provenance", () => {
       vocalConfidenceStatus: "CONFIRMED",
     }, false)).toBe("NO MASTER AUDIO");
   });
+});
+
+describe("executive cover decision brief",()=>{
+ it("surfaces the verdict, creative opportunity, strongest evidence, priority risk, readiness and evidence status",()=>{
+  const input=structuredClone(fullAudioFixture) as any;
+  input.assessment={
+   ...input.assessment,
+   confidence:0.84,
+   creativeIdentity:"A restrained opening creates contrast for the refrain and gives the recording a clear emotional entry point.",
+   strengths:["The refrain has a memorable melodic contour supported by a distinctive rhythmic phrase."],
+   risks:["The chorus does not yet create a clear lift from the preceding verse; compare the arrival against the approved master."]
+  };
+  const brief=reportV2Render.buildExecutiveCoverBrief(input,adaptReportV2(input));
+  expect(brief).toContain("Executive verdict: PROPOSED");
+  expect(brief).toContain("Primary creative opportunity:");
+  expect(brief).toContain("Strongest evidence-backed strength:");
+  expect(brief).toContain("Priority creative or delivery risk:");
+  expect(brief).toContain("Release readiness:");
+  expect(brief).toContain("Assessment status: proposed; evidence-led");
+  expect(brief).toContain("Evidence:");
+  expect(brief).toContain("no audience or commercial outcomes inferred");
+  expect(brief.length).toBeLessThanOrEqual(520);
+ });
+ it("replaces evidence-gap placeholders with an explicit non-claim and excludes tonal references from the risk slot",()=>{
+  const input=structuredClone(philloAuditInput) as any;
+  input.assessment.strengths=["Not established from current evidence; complete a human listening review."];
+  input.assessment.risks=["Human-reviewed song key: D major. The signal-only estimator remains provisional."];
+  const brief=reportV2Render.buildExecutiveCoverBrief(input,adaptReportV2(input));
+  expect(reportV2Render.buildStrengthRiskSummary(input).strengths).toEqual([]);
+  expect(reportV2Render.buildStrengthRiskSummary(input).risks).toEqual([]);
+  expect(brief).toContain("Strongest evidence-backed strength: Not established; complete a human listening review.");
+  expect(brief).not.toContain("Human-reviewed song key");
+ });
+ it("withholds track-specific cover claims when assessment confidence is zero",()=>{
+  const input=structuredClone(ambiguousAudioFixture) as any;
+  input.assessment.confidence=0;
+  input.assessment.creativeIdentity="Unsupported synthetic creative claim.";
+  input.assessment.strengths=["Unsupported synthetic strength claim that must not be promoted."];
+  const brief=reportV2Render.buildExecutiveCoverBrief(input,adaptReportV2(input));
+  expect(brief).toContain("track-specific conclusions withheld");
+  expect(brief).not.toContain("Unsupported synthetic");
+  expect(brief).toContain("Assessment status: evidence-limited");
+ });
 });
 
 describe("cover and identity reconciliation consistency", () => {
@@ -1977,7 +2020,7 @@ describe("v2 evidence-led commercial strategy separation", () => {
     expect(commercialLines.join(" ")).not.toContain("100%");
     expect(commercialLines.join(" ")).not.toMatch(/streams:\s*\d+|listeners:\s*\d+|revenue:\s*\$?\d+/i);
     expect(reportV2Render.buildReportSectionTitles(input,"full")).not.toContain("Label and partner fit");
-    expect(reportV2Render.buildReportSectionTitles(input,"full")).toContain("Audio findings and listening notes");
+    expect(reportV2Render.buildReportSectionTitles(input,"full")).toContain("Release recommendation and evidence summary");
     const sample = await generateAuditReportV2(input, "sample");
     const full = await generateAuditReportV2(input, "full");
     expect((await PDFDocument.load(sample)).getPageCount()).toBe(6);
@@ -2342,12 +2385,12 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     expect(geometry.pageNumber).toBe(3);
     expect(geometry.vocalTop).toBeGreaterThan(geometry.vocalBottom);
     expect(geometry.vocalBottom).toBeGreaterThan(geometry.overviewTop);
-    expect(geometry.keyMapHeight).toBe(164);
+    expect(geometry.keyMapHeight).toBe(124);
     expect(geometry.vocalModuleHeight).toBe(435);
     expect(geometry.overviewHeight).toBe(58);
     expect(geometry.overviewBottom).toBeGreaterThan(42);
-    expect(titles[2]).toBe("Track snapshot");
-    expect(titles[3]).toBe("Predictive A&R & Regional Micro-Trend Outlook");
+    expect(titles[2]).toBe("Sonic identity and track snapshot");
+    expect(titles[3]).toBe("Song structure and creative analysis");
     expect(reportV2Render.buildExecutiveSummary(input)).toContain("0:18–0:47");
     expect(reportV2Render.buildVocalCadenceSummaryLine(input)).toContain("0:18–0:47");
     const swotSmart = reportV2Render.buildSwotSmartLines(input).join(" ");
@@ -2474,20 +2517,21 @@ describe("Page 3 snapshot hierarchy", () => {
   });
 });
 
-describe("Page 5 narrative readability", () => {
-  it("uses larger body type and a wider chart gap for the dense strengths and risks copy", () => {
-    const layout = reportV2Render.reportNarrativeLayout("Strengths, risks and actions");
+describe("SWOT narrative readability", () => {
+  it("uses readable body type without reserving space for the removed inference-count chart", () => {
+    const layout = reportV2Render.reportNarrativeLayout("Creative strengths, risks and SWOT");
     expect(layout.bodyFontSize).toBeGreaterThan(5.8);
     expect(layout.bodyLineHeight).toBeGreaterThan(6.8);
-    expect(layout.chartGap).toBeGreaterThan(14);
+    expect(layout.chartGap).toBe(0);
   });
 });
 
-describe("Page 5 chart spacing", () => {
-  it("moves the compact SWOT count chart lower and gives the written analysis more room", () => {
-    const page5 = reportV2Render.reportNarrativeLayout("Strengths, risks and actions");
-    const standard = reportV2Render.reportNarrativeLayout("A&R positioning");
-    expect(page5.chartGap).toBe(standard.chartGap + 9);
+describe("SWOT narrative typography", () => {
+  it("uses more readable body typography than the standard narrative layout", () => {
+    const swot = reportV2Render.reportNarrativeLayout("Creative strengths, risks and SWOT");
+    const standard = reportV2Render.reportNarrativeLayout("A&R positioning and artist development");
+    expect(swot.bodyFontSize).toBeGreaterThan(standard.bodyFontSize);
+    expect(swot.bodyLineHeight).toBeGreaterThan(standard.bodyLineHeight);
   });
 });
 
@@ -2664,9 +2708,11 @@ describe("v2 strengths and risks count integrity", () => {
     input.assessment.risks = ["Release identity conflict", "Rights clearance pending", "Not supplied"];
     expect(reportV2Render.buildStrengthRiskSummary(input)).toEqual({
       strengths: ["Clear hook potential"],
-      risks: ["Release identity conflict", "Rights clearance pending"],
+      risks: ["Release identity conflict"],
+      businessRisks: ["Rights clearance pending"],
       strengthCount: 1,
-      riskCount: 2,
+      riskCount: 1,
+      businessRiskCount: 1,
     });
   });
 });
@@ -4165,11 +4211,13 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     const swot = buildSwotSmartLines(input).join(" ");
     const counts = reportV2Render.buildStrengthRiskSummary(input);
     expect(counts.strengthCount).toBe(0);
-    expect(counts.riskCount).toBe(1);
+    expect(counts.riskCount).toBe(0);
+    expect(counts.businessRiskCount).toBe(1);
+    expect(counts.businessRisks.join(" ")).toMatch(/rights and delivery readiness/i);
     expect(swot).not.toMatch(/release date and title are matched across Apple Music and ID3/i);
     expect(swot).not.toMatch(/Apple Music returns artist, track and release-date metadata/i);
     expect(swot).not.toMatch(/mixed-master vocal-range activity|vocal-band activity/i);
-     expect(swot).toMatch(/NEXT ACTIONS:.*rights and delivery readiness|NEXT ACTIONS:.*rights\/delivery finding/i);
+     expect(swot).toMatch(/THREATS:.*rights and delivery readiness/i);
     expect(swot).toMatch(/STRENGTHS:[\s\S]*WEAKNESSES:[\s\S]*OPPORTUNITIES:[\s\S]*THREATS:/i);
   });
 
@@ -4366,3 +4414,61 @@ it("keeps Phillo positioning strategic, evidence-bounded and deliverable-led", (
   expect(lines).not.toMatch(/\b\d+[,.]?\d*\s*(?:streams|listeners|playlist placements)\b/i);
 });
 
+
+
+describe("executive A&R report page architecture", () => {
+  const editorialInput = {
+    auditId: "editorial-page-contract",
+    generatedAt: "2026-12-22T12:00:00.000Z",
+    evidence: { artist: "Test Artist", title: "Test Recording" },
+    sonicDna: {},
+    assessment: {},
+    marketPlacement: {},
+  } as any;
+
+  it("builds a coherent six-page Sample report without a regional telemetry page", () => {
+    const titles = buildReportSectionTitles(editorialInput, "sample");
+    expect(titles).toHaveLength(6);
+    expect(titles).toEqual([
+      "Executive A&R assessment",
+      "Recording identity and release details",
+      "Sonic identity and track snapshot",
+      "Song structure and creative analysis",
+      "A&R positioning and artist development",
+      "Production and release recommendations",
+    ]);
+    expect(titles.join(" ")).not.toMatch(/Predictive A&R|Regional Micro-Trend Outlook|NOT GENERATED/i);
+  });
+
+  it("builds exactly eleven Full pages with separate SWOT, production, campaign and release decisions", () => {
+    const titles = buildReportSectionTitles(editorialInput, "full");
+    expect(titles).toHaveLength(11);
+    expect(titles).toEqual([
+      "Executive A&R assessment",
+      "Recording identity and release details",
+      "Sonic identity and track snapshot",
+      "Song structure and creative analysis",
+      "A&R positioning and artist development",
+      "Creative strengths, risks and SWOT",
+      "Production and technical recommendations",
+      "Comparable recordings and competitive positioning",
+      "Commercial opportunity and campaign strategy",
+      "Release recommendation and evidence summary",
+      "30 / 60 / 90-day execution plan",
+    ]);
+    expect(titles.join(" ")).not.toMatch(/Predictive A&R|Regional Micro-Trend Outlook|NOT GENERATED/i);
+  });
+});
+
+
+it("retains every required decision field in the executive cover brief", () => {
+  const brief = reportV2Render.buildExecutiveCoverBrief(philloAuditInput);
+  expect(brief).toContain("Executive verdict: PROPOSED");
+  expect(brief).toContain("Primary creative opportunity:");
+  expect(brief).toContain("Strongest evidence-backed strength:");
+  expect(brief).toContain("Priority creative or delivery risk:");
+  expect(brief).toContain("Release readiness:");
+  expect(brief).toContain("Assessment status:");
+  expect(brief).toContain("Evidence:");
+  expect(brief).toMatch(/no audience or commercial outcomes inferred/i);
+});

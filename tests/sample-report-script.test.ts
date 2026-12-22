@@ -10,6 +10,7 @@ describe("sample-report command",()=>{
   expect(script).toContain('["sample","full"]');
   expect(script).toContain("ensurePdfReport");
   expect(script).toContain("overlapping text bounds");
+  expect(script).toContain("the supplied evidence is insufficient;\\s*track-specific conclusions are withheld");
   expect(script).toContain("overlapX>1.5&&overlapY>2");
   expect(script).toContain('pdf.getPageCount()!==6');
   expect(script).toContain('pdf.getPageCount()!==11');
@@ -18,7 +19,14 @@ describe("sample-report command",()=>{
   const v2=await readFile(new URL("scripts/sample-report-v2.mjs",root),"utf8");
   expect(v2).toContain("philloFullPdf.getPageCount()!==11");
   expect(v2).toContain('["v2-phillo-stunixx-reference",phillo,6]');
-  expect(v2).toContain("fullPdf.getPageCount()!==11");
+  expect(v2).toContain("humanNatureFullPdf.getPageCount()!==11");
+  expect(v2).toContain("completeFullPdf.getPageCount()!==11");
+  expect(v2).toContain("expectedSampleHeadings");
+  expect(v2).toContain("expectedFullHeadings");
+  expect(v2).toContain("Creative strengths, risks and SWOT");
+  expect(v2).toContain("30 / 60 / 90-day execution plan");
+  expect(v2).toContain("assertNoDeadEnds");
+  expect(v2).not.toContain("fullPdf.getPageCount()!==11");
   expect(script).not.toContain("fetch(");
   const ambiguous=await readFile(new URL("scripts/fixtures/ambiguous-audio.mjs",root),"utf8");
   expect(ambiguous).toContain("insufficient_evidence");

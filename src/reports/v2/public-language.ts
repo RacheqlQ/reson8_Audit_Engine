@@ -10,6 +10,9 @@ function candidateNames(value: string): string[] {
 
 export function sanitizePublicReportLine(value: string): string {
   const line = value.trim();
+  // A wrapped PDF label may be sanitized separately from its value. Preserve
+  // this explicit executive-cover label instead of trimming its terminal colon.
+  if (/^Release readiness:$/i.test(line)) return line;
   // Playlist availability is deliberately expressed as a short, normalized
   // reader-facing status. Preserve this strict allow-list before the generic
   // internal-language filter so provider outcomes cannot disappear on Page 9.

@@ -97,7 +97,7 @@ for(const [name,input] of variants){
    if(!normalizedExtracted.includes(provisionalTuningLimitation))throw new Error(filename+" failed to retain the tuning limitation for this low-confidence, provisional tonal reading.");
    if(/\b14\s*\(multiple tonal windows; provisional\)/i.test(normalizedExtracted))throw new Error(filename+" exposed a raw tuning-window diagnostic instead of the human-readable limitation");
    if(/\b128\s*BPM\b/.test(normalizedExtracted))throw new Error(filename+" exposed a zero-confidence tempo candidate");
-   if(!normalizedExtracted.includes("candidate song key: C major."))throw new Error(filename+" failed to render the single selected provisional tonic");
+   if(!normalizedExtracted.includes("Selected candidate key: C major."))throw new Error(filename+" failed to render the single selected provisional tonic");
    if(normalizedExtracted.includes("Competing key readings:")||normalizedExtracted.includes("These readings are too close to assign one key."))throw new Error(filename+" exposed stale competing-key language despite a canonical provisional key");
    if(normalizedExtracted.includes("Bootstrap rank share")||normalizedExtracted.includes("runner-up margin"))throw new Error(filename+" exposed internal tonal-resolver diagnostics.");
   }
@@ -189,13 +189,14 @@ if(forbiddenImplementationDisclosure.test(normalizedUnsafeText))throw new Error(
   }
  }
  const failedPlaylistSearchNotices=(normalizedUnsafeText.match(/A music-platform search could not be completed\./g)||[]).length;
- if(failedPlaylistSearchNotices!==1){
-  const disclosureSnippets=[...normalizedUnsafeText.matchAll(/.{0,120}(?:music-platform search|playlist target|playlist-search outcomes).{0,180}/gi)].map(match=>match[0]);
-  process.stdout.write("Playlist disclosure diagnostic: "+JSON.stringify({count:failedPlaylistSearchNotices,snippets:disclosureSnippets})+"\\n");
-  throw new Error("Generated fixture PDF must include one safe provider-neutral playlist-search failure disclosure.");
+ if(failedPlaylistSearchNotices>0){
+  throw new Error("Generated fixture PDF must not expose a failed provider-search notice in the executive report.");
  }
- if(/(?:Spotify|Apple Music|playlist provider|provider diagnostics)/i.test(normalizedUnsafeText)){
+ if(/(?:Spotify|Apple Music|playlist provider|provider diagnostics|HTTP 403|developer token is not configured)/i.test(normalizedUnsafeText)){
   throw new Error("Generated fixture PDF exposed playlist-provider identity or diagnostics.");
+ }
+ if(!/Research current category-level programming|playlist research action|playlist research/i.test(normalizedUnsafeText)){
+  throw new Error("Generated fixture PDF lost the useful provider-neutral playlist research action.");
  }
  const forbiddenClaims=[
   "The recording is a 128 BPM high-energy Afrobeats release.",
@@ -209,8 +210,8 @@ if(forbiddenImplementationDisclosure.test(normalizedUnsafeText))throw new Error(
  const zeroConfidenceTempoLeak=unsafeText.match(/.{0,120}(?:\b128\s*BPM\b|half-time 64\.0 BPM).{0,120}/is);
  if(zeroConfidenceTempoLeak)throw new Error("Generated PDF exposed a zero-confidence tempo candidate or derived pulse reading: "+JSON.stringify(zeroConfidenceTempoLeak[0]));
  if(/double-time 256\.0 BPM/i.test(unsafeText)) throw new Error("Generated PDF printed an implausible double-time candidate");
- if(!normalizedUnsafeText.includes("The supplied evidence is insufficient; track-specific conclusions are withheld")){
-  throw new Error("Generated PDF lost the zero-confidence A&R Notes decision context");
+ if(!/the supplied evidence is insufficient;\s*track-specific conclusions are withheld/i.test(normalizedUnsafeText)){
+  throw new Error("Generated PDF lost the zero-confidence executive decision qualification.");
  }
 
  const longLabels=[
