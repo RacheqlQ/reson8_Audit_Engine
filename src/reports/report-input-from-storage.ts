@@ -265,8 +265,13 @@ export function buildStoredAuditReportInput(input: {
     if (Array.isArray(legacyDefaultElidedProjection.genreContext) && legacyDefaultElidedProjection.genreContext.length === 0) {
       delete legacyDefaultElidedProjection.genreContext;
     }
-    if (legacyDefaultElidedProjection.genreClassification === null) {
-      delete legacyDefaultElidedProjection.genreClassification;
+    // The 2.0 reader also introduced null defaults for optional scalar
+    // fields (for example loudnessRangeLu / truePeakDbfs) that were absent
+    // from some original snapshots. Try the exact pre-default object shape;
+    // this candidate is accepted only when its full SHA-256 equals the
+    // immutable hash stored with the original report.
+    for (const [key, value] of Object.entries(legacyDefaultElidedProjection)) {
+      if (value === null) delete legacyDefaultElidedProjection[key];
     }
     const legacySonicDnaHash = !isCompactSnapshot
       ? sonicDnaSnapshotHash({
