@@ -184,7 +184,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
       { startSec: 0.4, endSec: 0.6, verdict: "voice_like" as const, f0Hz: 220, pitchTrackStable: true, instrumentOverlapRisk: false,
         cueContributions: { f0: 0.8, syllabic: 0.7, formant: 0.6, instrumentCounterEvidence: 0 } },
     ];
-    const result = refineVocalPhrases(windows, 0.6, { mergeGapSeconds: 0.1, continuityGapSeconds: 0.5 });
+    const result = refineVocalPhrases(windows, 0.6, { mergeGapSeconds: 0.1, continuityGapSeconds: 0.5, minimumPhraseSeconds: 0.1 });
     expect(result).toHaveLength(1);
     expect(result[0]).toMatchObject({ startSeconds: 0, endSeconds: 0.6, classification: "VOICE_LIKE" });
   });
