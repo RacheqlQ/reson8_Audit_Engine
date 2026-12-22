@@ -196,8 +196,15 @@ export function classifyAuditFailure(error: unknown): AuditFailureCode {
   return "processing_error";
 }
 
-function userSafeFailureMessage(error: unknown): string {
+export function userSafeFailureMessage(error: unknown): string {
   const raw = error instanceof Error ? error.message : "";
+  // Preserve a report-stage timeout through the aggregate error used after both
+  // tiers have been attempted. The timeout is the actionable terminal cause.
+  if (error instanceof Error && error.cause instanceof Error
+    && /^(sample|full) PDF report failed to generate or persist$|^Both sample and full PDF reports failed to generate or persist$/i.test(raw)
+    && error.cause.message.startsWith("AUDIT_STAGE_TIMEOUT:")) {
+    return userSafeFailureMessage(error.cause);
+  }
   if (raw === "AI capacity reached for now, please try again later") return raw;
   if (raw.startsWith("AUDIT_STAGE_TIMEOUT:")) {
     const stage = raw.slice("AUDIT_STAGE_TIMEOUT:".length);
@@ -225,6 +232,7 @@ function userSafeFailureMessage(error: unknown): string {
   if (raw === "master unavailable") return "Audio intake: the uploaded master could not be retrieved. Re-upload it and retry.";
   if (raw.includes("evidenceGaps") || raw.includes("scorecard") || raw.includes("Zod validation")) return "AI assessment: the generated response did not meet the report's validation requirements. Please retry later.";
   if (raw.includes("TIDAL credentials unavailable") || raw.includes("provider credentials unavailable")) return "Catalog lookup: the provider credentials or connection are unavailable. Check the submitted link and retry.";
+  if (/^(sample|full) PDF report failed to generate or persist$|^Both sample and full PDF reports failed to generate or persist$/i.test(raw)) return "Report generation: one or more required PDF reports could not be generated or saved. The audit was stopped before completion; please retry."; 
   if (raw.startsWith("GROQ_REQUEST_TOO_LARGE")) return "AI assessment: the request exceeded the supported input budget. Please retry later.";
   if (raw.startsWith("GROQ_PROMPT_BUDGET_EXCEEDED")) return "AI assessment: the evidence is too large to process safely in one request. Please retry with a smaller source set.";
   if (raw.includes("Zod validation") || raw.includes("json_validate_failed")) return "AI assessment: the generated response could not be validated. Please retry later.";
@@ -1341,12 +1349,18 @@ export async function processAuditJob(
         }));
       }
     }
-    // Full is the required deliverable. A successful Sample PDF must never
-    // make the job look complete while the current Full PDF is missing or stale.
-    if (reportFailures.some((failure) => failure.tier === "full")) {
-      throw new Error(reportFailures.length === 2
-        ? "Both sample and full PDF reports failed to generate or persist"
-        : "Full PDF report failed to generate or persist");
+    // Both report tiers are contractual deliverables. Attempt both even if one
+    // fails, then stop finalization unless both PDFs were generated and persisted.
+    if (reportFailures.length > 0) {
+      const failedTiers = reportFailures.map(({ tier }) => tier).join(" and ");
+      const failureCause = reportFailures.find(({ error }) => classifyAuditFailure(error) === "timeout")?.error
+        ?? reportFailures[0].error;
+      throw new Error(
+        reportFailures.length === 2
+          ? "Both sample and full PDF reports failed to generate or persist"
+          : `${failedTiers} PDF report failed to generate or persist`,
+        { cause: failureCause },
+      );
     }
 
     await awaitWithStage(deps, "job_completion", 15_000, (signal) => deps.markCompleted(jobId, job.claimToken, signal));

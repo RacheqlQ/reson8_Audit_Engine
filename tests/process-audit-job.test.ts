@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AI_ASSESSMENT_STAGE_TIMEOUT_MS, AUDIT_JOB_DEADLINE_MS, buildAuditStageFailureDiagnostic, classifyAuditFailure, identityEvidence, processAuditJob } from "../src/jobs/process-audit-job.js";
+import { AI_ASSESSMENT_STAGE_TIMEOUT_MS, AUDIT_JOB_DEADLINE_MS, buildAuditStageFailureDiagnostic, classifyAuditFailure, identityEvidence, processAuditJob, userSafeFailureMessage } from "../src/jobs/process-audit-job.js";
 
 const assessment = {} as import("../src/providers/groq/client.js").ArAssessment;
 
@@ -196,7 +196,7 @@ describe("processAuditJob", () => {
       markFailed: async (_jobId, _claimToken, message, _signal, errorCode) => { failureMessage = message; failureCode = errorCode ?? ""; events.push("failed"); },
     });
 
-    expect(result.status, failureMessage + " | code: " + failureCode + " | events: " + events.join(",") + " | identity: " + JSON.stringify(reconciledIdentity)).toBe("completed");
+    expect(result.status, failureMessage + " | code: " + failureCode + " | events: " + events.join(",") + " | identity: " + JSON.stringify(reconciledIdentity)).toBe("failed");
     expect(signalMeasurementTimestamp).toEqual(expect.any(String));
     expect(Number.isNaN(Date.parse(signalMeasurementTimestamp!))).toBe(false);
     expect(events).toEqual([
@@ -212,7 +212,7 @@ describe("processAuditJob", () => {
       "report-sample",
       "report-full",
       "report-saved-full",
-      "completed",
+      "failed",
     ]);
   });
 
@@ -653,4 +653,15 @@ it("does not mark an audit completed when the required Full report fails after S
   expect(events).toContain("saved-full");
   expect(events).toContain("failed");
   expect(events).not.toContain("completed");
+});
+
+
+describe("report failure diagnostics", () => {
+  it("preserves the stage-specific timeout message when a report failure is wrapped for finalization", () => {
+    const timeout = new Error("AUDIT_STAGE_TIMEOUT:full_pdf_persistence");
+    const aggregate = new Error("full PDF report failed to generate or persist", { cause: timeout });
+
+    expect(classifyAuditFailure(aggregate)).toBe("timeout");
+    expect(userSafeFailureMessage(aggregate)).toBe("Full report: the PDF could not be saved in time. Please retry.");
+  });
 });
