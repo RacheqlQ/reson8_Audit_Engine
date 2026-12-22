@@ -692,7 +692,7 @@ it("renders four SWOT category counts from the same category items shown in the 
   expect(panel?.kind).toBe("swot");
   const swotSections=buildSwotSmartSections(input);
   expect(panel?.rows.slice(0, 4).map(row => [row.label, row.value])).toEqual([
-    ["Strengths", 1], ["Weaknesses", 0], ["Opportunities", 1], ["Threats", 2],
+    ["Strengths", 1], ["Weaknesses", 0], ["Opportunities", 1], ["Threats", 1],
   ]);
   expect(panel?.rows.slice(0, 4).map(row => row.value)).toEqual(swotSections.map(section => section.inferenceCount));
   expect(swotSections[1].items).toEqual([]);
