@@ -66,7 +66,7 @@ export interface EnergyArrangementResult {
   referenceKnowledge?: { curatedReferenceCount: number; salamiPolicy: "VALIDATION_ONLY"; salamiAppliedToSectionRoles: false; roleLabelsInfluenced: false; boundariesInfluenced: false };
 }
 const MIN_DYNAMIC_RANGE_DB = 2.2;
-const MIN_SECTION_SECONDS = 12;
+const MIN_ANALYSIS_DURATION_SECONDS = 12;
 
 /**
  * Recurring sections may be repeated at their original length or deliberately
@@ -432,7 +432,7 @@ export function analyzeEnergyFirstArrangement(
   const smooth = movingAverage(windows.map(window => window.rmsDbfs), Math.max(1, Math.round(1.5 / step)));
   const dynamicRangeDb = Number((quantile(smooth, .98) - quantile(smooth, .02)).toFixed(2));
   const vocalSummary = buildVocalSummary(windows, duration);
-  if (duration < MIN_SECTION_SECONDS || dynamicRangeDb < MIN_DYNAMIC_RANGE_DB) return abstained(duration, dynamicRangeDb, windows);
+  if (duration < MIN_ANALYSIS_DURATION_SECONDS || dynamicRangeDb < MIN_DYNAMIC_RANGE_DB) return abstained(duration, dynamicRangeDb, windows);
 
   // Keep the curated corpus available for validation metadata only; it does not score roles or boundaries.
   const refs = references;
