@@ -2150,9 +2150,11 @@ export function buildExecutiveCoverBrief(input:AuditReportInput,data:ReportV2Dat
  }
  const creative=buildStrengthRiskSummary(input,assessment);
  const creativeLines=buildAandRCreativeLines(input);
- const opportunity=str(assessment.creativeIdentity,"").trim()
+ const opportunityCandidate=str(assessment.creativeIdentity,"").trim()
   ||creativeLines.find(line=>/^Sonic and groove assessment:/i.test(line))?.replace(/^Sonic and groove assessment:\s*/i,"")
-  ||creativeLines.find(line=>/^Arrangement development assessment:/i.test(line))?.replace(/^Arrangement development assessment:\s*/i,"");
+  ||creativeLines.find(line=>/^Arrangement development assessment:/i.test(line))?.replace(/^Arrangement development assessment:\s*/i,"")
+  ||"";
+ const opportunity=/^(?:no track-specific|no section-specific|not supplied|not provided|not available|insufficient evidence|unable to determine)/i.test(opportunityCandidate)?"":opportunityCandidate;
  const strength=creative.strengths[0]??"";
  const priorityRisk=creative.risks[0]??creative.businessRisks[0]??"";
  const evidenceBasis=hasSubmittedMasterAudio(evidence,rec(input.sonicDna))
