@@ -1341,12 +1341,15 @@ export async function processAuditJob(
         }));
       }
     }
-    // Full is the required deliverable. A successful Sample PDF must never
-    // make the job look complete while the current Full PDF is missing or stale.
-    if (reportFailures.some((failure) => failure.tier === "full")) {
-      throw new Error(reportFailures.length === 2
-        ? "Both sample and full PDF reports failed to generate or persist"
-        : "Full PDF report failed to generate or persist");
+    // Both report tiers are contractual deliverables. Attempt both even if one
+    // fails, then stop finalization unless both PDFs were generated and persisted.
+    if (reportFailures.length > 0) {
+      const failedTiers = reportFailures.map(({ tier }) => tier).join(" and ");
+      throw new Error(
+        reportFailures.length === 2
+          ? "Both sample and full PDF reports failed to generate or persist"
+          : `${failedTiers} PDF report failed to generate or persist`,
+      );
     }
 
     await awaitWithStage(deps, "job_completion", 15_000, (signal) => deps.markCompleted(jobId, job.claimToken, signal));
