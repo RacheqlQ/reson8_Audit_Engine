@@ -135,6 +135,48 @@ describe("persisted human listening review report regeneration", () => {
     }
     expect((events.filter(event => event.event_type === "report_generated" && (event.payload as any)?.tier === "full").at(-1)?.payload as any)?.reportInput.evidence.humanListeningReview.revision).toBe(1);
   });
+  it("does not persist an annotation when either report tier cannot be regenerated", async () => {
+    process.env.SUPABASE_URL = "https://reson8-test.supabase.co";
+    process.env.SUPABASE_SECRET_KEY = "test-service-role-key";
+    const reportInput = {
+      auditId: "job-review-failure",
+      generatedAt: "2026-12-09T12:00:00.000Z",
+      executionMode: "master",
+      evidence: { sourceCombination: "master_audio" },
+      sonicDna: { durationSeconds: 60 },
+      assessment: { executiveSummary: "Original assessment." },
+      marketPlacement: {},
+    };
+    const events = [{
+      event_type: "report_generated", status: "completed", created_at: "2026-12-09T12:01:00.000Z",
+      payload: { tier: "full", reportInput },
+    }];
+    const writes: Array<{ method: string; path: string }> = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      const method = init?.method ?? "GET";
+      writes.push({ method, path: url.pathname });
+      if (url.pathname.endsWith("/rest/v1/audit_jobs")) {
+        return new Response(JSON.stringify([{ status: "completed", source_audio_path: "job-review-failure/master.wav", duration_seconds: 60 }]), {
+          status: 200, headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.pathname.endsWith("/rest/v1/audit_events") && method === "GET") {
+        return new Response(JSON.stringify(events), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      throw new Error("Unexpected Supabase request: " + method + " " + url.pathname);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    vi.mocked(ensurePdfReport).mockRejectedValueOnce(new Error("sample report render failed"));
+
+    await expect(createSupabaseAuditStore().saveListeningReview("job-review-failure", {
+      overallNotes: "The vocal is clear.",
+      decisions: [{ timeSeconds: 12.5, category: "vocal", decision: "confirm" }],
+    })).rejects.toThrow("sample report render failed");
+    expect(writes.some(write => write.method === "POST" && write.path.endsWith("/rest/v1/audit_events"))).toBe(false);
+    expect(events.some(event => event.event_type === "human_listening_review")).toBe(false);
+  });
+
   it("regenerates an existing report with the active renderer and persists a new version on first access", async () => {
     process.env.SUPABASE_URL = "https://reson8-test.supabase.co";
     process.env.SUPABASE_SECRET_KEY = "test-service-role-key";
