@@ -74,7 +74,7 @@ describe("complete reviewer-facing SWOT content", () => {
      expect(sections[2].items).toEqual([]);
      expect(sections[3].items.length).toBeGreaterThan(0);
      expect(buildSwotSmartLines(input)[2]).toMatch(/Action:/i);
-     expect(buildSwotSmartLines(input)[3]).toMatch(/Action:/i);
+     expect(buildSwotSmartLines(input)[3]).toMatch(/THREATS:.*release package.*rights, credits and version identity/i);
      expect(buildSwotSmartLines(input).join(" ")).not.toContain("NOT GENERATED");
   });
 });
@@ -2474,12 +2474,12 @@ describe("Page 3 snapshot hierarchy", () => {
   });
 });
 
-describe("Page 5 narrative readability", () => {
-  it("uses larger body type and a wider chart gap for the dense strengths and risks copy", () => {
+describe("SWOT narrative readability", () => {
+  it("uses readable body type without reserving space for the removed inference-count chart", () => {
     const layout = reportV2Render.reportNarrativeLayout("Creative strengths, risks and SWOT");
     expect(layout.bodyFontSize).toBeGreaterThan(5.8);
     expect(layout.bodyLineHeight).toBeGreaterThan(6.8);
-    expect(layout.chartGap).toBeGreaterThan(14);
+    expect(layout.chartGap).toBe(0);
   });
 });
 
@@ -2665,9 +2665,11 @@ describe("v2 strengths and risks count integrity", () => {
     input.assessment.risks = ["Release identity conflict", "Rights clearance pending", "Not supplied"];
     expect(reportV2Render.buildStrengthRiskSummary(input)).toEqual({
       strengths: ["Clear hook potential"],
-      risks: ["Release identity conflict", "Rights clearance pending"],
+      risks: ["Release identity conflict"],
+      businessRisks: ["Rights clearance pending"],
       strengthCount: 1,
-      riskCount: 2,
+      riskCount: 1,
+      businessRiskCount: 1,
     });
   });
 });
@@ -4166,11 +4168,13 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     const swot = buildSwotSmartLines(input).join(" ");
     const counts = reportV2Render.buildStrengthRiskSummary(input);
     expect(counts.strengthCount).toBe(0);
-    expect(counts.riskCount).toBe(1);
+    expect(counts.riskCount).toBe(0);
+    expect(counts.businessRiskCount).toBe(1);
+    expect(counts.businessRisks.join(" ")).toMatch(/rights and delivery readiness/i);
     expect(swot).not.toMatch(/release date and title are matched across Apple Music and ID3/i);
     expect(swot).not.toMatch(/Apple Music returns artist, track and release-date metadata/i);
     expect(swot).not.toMatch(/mixed-master vocal-range activity|vocal-band activity/i);
-     expect(swot).toMatch(/NEXT ACTIONS:.*rights and delivery readiness|NEXT ACTIONS:.*rights\/delivery finding/i);
+     expect(swot).toMatch(/THREATS:.*rights and delivery readiness/i);
     expect(swot).toMatch(/STRENGTHS:[\s\S]*WEAKNESSES:[\s\S]*OPPORTUNITIES:[\s\S]*THREATS:/i);
   });
 
