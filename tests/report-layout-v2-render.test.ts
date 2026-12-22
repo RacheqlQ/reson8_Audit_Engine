@@ -149,7 +149,7 @@ describe("executive cover decision brief",()=>{
   input.assessment.creativeIdentity="Unsupported synthetic creative claim.";
   input.assessment.strengths=["Unsupported synthetic strength claim that must not be promoted."];
   const brief=reportV2Render.buildExecutiveCoverBrief(input,adaptReportV2(input));
-  expect(brief).toContain("track-specific conclusions withheld");
+  expect(brief).toContain("track-specific conclusions are withheld");
   expect(brief).not.toContain("Unsupported synthetic");
   expect(brief).toContain("Assessment status: evidence-limited");
  });
