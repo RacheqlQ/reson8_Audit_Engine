@@ -3235,7 +3235,7 @@ export function buildReleaseFramingLine(input: AuditReportInput): string {
  const status=buildReleaseDateStatus(input),marketing=buildArIntelligence(input).marketingContext;
  if(marketing.lifecycle==="PRE_RELEASE"||status.context==="UPCOMING"){
   if(status.verdict==="DETERMINED")return "PRE-RELEASE CONTEXT — Target release date: "+status.date+"; no campaign recommendation is inferred beyond the supplied assessment.";
-  return "PRE-RELEASE CONTEXT — no independently supported target release date is available; no track-specific release plan was returned by the assessment.";
+  return "PRE-RELEASE CONTEXT — no independently supported target release date is available; time-bound campaign activation remains provisional until distributor confirmation.";
  }
  const campaignReady=isPostReleaseCampaignReady(input);
  if(!campaignReady)return "POST-RELEASE REVIEW — "+(status.verdict==="DETERMINED"?"Release date: "+status.date+". ":"")+"Confirm the recording version and release date against distributor and music-platform records; keep the campaign baseline and curator follow-up on hold until recording identity, rights, genre lane and human-listening gates are cleared.";
@@ -3885,6 +3885,9 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
       "Develop a pitch only after confirming recording identity, rights, artist positioning and a human-reviewed excerpt."),
     paragraph("Playlist and repertoire research",buildPlaylistArchetypesDisclosureLine(input)),
     paragraph("Audience and territory tests",buildRegionalFitHypothesisLine(input)),
+    ...(buildCommercialStrategyLines(input).filter(line=>/sync|catalog|repertoire|collaborat|licens/i.test(line)).slice(0,2).length
+      ?[paragraph("Commercial use and catalogue opportunities",buildCommercialStrategyLines(input).filter(line=>/sync|catalog|repertoire|collaborat|licens/i.test(line)).slice(0,2).join(" "))]
+      :[]),
     paragraph("Execution and approval gates",str(promotion.pitchExecution,"")||"Assign an accountable A&R owner, approve the master and excerpt, confirm rights and assets, and record eligibility before external outreach.")
    ],lines:[...(e.label||e.partner?["Supplied label / partner: "+str(e.label??e.partner)]:[])],kind:"narrative"},
    {title:"Release recommendation and evidence summary",blocks:[
