@@ -144,11 +144,11 @@ function assertNoDeadEnds(text, label) {
 }
 function assertCoverBrief(page,label) {
  if(!page.toLowerCase().includes("executive a&r assessment"))throw new Error(label+" cover title is not the executive A&R assessment.");
+ const normalizedPage=page.replace(/\s+/g," ");
  const required=["Executive verdict: PROPOSED","Primary creative opportunity:","Strongest evidence-backed strength:","Priority creative or delivery risk:","Release readiness:","Assessment status:","Evidence:","Executive summary and recommended next step"];
  for(const phrase of required){
-  if(!page.toLowerCase().includes(phrase.toLowerCase()))throw new Error(label+" cover is missing executive decision content: "+phrase);
+  if(!normalizedPage.toLowerCase().includes(phrase.toLowerCase()))throw new Error(label+" cover is missing executive decision content: "+phrase);
  }
- const normalizedPage=page.replace(/\s+/g," ");
  if(!/no audience or commercial outcomes inferred/i.test(normalizedPage)){
   throw new Error(label+" cover is missing its market non-inference qualification.");
  }
