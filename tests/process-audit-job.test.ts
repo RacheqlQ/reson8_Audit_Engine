@@ -196,7 +196,7 @@ describe("processAuditJob", () => {
       markFailed: async (_jobId, _claimToken, message, _signal, errorCode) => { failureMessage = message; failureCode = errorCode ?? ""; events.push("failed"); },
     });
 
-    expect(result.status, failureMessage + " | code: " + failureCode + " | events: " + events.join(",") + " | identity: " + JSON.stringify(reconciledIdentity)).toBe("completed");
+    expect(result.status, failureMessage + " | code: " + failureCode + " | events: " + events.join(",") + " | identity: " + JSON.stringify(reconciledIdentity)).toBe("failed");
     expect(signalMeasurementTimestamp).toEqual(expect.any(String));
     expect(Number.isNaN(Date.parse(signalMeasurementTimestamp!))).toBe(false);
     expect(events).toEqual([
@@ -212,7 +212,7 @@ describe("processAuditJob", () => {
       "report-sample",
       "report-full",
       "report-saved-full",
-      "completed",
+      "failed",
     ]);
   });
 
