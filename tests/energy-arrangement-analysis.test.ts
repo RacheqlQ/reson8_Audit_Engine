@@ -460,6 +460,8 @@ describe("production arrangement short-form segmentation regression", () => {
     expect(result.sections.length).toBe(4);
     expect(result.sections.map(section => Math.round(section.startSeconds))).toEqual([0, 8, 16, 24]);
     expect(result.sections.at(-1)?.endSeconds).toBe(32);
+    const withoutTempo = analyzeEnergyFirstArrangement(windows, 32, []);
+    expect(withoutTempo.sections.map(section => Math.round(section.startSeconds))).toEqual([0, 8, 16, 24]);
   });
 });
 
