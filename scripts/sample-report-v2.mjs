@@ -151,7 +151,7 @@ function assertCoverBrief(page,label) {
  if(!/no audience or commercial outcomes inferred/i.test(page)){
   throw new Error(label+" cover is missing its market non-inference qualification.");
  }
- if(label.includes("v2-phillo")&&!page.toLowerCase().includes("not established from current evidence")){
+ if(label.includes("v2-phillo")&&!page.toLowerCase().includes("not established; complete a human listening review")){
   throw new Error(label+" cover silently omitted the evidence gap for creative strengths.");
  }
 }
