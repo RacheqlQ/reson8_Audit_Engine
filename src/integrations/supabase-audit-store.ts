@@ -1453,7 +1453,7 @@ export function createSupabaseAuditStore(
         for (let offset = 0; ; offset += ACCOUNT_AUDIT_PAGE_SIZE) {
           const { data: page, error: eventsError } = await admin.from("audit_events")
             .select("audit_job_id,created_at").in("audit_job_id", idPage)
-            .in("event_type", ["audit_retry_requested", "audit_completed", "audit_failed", "catalog_links_submitted"])
+            .in("event_type", ["audit_retry_requested", "processing_claimed", "processing_started", "audit_completed", "audit_failed", "report_generated", "catalog_links_submitted"])
             .order("created_at", { ascending: false })
             .range(offset, offset + ACCOUNT_AUDIT_PAGE_SIZE - 1);
           if (eventsError) throw new Error("Unable to read account audit activity");
@@ -1499,7 +1499,7 @@ export function createSupabaseAuditStore(
           sourceType: typeof job.source_type === "string" ? job.source_type : null,
           filename: typeof job.original_filename === "string" ? job.original_filename : null,
           submittedAt: String(job.created_at),
-          lastActivityAt: lastActivityByJob.get(String(job.id)) ?? String(job.created_at),
+          lastActivityAt: [String(job.created_at), typeof job.completed_at === "string" ? job.completed_at : null, lastActivityByJob.get(String(job.id)) ?? null].filter((value): value is string => Boolean(value)).sort((a, b) => Date.parse(b) - Date.parse(a))[0],
           completedAt: typeof job.completed_at === "string" ? job.completed_at : null,
           sample: { available: reports.sample !== undefined, ...(reports.sample !== undefined ? { version: reports.sample } : {}) },
           full: { available: reports.full !== undefined, ...(reports.full !== undefined ? { version: reports.full } : {}) },
