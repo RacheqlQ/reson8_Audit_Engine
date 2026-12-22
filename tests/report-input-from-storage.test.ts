@@ -311,6 +311,43 @@ it("replays immutable report inputs and refuses changed sonic DNA", () => {
   expect(changed).toBeNull();
 });
 
+it("continues to replay legacy immutable report snapshot version 2.0.0", () => {
+  const sonicDna = {
+    durationSeconds: 60,
+    analysisVersion: "sonic-v3",
+    provenance: "uploaded_audio_master",
+    evidenceClass: "OBSERVED",
+    rhythmFeatures: { bpm: 100 },
+    harmonicFeatures: { key: "E", mode: "minor" },
+    vocalFeatures: { analysisMode: "MIXED_MASTER_ONLY" },
+    vocalArrangementAnalysis: { sections: [{ label: "Verse 1", startSeconds: 0, endSeconds: 30 }] },
+  };
+  const reportInput = {
+    auditId: "job-legacy-snapshot",
+    generatedAt: "2026-12-20T14:12:27.000Z",
+    evidence: { artist: "Legacy Artist", title: "Legacy Track" },
+    sonicDna,
+    assessment: { executiveSummary: "Legacy immutable assessment." },
+    vocalAndSectionPageData: sonicDna.vocalArrangementAnalysis,
+  } as any;
+  const snapshot = compactStoredReportReplayInput(reportInput);
+  snapshot.schemaVersion = "2.0.0";
+  const result = buildStoredAuditReportInput({
+    job: { id: "job-legacy-snapshot", source_type: "master_audio", completed_at: "2026-12-20T14:12:27.000Z" },
+    sonicDna: {
+      analysis_version: "sonic-v3",
+      raw_features: { durationSeconds: 60, analysisVersion: "sonic-v3", vocalArrangementAnalysis: sonicDna.vocalArrangementAnalysis },
+      rhythm_features: sonicDna.rhythmFeatures,
+      harmonic_features: sonicDna.harmonicFeatures,
+      vocal_features: sonicDna.vocalFeatures,
+    },
+    assessment: null,
+    events: [{ event_type: "report_generated", status: "completed", created_at: "2026-12-20T14:12:27.000Z", payload: { tier: "full", reportInput: snapshot } }],
+  });
+  expect(result?.auditId).toBe("job-legacy-snapshot");
+  expect(result?.assessment.executiveSummary).toBe("Legacy immutable assessment.");
+});
+
 it("stores immutable report-ready inputs without duplicating raw signal arrays", () => {
   const externalResearch = { status: "completed", sources: [{ title: "Press source", url: "https://example.com", summary: "A short source-backed finding." }] };
   const playlistDiscovery = { status: "available", playlists: [{ name: "Editorial playlist", url: "https://example.com/playlist" }] };
