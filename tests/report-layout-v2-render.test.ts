@@ -133,6 +133,16 @@ describe("executive cover decision brief",()=>{
   expect(brief).toContain("no audience or commercial outcomes inferred");
   expect(brief.length).toBeLessThanOrEqual(520);
  });
+ it("replaces evidence-gap placeholders with an explicit non-claim and excludes tonal references from the risk slot",()=>{
+  const input=structuredClone(philloAuditInput) as any;
+  input.assessment.strengths=["Not established from current evidence; complete a human listening review."];
+  input.assessment.risks=["Human-reviewed song key: D major. The signal-only estimator remains provisional."];
+  const brief=reportV2Render.buildExecutiveCoverBrief(input,adaptReportV2(input));
+  expect(reportV2Render.buildStrengthRiskSummary(input).strengths).toEqual([]);
+  expect(reportV2Render.buildStrengthRiskSummary(input).risks).toEqual([]);
+  expect(brief).toContain("Strongest evidence-backed strength: Not established; complete a human listening review.");
+  expect(brief).not.toContain("Human-reviewed song key");
+ });
  it("withholds track-specific cover claims when assessment confidence is zero",()=>{
   const input=structuredClone(ambiguousAudioFixture) as any;
   input.assessment.confidence=0;
