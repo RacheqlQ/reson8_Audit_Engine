@@ -323,7 +323,7 @@ it("stores immutable report-ready inputs without duplicating raw signal arrays",
   } as any;
   const compact = compactStoredReportReplayInput(input);
   expect(compact).toMatchObject({
-    schemaVersion: "2.0.0",
+    schemaVersion: "2.1.0",
     evidence: { externalResearch, playlistDiscovery, providerOutcomes, artist: "Michael Jackson" },
     assessment: { executiveSummary: "Persisted assessment." },
   });
