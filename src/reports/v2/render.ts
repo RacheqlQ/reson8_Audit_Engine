@@ -3841,14 +3841,15 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   // The five full-report narrative sections follow the seven core analytical pages.
   const genreDisclosure=buildGenreReconciliationDisclosure(input);
   const releaseDisclosure=buildCampaignIdentityDisclosure(input);
-  const comparableBlocks:Block[]=genreDisclosure
-   ?[paragraph("Genre direction",genreDisclosure),...(releaseDisclosure?[paragraph("Release identity",releaseDisclosure)]:[])]
-   :[
-    ...(hasAssessmentCopy(a.laneHypothesis)?[paragraph("Comparable lane hypothesis",a.laneHypothesis)]:[]),
-    ...(arr(a.referencesToVerify).filter(hasAssessmentCopy).length?[list("Listening and reference checks",arr(a.referencesToVerify).filter(hasAssessmentCopy),"Select verified reference recordings after human listening and identity checks; compare arrangement, vocal/instrument balance, pulse and production with time-coded notes.")]:[]),
-    ...(hasAssessmentCopy(a.verificationMethod)?[paragraph("Review approach",a.verificationMethod)]:[]),
-    ...(releaseDisclosure?[paragraph("Release identity",releaseDisclosure)]:[])
-   ];
+  const comparableBlocks:Block[]=[
+   ...(genreDisclosure?[paragraph("Genre direction",genreDisclosure)]:[]),
+   ...(hasAssessmentCopy(a.laneHypothesis)?[paragraph("Comparable lane hypothesis",a.laneHypothesis)]:[]),
+   ...(arr(a.referencesToVerify).filter(hasAssessmentCopy).length
+     ?[list("Reference recordings to compare",arr(a.referencesToVerify).filter(hasAssessmentCopy),"Select verified recordings after human listening and identity checks; compare audible arrangement, vocal/instrument balance, pulse and production with time-coded notes.")]
+     :[]),
+   ...(hasAssessmentCopy(a.verificationMethod)?[paragraph("Comparison method",a.verificationMethod)]:[]),
+   ...(releaseDisclosure?[paragraph("Release identity",releaseDisclosure)]:[])
+  ];
   pages.push(
 
    {title:"Production and technical recommendations",blocks:[
