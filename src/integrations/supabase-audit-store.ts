@@ -535,8 +535,7 @@ export function createSupabaseAuditStore(
       if (typeof job.source_audio_path !== "string" || !job.source_audio_path) {
         throw new Error("A DSP-link-only audit has no uploaded master to review");
       }
-      const durationSeconds = Number(job.duration_seconds);
-      const review = validateHumanListeningReview(reviewInput, durationSeconds);
+      const review = validateHumanListeningReview(reviewInput, Number(job.duration_seconds));
       const { data: previous, error: previousError } = await admin.from("audit_events")
         .select("payload").eq("audit_job_id", jobId).eq("event_type", "human_listening_review")
         .order("created_at", { ascending: false }).limit(1).maybeSingle();
@@ -544,76 +543,107 @@ export function createSupabaseAuditStore(
       const previousPayload = previous?.payload as Record<string, unknown> | null;
       const revision = Math.max(0, Number(previousPayload?.revision) || 0) + 1;
       const submittedAt = new Date().toISOString();
-      const { error: reviewError } = await admin.from("audit_events").insert({
-        audit_job_id: jobId,
-        event_type: "human_listening_review",
-        status: "saved",
-        payload: { revision, submittedAt, review },
-      });
-      if (reviewError) throw new Error("Unable to save the human listening review");
-      const reportInput = await readAuditReportPayload(jobId) as Record<string, unknown> | null;
-      if (!reportInput) throw new Error("The completed audit report input is unavailable; review was saved but cannot be rendered yet");
-      const versions: { sampleVersion: number; fullVersion: number } = { sampleVersion: 0, fullVersion: 0 };
-      for (const tier of ["sample", "full"] as const) {
-        const pdf = await ensurePdfReport(reportInput, tier);
-        const digest = await sha256(pdf);
-        const storagePath = `${jobId}/listening-review-${revision}-${randomUUID()}/${tier}.pdf`;
-        const { error: uploadError } = await admin.storage.from("audit-reports").upload(
-          storagePath,
-          new Blob([new Uint8Array(pdf)], { type: "application/pdf" }),
-          { contentType: "application/pdf", upsert: false },
-        );
-        if (uploadError) throw new Error(`Unable to upload regenerated ${tier} report: ${uploadError.message}`);
-        const { data: latestReport, error: latestError } = await admin.from("audit_reports")
-          .select("version").eq("audit_job_id", jobId).eq("tier", tier)
-          .order("version", { ascending: false }).limit(1).maybeSingle();
-        if (latestError) {
-          await admin.storage.from("audit-reports").remove([storagePath]);
-          throw new Error(`Unable to allocate regenerated ${tier} report version`);
-        }
-        const version = (Number(latestReport?.version) || 0) + 1;
-        const { error: insertError } = await admin.from("audit_reports").insert({
-          audit_job_id: jobId, tier, version, access_status: "available",
-          storage_path: storagePath, sha256: digest, content_type: "application/pdf",
-        });
-        if (insertError) {
-          await admin.storage.from("audit-reports").remove([storagePath]);
-          throw new Error(`Unable to persist regenerated ${tier} report version`);
-        }
-        const { error: eventError } = await admin.from("audit_events").insert({
-          audit_job_id: jobId, event_type: "report_generated", status: "completed",
-          payload: {
-            tier, accessStatus: "available", sha256: digest, revision, rendererVersion: REPORT_RENDERER_VERSION,
-            ...(tier === "full" ? {
-              reportInput,
-              isrcCoverage: (reportInput.marketPlacement as Record<string, unknown> | undefined)?.isrcCoverage ?? null,
-              commercialStrategy: (reportInput.marketPlacement as Record<string, unknown> | undefined)?.commercialStrategy ?? null,
-            } : {}),
-          },
-        });
-        if (eventError) throw new Error(`Unable to record regenerated ${tier} report version`);
-        if (tier === "sample") versions.sampleVersion = version;
-        else versions.fullVersion = version;
-      }
-      // A review enters the learning stream only after BOTH report tiers have
-      // been generated, uploaded, and versioned successfully. This is a separate
-      // append-only event so partially regenerated reviews never affect future audits.
-      const { error: learningEventError } = await admin.from("audit_events").insert({
-        audit_job_id: jobId,
-        event_type: "human_listening_review_regenerated",
-        status: "completed",
-        payload: {
-          revision,
-          submittedAt,
-          sampleVersion: versions.sampleVersion,
-          fullVersion: versions.fullVersion,
-          review,
+
+      // Build the reviewed report input in memory first. Do not append the review
+      // event until both regenerated report tiers are durably stored; otherwise
+      // a failed PDF render looked like a failed save even though the annotation
+      // had already been persisted.
+      const storedInput = await readAuditReportPayload(jobId) as Record<string, unknown> | null;
+      if (!storedInput) throw new Error("The completed audit report input is unavailable; no review was saved");
+      const previousEvidence = storedInput.evidence && typeof storedInput.evidence === "object" && !Array.isArray(storedInput.evidence)
+        ? storedInput.evidence as Record<string, unknown> : {};
+      const reportInput = {
+        ...storedInput,
+        evidence: {
+          ...previousEvidence,
+          humanListeningReview: { ...review, revision, submittedAt },
         },
-      });
-      if (learningEventError) {
-        throw new Error("Both reports were regenerated, but the confirmed review could not be added to the learning history");
+      } as AuditReportInput;
+
+      const versions: { sampleVersion: number; fullVersion: number } = { sampleVersion: 0, fullVersion: 0 };
+      const createdRows: Array<{ tier: AuditReportTier; version: number }> = [];
+      const createdPaths: string[] = [];
+      const createdEventIds: string[] = [];
+      const rollback = async () => {
+        if (createdEventIds.length) {
+          const { error } = await admin.from("audit_events").delete().in("id", createdEventIds);
+          if (error) console.error(JSON.stringify({ event: "listening_review_rollback_event_failed", jobId, count: createdEventIds.length }));
+        }
+        for (const row of createdRows) {
+          const { error } = await admin.from("audit_reports").delete()
+            .eq("audit_job_id", jobId).eq("tier", row.tier).eq("version", row.version);
+          if (error) console.error(JSON.stringify({ event: "listening_review_rollback_report_failed", jobId, tier: row.tier, version: row.version }));
+        }
+        if (createdPaths.length) {
+          const { error } = await admin.storage.from("audit-reports").remove(createdPaths);
+          if (error) console.error(JSON.stringify({ event: "listening_review_rollback_storage_failed", jobId, count: createdPaths.length }));
+        }
+      };
+
+      try {
+        for (const tier of ["sample", "full"] as const) {
+          const pdf = await ensurePdfReport(reportInput, tier);
+          const digest = await sha256(pdf);
+          const storagePath = `${jobId}/listening-review-${revision}-${randomUUID()}/${tier}.pdf`;
+          const { error: uploadError } = await admin.storage.from("audit-reports").upload(
+            storagePath,
+            new Blob([new Uint8Array(pdf)], { type: "application/pdf" }),
+            { contentType: "application/pdf", upsert: false },
+          );
+          if (uploadError) throw new Error(`Unable to upload regenerated ${tier} report: ${uploadError.message}`);
+          createdPaths.push(storagePath);
+
+          const { data: latestReport, error: latestError } = await admin.from("audit_reports")
+            .select("version").eq("audit_job_id", jobId).eq("tier", tier)
+            .order("version", { ascending: false }).limit(1).maybeSingle();
+          if (latestError) throw new Error(`Unable to allocate regenerated ${tier} report version`);
+          const version = (Number(latestReport?.version) || 0) + 1;
+          const { error: insertError } = await admin.from("audit_reports").insert({
+            audit_job_id: jobId, tier, version, access_status: "available",
+            storage_path: storagePath, sha256: digest, content_type: "application/pdf",
+          });
+          if (insertError) throw new Error(`Unable to persist regenerated ${tier} report version: ${insertError.message}`);
+          createdRows.push({ tier, version });
+
+          const { data: reportEvent, error: eventError } = await admin.from("audit_events").insert({
+            audit_job_id: jobId, event_type: "report_generated", status: "completed",
+            payload: {
+              tier, accessStatus: "available", sha256: digest, revision, rendererVersion: REPORT_RENDERER_VERSION,
+              ...(tier === "full" ? {
+                reportInput: compactStoredReportReplayInput(reportInput),
+                isrcCoverage: reportInput.marketPlacement?.isrcCoverage ?? null,
+                commercialStrategy: reportInput.marketPlacement?.commercialStrategy ?? null,
+              } : {}),
+            },
+          }).select("id").single();
+          if (eventError || !reportEvent) throw new Error(`Unable to record regenerated ${tier} report version`);
+          createdEventIds.push(String(reportEvent.id));
+          if (tier === "sample") versions.sampleVersion = version;
+          else versions.fullVersion = version;
+        }
+
+        const { data: reviewEvent, error: reviewError } = await admin.from("audit_events").insert({
+          audit_job_id: jobId, event_type: "human_listening_review", status: "saved",
+          payload: { revision, submittedAt, review },
+        }).select("id").single();
+        if (reviewError || !reviewEvent) throw new Error("Unable to persist the human listening review");
+        createdEventIds.push(String(reviewEvent.id));
+
+        const { data: learningEvent, error: learningEventError } = await admin.from("audit_events").insert({
+          audit_job_id: jobId,
+          event_type: "human_listening_review_regenerated",
+          status: "completed",
+          payload: { revision, submittedAt, sampleVersion: versions.sampleVersion, fullVersion: versions.fullVersion, review },
+        }).select("id").single();
+        if (learningEventError || !learningEvent) {
+          throw new Error("Both reports were regenerated, but the confirmed review could not be added to the learning history");
+        }
+        createdEventIds.push(String(learningEvent.id));
+        return { revision, ...versions };
+      } catch (error) {
+        await rollback();
+        throw error;
       }
-      return { revision, ...versions };
     },
     async loadListeningCalibrationProfile() {
       // Only fully regenerated reviews are eligible. Keep the newest revision
