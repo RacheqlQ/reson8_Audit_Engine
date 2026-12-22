@@ -2534,11 +2534,6 @@ function sanitizeSingleSourceGenreClaim(value:string,input:AuditReportInput):str
 }
 export type SwotReviewerSection = { label: "STRENGTHS" | "WEAKNESSES" | "OPPORTUNITIES" | "THREATS"; items: string[]; inferenceCount: number };
  
-function buildEvidenceBackedIdentityRisks(input:AuditReportInput):string[]{
- return buildIdentityReconciliationRows(input)
-  .filter(row=>row.status==="Conflict"||row.status==="Release variant")
-  .map(row=>row.field+" metadata is present but conflicting across supplied records: "+row.value+".");
-}
 function uniqueFindingLines(items:string[]):string[]{
  const seen=new Set<string>();
  return items.filter(item=>{
@@ -4473,7 +4468,7 @@ export function snapshotPage3LayoutContract():{
  return {pageNumber:3,metricHeight,keyMapHeight,vocalModuleHeight,overviewHeight,vocalTop,vocalBottom,overviewTop,overviewBottom,bottomMargin:overviewBottom};
 }
 export function reportNarrativeLayout(title:string):{bodyFontSize:number;bodyLineHeight:number;bodyGap:number;chartGap:number}{
- if(title==="Creative strengths, risks and SWOT")return {bodyFontSize:7,bodyLineHeight:8.2,bodyGap:1.5,chartGap:23};
+ if(title==="Creative strengths, risks and SWOT")return {bodyFontSize:7,bodyLineHeight:8.2,bodyGap:1.5,chartGap:0};
  return {bodyFontSize:6.7,bodyLineHeight:7.9,bodyGap:1.5,chartGap:14};
 }
 export function reportChartStartTop(pageNumber:number):number{
