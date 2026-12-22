@@ -97,7 +97,7 @@ for(const [name,input] of variants){
    if(!normalizedExtracted.includes(provisionalTuningLimitation))throw new Error(filename+" failed to retain the tuning limitation for this low-confidence, provisional tonal reading.");
    if(/\b14\s*\(multiple tonal windows; provisional\)/i.test(normalizedExtracted))throw new Error(filename+" exposed a raw tuning-window diagnostic instead of the human-readable limitation");
    if(/\b128\s*BPM\b/.test(normalizedExtracted))throw new Error(filename+" exposed a zero-confidence tempo candidate");
-   if(!normalizedExtracted.includes("candidate song key: C major."))throw new Error(filename+" failed to render the single selected provisional tonic");
+   if(!normalizedExtracted.includes("Selected candidate key: C major."))throw new Error(filename+" failed to render the single selected provisional tonic");
    if(normalizedExtracted.includes("Competing key readings:")||normalizedExtracted.includes("These readings are too close to assign one key."))throw new Error(filename+" exposed stale competing-key language despite a canonical provisional key");
    if(normalizedExtracted.includes("Bootstrap rank share")||normalizedExtracted.includes("runner-up margin"))throw new Error(filename+" exposed internal tonal-resolver diagnostics.");
   }
