@@ -10,6 +10,7 @@ describe("sample-report command",()=>{
   expect(script).toContain('["sample","full"]');
   expect(script).toContain("ensurePdfReport");
   expect(script).toContain("overlapping text bounds");
+  expect(script).toContain("the supplied evidence is insufficient; track-specific conclusions are withheld");
   expect(script).toContain("overlapX>1.5&&overlapY>2");
   expect(script).toContain('pdf.getPageCount()!==6');
   expect(script).toContain('pdf.getPageCount()!==11');
