@@ -26,6 +26,7 @@ const EVENT_STEP: Readonly<Record<string, number>> = {
   sonic_dna: 2,
   evidence_reconciliation: 3,
   ar_assessment: 4,
+  assessment_section_completed: 4,
   report_generated: 5,
   audit_completed: 6,
 };
@@ -54,6 +55,13 @@ export function getAuditProgress(
     .map((event) => event.payload?.tier)
     .filter((tier): tier is string => tier === "sample" || tier === "full"));
   const reportCount = reportTiers.size > 0 ? reportTiers.size : reportEvents.length;
+  const completedAssessmentGroups = new Set(events
+    .filter((event) => event.event_type === "assessment_section_completed")
+    .map((event) => event.payload?.group)
+    .filter((group): group is string => typeof group === "string" && group.length > 0));
+  // Nine independently validated groups feed the final assessment. Keep the
+  // stage below 100% until the complete assessment has been persisted.
+  const assessmentPercent = Math.min(95, Math.round((completedAssessmentGroups.size / 9) * 95));
   const sonicNotApplicable = sourceType === "catalog" || sourceType === "dsp_link";
   const complete = (id: string) => {
     switch (id) {
@@ -69,7 +77,9 @@ export function getAuditProgress(
   };
   const percentFor = (id: string) => id === "report"
     ? Math.min(100, reportCount * 50)
-    : complete(id) ? 100 : 0;
+    : id === "assessment"
+      ? complete(id) ? 100 : assessmentPercent
+      : complete(id) ? 100 : 0;
 
   const definitions = [
     { id: "intake", label: "Secure intake" },
