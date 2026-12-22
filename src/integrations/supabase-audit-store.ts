@@ -1499,7 +1499,7 @@ export function createSupabaseAuditStore(
           sourceType: typeof job.source_type === "string" ? job.source_type : null,
           filename: typeof job.original_filename === "string" ? job.original_filename : null,
           submittedAt: String(job.created_at),
-          lastActivityAt: [String(job.created_at), typeof job.completed_at === "string" ? job.completed_at : null, lastActivityByJob.get(String(job.id)) ?? null].filter((value): value is string => Boolean(value)).sort((a, b) => Date.parse(b) - Date.parse(a))[0],
+          lastActivityAt: [String(job.created_at), typeof job.completed_at === "string" ? job.completed_at : null, lastActivityByJob.get(String(job.id)) ?? null].filter((value): value is string => Boolean(value)).sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? String(job.created_at),
           completedAt: typeof job.completed_at === "string" ? job.completed_at : null,
           sample: { available: reports.sample !== undefined, ...(reports.sample !== undefined ? { version: reports.sample } : {}) },
           full: { available: reports.full !== undefined, ...(reports.full !== undefined ? { version: reports.full } : {}) },
