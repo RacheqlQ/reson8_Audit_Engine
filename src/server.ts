@@ -37,7 +37,7 @@ export interface AuditStore {
   getAuditReportPayload?(jobId: string, tier: "sample" | "full", ownerId?: string): Promise<unknown | null>;
   verifyAuditAccessToken?(jobId: string, token: string): Promise<boolean>;
   getMasterAudio?(jobId: string): Promise<{ bytes: Uint8Array; mimeType: string; filename: string } | null>;
-  saveListeningReview?(jobId: string, review: unknown): Promise<{ revision: number; sampleVersion: number; fullVersion: number }>;
+  saveListeningReview?(jobId: string, review: unknown, ownerId?: string): Promise<{ revision: number; sampleVersion: number; fullVersion: number }>;
   diagnoseAuditReportAccess?(jobId: string, tier: "sample" | "full", token: string | undefined): Promise<{ reason: string | null; normalized: { suppliedLength: number; whitespaceRemoved: number; nonHexRemoved: number } | null }>;
   checkDatabaseReadiness?(): Promise<void>;
 }
@@ -450,14 +450,17 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     Body: unknown;
   }>("/v1/audits/:jobId/listening-review", async (request, reply) => {
     const token = request.headers["x-reson8-report-token"];
-    if (!token || !store.verifyAuditAccessToken || !store.saveListeningReview) {
+    if (!store.saveListeningReview) {
       return reply.code(404).send({ error: "AUDIT_NOT_FOUND", message: "Audit job not found" });
     }
     try {
-      if (!await store.verifyAuditAccessToken(request.params.jobId, token)) {
+      const ownerId = (await accountOwnerFromAuthorization(request.headers.authorization)) ?? null;
+      const tokenAuthorized = Boolean(token && store.verifyAuditAccessToken
+        && await store.verifyAuditAccessToken(request.params.jobId, token));
+      if (!tokenAuthorized && !ownerId) {
         return reply.code(404).send({ error: "AUDIT_NOT_FOUND", message: "Audit job not found" });
       }
-      const result = await store.saveListeningReview(request.params.jobId, request.body);
+      const result = await store.saveListeningReview(request.params.jobId, request.body, tokenAuthorized ? undefined : ownerId ?? undefined);
       return reply.header("cache-control", "no-store").send({
         status: "saved",
         message: "Human listening decisions were saved and both report tiers were regenerated.",
