@@ -559,7 +559,7 @@ export function createSupabaseAuditStore(
           ...previousEvidence,
           humanListeningReview: { ...review, revision, submittedAt },
         },
-      } as AuditReportInput;
+      } as unknown as AuditReportInput;
 
       const versions: { sampleVersion: number; fullVersion: number } = { sampleVersion: 0, fullVersion: 0 };
       const createdRows: Array<{ tier: AuditReportTier; version: number }> = [];
