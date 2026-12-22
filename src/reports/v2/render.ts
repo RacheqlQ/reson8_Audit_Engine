@@ -2570,18 +2570,23 @@ export function buildSwotEvidenceGapAction(label:string,input:AuditReportInput):
  return "No track-specific finding is supported by the current evidence. Complete a time-coded human review and retain source references before making a decision.";
 }
 
+function isBusinessDeliveryRiskLine(value:string):boolean{
+ return /\b(?:rights?|credits?|ISRC|UPC|metadata|distributor|release date|release version|version identity|ownership|sample clearance|master approval|delivery|catalogue identity|recording identity|publishing splits)\b/i.test(value);
+}
+
 export function buildSwotSmartSections(input: AuditReportInput, assessmentOverride?: Record<string,unknown>): SwotReviewerSection[] {
  const intelligence=buildArIntelligence(input);
  const canonicalAssessment=assessmentOverride??sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution));
  const creative=buildStrengthRiskSummary(input,canonicalAssessment);
  const strengths=uniqueFindingLines(creative.strengths.map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input)));
- const weaknesses=uniqueFindingLines([...creative.risks,...buildEvidenceBackedIdentityRisks(input)]);
+ const weaknesses=uniqueFindingLines(creative.risks.filter(value=>!isBusinessDeliveryRiskLine(value)));
+ const businessRisks=uniqueFindingLines([...creative.risks.filter(isBusinessDeliveryRiskLine),...buildEvidenceBackedIdentityRisks(input)]);
  const existingOpportunities=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items??[]).filter(isReportableSwotItem).filter(item=>!/(?:artist-approved|target audience|no target territory|no audience segment|not established|not supplied)/i.test(item)));
  const opportunities=existingOpportunities;
  const existingThreats=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="threats")?.items??[])
   .filter(isReportableSwotItem)
   .filter(item=>!/(audience|territory|marketability|commercial performance|telemetry|demand forecast)/i.test(item)));
- const threats=existingThreats;
+ const threats=uniqueFindingLines([...existingThreats,...businessRisks]);
  const readable=(items:string[])=>items.map(item=>readerFacingCopy(sanitizePublicReportLine(item))).filter(Boolean);
  const countNonProposed=(items:string[])=>items.filter(item=>!/^\s*\[PROPOSED\]/i.test(item)).length;
  const withGap=(_label:string,items:string[])=>readable(items);
@@ -2597,13 +2602,14 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const intelligence=buildArIntelligence(input);
  const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution)));
  const strengths=uniqueFindingLines(creative.strengths.map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input)));
- const weaknesses=uniqueFindingLines(creative.risks);
+ const weaknesses=uniqueFindingLines(creative.risks.filter(value=>!isBusinessDeliveryRiskLine(value)));
+ const businessRisks=uniqueFindingLines([...creative.risks.filter(isBusinessDeliveryRiskLine),...buildEvidenceBackedIdentityRisks(input)]);
  const existingOpportunities=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items??[]).filter(isReportableSwotItem).filter(item=>!/(?:artist-approved|target audience|no target territory|no audience segment|not established|not supplied)/i.test(item)));
  const opportunities=existingOpportunities;
  const existingThreats=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="threats")?.items??[])
   .filter(isReportableSwotItem)
   .filter(item=>!/(audience|territory|marketability|commercial performance|telemetry|demand forecast)/i.test(item)));
- const threats=existingThreats;
+ const threats=uniqueFindingLines([...existingThreats,...businessRisks]);
  const compact=(value:string)=>readerFacingCopy(completeCardCopy(value,145));
  const render=(label:string,prefix:string,items:string[])=>{const findings=items.length?items:[buildSwotEvidenceGapAction(label,input)];return label+": "+findings.map((item,index)=>prefix+(index+1)+" — "+compact(item)).join(" ");};
  return [
