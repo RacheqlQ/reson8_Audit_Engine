@@ -4459,3 +4459,16 @@ describe("executive A&R report page architecture", () => {
     expect(titles.join(" ")).not.toMatch(/Predictive A&R|Regional Micro-Trend Outlook|NOT GENERATED/i);
   });
 });
+
+
+it("retains every required decision field in the executive cover brief", () => {
+  const brief = reportV2Render.buildExecutiveCoverBrief(philloAuditInput);
+  expect(brief).toContain("Executive verdict: PROPOSED");
+  expect(brief).toContain("Primary creative opportunity:");
+  expect(brief).toContain("Strongest evidence-backed strength:");
+  expect(brief).toContain("Priority creative or delivery risk:");
+  expect(brief).toContain("Release readiness:");
+  expect(brief).toContain("Assessment confidence:");
+  expect(brief).toContain("Evidence:");
+  expect(brief).toMatch(/no audience or commercial outcomes inferred/i);
+});
