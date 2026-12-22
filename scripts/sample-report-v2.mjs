@@ -148,7 +148,7 @@ function assertCoverBrief(page,label) {
  for(const phrase of required){
   if(!page.toLowerCase().includes(phrase.toLowerCase()))throw new Error(label+" cover is missing executive decision content: "+phrase);
  }
- if(!/no audience or commercial outcomes inferred/i.test(page)){
+ const normalizedPage=page.replace(/\\s+/g," ");\n if(!/no audience or commercial outcomes inferred/i.test(normalizedPage)){
   throw new Error(label+" cover is missing its market non-inference qualification.");
  }
  if(label.includes("v2-phillo")&&!page.toLowerCase().includes("not established; complete a human listening review")){
