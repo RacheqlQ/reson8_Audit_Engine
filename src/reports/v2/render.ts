@@ -18,7 +18,7 @@ import { loadReferenceArrangementCorpus } from "../../audio/energy-arrangement-a
 import { humanArrangementReviewForAudit } from "./human-arrangement-reviews.js";
 
 const W=595.28,H=841.89,M=42;
-const SNAPSHOT_METRIC_CARD_HEIGHT=104,SNAPSHOT_KEY_MAP_HEIGHT=164,SNAPSHOT_VOCAL_MODULE_HEIGHT=435,SNAPSHOT_OVERVIEW_HEIGHT=58;
+const SNAPSHOT_METRIC_CARD_HEIGHT=104,SNAPSHOT_KEY_MAP_HEIGHT=124,SNAPSHOT_VOCAL_MODULE_HEIGHT=435,SNAPSHOT_OVERVIEW_HEIGHT=58;
 export const PAGE4_REGIONAL_MAP_HEIGHT=260;
 export const PAGE8_CONTOUR_PALETTE={
  measured:[67,145,177] as const,
@@ -3621,31 +3621,17 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
   });
  });
  const tableBottom=top-headerH-rows.length*rowH,summaryTop=tableBottom-10;
- const checked=arr(e.metadataSourcesChecked).map(sourceName).filter(Boolean).join(", ")||"No catalogue source was checked for this audit.";
- const catalogSources=arr(e.catalogSources).map(value=>rec(value));
- const recognizedSources=[...new Set(catalogSources.filter(item=>item.status==="recognized").map(item=>sourceName(item.platform??item.provider??item.source)).filter(Boolean))];
- const providers=recognizedSources.join(", ")||"No catalogue match was supplied for this audit.";
- const recognizedCount=catalogSources.filter(item=>item.status==="recognized").length;
- const platformCoverage=sanitizePublicReportLine(str(e.platformCoverage,""));
- const coverage=platformCoverage|| (recognizedCount>0?recognizedCount+" catalogue match(es) returned; broader platform coverage was not assessed." :"Platform coverage was not assessed for this audit.");
- const coverageDetail=(recognizedSources.length?"Catalogue matches: "+recognizedSources.join(", ")+". ":"No catalogue matches were supplied for this audit. ")+ "Availability on other platforms was not assessed.";
- const musicBrainzNote=buildMusicBrainzLookupNote(input);
- const identityDifferences=buildIdentityReconciliationRows(input)
-  .filter(row=>["Conflict","Release variant"].includes(row.status))
-  .map(row=>row.field);
- const identitySummary=identityDifferences.length
-  ? "Open identity / release differences: "+identityDifferences.join(", ")+". Resolve these before catalogue-level pitching."
-  : "No explicit identity or release-variant conflicts were returned in the checked fields; verify remaining release details with the distributor.";
- const summaryHeight=card(page,M,summaryTop,width,"MUSIC PLATFORM COVERAGE",[
-  "Sources checked: "+checked,
-  "Catalogue matches: "+providers,
-  "Coverage: "+coverage,
-  coverageDetail,
-  ...(musicBrainzNote?[musicBrainzNote]:[]),
-  ...(buildSpotifyCatalogLookupNote(input)?[buildSpotifyCatalogLookupNote(input)]:[]),
-  identitySummary,
-  ...buildCatalogueAnswerLines(input)
- ],fonts,{accent:C.gold,compact:true});
+  const identityDifferences=buildIdentityReconciliationRows(input)
+   .filter(row=>["Conflict","Release variant"].includes(row.status))
+   .map(row=>row.field);
+  const identitySummary=identityDifferences.length
+   ? "Open identity / release differences: "+identityDifferences.join(", ")+". Resolve these before catalogue-level pitching."
+   : "No explicit identity or release-variant conflicts were returned in the checked fields; verify remaining release details with the distributor.";
+  const summaryHeight=card(page,M,summaryTop,width,"IDENTITY AND RELEASE REVIEW",[
+   identitySummary,
+   "The table above preserves field-level source attribution. A source-returned value is not the same as independent cross-source confirmation.",
+   "Resolve conflicting values with the responsible distributor or rights holder before external catalogue or campaign use."
+  ],fonts,{accent:C.gold,compact:true});
  return summaryTop-summaryHeight-14;
 }
 function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:string[];risks:string[]}{
@@ -3982,9 +3968,9 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
  const x=M,width=W-2*M,height=SNAPSHOT_KEY_MAP_HEIGHT,bottom=top-height;
  page.drawRectangle({x,y:bottom,width,height,color:C.white,borderColor:C.line,borderWidth:.7});
  page.drawRectangle({x,y:top-3,width,height:3,color:C.gold});
- drawPublicText(page,"CIRCLE OF FIFTHS · SONG KEY MAP",{x:x+12,y:top-17,size:7,font:fonts.bold,color:C.gold});
+ drawPublicText(page,"TONAL SUMMARY · CIRCLE OF FIFTHS",{x:x+12,y:top-16,size:6.8,font:fonts.bold,color:C.gold});
  const order=["F#","B","E","A","D","G","C","F","A#","D#","G#","C#"];
- const cx=x+93,cy=top-84,radius=48;
+ const cx=x+76,cy=top-68,radius=35;
  const audio=rec(input.sonicDna),evidence=rec(input.evidence),hasMasterAudio=hasSubmittedMasterAudio(evidence,Object.keys(audio).length?audio:null);
  const dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
  const harmonic=rec(audio.harmonicFeatures);
@@ -4004,9 +3990,9 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
   const angle=-Math.PI/2+index*2*Math.PI/12,px=cx+Math.cos(angle)*radius,py=cy+Math.sin(angle)*radius;
   const isSelected=Boolean(selected&&note===selected),isRelative=!isSelected&&Boolean(relationship&&note===relationship.note);
   const fill=isSelected?C.orange:isRelative?C.purple:C.paper;
-  draw3DSolidSphere(page,px,py,11,fill);
-  const labelWidth=fonts.bold.widthOfTextAtSize(note,6.5);
-  drawPublicText(page,note,{x:px-labelWidth/2,y:py-2.2,size:6.5,font:fonts.bold,color:isSelected||isRelative?C.white:C.ink});
+  draw3DSolidSphere(page,px,py,8,fill);
+  const labelWidth=fonts.bold.widthOfTextAtSize(note,5.8);
+  drawPublicText(page,note,{x:px-labelWidth/2,y:py-2,size:5.8,font:fonts.bold,color:isSelected||isRelative?C.white:C.ink});
  });
  const status = !hasMasterAudio ? "Not analysed — no uploaded master recording was supplied."
   :humanReviewed
@@ -4018,8 +4004,8 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
      :resolution.status==="PROVISIONAL"&&tonic&&resolution.mode
       ?"Selected provisional key: "+tonic+" "+String(resolution.mode)+". Validate the melodic centre and bass-root movement by listening."
       :"No stable key reading could be established from the master.";
- const statusUsed=drawWrapped(page,status,x+174,top-52,width-190,fonts.regular,8,C.ink,11);
- const namesUsed=relationship?drawWrapped(page,relationship.label,x+174,top-52-statusUsed-5,width-190,fonts.bold,6.2,C.purple,7.2):0;
+ const statusUsed=drawWrapped(page,status,x+140,top-42,width-154,fonts.regular,7.2,C.ink,9);
+ const namesUsed=relationship?drawWrapped(page,relationship.label,x+140,top-42-statusUsed-4,width-154,fonts.bold,5.8,C.purple,6.6):0;
  const allKeyDiagnostics=hasMasterAudio?buildKeyDiagnosticLines(input):[];
  const diagnosticLines=hasMasterAudio?[
   allKeyDiagnostics.find(line=>line.startsWith("Competing key readings:")),
@@ -4030,9 +4016,9 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
   allKeyDiagnostics.find(line=>line.startsWith("Action:")),
   allKeyDiagnostics.find(line=>line.startsWith("The tuning-offset estimate draws on multiple analysis windows;")),
  ].filter((line):line is string=>Boolean(line)):[];
- let diagnosticY=top-52-statusUsed-6-namesUsed-8;
- for(const line of diagnosticLines.slice(0,7)){
-  const used=drawWrapped(page,line,x+174,diagnosticY,width-190,fonts.regular,5.8,C.muted,6.8);
+ let diagnosticY=top-42-statusUsed-5-namesUsed-6;
+ for(const line of diagnosticLines.slice(0,4)){
+  const used=drawWrapped(page,line,x+140,diagnosticY,width-154,fonts.regular,5.3,C.muted,6.1);
   diagnosticY-=used;
  }
  return height;
@@ -4483,8 +4469,7 @@ export function reportChartStartTop(pageNumber:number):number{
  return H-(pageNumber===5?398:380);
 }
 function drawSnapshot(page:PDFPage,data:ReportV2Data,fonts:Fonts,input:AuditReportInput){
- // Page 3 removes the cramped metric cards but retains the Circle of Fifths
- // as the dedicated tonal visual and preserves room for arrangement evidence.
+ // Page 3 keeps a compact tonal reference while prioritizing vocal and arrangement evidence.
  const top=H-92;
  let y=top;
  const keyMapHeight=drawCircleOfFifths(page,input,data,fonts,y);
