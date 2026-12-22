@@ -565,7 +565,7 @@ function hasAssessmentCopy(value:unknown):boolean{
 }
 function completeSummaryCopy(value:string,max=380):string{
  const clean=normalizePdfText(value).replace(/\s+/g," ").trim();
- const sentences=clean.match(/(?:[^.!?]|\.(?=\d))+[.!?]+/g)??[clean];
+ const sentences=clean.match(/(?:[^.!?…]|\.(?=\d))+[.!?…]+/g)??[clean];
  let result="";
  for(const sentence of sentences){
   const next=(result?" ":"")+sentence.trim();
@@ -2158,7 +2158,7 @@ export function buildExecutiveCoverBrief(input:AuditReportInput,data:ReportV2Dat
   :opportunityCandidate||"No supported creative opportunity; complete a human listening review.";
  const strength=creative.strengths[0]??"Not established from current evidence; complete a human listening review.";
  const priorityRisk=creative.risks[0]??creative.businessRisks[0]??"No specific risk is evidenced; verify rights, identity and master.";
- const coverPhrase=(value:string,max:number)=>{const copy=boundedCardCopy(readerFacingCopy(sanitizePublicReportLine(value)),max);return copy.endsWith("…")?copy+".":copy;};
+ const coverPhrase=(value:string,max:number)=>boundedCardCopy(readerFacingCopy(sanitizePublicReportLine(value)),max);
  const evidenceBasis=hasSubmittedMasterAudio(evidence,rec(input.sonicDna))
   ?"master measurements and source records"
   :"supplied records only; audio conclusions withheld";
