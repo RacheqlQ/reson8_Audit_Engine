@@ -1505,7 +1505,7 @@ export function createSupabaseAuditStore(
           displayName: title,
           artistName: artist,
         };
-      });
+      }).sort((a, b) => new Date(b.lastActivityAt).getTime() - new Date(a.lastActivityAt).getTime());
     },
     async getAuditStatus(jobId) {
       const statusStartedAt = Date.now();
