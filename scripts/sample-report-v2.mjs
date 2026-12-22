@@ -142,11 +142,18 @@ function assertNoDeadEnds(text, label) {
   throw new Error(label+" exposed internal implementation details.");
  }
 }
+function assertCoverBrief(page,label) {
+ const required=["Executive verdict: PROPOSED","Primary creative opportunity:","Strongest evidence-backed strength:","Priority creative or delivery risk:","Release readiness:","Assessment confidence:","Recommended next step:"];
+ for(const phrase of required){
+  if(!page.includes(phrase))throw new Error(label+" cover is missing executive decision content: "+phrase);
+ }
+}
 for (const name of ["v2-phillo-stunixx-reference","v2-human-nature-reference"]) {
  const file=new URL(name+".pdf",out);
  const {text,pages}=readPdfPages(file);
  if (pages.length!==6) throw new Error(name+" must remain exactly six pages.");
  assertNoDeadEnds(text,name);
+ assertCoverBrief(pages[0]??"",name+" Sample");
  assertPageHeadings(pages,expectedSampleHeadings,name+" Sample");
 }
 const philloFullBytes=await generateAuditReportV2({...phillo,generatedAt:"2026-11-29T00:00:00.000Z"},"full");
@@ -168,6 +175,7 @@ for (const [label,file] of [["Phillo Full",philloFullFile],["Human Nature Full",
  const {text,pages}=readPdfPages(file);
  if(pages.length!==11)throw new Error(label+" extracted page count does not match its PDF.");
  assertNoDeadEnds(text,label);
+ assertCoverBrief(pages[0]??"",label);
  assertPageHeadings(pages,expectedFullHeadings,label);
  for(let page=1;page<=11;page++){
   assertTextWithinPage(file.pathname,page);
