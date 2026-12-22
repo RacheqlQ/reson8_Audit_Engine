@@ -2151,10 +2151,11 @@ export function buildExecutiveCoverBrief(input:AuditReportInput,data:ReportV2Dat
  const creative=buildStrengthRiskSummary(input,assessment);
  const creativeLines=buildAandRCreativeLines(input);
  const opportunityCandidate=str(assessment.creativeIdentity,"").trim()
-  ||creativeLines.find(line=>/^Sonic and groove assessment:/i.test(line))?.replace(/^Sonic and groove assessment:\s*/i,"")
   ||creativeLines.find(line=>/^Arrangement development assessment:/i.test(line))?.replace(/^Arrangement development assessment:\s*/i,"")
   ||"";
- const opportunity=/^(?:no track-specific|no section-specific|not supplied|not provided|not available|insufficient evidence|unable to determine)/i.test(opportunityCandidate)?"":opportunityCandidate;
+ const opportunity=/^(?:no track-specific|no section-specific|not supplied|not provided|not available|insufficient evidence|unable to determine)/i.test(opportunityCandidate)
+  ?""
+  :opportunityCandidate||"No specific creative opportunity is established from the supplied evidence; complete human listening and confirm artist objectives.";
  const strength=creative.strengths[0]??"No specific creative strength is established from the supplied evidence; complete a human listening review of the hook, performance and arrangement.";
  const priorityRisk=creative.risks[0]??creative.businessRisks[0]??"No specific creative or delivery risk is established from the supplied evidence; confirm the approved master, identity and rights before external activation.";
  const evidenceBasis=hasSubmittedMasterAudio(evidence,rec(input.sonicDna))
