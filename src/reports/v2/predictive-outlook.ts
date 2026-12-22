@@ -9,7 +9,7 @@ import { isReliableTempo, sanitizeAssessmentForEvidence } from "../evidence-guar
 type RecordValue = Record<string, unknown>;
 export type RegionalMarketVisual = { territory: string; city?: string; cityPoint?: readonly [number, number]; metric: string; status: string; kind?: "OBSERVED" | "PREDICTED_CULTURAL_FIT" | "RESEARCH_COVERAGE"; growthRate: number | null; acceleration: number | null; concentrationShare: number | null; observationCount: number; basis?: string[]; sourceTitle?: string; sourceUrl?: string };
 type OutlookBlock = { label: string; value: string; provenance: string; marketVisuals?: RegionalMarketVisual[] };
-type PredictiveOutlookInput = { generatedAt: string; sonicDna: unknown; evidence?: unknown; assessment?: unknown; vocalAndSectionPageData?: unknown; marketObservations?: readonly MarketObservation[] };
+type PredictiveOutlookInput = { generatedAt: string; sonicDna: unknown; evidence?: unknown; assessment?: unknown; tonalResolution?: unknown; vocalAndSectionPageData?: unknown; marketObservations?: readonly MarketObservation[] };
 const record = (value: unknown): RecordValue =>
   value && typeof value === "object" && !Array.isArray(value) ? value as RecordValue : {};
 const array = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
@@ -140,6 +140,38 @@ function formatMetric(value: number, suffix = ""): string {
   return Number(value.toFixed(2)).toString() + suffix;
 }
 
+function canonicalizeCreativeIdentityTonalClaims(value:string,input:{tonalResolution?:unknown;sonicDna?:unknown}):string{
+ const audio=record(input.sonicDna);
+ const explicitResolution=record(input.tonalResolution);
+ const audioResolution=record(audio.tonalResolution);
+ const harmonicResolution=record(record(audio.harmonicFeatures).tonalResolution);
+ // Merge partial resolver projections without allowing a machine-only
+ // top-level record to erase the operator review persisted with Sonic DNA.
+ const resolution={...harmonicResolution,...audioResolution,...explicitResolution};
+ const reviewedResolution=[explicitResolution,audioResolution,harmonicResolution].find(source=>{
+  const candidate=record(source.humanReview);
+  return String(candidate.source??"")==="operator_review"&&String(candidate.tonic??"").trim()
+   &&(candidate.mode==="major"||candidate.mode==="minor");
+ });
+ if(reviewedResolution)resolution.humanReview=reviewedResolution.humanReview;
+ const review=record(resolution.humanReview);
+ const tonalClaimPattern=/\b(?:key|tonic|tonal cent(?:re|er)|circle of fifths|(?:competing\s+)?key\s+(?:readings?|candidates?))\b|signal-only estimator|reviewed (?:value|key)|tonal reference/i;
+ const hasTonalClaim=tonalClaimPattern.test(value);
+ const reviewedCanonical=String(review.source??"")==="operator_review"
+  &&String(review.tonic??"").trim()&&(review.mode==="major"||review.mode==="minor")
+  ?"Human-reviewed song key: "+String(review.tonic).trim()+" "+review.mode+". The signal-only estimator remains provisional; use the reviewed key as the approved tonal reference."
+  :"";
+ if(!hasTonalClaim)return reviewedCanonical?[value,reviewedCanonical].filter(Boolean).join(" "):value;
+ const retained=value.split(/(?<=[.!?])\s+/).filter(sentence=>!tonalClaimPattern.test(sentence.trim()));
+ let canonical=reviewedCanonical;
+ if(!canonical&&resolution.status==="CONFIRMED"&&String(resolution.tonic??"").trim()&&(resolution.mode==="major"||resolution.mode==="minor")){
+  canonical="Confirmed key: "+String(resolution.tonic).trim()+" "+resolution.mode+".";
+ }else if(!canonical){
+  canonical="The signal-derived tonal centre remains unconfirmed. Do not set key-dependent metadata or make key-specific arrangement changes until listening review resolves it.";
+ }
+ return [...retained,canonical].filter(Boolean).join(" ");
+}
+
 function artistPositioningBlock(input: { evidence?: unknown; assessment?: unknown; sonicDna?: unknown }): string {
   const evidence = record(input.evidence);
   const assessment = record(input.assessment);
@@ -166,7 +198,7 @@ function artistPositioningBlock(input: { evidence?: unknown; assessment?: unknow
 
   lines.push(proposition
     ? "CREATIVE PROPOSITION · A&R HYPOTHESIS: " + proposition
-    : "CREATIVE PROPOSITION: Not established. The artist story, point of view and approved creative identity were not supplied; do not infer them from one recording.");
+    : "CREATIVE PROPOSITION: Not supplied. Request an artist-approved bio, creative point of view, goals and wider repertoire; do not infer the artist story from one recording.");
   if (sourceGenre) lines.push("RECORDING GENRE CUE: " + sourceGenre + " is a source-returned recording descriptor; it is not, by itself, a complete artist identity or proof of audience demand.");
   if (proposedLane && proposedLane.toLowerCase() !== sourceGenre.toLowerCase()) {
     lines.push("PROPOSED REPERTOIRE LANE: " + proposedLane + (adjacent.length ? " · adjacent comparisons to test: " + adjacent.join(" / ") : "") + ". Treat as an A&R hypothesis and validate against the wider catalogue.");
@@ -301,7 +333,7 @@ function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResul
   const releaseLine = releaseMaturityLine(context.evidence, context.generatedAt);
   const hypotheses = conditionalRegionalHypotheses(context.sonicDna, context.evidence, context.assessment);
   if (!result.marketMomentum.length) {
-    const lines=[releaseLine,"MARKET MOMENTUM: NOT GENERATED — no attributable territory or audience-performance telemetry was supplied; audience size, growth, acceleration and territory concentration are not established."];
+    const lines=[releaseLine,"MARKET MOMENTUM: No attributable territory or audience-performance telemetry was supplied; reach, growth and demand are not inferred. Action: establish a first-party baseline and review source-attributed performance by territory and reporting period."];
     if(hypotheses.length)lines.push("CONDITIONAL TERRITORY RESEARCH DIRECTIONS (PROPOSED; NOT A DEMAND RANKING):",...hypotheses);
     return lines.join("\n");
   }
@@ -439,7 +471,7 @@ function recordingLedCreativeOpportunity(input: {
 
 function recommendationsBlock(
   culturalReferences: readonly ((typeof CURATED_REGIONAL_CONTEXT_REFERENCES)[number] & { matchBasis: string })[],
-  input: { evidence?: unknown; assessment?: unknown; sonicDna?: unknown; vocalAndSectionPageData?: unknown },
+  input: { evidence?: unknown; assessment?: unknown; sonicDna?: unknown; tonalResolution?: unknown; vocalAndSectionPageData?: unknown },
   marketEvidenceAvailable: boolean,
 ): string {
   const evidence=record(input.evidence),rawAssessment=record(input.assessment),audio=record(input.sonicDna);
@@ -448,7 +480,7 @@ function recommendationsBlock(
   const promotion=fixture?{}:record(assessment.promotionPlan??assessment.releaseStrategy);
   const suppliedGenre=clean(evidence.genre);
   const audioGenre=clean(record(audio.genreClassification).primaryGenre);
-  const creativeIdentity=fixture?"":clean(assessment.creativeIdentity);
+  const creativeIdentity=fixture?"":canonicalizeCreativeIdentityTonalClaims(clean(assessment.creativeIdentity),input);
   const recordingOpportunity=recordingLedCreativeOpportunity(input);
   const normalizeCopy=(value:string)=>value.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
   const repeatedCreativeCopy=new Set([creativeIdentity,recordingOpportunity].filter(Boolean).map(normalizeCopy));
@@ -456,7 +488,24 @@ function recommendationsBlock(
     .filter(value=>value.length>=20&&trackSpecificCopy(value)&&!/fixture|synthetic test|not supplied|not provided/i.test(value)
       &&!(/\b(?:measured|median|mean|ratio|percentile|confidence score|RMS|LUFS|spectral centroid|spectral rolloff|zero[- ]crossing rate|dynamic range|crest factor|BPM|Hz|kHz|dB)\b/i.test(value)&&/\d/.test(value))
       &&!/\b(?:metadata|catalog(?:ue)? identity|recording identity|ISRC|UPC|release date|provider records?)\b/i.test(value)).slice(0,3);
-  const risks=(fixture?[]:array(assessment.risks)).map(clean)
+  const explicitTonalResolution=record(input.tonalResolution);
+  const audioTonalResolution=record(audio.tonalResolution);
+  const harmonicTonalResolution=record(record(audio.harmonicFeatures).tonalResolution);
+  const tonalResolution={...harmonicTonalResolution,...audioTonalResolution,...explicitTonalResolution};
+  const reviewedTonalSource=[explicitTonalResolution,audioTonalResolution,harmonicTonalResolution].find(source=>{
+    const candidate=record(source.humanReview);
+    return candidate.source==="operator_review"&&Boolean(clean(candidate.tonic))
+      &&(candidate.mode==="major"||candidate.mode==="minor");
+  });
+  if(reviewedTonalSource)tonalResolution.humanReview=reviewedTonalSource.humanReview;
+  const humanReview=record(tonalResolution.humanReview);
+  const humanKeyReviewed=humanReview.source==="operator_review"&&Boolean(clean(humanReview.tonic))
+    &&(humanReview.mode==="major"||humanReview.mode==="minor");
+  const supersededTonalClaim=/\b(?:key|tonic|tonal cent(?:re|er)|circle of fifths|(?:competing\s+)?key\s+(?:readings?|candidates?)|key[- ]dependent)\b|signal-only estimator|reviewed (?:value|key)|tonal reference|too close to assign one key/i;
+  const removeSupersededTonalSentence=(value:string)=>humanKeyReviewed
+    ?value.split(/(?<=[.!?])\s+/).filter(sentence=>!supersededTonalClaim.test(sentence.trim())).join(" ").trim()
+    :value;
+  const risks=(fixture?[]:array(assessment.risks)).map(clean).map(removeSupersededTonalSentence)
     .filter(value=>value.length>=20&&trackSpecificCopy(value)&&!/fixture|synthetic test|not supplied|not provided/i.test(value)
       &&!repeatedCreativeCopy.has(normalizeCopy(value))).slice(0,3);
   const playlistCategories=array(promotion.playlistCategories).map(clean).filter(trackSpecificCopy).slice(0,4);
@@ -532,10 +581,10 @@ export function ensurePredictiveOutlookBlocks(
   const rebuilt=input?buildPredictiveOutlookBlocks(input):[];
   const regional=rebuilt.find(block=>block.label==="REGIONAL MARKET MAP")
     ??(input?blocks.find(block=>block.label==="REGIONAL MARKET MAP"):undefined)
-    ??{label:"REGIONAL MARKET MAP",value:"NOT GENERATED — no track-specific regional evidence was available to build this map.",provenance:"NOT GENERATED",marketVisuals:[]};
+    ??{label:"REGIONAL MARKET MAP",value:"No regional evidence is available to build a track-specific map. Request artist-approved context and gather dated cultural research before assigning a target territory.",provenance:"RESEARCH CONTEXT REQUIRED",marketVisuals:[]};
   const recommendations=rebuilt.find(block=>block.label==="A&R RECOMMENDATIONS")
     ??(input?blocks.find(block=>block.label==="A&R RECOMMENDATIONS"):undefined)
-    ??{label:"A&R RECOMMENDATIONS",value:"NOT GENERATED — no track-specific A&R recommendation data was available to rebuild this section.",provenance:"NOT GENERATED"};
+    ??{label:"A&R RECOMMENDATIONS",value:"No A&R recommendation input is available. Complete recording identity, human listening review and an approved artist brief before making track-specific recommendations.",provenance:"RESEARCH ACTION REQUIRED"};
   return [regional,recommendations];
 }
 
@@ -638,12 +687,12 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     result.marketMomentum.some(item=>item.status==="OBSERVED")
       ? "Observed market records are shown separately; they are not inferred from cultural references."
       : "No attributable territory or audience-performance telemetry was supplied; audience reach, growth and territory performance are not inferred.",
-  ].join(" ") : "NOT GENERATED — no track-specific regional observations, qualified cultural-context matches or eligible research references were available for this map. No attributable territory or audience-performance telemetry was supplied; audience reach and territory performance are not inferred.";
+  ].join(" ") : "No track-specific regional observations or qualified cultural-context matches are available. Request artist-approved origin, language and scene context, then collect current source-backed research; no audience reach or territory performance is inferred.";
   return [
     {
       label: "REGIONAL MARKET MAP",
       value: mapDisclosure,
-      provenance: visuals.length ? "CURATED GLOBAL RESEARCH COVERAGE / SOURCE-ATTRIBUTED MARKET OBSERVATIONS / QUALIFIED CULTURAL CONTEXT" : "NOT GENERATED",
+      provenance: visuals.length ? "CURATED GLOBAL RESEARCH COVERAGE / SOURCE-ATTRIBUTED MARKET OBSERVATIONS / QUALIFIED CULTURAL CONTEXT" : "RESEARCH CONTEXT REQUIRED",
       marketVisuals: visuals,
     },
     {

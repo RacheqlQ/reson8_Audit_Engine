@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { GroqClient, GeminiClient, type ProviderAttemptDiagnostic } from "../src/providers/groq/client.js";
+import { GroqClient, GeminiClient, buildEvidenceBasedTimelineFallback, type ProviderAttemptDiagnostic } from "../src/providers/groq/client.js";
 
 /** Production estimator: serialized prompt bytes / 2 + 256 framing tokens. */
 function estimatedInputTokens(messages: unknown, responseFormat: unknown): number {
@@ -19,6 +19,11 @@ function validSection(group: string): Record<string, unknown> {
     case "comparables": return { laneHypothesis: rationale, referencesToVerify: [long("Search verified releases for similar arrangement and vocal treatment."), long("Compare tempo feel and sound palette using full recordings."), long("Verify release identity and context before naming a reference.")], verificationMethod: rationale };
     case "promotion": return { promotionPlan: { preRelease: rationale, releaseWindow: rationale, postRelease: rationale, contentIdeas: [long("Create an approved performance excerpt."), long("Prepare a verified artist-story clip."), long("Develop a rights-cleared production breakdown."), long("Test an approved visual motif.")], pitchingAngles: [long("Lead with the verified musical feature that distinguishes the approved recording."), long("Connect the artist story to a specific and source-checked release reason."), long("Frame the track for a relevant lane category without implying acceptance.")], playlistCategories: ["Lane-specific R&B discovery", "Alternative R&B programming", "Mood-led independent discovery"].map(x => long(x, 4)), industryPractice: rationale } };
     case "label-fit": return { labelPartnerFit: { partnerProfile: rationale, criteriaToDemonstrate: [long("Demonstrate a clear artist proposition with approved recordings."), long("Provide complete rights and credits information."), long("Show a consistent creative direction."), long("Document a credible release plan and responsibilities.")], diligenceBeforeContact: rationale, industryPractice: rationale } };
+    case "timeline": return { executionPlan: {
+      days30: "Days 1–30 — Reconcile identity and rights. Owner: A&R role. Deliverables: source register and rights checklist. Evidence: provider records and clearance documents. Success measure: all fields attributed. Deadline: Day 30. Dependencies: source access. Go / hold: hold pitching until cleared.",
+      days60: "Days 31–60 — Prepare A&R materials and research. Owner: A&R role. Deliverables: pitch pack and research register. Evidence: approved master, credits and dated sources. Success measure: all assets approved. Deadline: Day 60. Dependencies: rights clearance and artist brief. Go / hold: activate after approval.",
+      days90: "Days 61–90 — Review attributable activity. Owner: campaign lead role. Deliverables: performance review and next-cycle decision. Evidence: dated analytics and outreach records. Success measure: outcomes trace to sources. Deadline: Day 90. Dependencies: authorised analytics. Go / hold: decide next cycle from evidence.",
+    } };
     default: return { executionPlan: { days30: rationale, days60: rationale, days90: rationale } };
   }
 }
@@ -327,5 +332,95 @@ describe("iterative A&R section refinement", () => {
     expect(narrativeCalls).toBe(2);
     expect(payloads[1].correction).toContain("Correct every reported field");
     expect(payloads[1].previousAttempt).toMatchObject({ creativeIdentity: "Too short" });
+  });
+});
+
+
+describe("evidence-based timeline completion fallback", () => {
+  it("does not accept empty model phases as a completed timeline and records deterministic fallback provenance", async () => {
+    let timelineCalls = 0;
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      if (payload.sectionGroup === "timeline") {
+        timelineCalls++;
+        const invalid = { executionPlan: { days30: "", days60: "", days90: "" } };
+        return new Response(JSON.stringify({
+          choices: [{ finish_reason: "stop", message: { content: JSON.stringify(invalid) } }],
+          usage: { prompt_tokens: 2500, completion_tokens: 80, total_tokens: 2580 },
+        }), { status: 200 });
+      }
+      return okResponse(payload.sectionGroup, 2500);
+    });
+
+    const result = await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: productionEvidence("dsp_link"), sonicDna: null });
+
+    expect(timelineCalls).toBeGreaterThan(1);
+    expect(result.generationProvenance.executionPlanSource).toBe("deterministic_fallback");
+    expect(result.executionPlan.days30.length).toBeGreaterThan(24);
+    expect(result.executionPlan.days60.length).toBeGreaterThan(24);
+    expect(result.executionPlan.days90.length).toBeGreaterThan(24);
+    expect(result.executionPlan.days30).not.toBe(result.executionPlan.days60);
+    expect(result.executionPlan.days60).not.toBe(result.executionPlan.days90);
+    expect(result.executionPlan.days90).toMatch(/go \/ hold decision/i);
+  });
+
+  it("rejects distinct model phases that omit required ownership and execution gates", async () => {
+    let timelineCalls = 0;
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      if (payload.sectionGroup === "timeline") {
+        timelineCalls++;
+        const incomplete = { executionPlan: {
+          days30: "Days 1–30 — Review source identity, rights and listening evidence.",
+          days60: "Days 31–60 — Prepare a release-readiness pack and research relevant categories.",
+          days90: "Days 61–90 — Review attributable results and decide next-cycle priorities.",
+        } };
+        return new Response(JSON.stringify({
+          choices: [{ finish_reason: "stop", message: { content: JSON.stringify(incomplete) } }],
+          usage: { prompt_tokens: 2500, completion_tokens: 220, total_tokens: 2720 },
+        }), { status: 200 });
+      }
+      return okResponse(payload.sectionGroup, 2500);
+    });
+
+    const result = await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: productionEvidence("dsp_link"), sonicDna: null });
+
+    expect(timelineCalls).toBeGreaterThan(1);
+    expect(result.generationProvenance.executionPlanSource).toBe("deterministic_fallback");
+    for (const phase of [result.executionPlan.days30, result.executionPlan.days60, result.executionPlan.days90]) {
+      expect(phase).toMatch(/Owner:/i);
+      expect(phase).toMatch(/Deliverables:/i);
+      expect(phase).toMatch(/Evidence:/i);
+      expect(phase).toMatch(/Success measure:/i);
+      expect(phase).toMatch(/Deadline:/i);
+      expect(phase).toMatch(/Dependencies:/i);
+      expect(phase).toMatch(/Go \/ hold:/i);
+    }
+  });
+
+  it("keeps deterministic fallback phases evidence-safe and does not invent commercial outcomes", () => {
+    const fallback = buildEvidenceBasedTimelineFallback({
+      dspLink: "https://example.invalid/track",
+      reconciliation: { conflicts: [{ field: "releaseDate" }] },
+    }).executionPlan;
+
+    expect(fallback.days30).toMatch(/release-edition|identifier conflict/i);
+    expect(fallback.days60).toMatch(/research relevant curator|playlist/i);
+    expect(fallback.days90).toMatch(/attributable results|do not estimate audience/i);
+    for (const phase of [fallback.days30, fallback.days60, fallback.days90]) {
+      expect(phase).toMatch(/Owner:/i);
+      expect(phase).toMatch(/Deliverables:/i);
+      expect(phase).toMatch(/Evidence|source|attributable/i);
+      expect(phase).toMatch(/Success measure:/i);
+      expect(phase).toMatch(/Deadline: Day/i);
+      expect(phase).toMatch(/Dependencies:/i);
+      expect(phase).toMatch(/Go \/ hold:/i);
+    }
+    expect(buildEvidenceBasedTimelineFallback({ sourceType: "combined" }).executionPlan.days60).toMatch(/post-release catalogue review/i);
+    expect(JSON.stringify(fallback)).not.toMatch(/\b(?:streams|listeners|sales|revenue)\s*[:=]\s*\d+/i);
   });
 });

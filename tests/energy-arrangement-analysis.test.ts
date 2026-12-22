@@ -88,7 +88,7 @@ describe("energy-first arrangement analysis", () => {
     expect(result.sections.every(section => section.durationSec >= 12)).toBe(true);
   });
 
-  it("labels a repeated instrumental energy arc without relying on vocal activity", () => {
+  it("withholds Verse and Chorus labels for a repeated instrumental energy arc without vocal support", () => {
     const base = windowsForTrack(72, [-27, -19, -10, -19, -10, -26], 12);
     const windows = base.map(window => {
       const block = Math.floor(window.startSeconds / 12);
@@ -112,8 +112,8 @@ describe("energy-first arrangement analysis", () => {
       section.role === "Section" ? section.confidence === 0.25 && section.status === "ABSTAINED"
         : section.confidence >= 0.63 && section.status === "PROVISIONAL"
     )).toBe(true);
-    expect(roles).toContain("Verse");
-    expect(roles).toContain("Chorus");
+    expect(roles).not.toContain("Verse");
+    expect(roles).not.toContain("Chorus");
     const labels = result.sections.map(section => section.displayLabel);
     expect(new Set(labels).size).toBe(labels.length);
   });
@@ -131,7 +131,7 @@ describe("energy-first arrangement analysis", () => {
         chroma: Array.from({ length: 12 }, (_, index) => pattern === 1 ? Math.sin(index + 1) : pattern === 2 ? Math.cos(index + 1) : pattern === 3 ? (index === 4 ? 1 : 0) : .1 * index),
         mfcc: Array.from({ length: 13 }, (_, index) => pattern === 1 ? index : pattern === 2 ? index * 1.7 : pattern === 3 ? (index === 1 ? 100 : 0) : index * .2),
         spectralContrast: Array.from({ length: 6 }, (_, index) => pattern === 1 ? index : pattern === 2 ? index + 2 : pattern === 3 ? (index === 4 ? 12 : 0) : index * .2),
-        vocalActivity: false,
+        vocalActivity: block >= 1 && block <= 5,
       };
     });
     const result = analyzeEnergyFirstArrangement(windows, 84, []);

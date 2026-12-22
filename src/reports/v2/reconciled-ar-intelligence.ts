@@ -285,9 +285,6 @@ function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, marketing
   const market = record(evidence.artistMarketContext);
   const opportunities = list(market.opportunities).filter(cleanPlaceholder).slice(0, 4);
   const fixture = evidence.fixture === true;
-  if (!fixture && marketing.lifecycle === "POST_RELEASE" && !hasExecutableCampaignBrief(evidence) && smartActions.length) {
-    opportunities.push("Conditional post-release opportunity: only after recording identity, release version and genre lane are corroborated, assess whether a curator re-pitch is appropriate; no target playlist or audience outcome is inferred.");
-  }
   const threats = list(market.threats).filter(cleanPlaceholder).slice(0, 4);
   return [
     { category: "Strengths", items: fixture ? [] : strengths },
@@ -452,7 +449,18 @@ export function buildReconciledArIntelligence(input: {
   generatedAt?: string;
 }): ReconciledArIntelligence {
   const evidence = record(input.evidence), audio = record(input.sonicDna), assessment = record(input.assessment);
-  const tonalResolution = record(input.tonalResolution ?? record(audio.harmonicFeatures).tonalResolution ?? audio.tonalResolution);
+  const explicitTonalResolution = record(input.tonalResolution);
+  const audioTonalResolution = record(audio.tonalResolution);
+  const harmonicTonalResolution = record(record(audio.harmonicFeatures).tonalResolution);
+  // Merge partial projections while retaining a separately persisted operator
+  // review when the top-level machine resolver payload does not carry it.
+  const tonalResolution = { ...harmonicTonalResolution, ...audioTonalResolution, ...explicitTonalResolution };
+  const reviewedTonalSource = [explicitTonalResolution, audioTonalResolution, harmonicTonalResolution].find(source => {
+    const review = record(source.humanReview);
+    return review.source === "operator_review" && Boolean(text(review.tonic))
+      && (review.mode === "major" || review.mode === "minor");
+  });
+  if (reviewedTonalSource) tonalResolution.humanReview = reviewedTonalSource.humanReview;
   const hasCanonicalTonalResolution = Object.keys(tonalResolution).length > 0;
   const humanKeyReview = record(tonalResolution.humanReview);
   const humanKeyReviewed = humanKeyReview.source === "operator_review"
@@ -465,6 +473,9 @@ export function buildReconciledArIntelligence(input: {
   const marketingContext = classifyMarketingContext(evidence, input.generatedAt);
   const commercial = verifiedCommercialEvidence(evidence);
   const signal = signalHeuristics(audio, assessment);
+  const signalFinding = signal.findings.find(value =>
+    !humanKeyReviewed || !/(?:competing key readings|too close to assign one key|(?:song )?key (?:candidate|reading)|tonal cent(?:re|er))/i.test(value),
+  );
   const conflicts = Array.isArray(record(evidence.reconciliation).conflicts) ? record(evidence.reconciliation).conflicts as unknown[] : [];
   const conflictText = conflicts.map(value => record(value)).map(item => {
     const field = text(item.field) ?? "metadata";
@@ -518,7 +529,7 @@ export function buildReconciledArIntelligence(input: {
         ? "The leading tonal candidate is " + text(tonalCandidates[0]!.tonic) + " " + text(tonalCandidates[0]!.mode) + ", but it remains provisional; " + list(tonalResolution.reasonCodes).join(", ").replace(/_/g, " ").toLowerCase() + ". Do not use it as a confirmed pitch reference."
         : "No reliable tonal centre is available; avoid key-dependent transposition or harmony claims.";
   const keyAnswer = humanKeyReviewed
-    ? "Human-reviewed key: " + canonicalKey + (relativeMinor ? "; relative minor " + relativeMinor + " minor." : ".")
+    ? "Human-reviewed song key: " + canonicalKey + (relativeMinor ? "; relative minor " + relativeMinor + " minor." : ".")
     : keyConfirmed ? "Confirmed key: " + (keyReading ?? "not available") + "." : "Key is not confirmed.";
   const tempoAlternatives = Array.isArray(input.tempoResolution?.octaveAlternatives)
     ? input.tempoResolution!.octaveAlternatives.filter(finite).filter(value => value !== tempoReading)
@@ -551,25 +562,25 @@ export function buildReconciledArIntelligence(input: {
       regionalScenes.length ? "scene affiliation (" + regionalScenes.join(", ") + ")" : null,
       "proposed cultural/scene context only; no audience size or demand is inferred"
     ].filter(Boolean).join("; ") + "."
-    : "REGIONAL FIT: NOT GENERATED — no track-specific regional-fit inference was supported by supplied artist identity, language or cultural context.";
+    : "No target territory is proposed because artist origin, language, cultural context and scene affiliations were not supplied. Request artist-approved context, then research local scenes and comparable releases; do not infer demand from genre alone.";
   const answers = [
-    { question: "1. What is the sonic and groove identity?", answer: [tempoConfirmed ? "Confirmed tempo: " + (tempoReading ?? "not available") + " BPM." : "Tempo is not confirmed.", keyAnswer, tempoDetail, tonalDetail, signal.vocalPresencePct !== null ? "Signal-derived vocal-band activity: " + signal.vocalPresencePct.toFixed(1) + "%." : "Vocal-band activity not analysed.", signal.vocalMedianF0Hz !== null ? "F0 candidate median: " + signal.vocalMedianF0Hz.toFixed(1) + " Hz." : "No reliable F0 candidate.", signal.findings[0]].filter(Boolean).join(" ") },
-    { question: "2. What is the hook and arrangement arc?", answer: validArrangementSections.length ? "The master yields " + validArrangementSections.length + " provisional sections across " + (finite(arrangementModel.durationSec) ? Math.round(arrangementModel.durationSec) + " seconds" : "the recording") + (energyArc ? "; the measured energy contour " + energyArc : "") + (arrangementTransitions.length ? "; " + arrangementTransitions.length + " detected transition(s), including " + arrangementTransitions.slice(0, 2).map(item => formatSeconds(Number(item.timestampSeconds ?? item.timeSec ?? 0)) + " " + (text(item.reason) ?? text(item.evidenceSummary) ?? "a measured section change")).join("; ") : "") + ". This describes master-level development; section roles remain provisional and the master alone does not establish conventional song-form labels. Human listening must identify the memorable hook or motif and judge whether the transitions create a satisfying payoff." : signal.inferredSections.length ? "Provisional sections: " + signal.inferredSections.slice(0, 3).map(item => item.label + " " + formatSeconds(item.startSeconds)).join("; ") + (signal.detectedTransitions.length ? ". " + signal.detectedTransitions.slice(0, 2).map(item => item.id + " " + formatSeconds(item.timestampSeconds) + " " + item.reason).join("; ") : "") + ". Confirm labels and hook impact by listening." : structure.length ? "Supplied structure markers: " + structure.join("; ") + ". Confirm hook recall and section impact by human listening." : hookEvidence ? "Timestamped moments were supplied; verify hook recall and arrangement arc by listening to those moments. No unprovided section labels are inferred." : "NOT GENERATED — no validated structure or hook timestamps were supplied." },
-    { question: "3. Is the mix/master release-ready?", answer: "NOT GENERATED — no track-specific mix/master release-readiness conclusion was returned. Signal measurements alone do not certify mastering quality." },
+    { question: "1. What is the sonic and groove identity?", answer: [tempoConfirmed ? "Confirmed tempo: " + (tempoReading ?? "not available") + " BPM." : "Tempo is not confirmed.", humanKeyReviewed ? "" : keyAnswer, tempoDetail, humanKeyReviewed ? "" : tonalDetail, signal.vocalPresencePct !== null ? "Signal-derived vocal-band activity: " + signal.vocalPresencePct.toFixed(1) + "%." : "Vocal-band activity not analysed.", signal.vocalMedianF0Hz !== null ? "F0 candidate median: " + signal.vocalMedianF0Hz.toFixed(1) + " Hz." : "No reliable F0 candidate.", signalFinding].filter(Boolean).join(" ") },
+    { question: "2. What is the hook and arrangement arc?", answer: validArrangementSections.length ? "The master yields " + validArrangementSections.length + " provisional sections across " + (finite(arrangementModel.durationSec) ? Math.round(arrangementModel.durationSec) + " seconds" : "the recording") + (energyArc ? "; the measured energy contour " + energyArc : "") + (arrangementTransitions.length ? "; " + arrangementTransitions.length + " detected transition(s), including " + arrangementTransitions.slice(0, 2).map(item => formatSeconds(Number(item.timestampSeconds ?? item.timeSec ?? 0)) + " " + (text(item.reason) ?? text(item.evidenceSummary) ?? "a measured section change")).join("; ") : "") + ". This describes master-level development; section roles remain provisional and the master alone does not establish conventional song-form labels. Human listening must identify the memorable hook or motif and judge whether the transitions create a satisfying payoff." : signal.inferredSections.length ? "Provisional sections: " + signal.inferredSections.slice(0, 3).map(item => item.label + " " + formatSeconds(item.startSeconds)).join("; ") + (signal.detectedTransitions.length ? ". " + signal.detectedTransitions.slice(0, 2).map(item => item.id + " " + formatSeconds(item.timestampSeconds) + " " + item.reason).join("; ") : "") + ". Confirm labels and hook impact by listening." : structure.length ? "Supplied structure markers: " + structure.join("; ") + ". Confirm hook recall and section impact by human listening." : hookEvidence ? "Timestamped moments were supplied; verify hook recall and arrangement arc by listening to those moments. No unprovided section labels are inferred." : "No validated section map or hook timestamps are available. Review the full master, annotate the strongest hook candidate and confirm section boundaries against measured transitions before selecting an excerpt." },
+    { question: "3. Is the mix/master release-ready?", answer: "No mix/master release-readiness conclusion is supported. Before delivery, review true peak, loudness, dynamics, stereo translation and codec playback against the distributor specification, then obtain mastering approval; signal measurements alone do not certify quality." },
     { question: "4. Which musical genre descriptors should be tested?", answer: genreMatched
       ? "PROPOSED lane to test: " + genre + ". The supplied genre field is cross-checked; confirm the musical fit against the recording and verified references before pitching."
       : text(evidence.genre)
         ? "Supplied genre tag: " + genre + ". It is not corroborated across platform records, so use it only as a research cue; do not present it as a confirmed primary lane or audience classification."
         : providerGenre
           ? "A music-platform source returned the genre tag: " + providerGenre + ". It is not corroborated across platform records, so use it only as a research cue; do not present it as a confirmed primary lane or audience classification."
-          : "NOT GENERATED — no source-backed or audio-derived genre result was returned." },
+          : "No source-backed or audio-derived genre descriptor is available. Complete a human genre listening review against a verified reference set and corroborate any tags with independent catalogue sources before setting a repertoire lane." },
     { question: "5. Who is the intended audience and where is the market opportunity?", answer: [
       "Market context: " + marketingContext.lifecycle.replace("_", "-") + ". Regional-fit and audience evidence: ",
       regionalFit,
-      artistPosition ? "Artist positioning: " + artistPosition : "Artist positioning: NOT GENERATED — no artist-approved positioning statement was supplied.",
-      audienceSegments.length ? "Audience segments: " + audienceSegments.join("; ") + "." : "Audience segments: NOT GENERATED — no track-specific audience segments were supplied.",
-      differentiators.length ? "Differentiators: " + differentiators.join("; ") + "." : "Differentiators: NOT GENERATED — no track-specific differentiation finding was returned.",
-      territoryResearch.length ? "Territory research: " + territoryResearch.join("; ") + "." : "Territory priorities: NOT GENERATED — no comparable, source-attributed territory evidence was supplied."
+      artistPosition ? "Artist positioning: " + artistPosition : "Artist positioning is not supplied. Request an approved artist bio, creative proposition, goals and comparable repertoire before defining a positioning statement.",
+      audienceSegments.length ? "Audience segments: " + audienceSegments.join("; ") + "." : "No audience segment is supported by the supplied record. Obtain platform-native audience data or conduct documented qualitative listener research before defining segments.",
+      differentiators.length ? "Differentiators: " + differentiators.join("; ") + "." : "No differentiated creative feature is confirmed. After human listening, compare the recording with an approved reference set and document audible distinctions with timestamps before pitching.",
+      territoryResearch.length ? "Territory research: " + territoryResearch.join("; ") + "." : "No territory priority is established. Request artist-approved origin, language and scene context, then research current local scenes and comparable releases using dated attributable sources."
     ].join(" ") },
     { question: "6. What is the catalogue and release status?", answer: "Marketing lifecycle: " + marketingContext.lifecycle + " (DSP link " + (marketingContext.dspLinkSupplied ? "supplied" : "not supplied") + "; identity " + marketingContext.identityConfidence + "). Release date: " + release.verdict + " — " + release.date + " (" + release.context + "). " + (gaps.length ? "Open catalogue fields: " + gaps.join(", ") + "." : "No missing core catalogue fields were identified in the supplied record.") + (conflictText.length ? " Conflicts: " + conflictText.join("; ") + "." : "") },
     { question: "7. What is the positioning-led marketing plan?", answer: [
@@ -577,10 +588,10 @@ export function buildReconciledArIntelligence(input: {
       differentiators.length ? "Track-specific differentiators: " + differentiators.join("; ") + "." : "",
       audienceSegments.length ? "Audience segments: " + audienceSegments.join("; ") + "." : "",
       territoryResearch.length ? "Territory research: " + territoryResearch.join("; ") + "." : "",
-      list(record(assessment.promotionPlan).playlistCategories).filter(isTrackSpecificCampaignCopy).length ? "Playlist categories: " + list(record(assessment.promotionPlan).playlistCategories).filter(isTrackSpecificCampaignCopy).join("; ") + "." : "",
-      list(record(assessment.promotionPlan).pitchingAngles).filter(isTrackSpecificCampaignCopy).length ? "Pitching angles: " + list(record(assessment.promotionPlan).pitchingAngles).filter(isTrackSpecificCampaignCopy).join("; ") + "." : "",
-      list(record(assessment.promotionPlan).contentIdeas).filter(isTrackSpecificCampaignCopy).length ? "Content concepts: " + list(record(assessment.promotionPlan).contentIdeas).filter(isTrackSpecificCampaignCopy).join("; ") + "." : ""
-    ].filter(Boolean).join(" ") || "NOT GENERATED — no track-specific positioning-led marketing plan was returned." },
+      hasExecutableCampaignBrief(evidence) && list(record(assessment.promotionPlan).playlistCategories).filter(isTrackSpecificCampaignCopy).length ? "Proposed playlist research categories (not targets): " + list(record(assessment.promotionPlan).playlistCategories).filter(isTrackSpecificCampaignCopy).join("; ") + ". No playlist name, placement or curator relationship is asserted." : "",
+      hasExecutableCampaignBrief(evidence) && list(record(assessment.promotionPlan).pitchingAngles).filter(isTrackSpecificCampaignCopy).length ? "Proposed pitching angles for internal review: " + list(record(assessment.promotionPlan).pitchingAngles).filter(isTrackSpecificCampaignCopy).join("; ") + "." : "",
+      hasExecutableCampaignBrief(evidence) && list(record(assessment.promotionPlan).contentIdeas).filter(isTrackSpecificCampaignCopy).length ? "Proposed content concepts for artist and rights approval: " + list(record(assessment.promotionPlan).contentIdeas).filter(isTrackSpecificCampaignCopy).join("; ") + "." : ""
+    ].filter(Boolean).join(" ") || "No positioning-led marketing plan is approved. Obtain artist objectives, audience context, rights-cleared assets and campaign resources, then prepare a sourced internal plan for approval." },
      { question: "8. What is the next market-strategy decision?", answer: (() => {
        const market=record(evidence.artistMarketContext);
        const hasArtistMarketEvidence=[
@@ -589,8 +600,8 @@ export function buildReconciledArIntelligence(input: {
        ].some(value=>Array.isArray(value)?value.some(item=>Boolean(text(item)??text(record(item).label))):Boolean(text(value)));
        return hasArtistMarketEvidence
          ? text(assessment.nextAction) || text(record(assessment.releaseStrategy).recommendation)
-           || "NOT GENERATED — no track-specific next market decision was returned."
-         : "NOT GENERATED — no artist positioning, audience evidence or source-backed market context supports a next market-strategy decision.";
+           || "Next decision: collect artist-approved positioning, objectives and territory context, then complete source-backed audience and scene research before considering market activation."
+         : "Next decision: request the artist-approved positioning, objectives and audience context; then prepare a dated research brief. Hold external market activation until the evidence and approvals are recorded.";
      })() }
   ];
   const smartActions = buildSmartActions(release, evidence, marketingContext, !genreMatched);

@@ -7,7 +7,7 @@ import { type CatalogMetadata } from "../providers/dsp/catalog.js";
 import type { IsrcProviderOutcome } from "../providers/dsp/isrc-catalog.js";
 import { normalizeDspTrackLinks } from "../providers/dsp/intake.js";
 import { getAuditProgress, getAuditProgressStep, type AuditProgressSnapshot } from "../jobs/audit-progress.js";
-import type { MetadataReconciliation } from "../metadata/ReconciliationEngine.js";
+import { metadataEvidenceStatus, metadataFieldStatuses, type MetadataReconciliation } from "../metadata/ReconciliationEngine.js";
 import { SONIC_DNA_ANALYSIS_VERSION, type SonicDnaFeatures } from "../audio/sonic-dna.js";
 import { parseHumanKeyReview, type HumanKeyReview } from "../audio/tonal-resolution.js";
 import { AUDIO_DECODER_VERSION } from "../audio/decoder.js";
@@ -232,7 +232,15 @@ export function createSupabaseAuditStore(
       const payload = event.payload as Record<string, unknown> | null;
       if (payload && payload.reportInput) {
         let reportInput = payload.reportInput as Record<string, unknown>;
-        const reviewEvent = [...(events ?? [])].reverse().find((item) => item.event_type === "human_listening_review");
+        const snapshotGeneratedAt = Math.max(
+          Date.parse(String(event.created_at ?? "")) || 0,
+          Date.parse(String(reportInput.generatedAt ?? "")) || 0,
+        );
+        const reviewEvent = [...(events ?? [])].reverse().find((item) =>
+          item.event_type === "human_listening_review" &&
+          Number.isFinite(Date.parse(String(item.created_at ?? ""))) &&
+          Date.parse(String(item.created_at)) > snapshotGeneratedAt
+        );
         const reviewPayload = reviewEvent?.payload as Record<string, unknown> | null;
         const review = reviewPayload?.review;
         if (review && typeof review === "object" && !Array.isArray(review)) {
@@ -253,7 +261,11 @@ export function createSupabaseAuditStore(
         // Operator key decisions are append-only evidence. Replay the latest
         // approved key into regenerated PDFs; otherwise a stale report payload
         // would silently ignore a later human key correction.
-        const keyReviewEvent = [...(events ?? [])].reverse().find((item) => item.event_type === "human_key_review");
+        const keyReviewEvent = [...(events ?? [])].reverse().find((item) =>
+          item.event_type === "human_key_review" &&
+          Number.isFinite(Date.parse(String(item.created_at ?? ""))) &&
+          Date.parse(String(item.created_at)) > snapshotGeneratedAt
+        );
         const humanKeyReview = parseHumanKeyReview(keyReviewEvent?.payload);
         if (humanKeyReview) {
           const sonic = reportInput.sonicDna && typeof reportInput.sonicDna === "object" && !Array.isArray(reportInput.sonicDna)
@@ -987,7 +999,7 @@ export function createSupabaseAuditStore(
     async saveEvidence(jobId, claimToken, recognition, reconciliation, metadata, signal, additionalMetadataSources) {
       const identity = reconciliation.identity;
       const hasIdentity = Boolean(identity.artist || identity.title || identity.album || identity.isrc || identity.label || identity.releaseDate);
-      const evidenceStatus = reconciliation.status === "reconciled" ? "verified" : hasIdentity ? "partial" : "unresolved";
+      const evidenceStatus = metadataEvidenceStatus(reconciliation);
       const metadataSources: readonly CatalogMetadata[] = additionalMetadataSources?.length
         ? additionalMetadataSources
         : metadata ? [metadata] : [];
@@ -996,6 +1008,8 @@ export function createSupabaseAuditStore(
         url: source.canonicalUrl,
         sourceUrl: source.sourceUrl,
         catalogId: source.catalogId,
+        sourceId: source.catalogId,
+        retrievedAt: source.retrievedAt ?? null,
         evidenceClass: identity.sourceProviders.some((provider) => provider === source.platform) ? "RECOGNIZED" : null,
       }));
       for (const provider of identity.sourceProviders) {
@@ -1004,6 +1018,30 @@ export function createSupabaseAuditStore(
         }
       }
       if (recognition.matched && !sources.some((source) => source.provider === "audd")) sources.push({ provider: "audd", evidenceClass: "RECOGNIZED" });
+      const fieldStatus = metadataFieldStatuses(reconciliation);
+      const fieldEvidence = Object.fromEntries(Object.entries(fieldStatus).map(([field, status]) => {
+        const provider = identity.fieldProvenance[field as keyof typeof identity.fieldProvenance];
+        const source = metadataSources.find(item => item.platform === provider);
+        const matchConfidence = status === "reconciled" ? "cross_provider_exact"
+          : status === "single_source" ? "single_source_only"
+          : status === "conflict" || status === "source_difference" ? "provider_disagreement" : "unavailable";
+        return [field, {
+          value: identity[field as keyof typeof identity],
+          source: provider ?? null,
+          sourceId: source?.catalogId ?? null,
+          sourceUrl: source?.sourceUrl ?? null,
+          retrievedAt: source?.retrievedAt ?? null,
+          matchConfidence,
+          verificationStatus: status,
+          conflictStatus: status === "conflict" || status === "source_difference" ? status : "none",
+        }];
+      }));
+      const recordingIdentityStatus = reconciliation.conflicts.length > 0
+        ? "conflict"
+        : ["title", "artist", "isrc"].every(field => fieldStatus[field as keyof typeof fieldStatus] === "reconciled") ? "reconciled" : "partial";
+      const releaseContextStatus = reconciliation.releaseContextDifferences.length > 0
+        ? "source_difference"
+        : ["album", "upc", "label", "releaseDate"].every(field => fieldStatus[field as keyof typeof fieldStatus] === "reconciled") ? "reconciled" : "partial";
       const spotifyId = metadataSources.find((source) => source.externalIds.spotify)?.externalIds.spotify;
       const appleMusicId = metadataSources.find((source) => source.externalIds.apple_music)?.externalIds.apple_music;
       await fencedStep(jobId, claimToken, "evidence", {
@@ -1013,11 +1051,13 @@ export function createSupabaseAuditStore(
         spotifyId: spotifyId ?? (recognition.matched ? recognition.spotifyId ?? null : null),
         appleMusicId: appleMusicId ?? (recognition.matched ? recognition.appleMusicId ?? null : null),
         musicbrainzId: recognition.matched ? recognition.musicbrainzId ?? null : null,
-        evidenceStatus, reconciliationStatus: reconciliation.status, sources,
+        evidenceStatus, reconciliationStatus: evidenceStatus === "verified" ? "reconciled" : reconciliation.status === "conflict" ? "conflict" : "partial",
+        recordingIdentityStatus, releaseContextStatus, sources,
         eventPayload: {
-          evidenceClass: reconciliation.status === "reconciled" ? "RECONCILED" : hasIdentity ? "RECOGNIZED" : null,
-          evidenceStatus, sources, reconciledFields: reconciliation.reconciledFields,
-          conflicts: reconciliation.conflicts, identity,
+          evidenceClass: evidenceStatus === "verified" ? "RECONCILED" : hasIdentity ? "RECOGNIZED" : null,
+          evidenceStatus, sources, fieldStatus, fieldEvidence, recordingIdentityStatus, releaseContextStatus,
+          reconciledFields: reconciliation.reconciledFields,
+          conflicts: reconciliation.conflicts, releaseContextDifferences: reconciliation.releaseContextDifferences, identity,
         },
       }, signal);
     },

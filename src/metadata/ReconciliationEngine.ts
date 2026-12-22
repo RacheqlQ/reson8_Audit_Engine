@@ -9,6 +9,25 @@ export type ReconciliationStatus = "reconciled" | "conflict" | "partial";
 export interface MetadataConflict {
   field: "title" | "artist" | "album" | "isrc" | "upc" | "label" | "releaseDate";
   values: readonly string[];
+  /** Original field claims in caller-supplied provider order. */
+  sources?: readonly { provider: string; value: string }[];
+}
+
+export type MetadataEvidenceStatus = "verified" | "partial" | "unresolved";
+
+/**
+ * A global verified status is reserved for complete field-level corroboration.
+ * Recording identity can be matched while release-edition fields or identifiers
+ * remain single-source, absent or conflicting; those cases are partial.
+ */
+export function metadataEvidenceStatus(reconciliation: MetadataReconciliation): MetadataEvidenceStatus {
+  const requiredFields = ["title", "artist", "album", "isrc", "upc", "label", "releaseDate"];
+  const fullyReconciled = requiredFields.every(field => reconciliation.reconciledFields.includes(field)) &&
+    reconciliation.conflicts.length === 0 && reconciliation.releaseContextDifferences.length === 0;
+  if (fullyReconciled) return "verified";
+  const identity = reconciliation.identity;
+  return identity.artist || identity.title || identity.album || identity.isrc || identity.label || identity.releaseDate
+    ? "partial" : "unresolved";
 }
 
 export interface MetadataReconciliation {
@@ -36,6 +55,24 @@ const FIELDS = [
   "label",
   "releaseDate",
 ] as const;
+
+export type MetadataFieldStatus = "conflict" | "source_difference" | "reconciled" | "single_source" | "unavailable";
+
+/** Field-level verification status; release-context differences are not recording-identity conflicts. */
+export function metadataFieldStatuses(reconciliation: MetadataReconciliation): Record<(typeof FIELDS)[number], MetadataFieldStatus> {
+  const recordingConflicts = new Set(reconciliation.conflicts.map(item => item.field));
+  const releaseDifferences = new Set(reconciliation.releaseContextDifferences.map(item => item.field));
+  const statuses = Object.fromEntries(FIELDS.map(field => {
+    const matched = reconciliation.reconciledFields.includes(field);
+    const source = reconciliation.identity.fieldProvenance[field];
+    return [field, recordingConflicts.has(field) ? "conflict"
+      : releaseDifferences.has(field) ? "source_difference"
+      : matched ? "reconciled"
+      : source ? "single_source"
+      : "unavailable"];
+  }));
+  return statuses as Record<(typeof FIELDS)[number], MetadataFieldStatus>;
+}
 const RECORDING_FIELDS = new Set<string>(["title", "artist", "isrc"]);
 const RELEASE_CONTEXT_FIELDS = new Set<string>(["album", "upc", "label", "releaseDate"]);
 
@@ -89,8 +126,17 @@ export function reconcileMetadata(
   const conflicts: MetadataConflict[] = [];
   const releaseContextDifferences: MetadataConflict[] = [];
 
+  // The canonical identity still uses MetadataEngine provider precedence.
+  // Discrepancy presentation follows input order so source values remain stable
+  // and traceable to the provider response order supplied by the caller.
+  const providerOrder = Object.keys(input)
+    .filter((provider): provider is (typeof PROVIDERS)[number] =>
+      (PROVIDERS as readonly string[]).includes(provider),
+    );
+
   for (const field of FIELDS) {
-    const claims = PROVIDERS
+    const fieldProviders = field === "releaseDate" ? providerOrder : PROVIDERS;
+    const claims = fieldProviders
       .map((provider) => ({
         provider,
         value: normalizeForComparison(
@@ -105,15 +151,16 @@ export function reconcileMetadata(
     const uniqueValues = [...new Set(claims.map((claim) => claim.value))];
 
     if (uniqueValues.length >= 2) {
+      const sourceClaims = claims.map((claim) => ({
+        provider: claim.provider,
+        value: clean(providerMetadata(input, claim.provider)?.[field]) ?? claim.value,
+      }));
       const difference: MetadataConflict = {
         field,
-        values: claims
-          .filter((claim, index) => claims.findIndex((other) => other.value === claim.value) === index)
-          .map((claim) => {
-            const original = providerMetadata(input, claim.provider)?.[field];
-            return clean(original) ?? claim.value;
-          })
-          .filter((value): value is string => Boolean(value)),
+        values: sourceClaims
+          .filter((claim, index) => sourceClaims.findIndex((other) => other.value === claim.value) === index)
+          .map((claim) => claim.value),
+        ...(RELEASE_CONTEXT_FIELDS.has(field) ? { sources: sourceClaims } : {}),
       };
       if (RELEASE_CONTEXT_FIELDS.has(field)) releaseContextDifferences.push(difference);
       else conflicts.push(difference);
@@ -143,10 +190,12 @@ export function reconcileMetadata(
     conflicts: Object.freeze(conflicts.map((conflict) => Object.freeze({
       ...conflict,
       values: Object.freeze([...conflict.values]),
+      ...(conflict.sources ? { sources: Object.freeze(conflict.sources.map(source => Object.freeze({ ...source }))) } : {}),
     }))),
     releaseContextDifferences: Object.freeze(releaseContextDifferences.map((difference) => Object.freeze({
       ...difference,
       values: Object.freeze([...difference.values]),
+      ...(difference.sources ? { sources: Object.freeze(difference.sources.map(source => Object.freeze({ ...source }))) } : {}),
     }))),
   });
 }

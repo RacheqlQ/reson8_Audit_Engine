@@ -2,10 +2,42 @@ import { describe, expect, it } from "vitest";
 import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { buildPredictiveOutlookBlocks } from "../src/reports/v2/predictive-outlook.js";
 import { philloAuditInput } from "../scripts/fixtures/phillo-audit-input.mjs";
-import { buildArrangementGuidanceSummary, buildDays130Plan, buildDays3160Plan, buildDays6190Plan, buildHumanListeningChecks, buildKeyDiagnosticLines, buildNextActionLine, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines, buildVocalConfirmationLabel } from "../src/reports/v2/render.js";
+import { buildArrangementGuidanceSummary, buildDays130Plan, buildDays3160Plan, buildDays6190Plan, buildHumanListeningChecks, buildKeyDiagnosticLines, buildNextActionLine, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines, buildPlaylistArchetypesLine, buildVocalConfirmationLabel } from "../src/reports/v2/render.js";
 import { chartsForSection } from "../src/reports/generate-audit-report.js";
 
 describe("A&R report decision quality", () => {
+  it("renders evidence-gap SWOT actions, playlist research and complete 30/60/90 phases without placeholders", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence = { ...input.evidence, fixture: false, artist: "Review Artist", title: "Review Track", artistMarketContext: null, artistDevelopmentContext: null };
+    input.assessment = {
+      strengths: [], risks: [], promotionPlan: { contentIdeas: [], pitchingAngles: [], playlistCategories: [] },
+      executionPlan: {}, releaseStrategy: { priorities: [] },
+    };
+
+    const swot = buildSwotSmartLines(input).join(" ");
+    expect(swot).toContain("STRENGTHS: S1");
+    expect(swot).toContain("WEAKNESSES: W1");
+    expect(swot).toContain("OPPORTUNITIES: O1");
+    expect(swot).toContain("THREATS: T1");
+    expect(swot).not.toContain("NOT GENERATED");
+
+    const playlistResearch = buildPlaylistArchetypesLine(input);
+    expect(playlistResearch).toContain("No playlist category is selected");
+    expect(playlistResearch).toContain("source, date, eligibility and route");
+    expect(playlistResearch).not.toContain("NOT GENERATED");
+
+    const phases = [buildDays130Plan(input), buildDays3160Plan(input), buildDays6190Plan(input)];
+    for (const phase of phases) {
+      expect(phase).toMatch(/Owner:/i);
+      expect(phase).toMatch(/Deliverables:/i);
+      expect(phase).toMatch(/Evidence:/i);
+      expect(phase).toMatch(/Success measure:/i);
+      expect(phase).toMatch(/Deadline:/i);
+      expect(phase).toMatch(/Dependencies:/i);
+      expect(phase).toMatch(/Go \/ hold:/i);
+    }
+  });
+
   it("lets the source-returned recording genre override a conflicting unverified sonic genre context", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence = {
@@ -124,12 +156,12 @@ describe("A&R report decision quality", () => {
       vocalArrangementAnalysis: { inferredSections: [], arrangementAnalysis: { sections: [], transitions: [] } },
     };
     const plan = buildDays130Plan(input);
-    expect(plan).toContain("Days 1–14");
+    expect(plan).toContain("Days 1–30");
     expect(plan).toContain("Complete a human listening review");
     expect(plan).not.toMatch(/user-reviewed ending|confirmed by user listening review/i);
     const day60 = buildDays3160Plan(input);
     const day90 = buildDays6190Plan(input);
-    expect(day60).toContain("version-controlled pitch pack");
+    expect(day60).toContain("version-controlled internal pitch pack");
     expect(day90).toContain("dated 90-day decision log");
     expect([plan, day60, day90].join(" ")).not.toContain("NOT GENERATED");
   });

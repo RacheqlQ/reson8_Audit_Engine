@@ -24,8 +24,8 @@ describe("zero-cost reconciled A&R intelligence", () => {
     input.assessment.artistPositioning = null;
     input.assessment.aAndRPositioning = null;
     const answer = buildReconciledArIntelligence(input).answers[7].answer;
-    expect(answer).toMatch(/NOT GENERATED/i);
-    expect(answer).toMatch(/no artist positioning, audience evidence or source-backed market context/i);
+    expect(answer).toMatch(/request the artist-approved positioning, objectives and audience context/i);
+    expect(answer).toMatch(/hold external market activation until the evidence and approvals are recorded/i);
     expect(answer).not.toMatch(/Working A&R direction/i);
   });
 
@@ -399,7 +399,8 @@ describe("audio-led A&R interpretation without commercial telemetry", () => {
     input.evidence.artistMarketContext = {};
     input.evidence.genre = "Afro Soul";
     const answer = buildReconciledArIntelligence(input).answers[4].answer;
-    expect(answer).toMatch(/REGIONAL FIT: NOT GENERATED/i);
+    expect(answer).toMatch(/No target territory is proposed/i);
+    expect(answer).toMatch(/do not infer demand from genre alone/i);
     expect(answer).not.toMatch(/West African soul scenes|established audience|confirmed audience segment/i);
   });
 });

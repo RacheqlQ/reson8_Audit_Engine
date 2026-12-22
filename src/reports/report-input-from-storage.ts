@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { AuditReportInput } from "./generate-audit-report.js";
 import { buildMarketPlacementPlan } from "../strategy/market-placement.js";
 import { isReleaseDateIndependentlyReconciled } from "../strategy/release-lifecycle.js";
@@ -12,20 +13,91 @@ const array = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 const string = (value: unknown): string => typeof value === "string" ? value : "";
 const unique = (values: string[]): string[] => [...new Set(values.filter(Boolean))];
 
+function stableJson(value: unknown): string {
+  if (value === null || value === undefined) return "null";
+  if (typeof value === "number" && !Number.isFinite(value)) return "null";
+  if (typeof value !== "object") return JSON.stringify(value) ?? "null";
+  if (Array.isArray(value)) return "[" + value.map(stableJson).join(",") + "]";
+  const object = value as Record<string, unknown>;
+  return "{" + Object.keys(object).filter(key => object[key] !== undefined).sort()
+    .map(key => JSON.stringify(key) + ":" + stableJson(object[key])).join(",") + "}";
+}
+
+function sonicDnaSnapshotHash(value: unknown): string | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return createHash("sha256").update(stableJson(value)).digest("hex");
+}
+
 /**
- * The audit_events replay snapshot only needs fields that cannot be rebuilt
- * from audit_jobs, sonic_dna, audit_assessments and the event stream itself.
- * Keep bulky signal diagnostics in sonic_dna; do not duplicate them in a
- * multi-megabyte report_generated event payload.
+ * Hash only the report-facing Sonic DNA projection that can be reconstructed
+ * from the persisted analysis row. Raw DSP windows and unrelated diagnostics
+ * are intentionally excluded; otherwise a valid replay would mismatch simply
+ * because the in-memory object contains fields not persisted in report storage.
  */
-export function compactStoredReportReplayInput(input: AuditReportInput): { evidence: JsonRecord } {
-  const evidence = record(input.evidence);
-  const replayEvidence: JsonRecord = {};
-  for (const key of ["externalResearch", "playlistDiscovery", "providerOutcomes"] as const) {
-    const value = evidence[key];
-    if (value !== undefined && value !== null) replayEvidence[key] = value;
-  }
-  return { evidence: replayEvidence };
+function sonicDnaReportProjection(value: unknown): JsonRecord {
+  const source = record(value);
+  const keys = [
+    "provenance", "evidenceClass", "analysisVersion", "decoderVersion",
+    "sampleRate", "channels", "durationSeconds", "bpm", "tempoCandidateBpm",
+    "alternateTempo", "tempoConfidence", "key", "keyCandidates", "tonalResolution",
+    "tuningEvidenceWindows", "mode", "keyConfidence", "keyTuningCents",
+    "keySegmentAgreement", "keyAnalysisFftButterflyCount", "limitations",
+    "loudnessLufs", "loudnessRangeLu", "truePeakDbfs", "rmsLevelDbfs",
+    "rmsEnergy", "dynamicRangeDb", "spectralCentroidHz", "spectralBandwidthHz",
+    "spectralRolloffHz", "zeroCrossingRate", "rhythmFeatures", "harmonicFeatures",
+    "vocalFeatures", "vocalArrangementAnalysis", "acousticFeatureProfile",
+    "audioGenreInference", "moodTags", "genreContext", "genreClassification",
+  ];
+  return Object.fromEntries(keys.filter(key => source[key] !== undefined).map(key => [key, source[key]]));
+}
+
+const HEAVY_REPORT_REPLAY_KEYS = new Set([
+  "windowStages", "window_stages", "windows", "frames", "rawWindows", "debugWindows",
+  "windowDiagnostics", "window_diagnostics", "cueTraces", "featureWindows", "feature_windows", "scoredWindows", "scored_windows",
+]);
+
+function compactReportData(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(compactReportData);
+  if (!value || typeof value !== "object") return value;
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([key]) => !HEAVY_REPORT_REPLAY_KEYS.has(key))
+    .map(([key, nested]) => [key, compactReportData(nested)] as const);
+  return Object.fromEntries(entries);
+}
+
+/**
+ * Persist the exact report-ready evidence, assessment and strategy inputs while
+ * referencing the large sonic_dna row by a content hash and analysis versions.
+ * This keeps multi-megabyte signal arrays out of audit_events without allowing
+ * a later replay to silently substitute changed analysis or assessment data.
+ */
+export function compactStoredReportReplayInput(input: AuditReportInput): JsonRecord {
+  const sonicDna = record(input.sonicDna);
+  const arrangement = record(input.vocalAndSectionPageData ?? sonicDna.vocalArrangementAnalysis);
+  const compactVocalAndSectionPageData = compactReportData(input.vocalAndSectionPageData ?? null);
+  const storedVocalAndSectionPageData = Object.keys(record(compactVocalAndSectionPageData)).length
+    ? compactVocalAndSectionPageData : null;
+  return {
+    schemaVersion: "2.0.0",
+    auditId: input.auditId,
+    generatedAt: input.generatedAt,
+    executionMode: input.executionMode ?? null,
+    evidence: record(input.evidence),
+    assessment: input.assessment,
+    realMasterContract: input.realMasterContract ?? null,
+    marketPlacement: input.marketPlacement ?? null,
+    marketObservations: input.marketObservations ?? [],
+    tonalResolution: input.tonalResolution ?? null,
+    vocalAndSectionPageData: storedVocalAndSectionPageData,
+    sonicDnaHash: sonicDnaSnapshotHash({ sonicDna: sonicDnaReportProjection(input.sonicDna), vocalAndSectionPageData: storedVocalAndSectionPageData }),
+    sonicDnaAnalysisVersion: string(sonicDna.analysisVersion) || null,
+    sonicDnaArrangementVersion: string(record(sonicDna.vocalArrangementAnalysis).analysisVersion) ||
+      string(record(sonicDna.vocalArrangementAnalysis).version) ||
+      string(record(record(input.vocalAndSectionPageData).arrangementAnalysis).analysisVersion) || null,
+    sonicDnaGenreClassification: sonicDna.genreClassification ?? null,
+    sonicDnaGenreContext: array(sonicDna.genreContext),
+    arrangementVersion: string(arrangement.analysisVersion) || string(arrangement.version) || null,
+  };
 }
 
 export function buildStoredAuditReportInput(input: {
@@ -38,7 +110,7 @@ export function buildStoredAuditReportInput(input: {
   const dna = input.sonicDna ? record(input.sonicDna) : null;
   const assessmentRow = record(input.assessment);
   const assessment = record(assessmentRow.assessment ?? assessmentRow);
-  if (!string(job.id) || !Object.keys(assessment).length) return null;
+  if (!string(job.id)) return null;
 
   const events = input.events ?? [];
   const latest = (type: string): StoredEvent | undefined =>
@@ -51,6 +123,7 @@ export function buildStoredAuditReportInput(input: {
   );
   const storedReportInput = record(record(storedFullReportEvent?.payload).reportInput);
   const storedReportEvidence = record(storedReportInput.evidence);
+  if (!Object.keys(assessment).length && !Object.keys(record(storedReportInput.assessment)).length) return null;
   const storedExternalResearch = record(storedReportEvidence.externalResearch);
   const storedPlaylistDiscovery = record(storedReportEvidence.playlistDiscovery);
   const playlistDiscoveryEvent = eventPayload("playlist_discovery");
@@ -101,7 +174,49 @@ export function buildStoredAuditReportInput(input: {
   const harmonicFeatures = record(dna?.harmonic_features ?? rawFeatures.harmonicFeatures);
   const vocalFeatures = record(dna?.vocal_features ?? rawFeatures.vocalFeatures);
   const rhythmFeatures = record(dna?.rhythm_features ?? rawFeatures.rhythmFeatures);
-  const sonicDna = dna ? {
+  const isImmutableSnapshot = string(storedReportInput.schemaVersion) === "2.0.0";
+  const sonicDna = dna ? (isImmutableSnapshot ? {
+    provenance: "uploaded_audio_master",
+    evidenceClass: "OBSERVED",
+    analysisVersion: string(dna.analysis_version) || string(rawFeatures.analysisVersion) || "not recorded",
+    decoderVersion: rawFeatures.decoderVersion,
+    sampleRate: rawFeatures.sampleRate,
+    channels: rawFeatures.channels,
+    durationSeconds: rawFeatures.durationSeconds,
+    bpm: rawFeatures.bpm,
+    tempoCandidateBpm: rawFeatures.tempoCandidateBpm,
+    alternateTempo: rawFeatures.alternateTempo,
+    tempoConfidence: rawFeatures.tempoConfidence,
+    key: rawFeatures.key,
+    keyCandidates: rawFeatures.keyCandidates,
+    tonalResolution: rawFeatures.tonalResolution,
+    tuningEvidenceWindows: rawFeatures.tuningEvidenceWindows,
+    mode: rawFeatures.mode,
+    keyConfidence: rawFeatures.keyConfidence,
+    keyTuningCents: rawFeatures.keyTuningCents,
+    keySegmentAgreement: rawFeatures.keySegmentAgreement,
+    keyAnalysisFftButterflyCount: rawFeatures.keyAnalysisFftButterflyCount,
+    limitations: rawFeatures.limitations,
+    loudnessLufs: rawFeatures.loudnessLufs,
+    loudnessRangeLu: rawFeatures.loudnessRangeLu ?? null,
+    truePeakDbfs: rawFeatures.truePeakDbfs ?? null,
+    rmsLevelDbfs: rawFeatures.rmsLevelDbfs,
+    rmsEnergy: rawFeatures.rmsEnergy,
+    dynamicRangeDb: rawFeatures.dynamicRangeDb,
+    spectralCentroidHz: rawFeatures.spectralCentroidHz,
+    spectralBandwidthHz: rawFeatures.spectralBandwidthHz,
+    spectralRolloffHz: rawFeatures.spectralRolloffHz,
+    zeroCrossingRate: rawFeatures.zeroCrossingRate,
+    rhythmFeatures,
+    harmonicFeatures,
+    vocalFeatures,
+    vocalArrangementAnalysis: rawFeatures.vocalArrangementAnalysis ?? null,
+    acousticFeatureProfile: rawFeatures.acousticFeatureProfile,
+    audioGenreInference: rawFeatures.audioGenreInference,
+    moodTags: rawFeatures.moodTags,
+    genreContext: array(storedReportInput.sonicDnaGenreContext),
+    genreClassification: storedReportInput.sonicDnaGenreClassification ?? null,
+  } : {
     ...rawFeatures,
     provenance: "uploaded_audio_master",
     evidenceClass: "OBSERVED",
@@ -110,7 +225,64 @@ export function buildStoredAuditReportInput(input: {
     harmonicFeatures,
     vocalFeatures,
     rhythmFeatures,
-  } : null;
+  }) : null;
+  const recoveredVocalAndSectionPageData = isImmutableSnapshot
+    ? rawFeatures.vocalArrangementAnalysis ?? dna?.vocal_arrangement_analysis ?? dna?.vocalArrangementAnalysis ?? null
+    : rawFeatures.vocalArrangementAnalysis ?? vocalFeatures.vocalArrangementAnalysis ??
+      dna?.vocal_arrangement_analysis ?? dna?.vocalArrangementAnalysis ?? null;
+
+  // New report snapshots are authoritative for report-ready evidence and
+  // assessment inputs. The large sonic_dna payload remains in its canonical
+  // row and must match the immutable hash recorded with the PDF.
+  if (string(storedReportInput.schemaVersion) === "2.0.0") {
+    const expectedSonicDnaHash = string(storedReportInput.sonicDnaHash) || null;
+    const snapshotVocalData = record(storedReportInput.vocalAndSectionPageData);
+    const actualSonicDnaHash = sonicDnaSnapshotHash({
+      sonicDna: sonicDnaReportProjection(sonicDna),
+      vocalAndSectionPageData: Object.keys(snapshotVocalData).length ? snapshotVocalData : null,
+    });
+    if (expectedSonicDnaHash !== actualSonicDnaHash) return null;
+    const snapshotEvidence = { ...record(storedReportInput.evidence) };
+    const snapshotAssessment = record(storedReportInput.assessment);
+    if (!Object.keys(snapshotEvidence).length || !Object.keys(snapshotAssessment).length) return null;
+    // A review submitted after the stored report timestamp is a new input
+    // for the next report version; never rewrite the original snapshot.
+    const snapshotGeneratedAt = Date.parse(string(storedReportInput.generatedAt));
+    const eventAfterSnapshot = (type: string): JsonRecord => events
+      .filter(event => event.event_type === type && Number.isFinite(Date.parse(string(event.created_at))) &&
+        Date.parse(string(event.created_at)) > snapshotGeneratedAt)
+      .sort((left, right) => Date.parse(string(right.created_at)) - Date.parse(string(left.created_at)))[0] ?? {};
+    const listeningReviewPayload = record(eventAfterSnapshot("human_listening_review").payload);
+    const humanListeningReview = record(listeningReviewPayload.review);
+    if (Object.keys(humanListeningReview).length) snapshotEvidence.humanListeningReview = humanListeningReview;
+    const humanKeyReview = parseHumanKeyReview(eventAfterSnapshot("human_key_review").payload);
+    const hasNewReviews = Object.keys(humanListeningReview).length > 0 || Boolean(humanKeyReview);
+    const snapshotMode = string(storedReportInput.executionMode);
+    const executionModeFromSnapshot: AuditReportInput["executionMode"] =
+      snapshotMode === "master" || snapshotMode === "combined" || snapshotMode === "dsp_link"
+        ? snapshotMode : executionMode;
+    const snapshotMarketPlacement = record(storedReportInput.marketPlacement);
+    const snapshotTonalResolution = { ...record(storedReportInput.tonalResolution) };
+    if (humanKeyReview) snapshotTonalResolution.humanReview = humanKeyReview;
+    const snapshotMasterContract = record(storedReportInput.realMasterContract);
+    return {
+      auditId: string(storedReportInput.auditId) || string(job.id),
+      generatedAt: string(storedReportInput.generatedAt) || generatedAt,
+      evidence: { ...snapshotEvidence, reportInputRecovery: hasNewReviews ? "PERSISTED_REPORT_INPUT_SNAPSHOT_WITH_NEW_REVIEWS" : "PERSISTED_REPORT_INPUT_SNAPSHOT" },
+      sonicDna,
+      assessment: snapshotAssessment as unknown as AuditReportInput["assessment"],
+      executionMode: executionModeFromSnapshot,
+      realMasterContract: Object.keys(snapshotMasterContract).length
+        ? snapshotMasterContract as unknown as AuditReportInput["realMasterContract"] : undefined,
+      marketPlacement: Object.keys(snapshotMarketPlacement).length
+        ? snapshotMarketPlacement as unknown as AuditReportInput["marketPlacement"] : undefined,
+      marketObservations: array(storedReportInput.marketObservations) as unknown as AuditReportInput["marketObservations"],
+      tonalResolution: Object.keys(snapshotTonalResolution).length
+        ? snapshotTonalResolution as unknown as AuditReportInput["tonalResolution"] : null,
+      vocalAndSectionPageData: Object.keys(snapshotVocalData).length
+        ? snapshotVocalData as unknown as AuditReportInput["vocalAndSectionPageData"] : null,
+    };
+  }
 
   const evidenceStatus = string(reconciliation.evidenceStatus) || "not_available";
   const evidenceClass = string(reconciliation.evidenceClass) || "NOT_ESTABLISHED";
@@ -178,9 +350,7 @@ export function buildStoredAuditReportInput(input: {
   // The analysis writer persists this object as a top-level sonic_dna field
   // (dnaEvidence.vocalArrangementAnalysis). Older rows may instead place it
   // inside raw_features or vocal_features. Recover all supported shapes.
-  const vocalAndSectionPageData = rawFeatures.vocalArrangementAnalysis ??
-    vocalFeatures.vocalArrangementAnalysis ??
-    dna?.vocal_arrangement_analysis ?? dna?.vocalArrangementAnalysis ?? null;
+  const vocalAndSectionPageData = recoveredVocalAndSectionPageData;
   return {
     auditId: string(job.id),
     generatedAt,

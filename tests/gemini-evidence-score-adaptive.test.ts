@@ -58,6 +58,12 @@ const section = (group: string): Record<string, unknown> => {
           industryPractice: words(25),
         },
       };
+    case "timeline":
+      return { executionPlan: {
+        days30: "Days 1–30 — Reconcile source identity and rights. Owner: A&R role. Deliverables: dated source register and rights checklist. Evidence: provider records and clearance documents. Success measure: all fields attributed. Deadline: Day 30. Dependencies: source access. Go / hold: hold pitching until cleared.",
+        days60: "Days 31–60 — Prepare internal A&R materials and research categories. Owner: A&R role. Deliverables: pitch pack and research register. Evidence: approved master, credits and dated sources. Success measure: every asset and claim approved. Deadline: Day 60. Dependencies: rights clearance and artist brief. Go / hold: activate only after approval.",
+        days90: "Days 61–90 — Review attributable activity and close actions. Owner: campaign lead role. Deliverables: performance review and next-cycle decision. Evidence: dated analytics and outreach records. Success measure: all outcomes trace to sources. Deadline: Day 90. Dependencies: authorised analytics. Go / hold: decide next cycle from evidence.",
+      } };
     default:
       return { executionPlan: { days30: words(25), days60: words(25), days90: words(25) } };
   }

@@ -4,7 +4,7 @@ import { GROQ_TPM_EFFECTIVE_BUDGET, GEMINI_TPM_EFFECTIVE_BUDGET, ProviderTokenUs
 import { markAssessmentProviderUnavailable } from "../provider-policy.js";
 import { buildMarketPracticeContext } from "../../strategy/market-practice-context.js";
 
-export const GROQ_PROMPT_VERSION = "audit-ar-v23-compact-narrative-contract-2026-12-18";
+export const GROQ_PROMPT_VERSION = "audit-ar-v25-actionable-timeline-contract-2026-12-20";
 export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 
 const EvidenceLabelSchema = z.object({
@@ -76,7 +76,7 @@ const LabelFitSchema = z.object({
 });
 const TimelineSchema = z.object({
   executionPlan: z.object({
-    days30: z.string().min(0), days60: z.string().min(0), days90: z.string().min(0),
+    days30: z.string().min(24), days60: z.string().min(24), days90: z.string().min(24),
   }),
 });
 
@@ -89,6 +89,7 @@ const GenerationProvenanceSchema = z.object({
   // Mixed-provider assessments record the actual generator for each section.
   // Optional for backward compatibility with previously persisted assessments.
   fieldGroupProviders: z.record(z.string(), z.enum(["groq", "gemini", "ollama"])).optional(),
+  executionPlanSource: z.enum(["model", "deterministic_fallback"]).optional(),
 }).strict();
 const AssessmentSchema = NarrativeSchema.extend(PositioningSchema.shape).extend(ReleaseSchema.shape)
   .extend(EvidenceScoreSchema.shape).extend(ProductionSchema.shape).extend(ComparableSchema.shape)
@@ -134,10 +135,11 @@ export interface GroqAssessmentClient { assess(input: GroqAssessmentInput, signa
 const SYSTEM_PROMPT = [
   "Evidence only; never invent streams, sales, revenue, playlists, curators, audience metrics, label interest, placements or facts.",
   "Labels: OBSERVED=uploaded-master measurement; RECOGNIZED=one named provider; RECONCILED=2+ independent agreeing providers; INFERRED=groq_assessment; INDUSTRY PRACTICE=industry_practice, not a track fact. Name only providers with records.",
-  "Preserve exact provider genres and scene tags; null primary genre=no confirmed lane. Tempo contributes at most 15% to genre scoring and never proves genre; BPM only when confirmed at confidence >=0.5.",
-  "Tempo/key are CONFIRMED only via voting/window-consensus-stabilized results; otherwise provisional. Mood/energy are heuristics, not probabilities or demand. Vocals only when status=analyzed; otherwise infer no voice, lyrics or arrangement. Require explicit section boundaries.",
+  "Preserve exact provider genres and scene tags; null primary genre=no confirmed lane. Treat tempo as one contextual cue whose relevance varies by the actual rhythm, tradition and supplied reference set; never impose a fixed tempo weight or let BPM prove genre. Report BPM when the resolver marks it confirmed; disclose confidence and disagreement rather than applying a second universal numeric cutoff.",
+  "Tempo/key are CONFIRMED only when their resolver and evidence provenance support confirmation; otherwise retain candidates as provisional. Mood/energy are heuristics, not probabilities or demand. Vocal claims require analyzed evidence; distinguish not analyzed from evidence of absence. Use detected section boundaries even when role classification is uncertain: retain neutral/provisional labels where boundary evidence exists, assign named roles only when role-specific evidence supports them, and abstain only on unsupported roles.",
   "Reconcile identity/provenance; preserve ISRC conflicts and ambiguity. DSP/catalog links are not audio and cannot establish OBSERVED audio. No external stem, separation or render workers.",
   "REPORT SPACE POLICY: Use existing fields only; no duplicate sections, appendices or pages. Prioritise and compress without losing evidence. six-page Sample, eleven-page Full Report and 8,000-token ceiling are fixed.",
+  "ADAPTIVE OPERATING POLICY: Do not force a fixed number of strengths, risks, campaign actions, comparables or recommendations. Rank by impact, confidence, urgency and dependencies. 30/60/90 are planning horizons, not mandatory milestones or equal workloads; sequence by goals, readiness, rights and resources; use go/hold gates. Separate evidence confidence from business priority; human-review high-consequence uncertainty, never state as fact. Test alternatives, note counter-evidence and narrow samples; avoid genre, territory, platform, style or fixture dominance. Unknowns are not automatically risks; measurements are not strengths.",
   "DOMAIN SEPARATION: Base positioning, audience, territory, demand and campaign strategy on artist goals, repertoire/story, market research and attributable audience evidence—not audio measurements or metadata conflicts. Audio may guide creative description, production and human-reviewed edits; identity/rights gaps are operational gates only.",
   "Use the existing Promotion and campaign strategy page for supported visual direction, playlist research, press/DSP pitch angles and lifecycle actions. Keep these fields distinct; leave unsupported concepts empty when artist goals, audience evidence or campaign context are absent.",
   "CROSS-GENRE / CROSS-CULTURAL ADAPTATION: no default Western-market bias; do not assume Western pop, 4/4, English or verse/chorus. Assess actual form, rhythm, language, tradition and artist goals. Never infer ethnicity, nationality, religion, gender, heritage or cultural belonging from an artist name, appearance, sound or genre. Distinguish genre, origin, language, scene, diaspora and identity; use artist-approved context and credible local sources, seek local review or abstain. Apply equal standards globally.",
@@ -171,7 +173,7 @@ const A_AND_R_DEVELOPMENT_CONTEXT = [
   "Report missing evidence as a gap; propose a listening or research action only when it is tied to a specific gap, and never invent an owner, deadline, biography, credits, rights, achievements, audience or performance.",
   "Respect artist self-identification and local terminology. Distinguish origin, influence, language, scene, diaspora and audience; avoid Western-form assumptions and request credible local review where needed."
 ].join(" ");
-const A_AND_R_DEVELOPMENT_SUMMARY = "A&R DEVELOPMENT: assess repertoire and songwriting, artistic identity, live/performance capability, career stage, team and rights only where evidence is supplied. Separate development potential from commercial/deal readiness; mark missing facts as missing rather than filling them with generic tasks.";
+const A_AND_R_DEVELOPMENT_SUMMARY = "A&R DEVELOPMENT: assess repertoire, identity, performance, career stage, team and rights only from supplied evidence; distinguish development potential from commercial readiness.";
 const RELEASE_DEVELOPMENT_CONTEXT = "RELEASE DEVELOPMENT — Give track-specific A&R strategy only where the supplied artist context, recording analysis or dated research supports it. Follow the actual PRE_RELEASE / POST_RELEASE lifecycle. Do not create a generic campaign template to fill report fields. Do not invent dates, anniversary windows, historical campaign timing, content concepts, press hooks, playlist categories, partner targets, KPIs, owners, budgets, clearances or audience outcomes. Do not recycle historical release dates as future campaign dates. When artist goals, audience evidence, research or rights information are absent, leave the corresponding strategy field empty and report the actual gap; do not convert missing information into an invented action plan. Do not duplicate recommendations across fields. No lyric-based concepts or lyric-video suggestions.";
 function hasMeaningfulArtistContext(value:unknown):boolean{
  if(typeof value==="string")return value.trim().length>=8;
@@ -186,18 +188,40 @@ function hasArtistDevelopmentContext(evidence: Record<string, unknown> | undefin
   .some(key=>hasMeaningfulArtistContext(evidence[key]));
 }
 
+/**
+ * Deterministic fallback for sparse or incomplete model timeline output.
+ * It creates evidence-gathering and readiness work, not an assumed campaign:
+ * no named people, budgets, audience targets, placements or outcomes are added.
+ */
+export function buildEvidenceBasedTimelineFallback(evidence: Record<string, unknown>) {
+ const hasDspLink = (typeof evidence.dspLink === "string" && evidence.dspLink.trim().length > 0) || evidence.sourceType === "dsp_link" || evidence.sourceType === "combined" || evidence.executionMode === "dsp_link" || evidence.executionMode === "combined" || evidence.auditType === "POST_RELEASE";
+ const identity = evidence.reconciliation && typeof evidence.reconciliation === "object"
+  ? evidence.reconciliation as Record<string, unknown> : {};
+ const conflicts = Array.isArray(identity.conflicts) ? identity.conflicts.length : 0;
+ const identityAction = conflicts
+  ? "Reconcile every reported artist, title, release-edition and identifier conflict against distributor and DSP source records; preserve unresolved fields with their source."
+  : "Create a field-level recording and release identity register from supplied source records; mark absent identifiers and unresolved edition details as not supplied.";
+ const lifecycle = hasDspLink ? "post-release catalogue review" : "pre-release readiness review";
+ return {
+  executionPlan: {
+   days30: "Days 1–30 — " + identityAction + " Obtain written master and composition ownership, split and sample-clearance evidence; retain the approved-master decision. Complete a human listening review of vocal presence, uncertain intervals, measured section boundaries and proposed song-form roles. Deliverables: dated metadata reconciliation, rights checklist and signed listening notes. Owner: A&R / catalogue and rights roles, to be assigned by the release lead. Deadline: Day 30. Dependencies: access to source records, approved master and reviewer availability. Evidence: source-attributed catalogue records, ownership/split/sample documents and time-coded listening notes. Success measure: every supplied identity field has an attributed value/status and each rights or listening gap has an assigned next action. Go / hold: hold external pitching while recording identity, ownership or clearance remains unresolved.",
+   days60: "Days 31–60 — Prepare an internal release-readiness and A&R pack for the " + lifecycle + " using only confirmed identity, approved master details, human-reviewed excerpts and verified credits. Research relevant curator, playlist, media and territory categories from current official or otherwise attributable sources; record search date, source, fit rationale and access limitations without implying a placement or relationship. Draft visual and content directions only after artist approval of the creative brief and rights-cleared assets. Deliverables: version-controlled internal pitch pack, dated research register and approved-asset checklist. Owner: A&R / campaign roles, to be assigned. Deadline: Day 60. Dependencies: completed identity/rights register, artist-approved objectives and permission to use selected assets. Evidence: dated official/attributable research, approved creative brief, rights-cleared assets and verified credits. Success measure: each proposed pitch angle, research lead and asset is traceable to a source and approved for its intended use. Go / hold: hold curator and creator activation until recording identity, release version, rights, human-listening and asset-approval gates are documented.",
+   days90: "Days 61–90 — " + (hasDspLink ? "For this post-release review, " : "For this pre-release readiness review, ") + "review only attributable results from authorised activity, using provider, metric definition, territory and reporting period; if analytics or outreach records are unavailable, record the gap rather than estimating audience or demand. Document partner responses only where a dated outreach record exists, close rights and delivery actions, and compare completed work with the artist-approved objective once supplied. Deliverables: dated performance and outreach review, outstanding-rights register and dated 90-day next-cycle decision log. Owner: campaign lead / A&R roles, to be assigned. Deadline: Day 90. Dependencies: approved activation records, authorised analytics access and an artist-approved objective; if absent, document the limitation. Evidence: provider analytics with reporting period, dated outreach records, partner responses and closed rights/delivery records. Success measure: every reported outcome is attributable to a dated source, unresolved rights are tracked, and the next-cycle recommendation is evidence-qualified. Go / hold: do not activate or scale next-cycle activity until recording identity, rights and artist-approved objectives are closed; record the final go / hold decision against the approved objective; do not claim unmeasured outcomes."
+  }
+ };
+}
+
 const NARRATIVE_SYSTEM_PROMPT = [
-  "Use only supplied master measurements, named provider records, artist-approved context and cited research. Never invent streams, sales, revenue, playlists, curators, audience metrics, demand, label interest, achievements, rights or facts.",
-  "Labels: OBSERVED=master measurement; RECOGNIZED=one provider; RECONCILED=2+ agreeing sources; INFERRED=assessment synthesis; INDUSTRY PRACTICE=industry_practice, general guidance. Preserve conflicts and provenance.",
-  "Audio supports creative description/production observations, not audience, demand, identity, positioning or commercial outcomes. Positioning/market claims need artist-approved goals, story or repertoire, credible dated research or attributable audience evidence.",
-  "Preserve exact provider genres/scene tags; one-provider genre is RECOGNIZED, not consensus. Tempo/key CONFIRMED only via voting/window-consensus-stabilized results; otherwise provisional. Mood/energy are heuristics, not probabilities/demand. No external stem, separation or render workers. Vocal/arrangement claims need analyzed vocal evidence and explicit section boundaries; never infer lyrics.",
-  "CROSS-GENRE / CROSS-CULTURAL ADAPTATION: no default Western-market bias; do not assume Western pop, 4/4, English or verse/chorus. Distinguish genre, origin, language, scene, diaspora and identity. Never infer ethnicity, nationality, religion, gender, heritage or cultural belonging from an artist name, appearance, sound or genre; use artist-approved context, credible local sources/review, or abstain. Apply equal global standards.",
-  "DSP/catalog links are not audio. Never fabricate a section, arrangement role, instrument, mix fault, key, date, anniversary, audience, campaign concept, partner, playlist, target, KPI, owner or achievement. Missing telemetry/metadata is not a recording weakness. Do not create a generic campaign template to fill report fields or generic recommendations. Never pad, duplicate or speculate.",
-  "Findings must be evidence-traceable. Return up to 10 distinct evidence-grounded strengths and up to 10 distinct evidence-grounded risks; return fewer when evidence supports fewer, and return an empty list when none are supportable.",
-  "Release date is DETERMINED only from verified evidence; preserve PRE_RELEASE versus POST_RELEASE and the PRE_RELEASE/POST_RELEASE submitted lifecycle. Without verified commercial telemetry, marketability=undetermined and verdict=PROPOSED. Released tracks: no pre-release or obsolete release-window activity.",
-  "Keep executiveSummary 45–60 words and creativeIdentity 35–50 words. Use empty strings and empty arrays when the supplied evidence cannot support a track-specific answer; state only the actual evidence gap. Never infer rights, campaign facts or lyrics.",
-  "REPORT SPACE POLICY: use existing fields only; no duplicate sections, appendices or pages. six-page Sample, eleven-page Full Report and 8,000-token ceiling are fixed; compress without losing evidence.",
-  "Return JSON only as one complete object matching the supplied schema and all mandatory local bounds."
+  "Use only supplied master measurements, provider records, artist-approved context and cited research; never invent streams, sales, revenue, audience, demand, achievements, rights or facts. Labels: OBSERVED=measurement; RECOGNIZED=one provider; RECONCILED=2+ agreeing sources; INFERRED=assessment; INDUSTRY PRACTICE=industry_practice, not track fact. Preserve conflicts and provenance.",
+  "Audio supports creative/production observations, not audience, identity, positioning or commercial outcomes. Market claims require artist-approved context, dated research or attributable audience evidence. Preserve exact provider genres/scene tags; one-provider genre is RECOGNIZED, not consensus.",
+  "Tempo is contextual; never impose a fixed tempo weight or let BPM prove genre. Preserve voting/window-consensus-stabilized resolver provenance; mark tempo/key CONFIRMED only when resolver and provenance support it, otherwise retain provisional candidates. Mood/energy are heuristics, not probabilities or demand.",
+  "Use detected boundaries when role is uncertain: retain neutral/provisional labels with boundary evidence; assign named roles only with role-specific evidence; abstain only on unsupported roles. No external stem, separation or render workers; never infer lyrics.",
+  "CROSS-GENRE / CROSS-CULTURAL ADAPTATION: no default Western-market bias; do not assume Western pop, 4/4, English or verse/chorus. Distinguish genre, origin, language, scene, diaspora and identity. Never infer ethnicity, nationality, religion, gender, heritage or cultural belonging from an artist name, appearance, sound or genre; use artist-approved context and credible local review, or abstain.",
+  "DSP/catalog links are not audio. Never fabricate a section, arrangement role, instrument, mix fault, key, date, anniversary, campaign, partner, playlist, target, KPI, owner or achievement. Missing telemetry is not a recording weakness. Do not create a generic campaign template to fill report fields. Use empty strings and empty arrays when the supplied evidence cannot support a track-specific answer; state the actual evidence gap.",
+  "Findings must be evidence-traceable. Return up to 10 distinct evidence-grounded strengths and up to 10 distinct evidence-grounded risks; return fewer when evidence supports fewer, and return an empty list when none are supportable. Never pad or duplicate.",
+  "ADAPTIVE OPERATING POLICY: Do not force a fixed number of strengths, risks, campaign actions, comparables or recommendations. Rank by impact, confidence, urgency and dependencies. 30/60/90 are planning horizons, not mandatory milestones or equal workloads; sequence by goals, readiness, rights and resources; use go/hold gates. Separate evidence confidence from business priority; human-review high-consequence uncertainty, never state as fact. Test alternatives, note counter-evidence and narrow samples; avoid genre, territory, platform, style or fixture dominance. Unknowns are not automatically risks; measurements are not strengths.",
+  "Release date is DETERMINED only from verified evidence; preserve PRE_RELEASE versus POST_RELEASE. Without verified commercial telemetry, marketability=undetermined and verdict=PROPOSED. Released tracks: no pre-release or obsolete release-window activity.",
+  "Keep executiveSummary 45–60 words and creativeIdentity 35–50 words. Never infer rights, campaign facts or lyrics. REPORT SPACE POLICY: existing fields only; no duplicate sections, appendices or pages. six-page Sample, eleven-page Full Report and 8,000-token ceiling are fixed. Return JSON only as one complete object matching the supplied schema and mandatory local bounds."
 ].join(" ");
 const POSITIONING_INSTRUCTIONS = "Treat aAndRPositioning as a proposed creative/catalogue lane descriptor only, not an artist market position. Do not use audio measurements, signal features or reconciliation conflicts to determine positioning. Use artist story, repertoire, goals, career stage, cultural/scene context, comparable research and artist-owned audience evidence only where supplied. commercialRead.marketability must remain undetermined without verified commercial telemetry. Keep rationales concise and evidence-specific; leave them empty when the supplied context cannot support a track-specific statement. Name evidence gaps plainly; never pad or infer demand.";
 
@@ -413,7 +437,7 @@ function thresholdContractInstructions(group: string): string {
     : rule.conciseMinWords !== undefined && rule.conciseMaxWords !== undefined
       ? rule.path + ": concise " + rule.conciseMinWords + "-" + rule.conciseMaxWords + " words; extend only when additional detail materially improves specificity" + (rule.optional ? " if present" : "")
       : rule.path + ">=" + rule.minWords + " words" + (rule.optional ? " if present" : ""));
-  const variableSwot = group === "narrative" ? " SWOT: aim for 4–8 distinct strengths and risks only when supported by supplied recording, catalogue, artist, rights or arrangement facts. Each names the finding, basis, A&R implication and action. Quantify only measured or source-backed facts. No padding or duplication; return fewer when warranted. Keep opportunities and threats separate." : "";
+  const variableSwot = group === "narrative" ? " SWOT: return distinct supported findings with evidence, implication and action; return fewer or none when warranted. Keep opportunities and threats separate." : "";
   return (limits.length ? "FIELD COMPLETENESS CONTRACT (meet these minimums or use an allowed concise band; never pad a complete thought): " + limits.join("; ") + "." : "") + variableSwot;
 }
 
@@ -1948,6 +1972,37 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       break;
     }
 
+    if (groupName === "timeline") {
+      const plan = (result.data as { executionPlan?: Record<string, unknown> }).executionPlan ?? {};
+      const phases = [plan.days30, plan.days60, plan.days90];
+      const normalized = phases.map(value => String(value ?? "").trim().toLowerCase()
+        .replace(/^days?\s*\d+(?:\s*[–-]\s*\d+)?\s*[—:-]\s*/i, "")
+        .replace(/[^a-z0-9]+/g, " ").trim());
+      const invalidPhase = phases.some(value => typeof value !== "string" || value.trim().length < 24
+        || /^(?:not generated|not available|n\/?a|none|tbd|undefined|null)\b/i.test(value.trim())
+        || !/owner:/i.test(String(value)) || !/deliverables?:/i.test(String(value))
+        || !/evidence:/i.test(String(value)) || !/success measure:/i.test(String(value))
+        || !/deadline:/i.test(String(value)) || !/dependencies:/i.test(String(value))
+        || !/go\s*\/\s*hold:/i.test(String(value)));
+      const duplicatePhases = new Set(normalized).size !== normalized.length;
+      if (invalidPhase || duplicatePhases) {
+        previousAttempt = result.data;
+        const detail = "Timeline semantic validation failed: all three phases must contain distinct, substantive actions and deliverables; empty, placeholder or repeated phases are not complete.";
+        await recordProviderAttempt(input, {
+          provider: providerName as ProviderAttemptDiagnostic["provider"], model, status: response.status,
+          errorType: "malformed_output", retryable: true, attempt: attempt + 1, group: groupName,
+          failureKind: "schema_violation", failureClass: "malformed_output",
+          validationIssues: [{ code: "timeline_semantic_incomplete", path: ["executionPlan"] }],
+          estimatedInputTokens, actualUsage, finishReason, completionTokenBudget,
+        });
+        if (scheduleCorrection(detail + " Repair all three phases with different time-appropriate evidence-gathering, preparation and review work. Do not invent artist objectives, owners, budgets or results.", preserveGeminiContentMode)) {
+          escalateGeminiStructuredSectionCompletionBudget();
+          continue;
+        }
+        break;
+      }
+    }
+
     const wordErrors = thresholdViolations(groupName, result.data);
     if (wordErrors.length) {
       previousAttempt = projectAssessmentRepairCandidate(result.data, wordErrors.map(violation => violation.validationField));
@@ -2049,8 +2104,9 @@ export class GroqClient implements GroqAssessmentClient {
     const aAndRContext = hasArtistDevelopmentContext(promptInput.evidence)
       ? A_AND_R_DEVELOPMENT_CONTEXT
       : A_AND_R_DEVELOPMENT_SUMMARY;
+    let timelineFallbackUsed = false;
     const tasks=[
-      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"narrative","Write the executive assessment, identity, strengths and risks. Keep executiveSummary 45–60 words and creativeIdentity 35–50 words. Aim for 4–8 distinct strengths and 4–8 distinct risks only when supported by supplied recording analysis, artist context or cited records. Return fewer when warranted; never pad, duplicate, speculate or treat missing commercial results as a recording risk.\n" + aAndRContext,NarrativeSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
+      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"narrative","Write the executive assessment and evidence-supported SWOT; leave unsupported fields empty.\n" + aAndRContext,NarrativeSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"positioning",POSITIONING_INSTRUCTIONS + "\n" + buildMarketPracticeContext("positioning"),PositioningSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"release","Write a specific A&R NOW recommendation for this track and its lifecycle: one clear next move, then practical priorities in order. Use plain artist/manager language; no audit jargon, status labels or generic caveats.\n" + RELEASE_DEVELOPMENT_CONTEXT + "\n" + buildMarketPracticeContext("release"),ReleaseSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"evidence-score","Score only evidence-derivable dimensions; preserve evidence meaning. Repair only named fields.",EvidenceScoreSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
@@ -2058,7 +2114,17 @@ export class GroqClient implements GroqAssessmentClient {
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"comparables","Build a competitive research brief from artist identity, repertoire, goals, cultural context and market research. Identify the criteria for selecting genuine comparables and whitespace; do not invent named artists, audience overlap or market performance.\\n" + buildMarketPracticeContext("comparables"),ComparableSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"promotion","Build a positioning-led campaign plan only from supplied artist goals, intended audience, territory evidence, current campaign brief and confirmed resources. Follow the actual release lifecycle: for an already released recording, do not create pre-release or original-release-window activity; only propose a current catalog/reissue activation when its objective and timing are explicitly supported. If the required artist context or current campaign brief is absent, leave unsupported strings empty and arrays empty rather than filling a generic template. Never invent dates, anniversary windows, platforms features, playlist targets, KPIs, owners, budgets, clearances or audience outcomes. Do not suggest lyric videos, lyric content or lyric-based concepts. Keep fields concise and distinct; do not repeat material or derive audience/positioning from audio or metadata. Include INDUSTRY PRACTICE separately only when a named source is supplied.\\n" + RELEASE_DEVELOPMENT_CONTEXT + "\\n" + "\\n" + aAndRContext + "\\n" + buildMarketPracticeContext("promotion"),PromotionSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"label-fit","Assess artist-development needs and category-level partner fit from career stage, goals, repertoire, team, rights and audience evidence; separate development potential from deal readiness. No claims of label interest. Include INDUSTRY PRACTICE separately.\n" + aAndRContext + "\n" + buildMarketPracticeContext("label-fit"),LabelFitSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
-      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"timeline","Build actionable 30/60/90-day artist-development and positioning-led campaign steps. Tie actions to objectives, audience, channel, asset, owner/dependency and a measurable outcome. Do not invent dates, budgets, targets or performance.\n" + aAndRContext + "\n" + buildMarketPracticeContext("timeline"),TimelineSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName)
+      async ()=>{
+        try {
+          return await requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"timeline",
+            "Build actionable 30/60/90-day artist-development and positioning-led campaign steps. Every phase must explicitly state a responsible ROLE (not an invented person's name), deliverables, evidence required, a measurable success/exit measure, its deadline, dependencies, and a go/hold gate. Tie actions to supplied objectives, audience, channel and approved assets where available. Do not invent dates, budgets, targets, owners' names or performance. Return three substantive, distinct phases; never return empty strings or placeholder text. When campaign inputs are absent, propose evidence-gathering and readiness actions without assuming an artist objective, audience, budget, owner or campaign result.\\n" + aAndRContext + "\\n" + buildMarketPracticeContext("timeline"),
+            TimelineSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName);
+        } catch (error) {
+          if (signal?.aborted) throw error;
+          timelineFallbackUsed = true;
+          return buildEvidenceBasedTimelineFallback(promptInput.evidence);
+        }
+      }
     ];
     const groups:unknown[]=new Array(tasks.length);let cursor=0;
     const settled=await Promise.allSettled(Array.from({length:1},async()=>{while(cursor<tasks.length){const index=cursor++;groups[index]=await tasks[index]();}}));
@@ -2101,6 +2167,7 @@ export class GroqClient implements GroqAssessmentClient {
     if(typeof dna?.bpm!=="number"){
       assembled.scorecard.tempoLaneFit={score:null,rationale:"No verified tempo measurement is available in the supplied evidence. Tempo and lane fit therefore remain unscored until a suitable source measurement for this specific recording is supplied."};
     }
+    assembled.generationProvenance.executionPlanSource = timelineFallbackUsed ? "deterministic_fallback" : "model";
     const combined=AssessmentSchema.safeParse(assembled);
     if(!combined.success)throw new Error("Combined Groq assessment failed Zod validation: "+combined.error.message);
     // The evidence guardrail removes unsupported claims from narrative fields.

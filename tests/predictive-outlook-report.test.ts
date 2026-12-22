@@ -36,6 +36,33 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(identityAndLanguageMatch.value).toMatch(/track-specific cultural-fit hypotheses are separately marked/i);
   });
 
+  it("replaces stale creative-identity key claims with the canonical human-reviewed key", () => {
+    const tonalResolution = {
+      status: "PROVISIONAL",
+      tonic: "E",
+      mode: "minor",
+      humanReview: { tonic: "D", mode: "major", source: "operator_review", reviewedAt: "2026-12-16T22:00:00.000Z" },
+    };
+    const block = buildPredictiveOutlookBlocks({
+      generatedAt: "2026-12-20T14:12:27.000Z",
+      evidence: { fixture: false },
+      sonicDna: { tonalResolution, harmonicFeatures: { tonalResolution } },
+      tonalResolution,
+      assessment: {
+        creativeIdentity: "Competing key readings: E minor. These readings are too close to assign one key. Listen for melodic resolution and bass-root movement before setting key metadata.",
+        risks: ["Competing key readings: E minor and D major remain unresolved. These readings are too close to assign one key."],
+      },
+      marketObservations: [],
+    }).find(item => item.label === "A&R RECOMMENDATIONS")!;
+    expect(block.value).toContain("Human-reviewed song key: D major");
+    expect((block.value.match(/Human-reviewed song key: D major/g) ?? [])).toHaveLength(1);
+    expect(block.value).not.toContain("Human-reviewed key: D major");
+    expect(block.value).not.toContain("signal-only estimator remains candidate");
+    expect(block.value).not.toContain("E minor");
+    expect(block.value).not.toContain("too close to assign one key");
+    expect(block.value).not.toMatch(/DEVELOPMENT POINTS:.*Human-reviewed song key/i);
+  });
+
   it("matches multilingual phrases with longer supplied language labels without inferring artist identity", () => {
     const outlook = buildPredictiveOutlookBlocks({
       generatedAt: "2026-12-15T06:00:00.000Z",
@@ -293,7 +320,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
   it("keeps Page 4 to the regional map and detailed recommendations when telemetry panels have no data", () => {
     const blocks = buildPredictiveOutlookBlocks(fullAudioFixture as any);
     expect(blocks.map(block => block.label)).toEqual(["REGIONAL MARKET MAP", "A&R RECOMMENDATIONS"]);
-    expect(blocks[0]?.value).toMatch(/No attributable territory or audience-performance telemetry was supplied/i);
+    expect(blocks[0]?.value).toMatch(/No track-specific regional observations or qualified cultural-context matches are available/i);
     expect(blocks[0]?.value).not.toMatch(/SONIC IDENTITY|POCKET ALIGNMENT|MARKET TELEMETRY|BREAKOUT|OPPORTUNITY OUTLOOK|A&R DECISION CONTEXT/i);
      expect(blocks[1]?.value).toContain("PLAYLIST STRATEGY: No named playlist target is supported");
   });
@@ -398,9 +425,9 @@ describe("Page 4 A&R recommendations and regional map", () => {
     const { ensurePredictiveOutlookBlocks } = await import("../src/reports/v2/predictive-outlook.js");
     const blocks = ensurePredictiveOutlookBlocks([]);
     expect(blocks.map(block => block.label)).toEqual(["REGIONAL MARKET MAP", "A&R RECOMMENDATIONS"]);
-    expect(blocks[0]?.value).toMatch(/NOT GENERATED/);
-    expect(blocks[1]?.value).toMatch(/NOT GENERATED/);
-    expect(blocks[1]?.provenance).toBe("NOT GENERATED");
+    expect(blocks[0]?.value).toMatch(/No regional evidence is available/);
+    expect(blocks[1]?.value).toMatch(/Complete recording identity, human listening review and an approved artist brief/);
+    expect(blocks[1]?.provenance).toBe("RESEARCH ACTION REQUIRED");
   });
 
 

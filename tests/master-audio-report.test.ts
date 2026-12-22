@@ -115,7 +115,7 @@ describe("uploaded master provenance in reports", () => {
     const { musical, signal } = rows(input);
     expect(musical.find((row) => row.label === "INTEGRATED LOUDNESS LUFS")?.value).toBe("-11.3");
     expect(musical.find((row) => row.label === "LOUDNESS RANGE LRA")?.value).toBe("4.2");
-    expect(musical.find((row) => row.label === "TRUE PEAK dBFS")?.value).toBe("-1.1");
+    expect(musical.find((row) => row.label === "TRUE PEAK dBTP")?.value).toBe("-1.1");
     expect(musical.find((row) => row.label === "RMS ENVELOPE SPREAD (PROXY) dB")?.value).toBe("13.1");
     expect(signal.find((row) => row.label === "SAMPLE RATE HZ")?.value).toBe("48000");
     expect(signal.find((row) => row.label === "CHANNELS")?.value).toBe("2");

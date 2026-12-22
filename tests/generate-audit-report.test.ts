@@ -5,7 +5,7 @@ import { fullAudioFixture,partialAudioFixture,metadataOnlyFixture,longFormAudioF
 import { buildMarketPlacementPlan } from "../src/strategy/market-placement.js";
 import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
 import { buildStrengthRiskChartRows,chartEvidenceIntegrityErrors,chartPanelDisplayStatus,chartPanelHeight,constellationLabelLineCount } from "../src/reports/charts.js";
-import { buildSwotSmartSections } from "../src/reports/v2/render.js";
+import { assessmentExecutionPhase, buildSwotSmartLines, buildSwotSmartSections } from "../src/reports/v2/render.js";
 const fixtures=[fullAudioFixture,partialAudioFixture,metadataOnlyFixture,longFormAudioFixture] as unknown as AuditReportInput[];
 const allFixtures=[...fixtures,ambiguousAudioFixture as unknown as AuditReportInput];
 const reportTiers=["sample","full"] as const;
@@ -17,6 +17,21 @@ describe("A4 report layout and fixture coverage",()=>{
   expect(disclosure).toContain("generic fallback statements are not counted");
   expect(disclosure).toContain("proposed opportunities");
   expect(disclosure).toContain("target number");
+ });
+ it("includes a version-controlled evidence register in the 31-60 day fallback deliverables",()=>{
+  const input=structuredClone(fullAudioFixture) as any;
+  input.assessment={...input.assessment,executionPlan:{...input.assessment.executionPlan,days60:""}};
+  const phase=assessmentExecutionPhase(input as AuditReportInput,"days60");
+  expect(phase).toContain("version-controlled internal pitch pack and evidence register");
+  expect(phase).toContain("dated research register");
+  expect(phase).toContain("approved-asset checklist");
+  expect(phase).toContain("Owner:");
+  expect(phase).toContain("Evidence:");
+  expect(phase).toContain("Success measure:");
+  expect(phase).toContain("Deadline:");
+  expect(phase).toContain("Dependencies:");
+  expect(phase).toContain("Go / hold:");
+  expect(phase).toContain("hold external activation");
  });
  it("defines exactly five generic fixtures across two report tiers",()=>{
   expect(allFixtures).toHaveLength(5);
@@ -131,14 +146,15 @@ describe("A4 report layout and fixture coverage",()=>{
  });
 
  
-  it("withholds generic campaign rollouts and artist-level release plans without a campaign or development brief",()=>{
+  it("withholds campaign rollouts while retaining artist-development evidence gaps",()=>{
    const input=structuredClone(fullAudioFixture) as any;
    for(const key of ["artistMarketContext","artistDevelopmentContext","campaignBrief","artistGoals","repertoire","creativePriorities","careerStage","teamContext","currentCampaignBrief"])delete input.evidence[key];
    input.marketPlacement=buildMarketPlacementPlan({executionMode:"master",evidence:input.evidence,sonicDna:input.sonicDna});
    const pages=planAuditReportPages(input,"full");
    const report=pages.flatMap(page=>page.text).join(" ");
    expect(pages.some(page=>page.title==="360-degree marketing rollout")).toBe(false);
-   expect(report).toContain("no artist objectives, repertoire or development brief");
+   expect(report.toLowerCase()).toContain("no artist career-stage, goals, repertoire, team or audience evidence was supplied");
+   expect(report.toLowerCase()).toContain("no campaign is authorised");
    expect(report).not.toContain("Confirm artist, title, ISRC, ownership, splits and sample-clearance details");
    expect(report).not.toContain("Complete distributor delivery, artwork, credits, EPK");
   });
@@ -691,9 +707,12 @@ it("does not manufacture SWOT findings when the assessment has no category evide
   expect(sections.map(section => section.label)).toEqual(["STRENGTHS", "WEAKNESSES", "OPPORTUNITIES", "THREATS"]);
   for (const section of sections) {
     expect(section.inferenceCount).toBe(0);
-    expect(section.items).toHaveLength(0);
+    expect(section.items).toEqual([]);
   }
-  expect(JSON.stringify(sections)).not.toMatch(/catalogue reactivation|release development|unresolved rights, recording-version or artist-credit discrepancies/i);
+  const gapLines=buildSwotSmartLines(input).join(" ");
+  expect(gapLines).not.toMatch(/NOT GENERATED|undefined|null/i);
+  expect(gapLines).toMatch(/time-coded review|human listening/i);
+  expect(gapLines).toMatch(/artist-approved goals|target audience/i);
 });
 
 it("builds the SWOT chart from all four evidence-backed categories",()=>{
@@ -733,7 +752,7 @@ it("uses post-release context and removes lyric-based promotion concepts",()=>{
  expect(report).not.toContain("SHOULD_NOT_APPEAR_ORIGINAL_RELEASE_WINDOW");
  expect(report).not.toMatch(/lyric video/i);
 });
-it("withholds generic campaign and execution templates when artist-development context is absent",()=>{
+it("withholds promotional templates while retaining evidence-gathering actions without an artist brief",()=>{
  const input=structuredClone(fullAudioFixture) as any;
  delete input.evidence.artistDevelopmentContext;
  for(const key of ["artistGoals","repertoire","creativePriorities","careerStage","teamContext","currentCampaignBrief"])delete input.evidence[key];
@@ -742,8 +761,8 @@ it("withholds generic campaign and execution templates when artist-development c
   executionPlan:{days30:"Assign a generic campaign manager.",days60:"Create generic promotional content.",days90:"Review generic campaign KPIs."}
  };
  const report=planAuditReportPages(input,"full").flatMap(page=>page.text).join(" ");
- expect(report).toContain("no current artist campaign brief");
- expect(report).toContain("dated artist campaign brief");
+ expect(report.toLowerCase()).toContain("no campaign is authorised");
+ expect(report.toLowerCase()).toContain("artist-approved objective");
  expect(report).not.toContain("generic teaser campaign");
  expect(report).not.toContain("Create a lyric video");
 });

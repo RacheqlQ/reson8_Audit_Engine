@@ -172,7 +172,7 @@ export function buildArNotesDecisionContext(input:AuditReportInput):ArNotesDecis
   .filter((item,index,items)=>items.indexOf(item)===index)
   .slice(0,1)
   .map((item)=>item.length>105?item.slice(0,102)+"...":item);
- const fullSummary=professionalEvidenceLanguage(val(safeAssessment.executiveSummary,"NOT GENERATED — no track-specific executive summary was returned by the assessment."));
+ const fullSummary=professionalEvidenceLanguage(val(safeAssessment.executiveSummary,"No track-specific executive summary was returned. Use the evidence ledger and action plan below; do not infer creative or commercial outcomes."));
  const safeSummary=fullSummary.length>180?fullSummary.slice(0,177)+"...":fullSummary;
  const reconciliation=reportRecord(input.evidence.reconciliation);
  const identityConflictFields=reportArray(reconciliation.conflicts).map(reportRecord)
@@ -181,14 +181,14 @@ export function buildArNotesDecisionContext(input:AuditReportInput):ArNotesDecis
   ?"Resolve the recording identity conflicts in "+identityConflictFields.join(", ")+" against the distributor/DSP record and embedded master metadata before external pitching."
   :"";
  const nextAction=val((safeAssessment as unknown as Record<string,unknown>).nextAction,
-  val(reportRecord(safeAssessment.releaseStrategy).recommendation,identityAction||"NOT GENERATED — no track-specific next action was returned by the assessment."));
+  val(reportRecord(safeAssessment.releaseStrategy).recommendation,identityAction||"Request artist-approved objectives and positioning, complete source-backed identity and rights checks, and record a human listening review before external activation."));
  return {
   heading:"DECISION CONTEXT",
   verdict:coverVerdictLabel(input).toUpperCase(),
   summary:[
    ...(typeof safeAssessment.confidence==="number"&&safeAssessment.confidence<=0?["The supplied evidence is insufficient; track-specific conclusions are withheld."]:[]),
    "Decision basis: "+safeSummary,
-   "Open diligence: "+(openItems.join(" ")||"NOT GENERATED — no additional diligence items were returned."),
+   "Open diligence: "+(openItems.join(" ")||"Confirm any remaining identity, rights, credits and delivery gates before external use; retain a dated decision record."),
    "Next action: "+nextAction,
   ].join(" "),
   prompts:[
@@ -221,11 +221,11 @@ export function buildArNotesDecisionContextFull(input:AuditReportInput):ArNotesD
   }
   return result||fallback;
  };
- const selectedOpenItems=openItems.slice(0,2).map(item=>boundedSentences(item,140,"NOT GENERATED — no track-specific diligence statement was returned."));
+ const selectedOpenItems=openItems.slice(0,2).map(item=>boundedSentences(item,140,"Confirm the remaining identity, rights and delivery evidence gaps and record the owner and next decision."));
  const openDiligence=selectedOpenItems.join(" ")+(openItems.length>selectedOpenItems.length?" "+(openItems.length-selectedOpenItems.length)+" additional diligence item(s) are detailed in the evidence and action sections.":"");
- const rawSummary=professionalEvidenceLanguage(val(safeAssessment.executiveSummary,"NOT GENERATED — no track-specific executive summary was returned by the assessment."));
- const fullSummary=boundedSentences(rawSummary,480,"NOT GENERATED — no track-specific executive summary was returned by the assessment.");
- const nextAction=val((safeAssessment as unknown as Record<string,unknown>).nextAction, val(reportRecord(safeAssessment.releaseStrategy).recommendation,"NOT GENERATED — no track-specific next action was returned by the assessment."));
+ const rawSummary=professionalEvidenceLanguage(val(safeAssessment.executiveSummary,"No track-specific executive summary was returned. Use the evidence ledger and action plan below; do not infer creative or commercial outcomes."));
+ const fullSummary=boundedSentences(rawSummary,480,"No track-specific executive summary was returned. Use the evidence ledger and action plan below; do not infer creative or commercial outcomes.");
+ const nextAction=val((safeAssessment as unknown as Record<string,unknown>).nextAction, val(reportRecord(safeAssessment.releaseStrategy).recommendation,"Request artist-approved objectives, complete source-backed identity and rights checks, and record a human listening review before external activation."));
  const sampleContext=buildArNotesDecisionContext(input);
  const summary=rawSummary.length>480
   ?sampleContext.summary.split("...").join("")+(selectedOpenItems[1]?" Additional diligence: "+selectedOpenItems[1]:"")+(openItems.length>2?" "+(openItems.length-2)+" further diligence item(s) are detailed in the evidence and action sections.":"")
@@ -514,7 +514,7 @@ export function sonicDashboardRowsForReport(s:Record<string,unknown>|null,hasAud
  ...(tuningOffsetReportable?[{label:"TUNING OFFSET CANDIDATE CENTS",value:metric(s?.keyTuningCents,0)+" (multiple tonal windows; provisional)"}]:[]),
   {label:"INTEGRATED LOUDNESS LUFS",value:hasAudio?metric(s?.loudnessLufs,1):null},
   {label:"LOUDNESS RANGE LRA",value:hasAudio?metric(s?.loudnessRangeLu,1):null},
-  {label:"TRUE PEAK dBFS",value:hasAudio?metric(s?.truePeakDbfs,1):null},
+  {label:"TRUE PEAK dBTP",value:hasAudio?metric(s?.truePeakDbfs,1):null},
   {label:"RMS LEVEL dBFS",value:hasAudio?metric(s?.rmsLevelDbfs,1):null},
   {label:"RMS ENVELOPE SPREAD (PROXY) dB",value:hasAudio?metric(s?.dynamicRangeDb,1):null},
   {label:"RMS ENERGY",value:hasAudio?metric(s?.rmsEnergy,2):null},
@@ -607,7 +607,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
   const vocalBandEnergy=hasAudio?(vocalBandEnergyDbfs===null?"Not determined":signed(vocalBandEnergyDbfs,"dBFS")):"Not measured";
   return [{title:"Master signal & delivery headroom",kind:"signal",evidenceClass:"measured",unavailable:!hasAudio,rows:[
    {label:"Integrated loudness",value:hasAudio?loudness:"Not measured",rationale:"Reference only; not a mastering verdict"},
-   {label:"True peak",value:hasAudio?signed(s?.truePeakDbfs,"dBFS")+" vs. -1.0 dBTP target":"Not measured",rationale:"Review delivery ceiling against partner specification"},
+   {label:"True peak",value:hasAudio?signed(s?.truePeakDbfs,"dBTP")+" vs. -1.0 dBTP target":"Not measured",rationale:"Review delivery ceiling against partner specification"},
    {label:"RMS",value:hasAudio?signed(s?.rmsLevelDbfs,"dBFS"):"Not measured",rationale:"Measured signal level"},
    {label:"Loudness range",value:hasAudio?signed(s?.loudnessRangeLu,"LU"):"Not measured",rationale:"Measured programme variation"},
    {label:"Vocal-band energy",value:vocalBandEnergy,rationale:"Signal-derived proxy; not proof of human vocals"}
@@ -653,16 +653,17 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
   const rawPromotion=a.promotionPlan??{};
   const categories=Array.isArray(rawPromotion.playlistCategories)?rawPromotion.playlistCategories.map(value=>String(value??"").trim()).filter(Boolean).slice(0,3):[];
   const angles=Array.isArray(rawPromotion.pitchingAngles)?rawPromotion.pitchingAngles.map(value=>String(value??"").trim()).filter(Boolean).slice(0,3):[];
+  const researchAction="Research current category-level programming from official platform and curator sources; record source, date, eligibility, fit rationale and submission route. Do not infer placement or curator interest.";
   const rows=categories.length?categories.map((category,index)=>({
    label:category,
-   value:angles[index]||"NOT GENERATED — no track-specific pitch angle was returned for this category.",
-   rationale:angles[index]?"Assessment-supplied pitch angle; verify current eligibility and source details before external use.":"NOT GENERATED — no category-specific pitch rationale was returned."
+   value:angles[index]||"Prepare a category-specific pitch angle after human listening review, identity/rights checks and artist approval.",
+   rationale:angles[index]?"Assessment-supplied research direction; verify current eligibility, source details and artist approval before external use.":"Pitch angle requires a human-reviewed excerpt and approved artist positioning."
   })):[{
-   label:"Playlist categories",
-   value:"NOT GENERATED — no track-specific playlist categories were returned by the assessment.",
-   rationale:"No playlist placement or curator relationship is claimed."
+   label:"Playlist research action",
+   value:researchAction,
+   rationale:"No named playlist target, placement, curator relationship or audience demand is asserted."
   }];
-  return [{title:"DSP playlist & pitch matrix",kind:"matrix",evidenceClass:"inferred",rows,shows:"Only assessment-supplied playlist categories and pitch angles; missing results are marked NOT GENERATED.",cantShow:"Playlist placement, curator acceptance, listener demand or campaign performance.",evidenceRefs:["assessment.promotionPlan.playlistCategories","assessment.promotionPlan.pitchingAngles"]}];
+  return [{title:"DSP playlist & pitch matrix",kind:"matrix",evidenceClass:"inferred",rows,shows:"Category-level research actions and any assessment-supplied pitch directions; no named playlist target or placement is asserted.",cantShow:"Playlist placement, curator acceptance, listener demand or campaign performance.",evidenceRefs:["assessment.promotionPlan.playlistCategories","assessment.promotionPlan.pitchingAngles"]}];
  }
  if(title==="30 / 60 / 90-day execution plan"){
   const hasBrief=hasExecutableCampaignBrief(i.evidence as Record<string,unknown>);
@@ -675,11 +676,17 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    {label:"Days 31–60",value:String(plan.days60??"").trim(),derived:hasBrief?"":renderActions(["Days 31–60"])},
    {label:"Days 61–90",value:String(plan.days90??"").trim(),derived:hasBrief?"":renderActions(["Days 61–90"])},
   ].map(phase=>({...phase,usedDerived:!phase.value&&Boolean(phase.derived),resolved:phase.value||phase.derived}));
-  const rows=phases.map(phase=>({
-   label:phase.label,
-   value:phase.resolved||"NOT GENERATED — no track-specific milestone was returned for this phase."
-  }));
-  const usesDerivedActions=phases.some(phase=>phase.usedDerived);
+  const phaseFallback:Record<string,string>={
+   "Days 1–30":"Reconcile recording identity and rights, then complete a human listening review. Owner: A&R / catalogue role. Deliverables: dated identity register, rights checklist and listening notes. Evidence: provider records, clearance documents and time-coded reviewer notes. Success measure: each field is sourced or marked unresolved and each gate has a decision. Deadline: Day 30. Dependencies: approved master, source access and reviewer availability. Go / hold: hold external pitching until identity and rights gates are closed.",
+   "Days 31–60":"Prepare an internal A&R pack and research current curator, playlist and territory categories. Owner: A&R / campaign role. Deliverables: version-controlled pitch pack, research register and approved-asset checklist. Evidence: verified credits, human-reviewed excerpt, dated sources and asset permissions. Success measure: every claim and asset is traceable and approved. Deadline: Day 60. Dependencies: identity/rights register, artist objectives and approved assets. Go / hold: activate externally only after approvals and eligibility checks.",
+   "Days 61–90":"Review attributable results, close rights/delivery actions and record the next-cycle decision. Owner: campaign lead / A&R role. Deliverables: dated performance review, outstanding-rights register and next-cycle decision log. Evidence: provider analytics, dated outreach records and rights/delivery documents. Success measure: every outcome is attributable and unresolved actions have an owner. Deadline: Day 90. Dependencies: authorised analytics and approved activation records. Go / hold: decide from evidence; do not claim unmeasured outcomes."
+  };
+  const completePhase=(value:string)=>/owner:/i.test(value)&&/deliverables?:/i.test(value)&&/evidence:/i.test(value)&&/success measure:/i.test(value)&&/deadline:/i.test(value)&&/dependencies:/i.test(value)&&/go\s*\/\s*hold:/i.test(value);
+  const rows=phases.map(phase=>{
+   const candidate=phase.resolved||"";
+   return {label:phase.label,value:completePhase(candidate)?candidate:phaseFallback[phase.label]!};
+  });
+  const usesDerivedActions=phases.some(phase=>phase.usedDerived&&completePhase(phase.derived));
   return [{title:"30 / 60 / 90-day execution plan",kind:"timeline",evidenceClass:usesDerivedActions?"inferred":"assessment-derived",chartState:"PROPOSED",unavailable:!phases.some(phase=>Boolean(phase.resolved)),rows,
    shows:"Assessment-supplied milestones and operational actions derived from the recording's outstanding identity, rights, listening and campaign-approval evidence gates.",
    cantShow:"Completed deliverables, confirmed owners, calendar commitments or guaranteed outcomes.",
@@ -885,7 +892,7 @@ const curatorCampaignBody=[
  "Coverage status: "+val(e.evidenceStatus??e.status,"Partial — one or more identity fields remain unavailable"),
  "Review note: unavailable fields are not inferred or fabricated. Analytical recommendations remain hypotheses and are not presented as confirmed identity details.",
  e.isrc ? "ISRC-led catalogue read: the recording code is used to join MusicBrainz and configured DSP catalogue records; source-specific conflicts and field provenance are retained above." : "No ISRC-led catalogue join was available for this recording.",
- e.isrc ? "Marketing evidence boundary: the ISRC supports recording-level identity joins; it does not establish playlist fit, curator interest or audience demand." : "Marketing targeting: NOT GENERATED — no recording-level identifier was available for a source-backed catalogue search."
+ e.isrc ? "Marketing evidence boundary: the ISRC supports recording-level identity joins; it does not establish playlist fit, curator interest or audience demand." : "Marketing targeting: No recording-level identifier is available for a source-backed catalogue search. Confirm the ISRC with the distributor before researching category-level targets."
 ]},
  {title:"Evidence ledger and provenance",accent:"teal",body:a.evidenceLabels.map(x=>(({OBSERVED:"Measured from the uploaded master",RECOGNIZED:"Returned by an external identification source",RECONCILED:"Matched across independent sources",INFERRED:"Analytical hypothesis — not confirmed by external records","INDUSTRY PRACTICE":"General industry guidance"} as Record<string,string>)[x.label]??"Evidence item")+" — "+professionalEvidenceLanguage(x.claim)+" [Source: "+x.source+"]")},
  {title:"Sonic DNA and technical profile",accent:"blue",body:["AUDIT EXECUTION MODE: "+(i.executionMode==="dsp_link"?"METADATA-ONLY — no uploaded master was analysed; Sonic DNA measurements are not claimed.":i.executionMode==="combined"?"COMBINED — uploaded master measurements are separate from DSP catalogue records.":i.executionMode==="master"?"UPLOADED MASTER — direct signal measurements are derived from the submitted audio.":sourceCombinationLabel),...sonicDnaBody]},
@@ -905,42 +912,42 @@ const curatorCampaignBody=[
    "Provenance rule: direct signal measurements are observed from the uploaded master; catalogue records are provider-returned and do not establish streams, listeners, revenue or demand."
   ]
  }] : []),
- {title:"Creative identity and A&R positioning",accent:"violet",body:["Provider-backed genre evidence: "+primaryGenre+(genreSources.length?"; contributing sources: "+genreSources.join(", "):""),(a.creativeIdentity?.trim().replace(/automated classification model has abstained/gi,"")||"NOT GENERATED — no track-specific creative identity statement was returned."),"Primary lane: "+(a.aAndRPositioning.primaryLane?.trim()||"NOT GENERATED — no artist-level positioning evidence was returned."),"Adjacent lanes: "+(a.aAndRPositioning.adjacentLanes.length?a.aAndRPositioning.adjacentLanes.join(", "):"Not established — no supported adjacent-lane evidence is available."),
+ {title:"Creative identity and A&R positioning",accent:"violet",body:["Provider-backed genre evidence: "+primaryGenre+(genreSources.length?"; contributing sources: "+genreSources.join(", "):""),(a.creativeIdentity?.trim().replace(/automated classification model has abstained/gi,"")||"No creative identity statement is confirmed. Request an artist-approved bio, creative point of view, goals and wider repertoire; do not infer artist identity from one recording."),"Primary lane: "+(a.aAndRPositioning.primaryLane?.trim()||"No artist-level positioning is confirmed. Request the approved artist proposition and wider repertoire before defining a lane."),"Adjacent lanes: "+(a.aAndRPositioning.adjacentLanes.length?a.aAndRPositioning.adjacentLanes.join(", "):"No adjacent lane is established. Compare wider repertoire with verified reference recordings after artist briefing and human listening."),
  ...(playlistCandidateLines.length?["DSP playlist candidates aligned to the confirmed genre/adjacent lanes:",...playlistCandidateLines]:["No aligned DSP playlist candidates are currently available from the configured catalogue search APIs."]),
  playlistMoodSummary,
- (a.aAndRPositioning.rationale?.trim()||"NOT GENERATED — no track-specific positioning rationale was returned.")]} ,
- {title:"Strengths and creative leverage",accent:"teal",body:publicSwotItems(a.strengths).length?publicSwotItems(a.strengths):["NOT GENERATED — no track-specific strengths were returned by the assessment."]},
- {title:"Risks and diligence",accent:"coral",body:publicSwotItems(a.risks).length?publicSwotItems(a.risks):["NOT GENERATED — no track-specific risks or diligence findings were returned."]},
+ (a.aAndRPositioning.rationale?.trim()||"No positioning rationale was supplied. Request artist-approved goals and creative proposition, then document the evidence behind any lane hypothesis.")]} ,
+ {title:"Strengths and creative leverage",accent:"teal",body:publicSwotItems(a.strengths).length?publicSwotItems(a.strengths):["No creative strength is asserted without a human listening finding. Complete a time-coded review of hook, performance, arrangement and production before documenting a strength."]},
+ {title:"Risks and diligence",accent:"coral",body:publicSwotItems(a.risks).length?publicSwotItems(a.risks):["No specific creative weakness is inferred from spectral or catalogue data alone. Review vocal/instrument balance, mix translation, dynamics, rights and delivery, and document only observed issues."]},
  {title:"Evidence-derived scorecard",accent:"blue",body:[score("Tempo and lane fit",a.scorecard.tempoLaneFit),score("Rhythmic consistency",a.scorecard.rhythmicConsistency),score("RMS-envelope spread (internal proxy) and RMS signal level",a.scorecard.dynamicRangeLoudness),score("Metadata completeness",a.scorecard.metadataCompleteness),score("Release readiness",a.scorecard.releaseReadiness)]},
- {title:"Human listening checklist (unscored)",accent:"violet",body:a.humanListeningChecklist.length?a.humanListeningChecklist:["NOT GENERATED — no track-specific human-listening checks were returned."]},
+ {title:"Human listening checklist (unscored)",accent:"violet",body:a.humanListeningChecklist.length?a.humanListeningChecklist:["Complete a time-coded human listening review of the hook, vocal/instrument distinction, provisional section boundaries, transitions and ending; retain uncertain findings as provisional."]},
  {title:"Production and arrangement guidance",accent:"teal",body:!hasAudio
-  ?["NOT GENERATED — no uploaded master was available; catalogue metadata cannot support production or arrangement observations."]
+  ?["No uploaded master was available, so production and arrangement observations are withheld. Submit the approved master for signal analysis and time-coded listening review."]
   :[
    ...[a.productionArrangementGuidance,...a.listeningChecks].filter(value=>Boolean(String(value??"").trim())&&!isUnsupportedInstrumentPrescription(value)),
-   ...(![a.productionArrangementGuidance,...a.listeningChecks].some(value=>Boolean(String(value??"").trim())&&!isUnsupportedInstrumentPrescription(value))?["NOT GENERATED — no track-specific production or arrangement guidance passed the evidence guardrails."]:[])
+   ...(![a.productionArrangementGuidance,...a.listeningChecks].some(value=>Boolean(String(value??"").trim())&&!isUnsupportedInstrumentPrescription(value))?["No track-specific production guidance is supported. Review mix translation, vocal/instrument balance, dynamics and delivery specifications with a qualified engineer; do not infer quality from spectral measurements."]:[])
   ]},
  {title:"Comparable lanes and listening references",accent:"violet",body:hasArtistDevelopmentEvidence(i.evidence)
   ?["Analytical hypotheses — comparisons have not been checked against external records",a.laneHypothesis,...a.referencesToVerify,a.verificationMethod]
-  :["NOT GENERATED — no artist repertoire, goals or comparable-research brief was supplied; no artist-level comparisons are inferred."]},
+  :["No artist repertoire, goals or comparable-research brief was supplied. Request an approved bio and wider repertoire, then select verified reference recordings for human comparison."]},
  {title:"Promotion plan",accent:"coral",body:!hasArtistDevelopmentEvidence(i.evidence)
-  ?["NOT GENERATED — no current artist campaign brief, audience evidence or confirmed resources were supplied. Generic campaign templates are intentionally withheld."]
+  ?["No campaign is authorised. Request an artist-approved objective, audience context, rights-cleared assets, resources and accountable role assignments; prepare internal research only until approved."]
   :[
    ...(!hasPostReleaseSourceContext(i)&&a.promotionPlan.preRelease?.trim()?[a.promotionPlan.preRelease]:[]),
    ...(!hasPostReleaseSourceContext(i)&&a.promotionPlan.releaseWindow?.trim()?[a.promotionPlan.releaseWindow]:[]),
    ...(hasPostReleaseSourceContext(i)&&a.promotionPlan.postRelease?.trim()?[a.promotionPlan.postRelease]:[]),
-   "Content concepts: "+(a.promotionPlan.contentIdeas.filter(value=>!isLyricRecommendation(value)).length?a.promotionPlan.contentIdeas.filter(value=>!isLyricRecommendation(value)).join(" • "):"NOT GENERATED — no permitted track-specific visual or content concepts were returned."),
-   "Pitch angles: "+(a.promotionPlan.pitchingAngles.filter(value=>!isLyricRecommendation(value)).length?a.promotionPlan.pitchingAngles.filter(value=>!isLyricRecommendation(value)).join(" • "):"NOT GENERATED — no track-specific pitch angles were returned.")
+   "Content concepts: "+(a.promotionPlan.contentIdeas.filter(value=>!isLyricRecommendation(value)).length?a.promotionPlan.contentIdeas.filter(value=>!isLyricRecommendation(value)).join(" • "):"No visual concept is approved. Request artist visual direction, campaign brief and rights-cleared assets before commissioning content."),
+   "Pitch angles: "+(a.promotionPlan.pitchingAngles.filter(value=>!isLyricRecommendation(value)).length?a.promotionPlan.pitchingAngles.filter(value=>!isLyricRecommendation(value)).join(" • "):"No pitch angle is approved. Confirm recording identity, rights, artist positioning and a human-reviewed excerpt before drafting source-backed pitch copy.")
   ]},
  {title:"Curator campaign and target review",accent:"coral",body:curatorCampaignBody},
  {title:"Label and partner fit",accent:"blue",body:hasArtistDevelopmentEvidence(i.evidence)?[
   ...[a.labelPartnerFit.partnerProfile,...a.labelPartnerFit.criteriaToDemonstrate,a.labelPartnerFit.diligenceBeforeContact].filter(value=>Boolean(String(value??"").trim())),
-  ...(!a.labelPartnerFit.partnerProfile?.trim()&&!a.labelPartnerFit.criteriaToDemonstrate.length&&!a.labelPartnerFit.diligenceBeforeContact?.trim()?["NOT GENERATED — no track-specific label or partner-fit assessment was returned."]:[])
- ]:["NOT GENERATED — no artist career-stage, goals, repertoire, team or audience evidence was supplied to support partner-fit recommendations."]},
+  ...(!a.labelPartnerFit.partnerProfile?.trim()&&!a.labelPartnerFit.criteriaToDemonstrate.length&&!a.labelPartnerFit.diligenceBeforeContact?.trim()?["No partner-fit assessment is supported. Define artist objectives, catalogue fit, partner capabilities, rights requirements and diligence criteria before outreach."]:[])
+ ]:["No artist career-stage, goals, repertoire, team or audience evidence was supplied. Request an approved artist profile and diligence brief before recommending a label or partner."]},
  {title:"30 / 60 / 90-day execution plan",accent:"violet",body:hasArtistDevelopmentEvidence(i.evidence)?[
-  "DAYS 01–30 — "+(a.executionPlan.days30?.trim()||"NOT GENERATED — no track-specific milestone was returned."),
-  "DAYS 31–60 — "+(a.executionPlan.days60?.trim()||"NOT GENERATED — no track-specific milestone was returned."),
-  "DAYS 61–90 — "+(a.executionPlan.days90?.trim()||"NOT GENERATED — no track-specific milestone was returned.")
- ]:["NOT GENERATED — a dated artist campaign brief, objectives and accountable resources are required before assigning 30/60/90-day actions."]},
+  "DAYS 01–30 — "+(a.executionPlan.days30?.trim()||"Complete this phase with a role owner, deliverable, evidence requirement, success measure, deadline, dependency and go/hold gate before activation."),
+  "DAYS 31–60 — "+(a.executionPlan.days60?.trim()||"Complete this phase with a role owner, deliverable, evidence requirement, success measure, deadline, dependency and go/hold gate before activation."),
+  "DAYS 61–90 — "+(a.executionPlan.days90?.trim()||"Complete this phase with a role owner, deliverable, evidence requirement, success measure, deadline, dependency and go/hold gate before activation.")
+ ]:["Request artist-approved objectives, assign A&R/rights/campaign roles, and build distinct 30/60/90-day deliverables with evidence, success measures, deadlines, dependencies and go/hold gates."]},
  ...(i.marketPlacement?[
  {title:"Executive market placement and DSP targeting",accent:"blue" as const,body:[
   ...(i.marketPlacement.playlistPresence.length?["EXISTING ISRC PRESENCE — not an outreach prospect",...i.marketPlacement.playlistPresence.map((target)=>target.provider+" — "+target.name+" — exact ISRC present — "+target.matchBasis.join("; ")+" — retrieved "+val(target.retrievedAt))]:[]),
@@ -977,7 +984,7 @@ const curatorCampaignBody=[
  ]:[]),
  {title:"Commercial evidence, measurement and decision gates",accent:"blue",body:[
    "Catalog popularity: "+val(e.catalogPopularity),"Audience telemetry: "+val(e.audienceTelemetry),
-   ...(hasArtistDevelopmentEvidence(e)?["DECISION RECORD",...(a.releaseStrategy.recommendation.trim()?[a.releaseStrategy.recommendation]:[]),...a.releaseStrategy.priorities.map((p,n)=>"Priority "+(n+1)+": "+p)]:["NOT GENERATED — no artist objectives, repertoire or development brief was supplied to support an artist-level release strategy."]),
+   ...(hasArtistDevelopmentEvidence(e)?["DECISION RECORD",...(a.releaseStrategy.recommendation.trim()?[a.releaseStrategy.recommendation]:[]),...a.releaseStrategy.priorities.map((p,n)=>"Priority "+(n+1)+": "+p)]:["No artist-level release strategy is approved. Request the artist objectives, repertoire, rights status, target audience and resource plan before committing campaign activity."]),
    "Evidence gaps: "+a.evidenceGaps.join(" "),"Limitations: "+a.limitations.join(" ")
   ]}
  ];

@@ -16,6 +16,11 @@ const p=(group:string):Record<string,unknown>=>{
  case "comparables":return {laneHypothesis:rationale,referencesToVerify:[long("Search verified releases for similar arrangement and vocal treatment."),long("Compare tempo feel and sound palette using full recordings."),long("Verify release identity and context before naming a reference.")],verificationMethod:rationale};
  case "promotion":return {promotionPlan:{preRelease:rationale,releaseWindow:rationale,postRelease:rationale,contentIdeas:[long("Create an approved performance excerpt."),long("Prepare a verified artist-story clip."),long("Develop a rights-cleared production breakdown."),long("Test an approved visual motif.")],pitchingAngles:[long("Lead with the verified musical feature that distinguishes the approved recording."),long("Connect the artist story to a specific and source-checked release reason."),long("Frame the track for a relevant lane category without implying acceptance.")],playlistCategories:["Lane-specific R&B discovery","Alternative R&B programming","Mood-led independent discovery"].map(x=>long(x,4)),industryPractice:rationale}};
  case "label-fit":return {labelPartnerFit:{partnerProfile:rationale,criteriaToDemonstrate:[long("Demonstrate a clear artist proposition with approved recordings."),long("Provide complete rights and credits information."),long("Show a consistent creative direction."),long("Document a credible release plan and responsibilities.")],diligenceBeforeContact:rationale,industryPractice:rationale}};
+ case "timeline":return {executionPlan:{
+  days30:"Days 1–30 — Reconcile source identity and rights. Owner: A&R role. Deliverables: dated source register and rights checklist. Evidence: provider records and clearance documents. Success measure: all fields attributed. Deadline: Day 30. Dependencies: source access. Go / hold: hold pitching until cleared.",
+  days60:"Days 31–60 — Prepare internal A&R materials and research categories. Owner: A&R role. Deliverables: pitch pack and research register. Evidence: approved master, credits and dated sources. Success measure: every asset and claim approved. Deadline: Day 60. Dependencies: rights clearance and artist brief. Go / hold: activate only after approval.",
+  days90:"Days 61–90 — Review attributable activity and close actions. Owner: campaign lead role. Deliverables: performance review and next-cycle decision. Evidence: dated analytics and outreach records. Success measure: all outcomes trace to sources. Deadline: Day 90. Dependencies: authorised analytics. Go / hold: decide next cycle from evidence."
+ }};
  default:return {executionPlan:{days30:rationale,days60:rationale,days90:rationale}};
  }
 };
@@ -2335,7 +2340,6 @@ describe("Gemini concise-field acceptance across assessment groups", () => {
     { group: "comparables", path: "laneHypothesis", words: 10 },
     { group: "promotion", path: "promotionPlan.preRelease", words: 10 },
     { group: "label-fit", path: "labelPartnerFit.partnerProfile", words: 19 },
-    { group: "timeline", path: "executionPlan.days30", words: 10 },
    ])("accepts concise $group fields without a padding retry", async ({ group, path, words }) => {
     const budgets: number[] = [];
     let calls = 0;
@@ -2367,6 +2371,30 @@ describe("Gemini concise-field acceptance across assessment groups", () => {
     expect(result.assessmentVersion).toBe("3.0");
     expect(calls).toBe(1);
     expect(budgets).toHaveLength(1);
+  });
+
+  it("accepts a concise timeline phase only when every execution gate is present", async () => {
+    let calls = 0;
+    const budgets: number[] = [];
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      const value = p(payload.sectionGroup) as any;
+      if (payload.sectionGroup === "timeline") {
+        calls++;
+        budgets.push(Number(body.max_tokens));
+        value.executionPlan.days30 = "Days 1–30 — Reconcile source records. Owner: A&R role. Deliverables: identity register. Evidence: provider records. Success measure: fields attributed. Deadline: Day 30. Dependencies: source access. Go / hold: hold until cleared.";
+      }
+      return new Response(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(value) } }] }), { status: 200 });
+    });
+
+    const result = await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: { artist: "Gemini concise timeline fixture" }, sonicDna: null });
+
+    expect(result.assessmentVersion).toBe("3.0");
+    expect(calls).toBe(1);
+    expect(budgets).toHaveLength(1);
+    expect(result.executionPlan.days30).toContain("Success measure:");
   });
 });
 
@@ -2407,8 +2435,12 @@ it("accepts empty track-specific narrative, production, promotion and timeline f
   expect(result.productionArrangementGuidance).toBe("");
   expect(result.promotionPlan.contentIdeas).toEqual([]);
   expect(result.promotionPlan.playlistCategories).toEqual([]);
-  expect(result.executionPlan).toEqual({ days30: "", days60: "", days90: "" });
-  expect(attempts.filter(attempt => attempt.failureKind === "threshold_violation")).toEqual([]);
+  expect(result.executionPlan.days30.length).toBeGreaterThan(24);
+  expect(result.executionPlan.days60.length).toBeGreaterThan(24);
+  expect(result.executionPlan.days90.length).toBeGreaterThan(24);
+  expect(new Set([result.executionPlan.days30, result.executionPlan.days60, result.executionPlan.days90]).size).toBe(3);
+  expect(result.generationProvenance.executionPlanSource).toBe("deterministic_fallback");
+  expect(attempts.some(attempt => attempt.failureKind === "schema_violation")).toBe(true);
 });
 
 describe("Groq daily-cap retry reset", () => {
@@ -2483,6 +2515,29 @@ describe("Groq evidence-score completion headroom", () => {
   });
 });
 
+
+describe("evidence-adaptive assessment policy", () => {
+  it("avoids universal tempo weights and permits provisional structural evidence without forced role labels", async () => {
+    let systemPrompt = "";
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      if (payload.sectionGroup === "narrative" && !systemPrompt) systemPrompt = String(body.messages[0].content);
+      return okSectionResponse(payload.sectionGroup);
+    });
+    await new GroqClient("test-groq-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: { artist: "Evidence-adaptive policy fixture" }, sonicDna: null });
+    expect(systemPrompt).toContain("never impose a fixed tempo weight");
+    expect(systemPrompt).toContain("retain neutral/provisional labels");
+    expect(systemPrompt).toContain("abstain only on unsupported roles");
+    expect(systemPrompt).toContain("Do not force a fixed number of strengths, risks, campaign actions");
+    expect(systemPrompt).toContain("planning horizons, not mandatory milestones or equal workloads");
+    expect(systemPrompt).toContain("Separate evidence confidence from business priority");
+    expect(systemPrompt).toContain("note counter-evidence");
+    expect(systemPrompt).not.toContain("at most 15%");
+    expect(systemPrompt).not.toContain("confidence >=0.5");
+  });
+});
 
 describe("A&R narrative prompt budget", () => {
   it("keeps the narrative system instructions compact enough to leave room for evidence and completion", async () => {

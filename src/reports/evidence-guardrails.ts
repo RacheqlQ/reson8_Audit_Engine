@@ -400,6 +400,15 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
     if (typeof item === "string") {
       let result = item;
       if (!fullyReconciled) {
+        // A single-provider identifier or a partial artist/title match must not
+        // be promoted into a blanket "verified metadata" statement. Preserve
+        // only the field-level identity result and disclose unresolved release
+        // dates/identifiers in the same sentence.
+        result = result.replace(
+          /[^.!?]*\b(?:verified|confirmed|cross[- ]checked|reconciled)\s+(?:metadata|(?:artist\s+)?title|ISRC|UPC|(?:historical\s+)?release date)\b[^.!?]*[.!?]?/gi,
+          identityDisclosure,
+        );
+
         result = result.replace(
           /[^.!?]*\b(?:fully|completely|all)\s+(?:reconciled|matched|confirmed)\s+(?:release\s+)?(?:metadata|catalog(?:ue)?\s+(?:identity|details?))[^.!?]*[.!?]?/gi,
           "Release details remain subject to independent source reconciliation.",
@@ -454,6 +463,15 @@ function provisionalTonalResolution(
   const candidate=explicit??sonicDna?.tonalResolution??harmonic.tonalResolution;
   return candidate&&typeof candidate==="object"&&!Array.isArray(candidate)
     ?candidate as Record<string,unknown>:null;
+}
+function operatorReviewedTonalSummary(resolution:Record<string,unknown>|null|undefined):string|null{
+ const reviewValue=resolution?.humanReview;
+ const review=reviewValue&&typeof reviewValue==="object"&&!Array.isArray(reviewValue)
+  ?reviewValue as Record<string,unknown>:resolution??{};
+ const tonic=typeof review.tonic==="string"?review.tonic.trim():"";
+ const mode=review.mode==="major"||review.mode==="minor"?review.mode:"";
+ if(review.source!=="operator_review"||!tonic||!mode)return null;
+ return "Human-reviewed song key: "+tonic+" "+mode+". The signal-only estimator remains provisional; use the reviewed value as the approved tonal reference, not as machine confirmation.";
 }
 function provisionalTonalSummary(resolution:Record<string,unknown>):string{
  const candidates=Array.isArray(resolution.candidates)?resolution.candidates:[];
@@ -534,12 +552,40 @@ function deduplicateAssessmentFindings(value:unknown):unknown{
  });
 }
 
+function validatedDeterministicFallbackPlan(assessment: Record<string, any>): Record<string, string> | null {
+  const provenance = assessment.generationProvenance;
+  if (!provenance || typeof provenance !== "object" || provenance.executionPlanSource !== "deterministic_fallback") return null;
+  const plan = assessment.executionPlan;
+  if (!plan || typeof plan !== "object" || Array.isArray(plan)) return null;
+  const phases = [
+    { key: "days30", prefix: /^Days 1[–-]30\s*[—:-]/i, evidence: /identity|rights|listening|evidence register/i },
+    { key: "days60", prefix: /^Days 31[–-]60\s*[—:-]/i, evidence: /A\s*&\s*R pack|curator|territory|rights-cleared/i },
+    { key: "days90", prefix: /^Days 61[–-]90\s*[—:-]/i, evidence: /attributable results|analytics|telemetry|next-cycle|go\s*\/\s*hold/i },
+  ] as const;
+  const normalized = new Set<string>();
+  const result: Record<string, string> = {};
+  for (const phase of phases) {
+    const value = plan[phase.key];
+    if (typeof value !== "string" || value.trim().length < 24 || !phase.prefix.test(value.trim()) || !phase.evidence.test(value)
+      || /\b(?:guaranteed streams|guaranteed placement|guaranteed audience|projected demand|will achieve commercial success)\b/i.test(value)) return null;
+    const key = value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    if (normalized.has(key)) return null;
+    normalized.add(key);
+    result[phase.key] = value;
+  }
+  return result;
+}
+
 export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   assessment: T,
   sonicDna: Record<string, unknown> | null | undefined,
   evidence?: Record<string,unknown> | null,
   reviewedTonalResolution?: Record<string,unknown> | null,
 ): T {
+  // Snapshot only a TypeScript-generated fallback. The generic narrative sanitizer
+  // can misread the final phase's explicit "do not estimate demand" disclaimer
+  // as a positive commercial claim and remove an otherwise valid execution phase.
+  const deterministicFallbackPlan = validatedDeterministicFallbackPlan(assessment);
   const reliableTempo = isReliableTempo(sonicDna as TempoEvidence);
   const classification = sonicDna?.genreClassification;
   const genre = classification && typeof classification === "object"
@@ -631,11 +677,16 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     };
     const execution=mutableAssessment.executionPlan&&typeof mutableAssessment.executionPlan==="object"&&!Array.isArray(mutableAssessment.executionPlan)
       ?mutableAssessment.executionPlan as Record<string,unknown>:{};
-    mutableAssessment.executionPlan={
-      days30:retainEvidenceBackedGapCopy(execution.days30),
-      days60:retainEvidenceBackedGapCopy(execution.days60),
-      days90:retainEvidenceBackedGapCopy(execution.days90),
-    };
+    const generationProvenance=mutableAssessment.generationProvenance&&typeof mutableAssessment.generationProvenance==="object"
+      ?mutableAssessment.generationProvenance as Record<string,unknown>:{};
+    const deterministicTimeline=generationProvenance.executionPlanSource==="deterministic_fallback";
+    mutableAssessment.executionPlan=deterministicTimeline
+      ?{days30:execution.days30,days60:execution.days60,days90:execution.days90}
+      :{
+        days30:retainEvidenceBackedGapCopy(execution.days30),
+        days60:retainEvidenceBackedGapCopy(execution.days60),
+        days90:retainEvidenceBackedGapCopy(execution.days90),
+      };
     const release=mutableAssessment.releaseStrategy&&typeof mutableAssessment.releaseStrategy==="object"&&!Array.isArray(mutableAssessment.releaseStrategy)
       ?mutableAssessment.releaseStrategy as Record<string,unknown>:{};
     mutableAssessment.releaseStrategy={
@@ -656,11 +707,19 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   // identity section; never let them inflate SWOT or Page 4 creative findings.
   const sanitizedAssessment = result as Record<string, any>;
   if (Array.isArray(sanitizedAssessment.strengths)) {
-    sanitizedAssessment.strengths = sanitizedAssessment.strengths.filter((item: unknown) =>
-      typeof item === "string" &&
-      !(/\b(?:reconciled|cross-checked|matched|confirmed)\b.{0,100}\b(?:metadata|catalog(?:ue)? metadata|artist identity|recording identity|ISRC|UPC|release date|provider|platform)\b|\b(?:metadata|catalog(?:ue)? metadata|artist identity|recording identity|ISRC|UPC|release date|provider|platform)\b.{0,100}\b(?:reconciled|cross-checked|matched|confirmed)\b/i.test(item)
-        || (/\b(?:metadata|catalog(?:ue)? metadata|catalog(?:ue)? record|ISRC|UPC|release date|provider|platform)\b/i.test(item) && /\b(?:source|record|identity|reconciliation|confidence)\b/i.test(item)))
-    );
+    sanitizedAssessment.strengths = sanitizedAssessment.strengths.filter((item: unknown) => {
+      if (typeof item !== "string") return false;
+      // Catalogue identity and provider-returned identifiers are operational
+      // diligence, not creative strengths, even when one source returned them.
+      if (/\b(?:metadata|catalog(?:ue)? record|ISRC|UPC|release date|provider|platform)\b/i.test(item)) return false;
+      if (!isReliableKey(sonicDna as Record<string, unknown> | null) && /\b(?:key|tonal cent(?:re|er))\b/i.test(item)) return false;
+      if (!reliableTempo && /\b(?:tempo|BPM|beats per minute)\b/i.test(item)) return false;
+      if (/\b(?:spectral distribution|spectral balance|mid[- ]band energy|low[- ]band energy)\b/i.test(item)
+          && /\b(?:high[- ]quality|well[- ]balanced|production quality|professional production|excellent production)\b/i.test(item)) return false;
+      if (!reconciledFields.includes("genre") && /\bgenre\b/i.test(item)
+          && /\b(?:unanimous|unanimously|all providers|multiple providers)\b/i.test(item)) return false;
+      return true;
+    });
   }
   const humanReview=result.humanVocalReview&&typeof result.humanVocalReview==="object"&&!Array.isArray(result.humanVocalReview)
     ?result.humanVocalReview as Record<string,unknown>:{};
@@ -701,7 +760,12 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     mutable.promotionPlan = promotion;
   }
   const reviewedKeyRecord=reviewedTonalResolution&&typeof reviewedTonalResolution==="object"&&!Array.isArray(reviewedTonalResolution)
-    ?reviewedTonalResolution as Record<string,unknown>:{};
+    ?reviewedTonalResolution as Record<string,unknown>
+    :sonicDna?.tonalResolution&&typeof sonicDna.tonalResolution==="object"&&!Array.isArray(sonicDna.tonalResolution)
+      ?sonicDna.tonalResolution as Record<string,unknown>
+      :sonicDna?.harmonicFeatures&&typeof sonicDna.harmonicFeatures==="object"&&!Array.isArray(sonicDna.harmonicFeatures)
+        &&(sonicDna.harmonicFeatures as Record<string,unknown>).tonalResolution&&typeof (sonicDna.harmonicFeatures as Record<string,unknown>).tonalResolution==="object"
+          ?(sonicDna.harmonicFeatures as Record<string,unknown>).tonalResolution as Record<string,unknown>:{};
   const humanKeyRecord=reviewedKeyRecord.humanReview&&typeof reviewedKeyRecord.humanReview==="object"&&!Array.isArray(reviewedKeyRecord.humanReview)
     ?reviewedKeyRecord.humanReview as Record<string,unknown>:reviewedKeyRecord;
   const reviewedTonic=typeof humanKeyRecord.tonic==="string"?humanKeyRecord.tonic.trim():"";
@@ -962,7 +1026,13 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       postRelease: retainEvidenceBackedGapCopy(mutable.promotionPlan.postRelease),
       contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "",
     };
-    if (mutable.executionPlan) mutable.executionPlan = {
+    const executionGenerationProvenance = mutable.generationProvenance && typeof mutable.generationProvenance === "object"
+      ? mutable.generationProvenance as Record<string, unknown> : {};
+    const hasDeterministicTimeline = executionGenerationProvenance.executionPlanSource === "deterministic_fallback";
+    // The deterministic timeline is already an evidence-gap plan, not an
+    // unsupported model campaign. Preserve its three distinct phases even
+    // when no uploaded master or campaign brief exists.
+    if (mutable.executionPlan && !hasDeterministicTimeline) mutable.executionPlan = {
       days30: retainEvidenceBackedGapCopy(mutable.executionPlan.days30),
       days60: retainEvidenceBackedGapCopy(mutable.executionPlan.days60),
       days90: retainEvidenceBackedGapCopy(mutable.executionPlan.days90),
@@ -978,7 +1048,15 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     if (Array.isArray(mutable.humanListeningChecklist)) mutable.humanListeningChecklist = mutable.humanListeningChecklist.filter(isEvidenceBackedGapText);
   }
   const tonalResolution=provisionalTonalResolution(sonicDna,reviewedTonalResolution);
-  if(tonalResolution?.status==="PROVISIONAL"){
+  // A valid operator review outranks every signal-only candidate regardless of the
+  // resolver's status label. Apply it to the complete assessment before any page
+  // renderer consumes that prose, while keeping machine confidence provisional.
+  const operatorReviewedSummary=operatorReviewedTonalSummary(reviewedTonalResolution)
+    ??operatorReviewedTonalSummary(sonicDna?.tonalResolution as Record<string,unknown>|undefined)
+    ??operatorReviewedTonalSummary((sonicDna?.harmonicFeatures as Record<string,unknown>|undefined)?.tonalResolution as Record<string,unknown>|undefined);
+  if(operatorReviewedSummary){
+    result=reconcileProvisionalTonalCopy(result,operatorReviewedSummary) as T;
+  }else if(tonalResolution?.status==="PROVISIONAL"){
     result=reconcileProvisionalTonalCopy(result,provisionalTonalSummary(tonalResolution)) as T;
   }
   // Legacy provider prose can survive numeric-claim filtering even when the
@@ -1020,6 +1098,11 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     if(typeof reviewed.productionArrangementGuidance==="string"&&keyConflict.test(reviewed.productionArrangementGuidance))reviewed.productionArrangementGuidance="";
     if(typeof reviewed.industryPractice==="string"&&keyConflict.test(reviewed.industryPractice))reviewed.industryPractice="";
     if(Array.isArray(reviewed.listeningChecks))reviewed.listeningChecks=reviewed.listeningChecks.filter(item=>typeof item!=="string"||!keyConflict.test(item));
+  }
+  if (deterministicFallbackPlan) {
+    // Restore only the three distinct, phase-labelled and evidence-gated fallback
+    // actions. Model-authored timelines remain subject to narrative sanitization.
+    (result as Record<string, any>).executionPlan = { ...deterministicFallbackPlan };
   }
   return result;
 }

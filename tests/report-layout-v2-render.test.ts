@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, snapshotPage3StatusBadgeLayout, snapshotPage3VocalMetricLayout, calculatePage3GuideRowHeight, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, getArrangementIdentityColor, buildArrangementSectionStatusLabel, normalizeCircleNote, normalizePdfText, normalizePublicPdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { WORLD_COUNTRY_OUTLINES } from "../src/reports/v2/world-map-data.js";
+import { buildPredictiveOutlookBlocks } from "../src/reports/v2/predictive-outlook.js";
 import { calculateSwotPageLayout } from "../src/reports/v2/render.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines, buildSwotSmartSections, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine, buildRegionalFitHypothesisLine } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
@@ -72,8 +73,9 @@ describe("complete reviewer-facing SWOT content", () => {
      expect(sections[1].items.length).toBeGreaterThan(0);
      expect(sections[2].items).toEqual([]);
      expect(sections[3].items).toEqual([]);
-     expect(buildSwotSmartLines(input)[2]).toContain("NOT GENERATED");
-     expect(buildSwotSmartLines(input)[3]).toContain("NOT GENERATED");
+     expect(buildSwotSmartLines(input)[2]).toMatch(/Action:/i);
+     expect(buildSwotSmartLines(input)[3]).toMatch(/Action:/i);
+     expect(buildSwotSmartLines(input).join(" ")).not.toContain("NOT GENERATED");
   });
 });
 
@@ -1363,7 +1365,7 @@ describe("Phillo report prose normalization", () => {
 describe("public report language sanitization", () => {
   it("keeps playlist research actionable when an ISRC is unresolved", () => {
     expect(sanitizePublicReportLine("Playlist discovery not run: no normalized ISRC or persisted provider outcome was available; no playlist target is asserted."))
-      .toBe("NOT GENERATED — playlist discovery was not run because no normalized ISRC or persisted provider outcome was available; no playlist target is asserted.");
+      .toMatch(/^No playlist shortlist is available:/);
   });
 
 
@@ -1645,6 +1647,106 @@ describe("reader-facing A&R report editorial standard", () => {
 
 
 describe("Human Nature tonal-key report consistency", () => {
+  it("uses the operator-reviewed key in the executive summary instead of the signal-only candidate", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.tonalResolution = {
+      status: "PROVISIONAL", tonic: "E", mode: "minor", humanReview: null, windowAgreement: 0.31,
+      humanReview: { tonic: "D", mode: "major", relativeMinor: "B", source: "operator_review", reviewedAt: "2026-12-16T22:00:00.000Z" },
+    };
+    input.sonicDna = { ...input.sonicDna, tonalResolution: input.tonalResolution };
+    const summary = reportV2Render.buildExecutiveSummary(input);
+    expect(summary).toContain("Human-reviewed song key: D major.");
+    expect(summary).toContain("Signal-only key-window agreement: 31%");
+    expect(summary).not.toContain("Provisional song key: E minor");
+  });
+
+  it("keeps the Page 4 A&R narrative on the human-reviewed key, not stale signal candidates", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.tonalResolution = {
+      status: "PROVISIONAL", tonic: "E", mode: "minor", windowAgreement: 0.31,
+      candidates: [{ tonic: "E", mode: "minor" }, { tonic: "D", mode: "major" }],
+      humanReview: { tonic: "D", mode: "major", relativeMinor: "B", source: "operator_review", reviewedAt: "2026-12-16T22:00:00.000Z" },
+    };
+    input.sonicDna = { ...input.sonicDna, key: "E", mode: "minor", tonalResolution: input.tonalResolution };
+    const mandatoryArNarrative = reportV2Render.buildMandatoryArAnswerLines(input).join(" ");
+    expect(mandatoryArNarrative).toContain("Human-reviewed song key: D major");
+    expect(mandatoryArNarrative).not.toContain("Human-reviewed key: D major");
+    expect(mandatoryArNarrative).not.toContain("signal-only estimator remains candidate");
+    const narrative = reportV2Render.buildAandRCreativeLines(input).join(" ");
+    const pageKeyDiagnostics = reportV2Render.buildKeyDiagnosticLines(input).join(" ");
+    expect(narrative).toContain("Human-reviewed song key: D major");
+    expect(narrative).not.toContain("Competing key readings");
+    expect(narrative).not.toContain("too close to assign one key");
+    expect(narrative).not.toContain("E minor");
+    expect(pageKeyDiagnostics).toContain("Human-reviewed song key: D major.");
+    expect(pageKeyDiagnostics).not.toContain("Competing key readings");
+    expect(pageKeyDiagnostics).not.toContain("too close to assign one key");
+    expect(pageKeyDiagnostics).not.toContain("E minor");
+  });
+
+  it("preserves a valid operator key review stored in Sonic DNA when the top-level resolver projection omits it", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    const reviewed = {
+      tonic: "D", mode: "major", relativeMinor: "B", source: "operator_review",
+      reviewedAt: "2026-12-16T22:00:00.000Z",
+    };
+    input.tonalResolution = {
+      status: "PROVISIONAL", tonic: "E", mode: "minor", windowAgreement: 0.31,
+      candidates: [{ tonic: "E", mode: "minor" }, { tonic: "D", mode: "major" }],
+    };
+    input.sonicDna = {
+      ...input.sonicDna,
+      key: "E", mode: "minor",
+      tonalResolution: { ...input.tonalResolution, humanReview: reviewed },
+    };
+
+    const data = adaptReportV2(input);
+    expect(data.tonalResolution?.humanReview).toEqual(reviewed);
+    expect(buildCoverKeyLabel(input, data)).toContain("D major · human-reviewed");
+    expect(buildRecordingOverviewKeyLabel(data)).toContain("D major · human-reviewed");
+    expect(buildAandRCreativeLines(input).join(" ")).toContain("Human-reviewed song key: D major");
+    expect(reportV2Render.buildMandatoryArAnswerLines(input).join(" ")).toContain("Human-reviewed song key: D major");
+    expect(reportV2Render.buildKeyDiagnosticLines(input).join(" ")).toContain("Human-reviewed song key: D major.");
+  });
+
+  it("removes superseded plural key-reading claims from Page 4 while preserving the operator-reviewed reference", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    const reviewed = {
+      tonic: "D", mode: "major", relativeMinor: "B", source: "operator_review",
+      reviewedAt: "2026-12-16T22:00:00.000Z",
+    };
+    input.evidence = { ...input.evidence, fixture: false };
+    input.tonalResolution = {
+      status: "PROVISIONAL", tonic: "E", mode: "minor",
+      candidates: [{ tonic: "E", mode: "minor" }, { tonic: "D", mode: "major" }],
+    };
+    input.sonicDna = {
+      ...input.sonicDna,
+      tonalResolution: { ...input.tonalResolution, humanReview: reviewed },
+    };
+    input.assessment = {
+      ...input.assessment,
+      risks: [
+        "Competing key readings: E minor. These readings are too close to assign one key. Listen for melodic resolution before setting key metadata.",
+        "Vocal identity remains a listening-review item; confirm human-vocal presence before commissioning vocal-led edits.",
+      ],
+    };
+
+    const recommendations = buildPredictiveOutlookBlocks({
+      generatedAt: "2026-12-21T00:00:00.000Z",
+      evidence: input.evidence,
+      sonicDna: input.sonicDna,
+      assessment: input.assessment,
+      tonalResolution: input.tonalResolution,
+    }).find(block => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
+
+    expect(recommendations).toContain("Human-reviewed song key: D major");
+    expect(recommendations).not.toContain("Human-reviewed key: D major");
+    expect(recommendations).not.toContain("Competing key readings");
+    expect(recommendations).not.toContain("E minor");
+    expect(recommendations).toContain("Vocal identity remains a listening-review item");
+  });
+
   it("prints one selected provisional key and the listening action without alternatives", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.tonalResolution = {
@@ -1960,9 +2062,9 @@ describe("v2 DSP playlist provider diagnostics", () => {
     expect(disclosure).not.toContain("HTTP 403");
     expect(disclosure).not.toContain("developer token");
     const rendered = reportV2Render.buildPlaylistArchetypesDisclosureLine(input);
-    expect(rendered).toMatch(/^NOT GENERATED — no track-specific playlist categories/i);
+    expect(rendered).toMatch(/^No playlist category is selected/i);
     expect(rendered).not.toContain("A music-platform search could not be completed");
-    expect(reportV2Render.completeCardCopy(rendered,200)).toMatch(/^NOT GENERATED - no track-specific playlist categories/i);
+    expect(reportV2Render.completeCardCopy(rendered,200)).toMatch(/^No playlist category is selected/i);
     expect(rendered.length).toBeLessThanOrEqual(200);
   });
 
@@ -2541,9 +2643,9 @@ describe("v2 final-page and executive report contracts", () => {
 
 describe("public PDF measurement formatting", () => {
   it("preserves loudness units and labels while removing dead-end market verdicts", () => {
-    const metrics = sanitizePublicReportLine("Integrated loudness -11.4 LUFS · Loudness range 5.0 LU · True peak +0.8 dBFS · RMS signal level -13.2 dBFS");
+    const metrics = sanitizePublicReportLine("Integrated loudness -11.4 LUFS · Loudness range 5.0 LU · True peak +0.8 dBTP · RMS signal level -13.2 dBFS");
     expect(metrics).toContain("Integrated loudness -11.4 LUFS");
-    expect(metrics).toContain("True peak +0.8 dBFS");
+    expect(metrics).toContain("True peak +0.8 dBTP");
     expect(metrics).toContain("RMS signal level -13.2 dBFS");
     expect(metrics).not.toMatch(/overall playback level|peak level/i);
     expect(sanitizePublicReportLine("Market evidence: Insufficient — no verified commercial record.")).toContain("Market proposition: PROPOSED");
@@ -3306,7 +3408,8 @@ describe("Human Nature report correction regressions", () => {
 
     const swot = buildSwotSmartLines(input);
     expect(swot.map(line => line.split(":")[0])).toEqual(["STRENGTHS","WEAKNESSES","OPPORTUNITIES","THREATS","NEXT ACTIONS"]);
-    expect(swot.join(" ")).not.toMatch(/S1 —|W1 —/);
+    expect(swot.join(" ")).toMatch(/S1 —/);
+    expect(swot.join(" ")).toMatch(/W1 —/);
   });
 
   it("describes sync suitability separately from rights clearance instead of calling creative fit blocked", () => {
@@ -3729,7 +3832,7 @@ describe("actionable A&R positioning copy", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.evidence.fixture = false;
     const lines = buildMarketStrategyAnswerLines(input).join(" ");
-    expect(lines).toMatch(/NOT GENERATED/);
+    expect(lines).toMatch(/No audience groups or target territory are assigned/i);
     expect(lines).not.toMatch(/one-page EPK|press images|content pillars|visual treatment/i);
     expect(lines).not.toMatch(/guaranteed streams|confirmed audience demand/i);
   });
@@ -3756,7 +3859,7 @@ describe("Page 10 arrangement reference consistency", () => {
     expect(line).toMatch(/no transition cues cleared the evidence threshold/i);
     expect(line).not.toMatch(/transition cues are shown on page 3/i);
     expect(checks).not.toMatch(/Confirm, revise or reject these section labels against the recording: Section 1, Section 2/i);
-    expect(checks).toMatch(/NOT GENERATED — no track-specific listening action passed the evidence checks|no reportable section sequence/i);
+    expect(checks).toMatch(/Review the full master for hook recall, section boundaries, vocal\/instrument distinction and ending/i);
   });
 
   it("describes section labels and transition cues only when those records are present", () => {
@@ -4037,14 +4140,14 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
   it("states positioning and audience groups as hypotheses rather than analytics", () => {
     const lines = reportV2Render.buildMandatoryArAnswerLines(philloAuditInput).join(" ");
     const marketLines = buildMarketStrategyAnswerLines(philloAuditInput).join(" ");
-    expect(marketLines).toMatch(/NOT GENERATED/);
-    expect(lines).toMatch(/Audience and territory: NOT GENERATED|REGIONAL FIT: NOT GENERATED/i);
+    expect(marketLines).toMatch(/No audience segment|No target territory|No audience groups/i);
+    expect(lines).toMatch(/5\. Audience\/territory:.*No audience groups or target territory are assigned/i);
     expect(lines).not.toMatch(/audience hypotheses|established audience|confirmed audience segment/i);
   });
 
   it("exposes a compact, source-grounded regional-fit hypothesis for the campaign page", () => {
     const line = buildRegionalFitHypothesisLine(philloAuditInput);
-    expect(line).toContain("REGIONAL FIT: NOT GENERATED");
+    expect(line).toContain("No target territory is proposed");
     expect(line).not.toMatch(/West African soul scenes|not audience-demand evidence/i);
     expect(line.length).toBeLessThanOrEqual(200);
   });
@@ -4100,7 +4203,7 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     input.assessment.productionArrangementGuidance = "Address the true peak violation of 0.8 dBFS by reducing overall output limiting to achieve a safe ceiling of -1.0 dBFS. Refine the low-frequency instrumentation and transient response.";
     input.sonicDna.truePeakDbfs = 0.8;
     const guidance = (reportV2Render as any).buildProductionArrangementGuidance(input);
-    expect(guidance).toMatch(/true-peak reading is \+0\.8 dBFS; reduce output gain and remeasure/i);
+    expect(guidance).toMatch(/true-peak reading is \+0\.8 dBTP; reduce output gain and remeasure/i);
     expect(guidance).toMatch(/do not infer a limiter setting/i);
     expect(guidance).not.toMatch(/reducing overall output limiting/i);
     expect(guidance).toContain("Refine the low-frequency instrumentation");
@@ -4112,9 +4215,11 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     const days3160 = buildDays3160Plan(philloAuditInput);
     const days6190 = reportV2Render.buildDays6190Plan(philloAuditInput);
     expect(first30).toMatch(/identity|rights|listening review/i);
-    expect(days3160).toMatch(/hold.*pitches|pitches.*on hold|cutdown approvals/i);
+    expect(days3160).toMatch(/Creator cutdowns remain on hold|hold curator and creator activation/i);
     expect(days6190).toMatch(/post-release|go \/ hold|final go/i);
-    expect([first30, days3160, days6190].join(" ")).toMatch(/resource assignment: release lead assigns any unallocated capacity/i);
+    expect(first30).toMatch(/Owner: A&R \/ catalogue lead and rights role, to be assigned by the release lead/i);
+    expect(days3160).toMatch(/Owner: A&R \/ campaign roles, to be assigned/i);
+    expect(days6190).toMatch(/Owner: campaign lead \/ A&R reporting role, to be assigned/i);
     expect([first30, days3160, days6190].join(" ")).not.toMatch(/EPK|artwork|visual assets/i);
     expect(first30).not.toBe(days3160);
     expect(days3160).not.toBe(days6190);
@@ -4123,16 +4228,17 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
 
 
 describe("Phillo promotion ownership and playlist research clarity", () => {
-  it("separates YouTube publishing, Studio management and YouTube for Artists resources", () => {
+  it("does not invent publishing owners without an approved campaign brief", () => {
     const roles = (reportV2Render as any).buildPublishingRolesLine(philloAuditInput);
-    expect(roles).toMatch(/NOT GENERATED/);
-    expect(roles).not.toMatch(/YouTube Studio|YouTube for Artists|campaign lead/i);
+    expect(roles).toMatch(/No campaign or publishing owner assignments were supplied/i);
+    expect(roles).toMatch(/assign an accountable campaign lead before external activity/i);
   });
 
-  it("separates playlist archetypes and labels them as research directions, not verified targets", () => {
+  it("provides a source-led playlist research action without inventing targets", () => {
     const archetypes = (reportV2Render as any).buildPlaylistArchetypesLine(philloAuditInput);
-    expect(archetypes).toMatch(/NOT GENERATED/);
-    expect(archetypes).not.toMatch(/verified targets|research directions|illustrative archetypes/i);
+    expect(archetypes).toMatch(/No playlist category is selected/i);
+    expect(archetypes).toMatch(/log source, date, eligibility and route/i);
+    expect(archetypes).not.toMatch(/verified placement|named curator|specific playlist/i);
   });
 });
 
@@ -4141,7 +4247,7 @@ it("keeps the 30/60/90-day visual milestones distinct and evidence-gated", () =>
   const timeline = chartsForSection(philloAuditInput, "30 / 60 / 90-day execution plan")[0] as any;
   const rows = timeline.rows as Array<{label:string;value:string}>;
   expect(rows.find(row => row.label === "Days 1–30")?.value).toMatch(/identity|rights|listening review/i);
-  expect(rows.find(row => row.label === "Days 31–60")?.value).toMatch(/hold.*pitches|pitches.*on hold|cutdown approvals/i);
+  expect(rows.find(row => row.label === "Days 31–60")?.value).toMatch(/hold.*pitches|pitches.*on hold|cutdown approvals|activate externally only after approvals/i);
   expect(rows.find(row => row.label === "Days 61–90")?.value).toMatch(/post-release|go \/ hold|do not activate or scale/i);
   expect(rows.find(row => row.label === "Days 31–60")?.value).not.toBe(rows.find(row => row.label === "Days 1–30")?.value);
   expect(rows.find(row => row.label === "Days 61–90")?.value).not.toBe(rows.find(row => row.label === "Days 31–60")?.value);
@@ -4253,7 +4359,7 @@ it("does not apply the Phillo listening override to a same-ID fixture with a dif
 it("keeps Phillo positioning strategic, evidence-bounded and deliverable-led", () => {
   const lines = reportV2Render.buildMandatoryArAnswerLines(philloAuditInput).join(" ");
   expect(lines).toMatch(/starting point for track discovery/i);
-  expect(lines).toMatch(/Audience and territory: NOT GENERATED|REGIONAL FIT: NOT GENERATED/i);
+  expect(lines).toMatch(/5\. Audience\/territory:.*No audience groups or target territory are assigned/i);
   expect(lines).not.toMatch(/West and Southern African|contemporary West African soul scenes|global Afro-fusion/i);
   expect(lines).not.toMatch(/Audience hypotheses, not analytics|one-page EPK|short-form edits/i);
   expect(lines).toMatch(/recording identity|rights|master/i);

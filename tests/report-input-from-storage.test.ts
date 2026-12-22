@@ -192,7 +192,126 @@ describe("stored audit report input recovery", () => {
 });
 
 
-it("keeps only replay-only evidence in the persisted Full-report snapshot", () => {
+it("replays immutable report inputs and refuses changed sonic DNA", () => {
+  const arrangement = {
+    analysisVersion: "arrangement-v3",
+    status: "INFERRED_PROVISIONAL",
+    arrangementAnalysis: {
+      status: "INFERRED_PROVISIONAL",
+      sections: [{ label: "Section 1", startSeconds: 0, endSeconds: 120, status: "ABSTAINED" }],
+      transitions: [],
+    },
+    vocalIntervals: [],
+    vocalSummary: { voicePresence: "undetermined", coverageRatio: 0.2 },
+    energyOverTime: [{ timeSeconds: 0, value: 0.4 }, { timeSeconds: 120, value: 0.6 }],
+    energyOverTimeMethod: "MEASURED_MASTER_ENERGY",
+    windowDiagnostics: Array.from({ length: 100 }, (_, index) => ({ index, rawScore: index / 100 })),
+  };
+  const harmonicFeatures = { tonalResolution: { status: "UNCONFIRMED", candidates: [] } };
+  const vocalFeatures = { analysisMode: "MIXED_MASTER_ONLY", vocalConfidenceStatus: "PROVISIONAL" };
+  const rhythmFeatures = { tempo: null, tempoStatus: "UNCONFIRMED" };
+  const sonicDna = {
+    durationSeconds: 120,
+    analysisVersion: "sonic-v4",
+    decoderVersion: "decoder-v2",
+    provenance: "uploaded_audio_master",
+    evidenceClass: "OBSERVED",
+    harmonicFeatures,
+    vocalFeatures,
+    rhythmFeatures,
+    vocalArrangementAnalysis: arrangement,
+    loudnessRangeLu: null,
+    truePeakDbfs: null,
+    genreClassification: null,
+    genreContext: [],
+    rawSignalDiagnostics: { debugWindows: Array.from({ length: 200 }, (_, index) => index) },
+  };
+  const reportInput = {
+    auditId: "job-snapshot",
+    generatedAt: "2026-12-20T14:12:27.000Z",
+    evidence: {
+      sourceType: "master_audio",
+      artist: "Snapshot Artist",
+      title: "Snapshot Track",
+      reconciliation: { evidenceStatus: "partial", fieldStatus: { isrc: "single_source" } },
+      externalResearch: { status: "unavailable", limitations: ["No verified audience telemetry."] },
+      playlistDiscovery: { status: "unavailable", candidates: [] },
+      providerOutcomes: [{ provider: "spotify", status: "unavailable" }],
+    },
+    sonicDna,
+    assessment: {
+      executiveSummary: "Snapshot assessment, not the current mutable database value.",
+      executionPlan: {
+        days30: "Days 1–30 — Reconcile source records and rights evidence.",
+        days60: "Days 31–60 — Prepare the internal pitch pack and research.",
+        days90: "Days 61–90 — Review attributable results and record a go / hold decision.",
+      },
+      generationProvenance: { executionPlanSource: "deterministic_fallback" },
+    },
+    executionMode: "master",
+    realMasterContract: null,
+    marketPlacement: { version: "snapshot-market-plan", smartActions: [] },
+    marketObservations: [],
+    tonalResolution: harmonicFeatures.tonalResolution,
+    vocalAndSectionPageData: arrangement,
+  } as any;
+  const snapshot = compactStoredReportReplayInput(reportInput);
+  const events = [{
+    event_type: "report_generated",
+    status: "completed",
+    created_at: "2026-12-20T14:12:27.000Z",
+    payload: { tier: "full", reportInput: snapshot },
+  }, {
+    event_type: "human_listening_review",
+    status: "completed",
+    created_at: "2026-12-20T15:00:00.000Z",
+    payload: { review: { reviewerRole: "A&R reviewer", summary: "Approved the provisional vocal intervals for editorial review." } },
+  }];
+  const storedDna = {
+    analysis_version: "sonic-v4",
+    raw_features: {
+      durationSeconds: 120,
+      analysisVersion: "sonic-v4",
+      decoderVersion: "decoder-v2",
+      vocalArrangementAnalysis: arrangement,
+    },
+    harmonic_features: harmonicFeatures,
+    vocal_features: vocalFeatures,
+    rhythm_features: rhythmFeatures,
+  };
+  const result = buildStoredAuditReportInput({
+    job: { id: "job-snapshot", source_type: "master_audio", completed_at: "2026-12-20T14:12:27.000Z" },
+    sonicDna: storedDna,
+    assessment: null,
+    events,
+  });
+
+  expect(snapshot.schemaVersion).toBe("2.0.0");
+  expect(snapshot.sonicDnaHash).toMatch(/^[a-f0-9]{64}$/);
+  expect(snapshot.sonicDnaArrangementVersion).toBe("arrangement-v3");
+  expect(result?.evidence).toMatchObject({
+    artist: "Snapshot Artist",
+    reportInputRecovery: "PERSISTED_REPORT_INPUT_SNAPSHOT_WITH_NEW_REVIEWS",
+  });
+  expect(result?.assessment.executiveSummary).toBe("Snapshot assessment, not the current mutable database value.");
+  expect(result?.marketPlacement).toMatchObject({ version: "snapshot-market-plan" });
+  expect(result?.evidence.humanListeningReview).toMatchObject({ reviewerRole: "A&R reviewer" });
+  expect(result?.vocalAndSectionPageData).toMatchObject({ arrangementAnalysis: arrangement.arrangementAnalysis, energyOverTime: arrangement.energyOverTime });
+  expect(result?.vocalAndSectionPageData).not.toHaveProperty("windowDiagnostics");
+
+  const changed = buildStoredAuditReportInput({
+    job: { id: "job-snapshot", source_type: "master_audio", completed_at: "2026-12-20T14:12:27.000Z" },
+    sonicDna: {
+      ...storedDna,
+      raw_features: { ...storedDna.raw_features, durationSeconds: 121 },
+    },
+    assessment: null,
+    events,
+  });
+  expect(changed).toBeNull();
+});
+
+it("stores immutable report-ready inputs without duplicating raw signal arrays", () => {
   const externalResearch = { status: "completed", sources: [{ title: "Press source", url: "https://example.com", summary: "A short source-backed finding." }] };
   const playlistDiscovery = { status: "available", playlists: [{ name: "Editorial playlist", url: "https://example.com/playlist" }] };
   const providerOutcomes = [{ provider: "musicbrainz", status: "recognized" }];
@@ -203,8 +322,13 @@ it("keeps only replay-only evidence in the persisted Full-report snapshot", () =
     assessment: { executiveSummary: "Persisted assessment." },
   } as any;
   const compact = compactStoredReportReplayInput(input);
-  expect(compact).toEqual({ evidence: { externalResearch, playlistDiscovery, providerOutcomes } });
+  expect(compact).toMatchObject({
+    schemaVersion: "2.0.0",
+    evidence: { externalResearch, playlistDiscovery, providerOutcomes, artist: "Michael Jackson" },
+    assessment: { executiveSummary: "Persisted assessment." },
+  });
+  expect(compact.sonicDnaHash).toMatch(/^[a-f0-9]{64}$/);
   expect(JSON.stringify(compact).length).toBeLessThan(5_000);
   expect(compact).not.toHaveProperty("sonicDna");
-  expect(compact).not.toHaveProperty("vocalAndSectionPageData");
+  expect(compact.vocalAndSectionPageData).toBeNull();
 });
