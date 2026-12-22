@@ -81,7 +81,7 @@ describe("energy-first arrangement analysis", () => {
         vocalActivity: false,
       };
     });
-    const result = analyzeEnergyFirstArrangement(windows, 24, []);
+    const result = analyzeEnergyFirstArrangement(windows, 48, []);
     expect(result.status).toBe("INFERRED_PROVISIONAL");
     expect(result.sections.length).toBeGreaterThanOrEqual(2);
     expect(result.sections.length).toBeLessThanOrEqual(4);
