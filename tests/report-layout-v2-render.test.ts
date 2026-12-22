@@ -5,7 +5,7 @@ import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { WORLD_COUNTRY_OUTLINES } from "../src/reports/v2/world-map-data.js";
 import { buildPredictiveOutlookBlocks } from "../src/reports/v2/predictive-outlook.js";
 import { calculateSwotPageLayout } from "../src/reports/v2/render.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines, buildSwotSmartSections, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine, buildRegionalFitHypothesisLine } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines, buildSwotSmartSections, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine, buildRegionalFitHypothesisLine, buildReportSectionTitles } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -4366,3 +4366,48 @@ it("keeps Phillo positioning strategic, evidence-bounded and deliverable-led", (
   expect(lines).not.toMatch(/\b\d+[,.]?\d*\s*(?:streams|listeners|playlist placements)\b/i);
 });
 
+
+
+describe("executive A&R report page architecture", () => {
+  const editorialInput = {
+    auditId: "editorial-page-contract",
+    generatedAt: "2026-12-22T12:00:00.000Z",
+    evidence: { artist: "Test Artist", title: "Test Recording" },
+    sonicDna: {},
+    assessment: {},
+    marketPlacement: {},
+  } as any;
+
+  it("builds a coherent six-page Sample report without a regional telemetry page", () => {
+    const titles = buildReportSectionTitles(editorialInput, "sample");
+    expect(titles).toHaveLength(6);
+    expect(titles).toEqual([
+      "Cover and verdict",
+      "Recording identity and release details",
+      "Sonic identity and track snapshot",
+      "Song structure and creative analysis",
+      "A&R positioning and artist development",
+      "Production and release recommendations",
+    ]);
+    expect(titles.join(" ")).not.toMatch(/Predictive A&R|Regional Micro-Trend Outlook|NOT GENERATED/i);
+  });
+
+  it("builds exactly eleven Full pages with separate SWOT, production, campaign and release decisions", () => {
+    const titles = buildReportSectionTitles(editorialInput, "full");
+    expect(titles).toHaveLength(11);
+    expect(titles).toEqual([
+      "Cover and verdict",
+      "Recording identity and release details",
+      "Sonic identity and track snapshot",
+      "Song structure and creative analysis",
+      "A&R positioning and artist development",
+      "Creative strengths, risks and SWOT",
+      "Production and technical recommendations",
+      "Comparable recordings and competitive positioning",
+      "Commercial opportunity and campaign strategy",
+      "Release recommendation and evidence summary",
+      "30 / 60 / 90-day execution plan",
+    ]);
+    expect(titles.join(" ")).not.toMatch(/Predictive A&R|Regional Micro-Trend Outlook|NOT GENERATED/i);
+  });
+});
