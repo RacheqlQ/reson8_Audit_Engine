@@ -444,6 +444,12 @@ describe("Sonic DNA diagnostic event persistence", () => {
     const arrangement = {
       analysisVersion: "arrangement-v2",
       sections: [{ label: "Verse 1", startSeconds: 0, endSeconds: 8 }],
+      frameCueContributions: Array.from({ length: 3000 }, (_, index) => ({
+        startSeconds: index * 0.5, endSeconds: (index + 1) * 0.5, verdict: "vocal_like",
+        activeFamilies: ["f0", "formant", "syllabic"],
+        cues: { stem: 0, f0: 0.82, formant: 0.79, syllabic: 0.68, consonant: 0.3, stereo: 0.7, instrumentCounterEvidence: 0.12 },
+        vibratoHz: null,
+      })),
       windowStages: Array.from({ length: 3000 }, () => ({
         windowDiagnostics: Array.from({ length: 8 }, () => ({ confidence: 0.87, reason: "window-level diagnostic" })),
       })),
@@ -476,7 +482,9 @@ describe("Sonic DNA diagnostic event persistence", () => {
     expect(payload.rawFeatures).not.toHaveProperty("vocalFeatures");
     expect(payload.rawFeatures.vocalArrangementAnalysis.sections).toEqual(arrangement.sections);
     expect(payload.rawFeatures.vocalArrangementAnalysis).not.toHaveProperty("windowStages");
+    expect(payload.rawFeatures.vocalArrangementAnalysis).not.toHaveProperty("frameCueContributions");
     expect(payload.vocalFeatures).not.toHaveProperty("windowStages");
+    expect(payload.vocalFeatures).not.toHaveProperty("frameCueContributions");
     expect(payload.rhythmFeatures.candidateScores).toEqual([{ bpm: 100, score: 0.91 }]);
     expect(Buffer.byteLength(JSON.stringify(payload), "utf8")).toBeLessThan(500_000);
   });
