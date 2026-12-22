@@ -66,7 +66,7 @@ export interface EnergyArrangementResult {
   referenceKnowledge?: { curatedReferenceCount: number; salamiPolicy: "VALIDATION_ONLY"; salamiAppliedToSectionRoles: false; roleLabelsInfluenced: false; boundariesInfluenced: false };
 }
 const MIN_DYNAMIC_RANGE_DB = 2.2;
-const MIN_SECTION_SECONDS = 12;
+const MIN_ANALYSIS_DURATION_SECONDS = 12;
 
 /**
  * Recurring sections may be repeated at their original length or deliberately
@@ -94,6 +94,23 @@ export function hasIndependentPhraseBoundaryEvidence(
   return (Number.isFinite(localFeatureChange) && localFeatureChange >= 0.1) ||
     (Number.isFinite(energyChangeDb) && energyChangeDb >= 1.25) ||
     (Number.isFinite(vocalChange) && vocalChange >= 0.18);
+}
+
+export interface ChorusRoleEvidence {
+  repeated: boolean;
+  vocalCoverage: number;
+  relativeEnergy: number;
+  vocalCoverageLift: number;
+  boundaryNovelty: number;
+}
+
+/** A chorus is not inferred from energy rank alone; require independent vocal and transition evidence. */
+export function hasIndependentChorusRoleEvidence(evidence: ChorusRoleEvidence): boolean {
+  return evidence.repeated &&
+    Number.isFinite(evidence.vocalCoverage) && evidence.vocalCoverage >= 0.35 &&
+    Number.isFinite(evidence.relativeEnergy) && evidence.relativeEnergy >= 0.72 &&
+    Number.isFinite(evidence.vocalCoverageLift) && evidence.vocalCoverageLift >= 0.12 &&
+    Number.isFinite(evidence.boundaryNovelty) && evidence.boundaryNovelty >= 0.35;
 }
 
 export interface OpeningRoleEvidence {
@@ -219,15 +236,21 @@ function similarity(left: number[], right: number[]): number {
   if (!left.length || left.length !== right.length) return 0;
   return clamp(left.reduce((sum, value, index) => sum + value * right[index]!, 0));
 }
-function abstained(duration: number, dynamicRangeDb: number, windows: AnalysisWindow[]): EnergyArrangementResult {
+function abstained(
+  duration: number,
+  dynamicRangeDb: number,
+  windows: AnalysisWindow[],
+  reason = "Energy contrast or track duration was below the minimum needed for segmentation; musical role deliberately withheld.",
+  ruleFired = "ENERGY_CONTRAST_BELOW_MINIMUM",
+): EnergyArrangementResult {
   const meanRmsDb = mean(windows.map(window => window.rmsDbfs));
   const vocalSummary = buildVocalSummary(windows, duration);
   const section: CanonicalArrangementSection = {
     id: "S1", role: "Section", displayLabel: "Section 1", index: 1, label: "Section 1",
     startSeconds: 0, endSeconds: duration, durationSec: duration, meanRmsDb, meanRmsDbfs: meanRmsDb,
     relativeEnergy: 0.5, energySlope: 0, recurrenceCluster: 0, vocalLikeCoverage: vocalSummary.coverageRatio,
-    provisional: true, abstained: true, ruleFired: "ENERGY_CONTRAST_BELOW_MINIMUM", confidence: 0.25, status: "ABSTAINED",
-    reason: "Flat/degenerate energy profile or duration below 12 seconds; musical role deliberately withheld."
+    provisional: true, abstained: true, ruleFired, confidence: 0.25, status: "ABSTAINED",
+    reason
   };
   return {
     // The measured full-track interval is still a provisional arrangement result;
@@ -393,7 +416,7 @@ export function normalizePreChorusSequence<T extends { role: string; confidence:
 
 export function analyzeEnergyFirstArrangement(
   inputWindows: AnalysisWindow[], durationSeconds: number, references = loadReferenceArrangementCorpus(), _genreHint?: string,
-  tempoBpm: number | null = null, downbeatOffsetSeconds = 0
+  _tempoBpm: number | null = null, _downbeatOffsetSeconds = 0
 ): EnergyArrangementResult {
   const windows = [...inputWindows].filter(window => Number.isFinite(window.startSeconds) && Number.isFinite(window.endSeconds) &&
     window.endSeconds > window.startSeconds && Number.isFinite(window.rmsDbfs)).sort((a, b) => a.startSeconds - b.startSeconds);
@@ -402,13 +425,14 @@ export function analyzeEnergyFirstArrangement(
   if (!windows.length || duration <= 0) return { status: "UNAVAILABLE", provenanceLabel: "INFERRED - PROVISIONAL LABELS", durationSec: 0, dynamicRangeDb: 0, sections: [], transitions: [], contourPoints: [],
     vocalSummary: { coverageRatio: 0, intervalCount: 0, medianRegisterHz: null, intervals: [], provenanceNote: "Audio not supplied; arrangement and vocal-band metrics unavailable." } };
   const step = median(windows.slice(1, 80).map((window, index) => window.startSeconds - windows[index]!.startSeconds).filter(value => value > 0)) || 0.05;
-  const hasConfirmedTempo = typeof tempoBpm === "number" && Number.isFinite(tempoBpm) && tempoBpm >= 40 && tempoBpm <= 220;
-  const eightBarPhraseSeconds = hasConfirmedTempo ? 1920 / tempoBpm : 0;
-  const minimumSectionSeconds = hasConfirmedTempo ? Math.min(MIN_SECTION_SECONDS, eightBarPhraseSeconds * 0.6) : MIN_SECTION_SECONDS;
+  // Do not make section granularity depend on a possibly absent or
+  // mis-estimated tempo. A conservative six-second floor applies uniformly;
+  // every retained cut must still clear recording-derived novelty evidence.
+  const minimumSectionSeconds = 6;
   const smooth = movingAverage(windows.map(window => window.rmsDbfs), Math.max(1, Math.round(1.5 / step)));
   const dynamicRangeDb = Number((quantile(smooth, .98) - quantile(smooth, .02)).toFixed(2));
   const vocalSummary = buildVocalSummary(windows, duration);
-  if (duration < 12 || dynamicRangeDb < MIN_DYNAMIC_RANGE_DB) return abstained(duration, dynamicRangeDb, windows);
+  if (duration < MIN_ANALYSIS_DURATION_SECONDS || dynamicRangeDb < MIN_DYNAMIC_RANGE_DB) return abstained(duration, dynamicRangeDb, windows);
 
   // Keep the curated corpus available for validation metadata only; it does not score roles or boundaries.
   const refs = references;
@@ -417,67 +441,70 @@ export function analyzeEnergyFirstArrangement(
   const candidates: Array<{ index: number; score: number }> = [];
   const fluxP95 = Math.max(1e-6, quantile(flux, .95));
   const novelty: number[] = new Array(windows.length).fill(0);
+  const independentEvidence: boolean[] = new Array(windows.length).fill(false);
+  const independentStrength: number[] = new Array(windows.length).fill(0);
   for (let index = radius; index < windows.length - radius; index++) {
     const beforeEnergy = mean(smooth.slice(index - radius, index)), afterEnergy = mean(smooth.slice(index, index + radius));
     const beforeLow = mean(low.slice(index - radius, index)), afterLow = mean(low.slice(index, index + radius));
     const localFlux = flux[index]!;
     const fluxScale = Math.max(1e-6, fluxP95);
-    const measuredNovelty = .48 * clamp(Math.abs(afterEnergy - beforeEnergy) / 5) +
-      .24 * clamp(Math.abs(afterLow - beforeLow) / .25) + .28 * clamp(localFlux / fluxScale);
+    // Use independent musical dimensions, not only level/bass/transients:
+    // melody/harmony, timbre and spectral contrast can change while loudness
+    // stays constant. Window-local vectors are computed from this master only.
+    const beforeVector = frameVector(windows.slice(index - radius, index));
+    const afterVector = frameVector(windows.slice(index, index + radius));
+    const featureChange = beforeVector.length && afterVector.length
+      ? 1 - similarity(beforeVector, afterVector) : 0;
+    // Vocal entrances/exits need finer temporal localization than broad
+    // spectral/energy context. A three-second comparison smears a step change
+    // across several candidate indices; because the novelty score saturates,
+    // the earliest edge of that plateau can be selected as the boundary.
+    // Probe a shorter, symmetric interval around the candidate while retaining
+    // the wider context for timbral and energy changes.
+    const vocalRadius = Math.max(1, Math.round(1 / step));
+    const beforeVocal = mean(windows.slice(Math.max(0, index - vocalRadius), index)
+      .map(window => window.vocalActivity ? 1 : 0));
+    const afterVocal = mean(windows.slice(index, Math.min(windows.length, index + vocalRadius))
+      .map(window => window.vocalActivity ? 1 : 0));
+    const vocalChange = Math.abs(afterVocal - beforeVocal);
+    const energyChangeDb = Math.abs(afterEnergy - beforeEnergy);
+    // Treat the musical dimensions as independent evidence channels. A strong
+    // vocal entrance, harmonic/timbral substitution, or measured level change
+    // may define a real boundary even when the global novelty rank is low.
+    // This is deliberately not a tempo grid: every candidate still needs a
+    // local maximum and recording-derived evidence on both sides.
+    independentEvidence[index] = hasIndependentPhraseBoundaryEvidence(featureChange, energyChangeDb, vocalChange);
+    independentStrength[index] = Math.max(
+      clamp(featureChange / .1),
+      clamp(energyChangeDb / 1.25),
+      clamp(vocalChange / .18),
+    );
+    const measuredNovelty = .24 * clamp(energyChangeDb / 5) +
+      .08 * clamp(Math.abs(afterLow - beforeLow) / .25) +
+      .14 * clamp(localFlux / fluxScale) +
+      .32 * clamp(featureChange / .35) +
+      .22 * clamp(vocalChange / .5);
     // Boundary novelty is measured from this recording only. Reference
     // arrangements cannot move or reinforce another recording's section cuts.
     novelty[index] = measuredNovelty;
   }
   const novMedian = median(novelty), novMad = median(novelty.map(value => Math.abs(value - novMedian))) || .01;
-  const threshold = Math.max(novMedian + 2.2 * novMad, quantile(novelty, .90));
+  // A whole-track percentile is useful as a noise guard, but must not veto a
+  // genuine local event simply because another part of the song is louder or
+  // more spectrally dramatic. The local robust threshold adapts to the
+  // recording's own novelty distribution; independent cues provide a second
+  // path for quieter, vocal-only and stable-loudness transitions.
+  const threshold = Math.max(novMedian + 1.8 * novMad, quantile(novelty, .82));
   for (let index = radius; index < windows.length - radius; index++) {
-    if (novelty[index]! < threshold || novelty[index]! < novelty[index - 1]! || novelty[index]! < novelty[index + 1]!) continue;
+    const isLocalMaximum = novelty[index]! >= novelty[index - 1]! && novelty[index]! >= novelty[index + 1]!;
+    const robustNovelty = novelty[index]! >= threshold;
+    const independentLocalEvent = independentEvidence[index]!;
+    if (!isLocalMaximum || (!robustNovelty && !independentLocalEvent)) continue;
     const time = windows[index]!.startSeconds;
     const prior = candidates[candidates.length - 1];
-    if (!prior || time - windows[prior.index]!.startSeconds >= minimumSectionSeconds) candidates.push({ index, score: novelty[index]! });
-    else if (novelty[index]! > prior.score) candidates[candidates.length - 1] = { index, score: novelty[index]! };
-  }
-
-  // A confirmed eight-bar grid can nominate a boundary, but cannot create one
-  // without measured evidence from this master. Whole-phrase similarity is not
-  // a boundary veto because distinct sections can share their accompaniment.
-  if (hasConfirmedTempo && eightBarPhraseSeconds >= minimumSectionSeconds) {
-    const offset = Number.isFinite(downbeatOffsetSeconds) ? downbeatOffsetSeconds : 0;
-    for (let gridTime = offset + eightBarPhraseSeconds; gridTime < duration; gridTime += eightBarPhraseSeconds) {
-      // Resolve the actual nearest analysis window rather than assuming a perfectly
-      // uniform window cadence from the median step (uploads can contain gaps).
-      let index = windows.findIndex(window => window.startSeconds >= gridTime);
-      if (index < 0) index = windows.length - 1;
-      if (index > 0 && Math.abs(windows[index - 1]!.startSeconds - gridTime) <=
-        Math.abs(windows[index]!.startSeconds - gridTime)) index--;
-      if (index < radius || index >= windows.length - radius ||
-        Math.abs(windows[index]!.startSeconds - gridTime) > Math.max(step * 2, 0.75)) continue;
-      const before = windows.filter(window => window.startSeconds >= gridTime - 3 && window.startSeconds < gridTime);
-      const after = windows.filter(window => window.startSeconds >= gridTime && window.startSeconds < gridTime + 3);
-      if (!before.length || !after.length) continue;
-      const beforeVector = frameVector(before), afterVector = frameVector(after);
-      const localFeatureChange = beforeVector.length && afterVector.length ? 1 - similarity(beforeVector, afterVector) : 0;
-      const energyChange = Math.abs(mean(smooth.slice(Math.max(0, index - radius), index)) -
-        mean(smooth.slice(index, Math.min(smooth.length, index + radius))));
-      const vocalChange = Math.abs(mean(before.map(window => window.vocalActivity ? 1 : 0)) -
-        mean(after.map(window => window.vocalActivity ? 1 : 0)));
-      // Do not require the novelty score to cross a second threshold here:
-      // the local feature, energy, or vocal contrast is itself the independent
-      // measured evidence. This also preserves vocal-only phrase transitions.
-      if (!hasIndependentPhraseBoundaryEvidence(localFeatureChange, energyChange, vocalChange)) continue;
-      const nearby = candidates.findIndex(candidate =>
-        Math.abs(windows[candidate.index]!.startSeconds - gridTime) <= Math.max(step * 2, 1.25));
-      if (nearby >= 0) candidates[nearby] = { index, score: Math.max(candidates[nearby]!.score, novelty[index]!) };
-      else candidates.push({ index, score: novelty[index]! });
-    }
-    candidates.sort((left, right) => left.index - right.index);
-    const separated: typeof candidates = [];
-    for (const candidate of candidates) {
-      const previous = separated[separated.length - 1];
-      if (!previous || windows[candidate.index]!.startSeconds - windows[previous.index]!.startSeconds >= minimumSectionSeconds) separated.push(candidate);
-      else if (candidate.score > previous.score) separated[separated.length - 1] = candidate;
-    }
-    candidates.splice(0, candidates.length, ...separated);
+    const score = novelty[index]! + (independentLocalEvent ? .08 * clamp(independentStrength[index]!) : 0);
+    if (!prior || time - windows[prior.index]!.startSeconds >= minimumSectionSeconds) candidates.push({ index, score });
+    else if (score > prior.score) candidates[candidates.length - 1] = { index, score };
   }
 
   const boundaries = [0, ...candidates.map(candidate => windows[candidate.index]!.startSeconds).filter(time => time >= minimumSectionSeconds && duration - time >= minimumSectionSeconds), duration];
@@ -490,7 +517,11 @@ export function analyzeEnergyFirstArrangement(
     }
     merged.push(boundaries[index]!);
   }
-  if (merged.length < 3) return abstained(duration, dynamicRangeDb, windows);
+  if (merged.length < 3) return abstained(
+    duration, dynamicRangeDb, windows,
+    "No independent transition evidence supported an internal section boundary; the measured full-track interval is retained with its musical role withheld.",
+    "SECTION_BOUNDARY_EVIDENCE_INSUFFICIENT",
+  );
 
   const raw = merged.slice(0, -1).map((start, index) => {
     const end = merged[index + 1]!, profile = segmentEnergy(windows, start, end, smooth);
@@ -515,6 +546,7 @@ export function analyzeEnergyFirstArrangement(
   }
   const clusterCounts = new Map<number, number>();
   raw.forEach(segment => clusterCounts.set(segment.cluster, (clusterCounts.get(segment.cluster) ?? 0) + 1));
+  const trackVocalCoverage = mean(raw.map(segment => segment.vocal));
   const scored = mergeAdjacentSameRoleFragments(raw.map((segment, index) => {
     const first = index === 0, last = index === raw.length - 1, ratio = segment.start / duration;
     const count = clusterCounts.get(segment.cluster) ?? 1, repeats = count >= 2;
@@ -542,7 +574,13 @@ export function analyzeEnergyFirstArrangement(
     // independent family; the role remains provisional and may still abstain.
     const vocalRoleSupport = segment.vocal >= .18;
     if (!first && !last && repeats && vocalRoleSupport && segment.relativeEnergy < .72) scores.Verse = .65;
-    if (!first && !last && repeats && vocalRoleSupport && segment.relativeEnergy >= .72) scores.Chorus = .55 + segment.relativeEnergy * .22;
+    if (!first && !last && hasIndependentChorusRoleEvidence({
+      repeated: repeats,
+      vocalCoverage: segment.vocal,
+      relativeEnergy: segment.relativeEnergy,
+      vocalCoverageLift: segment.vocal - trackVocalCoverage,
+      boundaryNovelty: segment.boundaryNovelty ?? 0,
+    })) scores.Chorus = .72;
     // Pre-Chorus requires a measured vocal-supported build into a repeated,
     // higher-energy section. Energy movement alone is not a song-form role.
     const nextRepeats = Boolean(next && (clusterCounts.get(next.cluster) ?? 1) >= 2);
@@ -592,15 +630,16 @@ export function analyzeEnergyFirstArrangement(
   });
   const transitions: CanonicalArrangementTransition[] = sections.slice(1).map((section, index) => {
     const left = scored[index]!, right = scored[index + 1]!, boundary = section.startSeconds;
-    const nearest = windows.reduce((best, window) => Math.abs(window.startSeconds - boundary) < Math.abs(best.startSeconds - boundary) ? window : best, windows[0]!);
+    const nearestIndex = windows.reduce((bestIndex, window, candidateIndex) =>
+      Math.abs(window.startSeconds - boundary) < Math.abs(windows[bestIndex]!.startSeconds - boundary) ? candidateIndex : bestIndex, 0);
     const delta = right.meanDb - left.meanDb;
     const reason: DetectedArrangementTransition["reason"] = Math.abs(delta) >= 3 ? delta > 0 ? "Energy rise" : "Energy drop" : "Spectral change";
-    const fluxScale = Math.max(1e-6, quantile(flux, .95));
+    const boundaryNovelty = novelty[nearestIndex] ?? 0;
     return { id: "T" + (index + 1), timestampSeconds: boundary, fromLabel: sections[index]!.label, toLabel: section.label,
       fromSectionId: sections[index]!.id, toSectionId: section.id, energyDeltaDb: Number(delta.toFixed(2)),
-      noveltyScore: Number(clamp(nearest.spectralFlux / fluxScale).toFixed(3)),
-      reason, ruleFired: "ENERGY_BASS_SPECTRAL_NOVELTY", confidence: Number(clamp(.45 + Math.abs(delta) / 12 + nearest.spectralFlux).toFixed(2)),
-      evidenceRef: "analysis-window:" + nearest.startSeconds.toFixed(3), status: "PROVISIONAL" };
+      noveltyScore: Number(clamp(boundaryNovelty).toFixed(3)),
+      reason, ruleFired: "MULTI_DIMENSIONAL_BOUNDARY_NOVELTY", confidence: Number(clamp(.45 + Math.abs(delta) / 12 + boundaryNovelty).toFixed(2)),
+      evidenceRef: "analysis-window:" + windows[nearestIndex]!.startSeconds.toFixed(3), status: "PROVISIONAL" };
   });
   const contourPoints: EnergyArrangementResult["contourPoints"] = [];
   const rmsMin = quantile(smooth, .02), rmsMax = quantile(smooth, .98), rmsSpan = Math.max(.5, rmsMax - rmsMin);

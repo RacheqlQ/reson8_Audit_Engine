@@ -81,7 +81,7 @@ describe("energy-first arrangement analysis", () => {
         vocalActivity: false,
       };
     });
-    const result = analyzeEnergyFirstArrangement(windows, 24, []);
+    const result = analyzeEnergyFirstArrangement(windows, 48, []);
     expect(result.status).toBe("INFERRED_PROVISIONAL");
     expect(result.sections.length).toBeGreaterThanOrEqual(2);
     expect(result.sections.length).toBeLessThanOrEqual(4);
@@ -436,5 +436,120 @@ describe("canonical section occurrence normalization", () => {
       "Chorus", "Section", "Verse", "Pre-Chorus", "Chorus",
     ]);
     expect(result[1]?.confidence).toBe(0.25);
+  });
+});
+
+
+describe("production arrangement short-form segmentation regression", () => {
+  it("retains independently measured four-bar transitions at common confirmed tempos", () => {
+    const windows = windowsForTrack(32, [-28, -18, -11, -23], 8).map((window) => {
+      const block = Math.floor(window.startSeconds / 8);
+      const signature = [0, 1, 2, 3][block]!;
+      return {
+        ...window,
+        lowBandRatio: [0.08, 0.34, 0.12, 0.29][signature]!,
+        spectralCentroidHz: [650, 1800, 950, 2400][signature]!,
+        chroma: Array.from({ length: 12 }, (_, index) => index === [0, 4, 7, 2][signature] ? 1 : 0),
+        mfcc: Array.from({ length: 13 }, (_, index) => index === signature + 1 ? 18 : 0),
+        spectralContrast: Array.from({ length: 6 }, (_, index) => index === signature ? 18 : 0),
+        vocalActivity: signature === 1 || signature === 2,
+        spectralFlux: window.startSeconds % 8 < 0.5 ? 1 : 0.01,
+      };
+    });
+    const result = analyzeEnergyFirstArrangement(windows, 32, [], undefined, 120, 0);
+    expect(result.sections.length).toBe(4);
+    expect(result.sections.map(section => Math.round(section.startSeconds))).toEqual([0, 8, 16, 24]);
+    expect(result.sections.at(-1)?.endSeconds).toBe(32);
+    const withoutTempo = analyzeEnergyFirstArrangement(windows, 32, []);
+    expect(withoutTempo.sections.map(section => Math.round(section.startSeconds))).toEqual([0, 8, 16, 24]);
+  });
+});
+
+
+describe("multi-dimensional boundary novelty regression", () => {
+  it("detects timbral and harmonic transitions when loudness, bass and transient level stay continuous", () => {
+    const windows: AnalysisWindow[] = [];
+    for (let start = 0; start < 32; start += 0.5) {
+      const block = Math.min(3, Math.floor(start / 8));
+      windows.push({
+        startSeconds: start, endSeconds: start + 0.5,
+        rmsDbfs: -23 + (10 * start / 32),
+        lowBandRatio: 0.2, midBandRatio: 0.25, harmonicity: 0.6,
+        spectralFlux: 0.01,
+        chroma: Array.from({ length: 12 }, (_, index) => index === [0, 3, 7, 10][block] ? 1 : 0),
+        mfcc: Array.from({ length: 13 }, (_, index) => index === block + 1 ? 20 : 0),
+        spectralContrast: Array.from({ length: 6 }, (_, index) => index === block ? 20 : 0),
+        spectralCentroidHz: [700, 1500, 900, 2200][block]!,
+        vocalActivity: false,
+      });
+    }
+    const result = analyzeEnergyFirstArrangement(windows, 32, [], undefined, 120, 0);
+    expect(result.sections.length).toBeGreaterThanOrEqual(3);
+    for (const expectedBoundary of [8, 16, 24]) {
+      expect(result.sections.some(section => Math.abs(section.startSeconds - expectedBoundary) <= 1)).toBe(true);
+    }
+  });
+});
+
+
+describe("meter-neutral arrangement boundary policy", () => {
+  it("does not invent phrase cuts from a four-beat grid when measured transitions are absent", () => {
+    const windows: AnalysisWindow[] = [];
+    for (let start = 0; start < 32; start += 0.5) {
+      windows.push({
+        startSeconds: start, endSeconds: start + 0.5,
+        rmsDbfs: -25 + (10 * start / 32),
+        lowBandRatio: 0.2, midBandRatio: 0.3, harmonicity: 0.6,
+        spectralFlux: 0.01, spectralCentroidHz: 1200,
+        chroma: Array.from({ length: 12 }, (_, index) => index === 0 ? 1 : 0),
+        mfcc: Array.from({ length: 13 }, () => 0),
+        spectralContrast: Array.from({ length: 6 }, () => 1),
+        vocalActivity: false,
+      });
+    }
+    const result = analyzeEnergyFirstArrangement(windows, 32, [], undefined, 120, 0);
+    expect(result.sections).toHaveLength(1);
+    expect(result.sections[0]).toMatchObject({
+      role: "Section",
+      ruleFired: "SECTION_BOUNDARY_EVIDENCE_INSUFFICIENT",
+      status: "ABSTAINED",
+    });
+    expect(result.sections[0]?.reason).toMatch(/No independent transition evidence/i);
+  });
+});
+
+describe("independent chorus role evidence", () => {
+  it("requires recurrence, vocal prominence, an energy lift and a vocal lift over adjacent sections", async () => {
+    const { hasIndependentChorusRoleEvidence } = await import("../src/audio/energy-arrangement-analysis.js");
+    expect(hasIndependentChorusRoleEvidence({
+      repeated: true, vocalCoverage: 0.72, relativeEnergy: 0.82,
+      vocalCoverageLift: 0.24, boundaryNovelty: 0.55,
+    })).toBe(true);
+    expect(hasIndependentChorusRoleEvidence({
+      repeated: true, vocalCoverage: 0.72, relativeEnergy: 0.82,
+      vocalCoverageLift: 0.02, boundaryNovelty: 0.55,
+    })).toBe(false);
+    expect(hasIndependentChorusRoleEvidence({
+      repeated: true, vocalCoverage: 0.72, relativeEnergy: 0.82,
+      vocalCoverageLift: 0.24, boundaryNovelty: 0.1,
+    })).toBe(false);
+    expect(hasIndependentChorusRoleEvidence({
+      repeated: false, vocalCoverage: 0.72, relativeEnergy: 0.82,
+      vocalCoverageLift: 0.24, boundaryNovelty: 0.55,
+    })).toBe(false);
+  });
+});
+
+describe("production transition evidence references", () => {
+  it("points every detected transition to the nearest measured analysis window", () => {
+    const windows = windowsForTrack(72, [-27, -19, -10, -19, -10, -26], 12);
+    const result = analyzeEnergyFirstArrangement(windows, 72, []);
+    expect(result.transitions.length).toBeGreaterThan(0);
+    for (const transition of result.transitions) {
+      const match = transition.evidenceRef.match(/^analysis-window:(\d+\.\d{3})$/);
+      expect(match).not.toBeNull();
+      const referencedTime = Number(match?.[1]);
+      expect(Math.abs(referencedTime - transition.timestampSeconds)).toBeLessThanOrEqual(0.5);
+    }
   });
 });

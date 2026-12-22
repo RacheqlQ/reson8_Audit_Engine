@@ -979,9 +979,13 @@ function canBridgeVocalGap(left:VocalPhraseWindow,right:VocalPhraseWindow,gap:Vo
   sequence.reduce((sum,item)=>sum+(item.cueContributions[key]??0),0)/sequence.length;
  const flanksSupported=(left.cueContributions.f0??0)>=.3&&(right.cueContributions.f0??0)>=.3&&
   (left.cueContributions.syllabic??0)>=.45&&(right.cueContributions.syllabic??0)>=.45;
+ // An ambiguous gap window is the expected de-flicker case, not a veto by itself.
+ // Keep the stronger aggregate counter-evidence ceiling and pitch-continuity guard:
+ // a short interruption may bridge only when the phrase flanks agree and the
+ // sequence as a whole remains more vocal-articulated than instrument-supported.
  return pitchSpan<=3.5&&meanCue("syllabic")>=.45&&meanCue("formant")>=.35&&
   meanCue("instrumentCounterEvidence")<.18&&flanksSupported&&
-  sequence.every(item=>item.pitchTrackStable!==false&&!item.instrumentOverlapRisk);
+  sequence.every(item=>item.pitchTrackStable!==false);
 }
 
 /** Merge short interruptions only when pitch, syllabic and formant evidence supports one phrase. */

@@ -9,6 +9,7 @@ import {
   segmentArrangement,
   scoreVocalWindows,
   smoothVocalStates,
+  refineVocalPhrases,
   type AnalysisWindow,
 } from "../src/audio/vocal-arrangement-analysis.js";
 
@@ -172,6 +173,33 @@ describe("in-process vocal and arrangement signal analysis", () => {
       { startSeconds: 0, endSeconds: 0.5 },
       { startSeconds: 2.1, endSeconds: 2.6 },
     ]);
+  });
+
+  it("bridges a short ambiguous de-flicker gap when pitch and syllabic continuity remain supported", () => {
+    const windows = [
+      { startSec: 0, endSec: 0.2, verdict: "voice_like" as const, f0Hz: 220, pitchTrackStable: true, instrumentOverlapRisk: false,
+        cueContributions: { f0: 0.8, syllabic: 0.7, formant: 0.6, instrumentCounterEvidence: 0 } },
+      { startSec: 0.2, endSec: 0.4, verdict: "ambiguous_instrument" as const, f0Hz: 221, pitchTrackStable: true, instrumentOverlapRisk: true,
+        cueContributions: { f0: 0.5, syllabic: 0.2, formant: 0.1, instrumentCounterEvidence: 0.2 } },
+      { startSec: 0.4, endSec: 0.6, verdict: "voice_like" as const, f0Hz: 220, pitchTrackStable: true, instrumentOverlapRisk: false,
+        cueContributions: { f0: 0.8, syllabic: 0.7, formant: 0.6, instrumentCounterEvidence: 0 } },
+    ];
+    const result = refineVocalPhrases(windows, 0.6, { mergeGapSeconds: 0.1, continuityGapSeconds: 0.5, minimumPhraseSeconds: 0.1 });
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({ startSeconds: 0, endSeconds: 0.6, classification: "VOICE_LIKE" });
+  });
+
+  it("does not bridge a de-flicker gap with strong measured instrumental counter-evidence", () => {
+    const windows = [
+      { startSec: 0, endSec: 0.2, verdict: "voice_like" as const, f0Hz: 220, pitchTrackStable: true, instrumentOverlapRisk: false,
+        cueContributions: { f0: 0.8, syllabic: 0.7, formant: 0.6, instrumentCounterEvidence: 0 } },
+      { startSec: 0.2, endSec: 0.4, verdict: "ambiguous_instrument" as const, f0Hz: 221, pitchTrackStable: true, instrumentOverlapRisk: true,
+        cueContributions: { f0: 0.5, syllabic: 0.2, formant: 0.1, instrumentCounterEvidence: 0.9 } },
+      { startSec: 0.4, endSec: 0.6, verdict: "voice_like" as const, f0Hz: 220, pitchTrackStable: true, instrumentOverlapRisk: false,
+        cueContributions: { f0: 0.8, syllabic: 0.7, formant: 0.6, instrumentCounterEvidence: 0 } },
+    ];
+    const result = refineVocalPhrases(windows, 0.6, { mergeGapSeconds: 0.1, continuityGapSeconds: 0.5, minimumPhraseSeconds: 0.1 });
+    expect(result).toHaveLength(2);
   });
 
   it("uses neutral section labels when acoustic features are absent", () => {
