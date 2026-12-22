@@ -1977,7 +1977,7 @@ describe("v2 evidence-led commercial strategy separation", () => {
     expect(commercialLines.join(" ")).not.toContain("100%");
     expect(commercialLines.join(" ")).not.toMatch(/streams:\s*\d+|listeners:\s*\d+|revenue:\s*\$?\d+/i);
     expect(reportV2Render.buildReportSectionTitles(input,"full")).not.toContain("Label and partner fit");
-    expect(reportV2Render.buildReportSectionTitles(input,"full")).toContain("Audio findings and listening notes");
+    expect(reportV2Render.buildReportSectionTitles(input,"full")).toContain("Release recommendation and evidence summary");
     const sample = await generateAuditReportV2(input, "sample");
     const full = await generateAuditReportV2(input, "full");
     expect((await PDFDocument.load(sample)).getPageCount()).toBe(6);
@@ -2342,12 +2342,12 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     expect(geometry.pageNumber).toBe(3);
     expect(geometry.vocalTop).toBeGreaterThan(geometry.vocalBottom);
     expect(geometry.vocalBottom).toBeGreaterThan(geometry.overviewTop);
-    expect(geometry.keyMapHeight).toBe(164);
+    expect(geometry.keyMapHeight).toBe(124);
     expect(geometry.vocalModuleHeight).toBe(435);
     expect(geometry.overviewHeight).toBe(58);
     expect(geometry.overviewBottom).toBeGreaterThan(42);
-    expect(titles[2]).toBe("Track snapshot");
-    expect(titles[3]).toBe("Predictive A&R & Regional Micro-Trend Outlook");
+    expect(titles[2]).toBe("Sonic identity and track snapshot");
+    expect(titles[3]).toBe("Song structure and creative analysis");
     expect(reportV2Render.buildExecutiveSummary(input)).toContain("0:18–0:47");
     expect(reportV2Render.buildVocalCadenceSummaryLine(input)).toContain("0:18–0:47");
     const swotSmart = reportV2Render.buildSwotSmartLines(input).join(" ");
@@ -2476,7 +2476,7 @@ describe("Page 3 snapshot hierarchy", () => {
 
 describe("Page 5 narrative readability", () => {
   it("uses larger body type and a wider chart gap for the dense strengths and risks copy", () => {
-    const layout = reportV2Render.reportNarrativeLayout("Strengths, risks and actions");
+    const layout = reportV2Render.reportNarrativeLayout("Creative strengths, risks and SWOT");
     expect(layout.bodyFontSize).toBeGreaterThan(5.8);
     expect(layout.bodyLineHeight).toBeGreaterThan(6.8);
     expect(layout.chartGap).toBeGreaterThan(14);
@@ -2486,7 +2486,7 @@ describe("Page 5 narrative readability", () => {
 describe("Page 5 chart spacing", () => {
   it("moves the compact SWOT count chart lower and gives the written analysis more room", () => {
     const page5 = reportV2Render.reportNarrativeLayout("Strengths, risks and actions");
-    const standard = reportV2Render.reportNarrativeLayout("A&R positioning");
+    const standard = reportV2Render.reportNarrativeLayout("A&R positioning and artist development");
     expect(page5.chartGap).toBe(standard.chartGap + 9);
   });
 });
