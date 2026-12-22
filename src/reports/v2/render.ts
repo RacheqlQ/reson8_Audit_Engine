@@ -2141,6 +2141,34 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const defaultSummary="A&R review: "+artist+" — "+title+albumClause+". "+releaseClause+" "+identityClause+" "+keyCandidateClause+" "+keyAgreement+" "+(genre?"Primary style direction: "+genre+". ":"")+(audioDetails.length?"Recording measurements: "+audioDetails.join(", ")+". ":"Recording measurements: no reportable master-signal measurements were available; complete signal analysis before making recording-level claims. ")+signalClause+" Commercial performance, audience demand and campaign outcomes are not inferred from audio or metadata.";
  return normalizeTempoKeyCopy(sanitizeExecutiveSummaryIdentityClaims(defaultSummary,input),input,data);
 }
+export function buildExecutiveCoverBrief(input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):string{
+ const evidence=rec(input.evidence),assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),evidence,rec(input.tonalResolution));
+ const confidence=finite(assessment.confidence)?Math.max(0,Math.min(1,Number(assessment.confidence))):null;
+ const readiness=data.decisionDimensions.find(dimension=>dimension.name.toLowerCase()==="release");
+ if(confidence!==null&&confidence<=0){
+  return "Executive verdict: PROPOSED — track-specific conclusions withheld because the supplied evidence is insufficient. Release readiness: "+(readiness?.status??"NOT ASSESSED")+". Assessment confidence: 0%. Complete the source-backed identity, rights and human-listening reviews before approving positioning or campaign investment.";
+ }
+ const creative=buildStrengthRiskSummary(input,assessment);
+ const creativeLines=buildAandRCreativeLines(input);
+ const opportunity=str(assessment.creativeIdentity,"").trim()
+  ||creativeLines.find(line=>/^Sonic and groove assessment:/i.test(line))?.replace(/^Sonic and groove assessment:\\s*/i,"")
+  ||creativeLines.find(line=>/^Arrangement development assessment:/i.test(line))?.replace(/^Arrangement development assessment:\\s*/i,"");
+ const strength=creative.strengths[0]??"";
+ const priorityRisk=creative.risks[0]??creative.businessRisks[0]??"";
+ const evidenceBasis=hasSubmittedMasterAudio(evidence,rec(input.sonicDna))
+  ?"uploaded-master measurements and supplied source records"
+  :"supplied source records; no uploaded master was available for audio conclusions";
+ const fields=[
+  "Executive verdict: PROPOSED.",
+  opportunity?"Primary creative opportunity: "+completeCardCopy(readerFacingCopy(sanitizePublicReportLine(opportunity)),92):"",
+  strength?"Strongest evidence-backed strength: "+completeCardCopy(readerFacingCopy(sanitizePublicReportLine(strength)),78):"",
+  priorityRisk?"Priority creative or delivery risk: "+completeCardCopy(readerFacingCopy(sanitizePublicReportLine(priorityRisk)),78):"",
+  "Release readiness: "+(readiness?.status??"NOT ASSESSED")+".",
+  "Assessment confidence: "+(confidence===null?"not supplied":Math.round(confidence*100)+"%")+".",
+  "Evidence basis: "+evidenceBasis+". Commercial performance and audience demand are not inferred."
+ ].filter(Boolean);
+ return completeSummaryCopy(fields.join(" "),520);
+}
 export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const signal=buildArIntelligence(input).vocalCadence;
  const analysis=mergedVocalArrangementSource(input);
