@@ -66,29 +66,25 @@ export async function createAuditJob(
     reportAccessTokenHash,
   });
   const jobId = typeof created === "string" ? created : created.jobId;
-  const reusedExisting = typeof created !== "string" && created.reusedExisting;
-  const status = typeof created === "string" ? "queued" : created.status;
-
-  const sourceAudioPath = typeof created !== "string" && created.sourceAudioPath
-    ? created.sourceAudioPath
-    : `${input.ownerId ?? "anonymous"}/${jobId}/${validated.filename}`;
+  // A submission is always a new audit identity. Content hashes are provenance,
+  // never a reason to reuse a previous job, source path, report or assessment.
+  const reusedExisting = false;
+  const status = "queued" as const;
+  const sourceAudioPath = `${input.ownerId ?? "anonymous"}/${jobId}/${validated.filename}`;
 
   try {
     await deps.uploadMaster(sourceAudioPath, input.bytes, validated.mimeType);
     await deps.setSourcePath(jobId, sourceAudioPath);
-    if (reusedExisting) await deps.refreshAccessToken?.(jobId, reportAccessTokenHash);
   } catch (error) {
-    if (!reusedExisting) {
-      try {
-        await deps.deleteMaster(sourceAudioPath);
-      } catch {
-        // Preserve the original pipeline error; cleanup failure is operational telemetry.
-      }
-      try {
-        await deps.deleteJob?.(jobId);
-      } catch {
-        // Preserve the original pipeline error; cleanup failure is operational telemetry.
-      }
+    try {
+      await deps.deleteMaster(sourceAudioPath);
+    } catch {
+      // Preserve the original pipeline error; cleanup failure is operational telemetry.
+    }
+    try {
+      await deps.deleteJob?.(jobId);
+    } catch {
+      // Preserve the original pipeline error; cleanup failure is operational telemetry.
     }
     throw error;
   }
