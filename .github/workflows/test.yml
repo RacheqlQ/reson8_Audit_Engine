@@ -2,7 +2,7 @@ name: test
 
 on:
   push:
-    branches: [main, feat/reconciled-3d-report-charts, fix/independent-audit-submissions-20261223]
+    branches: [main, feat/reconciled-3d-report-charts]
   pull_request:
 
 # Only the newest five-pass acceptance run for this ref should consume CI minutes.
