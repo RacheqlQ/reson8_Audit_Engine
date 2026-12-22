@@ -130,7 +130,7 @@ describe("executive cover decision brief",()=>{
   expect(brief).toContain("Release readiness:");
   expect(brief).toContain("Assessment confidence: 84%");
   expect(brief).toContain("Evidence:");
-  expect(brief).toContain("no commercial outcomes or audience demand inferred");
+  expect(brief).toContain("no audience or commercial outcomes inferred");
   expect(brief.length).toBeLessThanOrEqual(520);
  });
  it("withholds track-specific cover claims when assessment confidence is zero",()=>{
