@@ -3720,9 +3720,11 @@ function buildStructureEditorialBlocks(input:AuditReportInput):Block[]{
    const start=Number(section.startSeconds??section.startSec),end=Number(section.endSeconds??section.endSec);
    const range=Number.isFinite(start)&&Number.isFinite(end)
     ?formatArrangementTimelineTime(start)+"–"+formatArrangementTimelineTime(end):"time range unavailable";
-   const status=section.humanReviewSource==="USER_REVIEW"||section.status==="HUMAN_REVIEWED"
-    ?"Human-reviewed":section.provisional===true||section.status==="PROVISIONAL"||section.abstained===true
-     ?"Provisional role":"Evidence-supported role";
+   const roleStatus=String(section.status??"").toUpperCase();
+   const status=section.humanReviewSource==="USER_REVIEW"||roleStatus==="HUMAN_REVIEWED"
+    ?"Human-reviewed":section.provisional===true||section.abstained===true||["PROVISIONAL","CANDIDATE","INFERRED","PREDICTED"].includes(roleStatus)
+     ?"Provisional role":["CONFIRMED","DETECTED","EVIDENCE_SUPPORTED"].includes(roleStatus)
+      ?"Evidence-supported role":"Role unconfirmed";
    return (index+1)+". "+str(section.label,"Unclassified passage")+" · "+range+" · "+status;
   }).join("\n")
   :"No section role cleared the reporting threshold. Review the recording and retain neutral section boundaries until roles are supported.";
