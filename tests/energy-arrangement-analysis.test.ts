@@ -539,3 +539,17 @@ describe("independent chorus role evidence", () => {
     })).toBe(false);
   });
 });
+
+describe("production transition evidence references", () => {
+  it("points every detected transition to the nearest measured analysis window", () => {
+    const windows = windowsForTrack(72, [-27, -19, -10, -19, -10, -26], 12);
+    const result = analyzeEnergyFirstArrangement(windows, 72, []);
+    expect(result.transitions.length).toBeGreaterThan(0);
+    for (const transition of result.transitions) {
+      const match = transition.evidenceRef.match(/^analysis-window:(\\d+\\.\\d{3})$/);
+      expect(match).not.toBeNull();
+      const referencedTime = Number(match?.[1]);
+      expect(Math.abs(referencedTime - transition.timestampSeconds)).toBeLessThanOrEqual(0.5);
+    }
+  });
+});
