@@ -236,15 +236,21 @@ function similarity(left: number[], right: number[]): number {
   if (!left.length || left.length !== right.length) return 0;
   return clamp(left.reduce((sum, value, index) => sum + value * right[index]!, 0));
 }
-function abstained(duration: number, dynamicRangeDb: number, windows: AnalysisWindow[]): EnergyArrangementResult {
+function abstained(
+  duration: number,
+  dynamicRangeDb: number,
+  windows: AnalysisWindow[],
+  reason = "Energy contrast or track duration was below the minimum needed for segmentation; musical role deliberately withheld.",
+  ruleFired = "ENERGY_CONTRAST_BELOW_MINIMUM",
+): EnergyArrangementResult {
   const meanRmsDb = mean(windows.map(window => window.rmsDbfs));
   const vocalSummary = buildVocalSummary(windows, duration);
   const section: CanonicalArrangementSection = {
     id: "S1", role: "Section", displayLabel: "Section 1", index: 1, label: "Section 1",
     startSeconds: 0, endSeconds: duration, durationSec: duration, meanRmsDb, meanRmsDbfs: meanRmsDb,
     relativeEnergy: 0.5, energySlope: 0, recurrenceCluster: 0, vocalLikeCoverage: vocalSummary.coverageRatio,
-    provisional: true, abstained: true, ruleFired: "ENERGY_CONTRAST_BELOW_MINIMUM", confidence: 0.25, status: "ABSTAINED",
-    reason: "Flat/degenerate energy profile or duration below 12 seconds; musical role deliberately withheld."
+    provisional: true, abstained: true, ruleFired, confidence: 0.25, status: "ABSTAINED",
+    reason
   };
   return {
     // The measured full-track interval is still a provisional arrangement result;
@@ -426,7 +432,7 @@ export function analyzeEnergyFirstArrangement(
   const smooth = movingAverage(windows.map(window => window.rmsDbfs), Math.max(1, Math.round(1.5 / step)));
   const dynamicRangeDb = Number((quantile(smooth, .98) - quantile(smooth, .02)).toFixed(2));
   const vocalSummary = buildVocalSummary(windows, duration);
-  if (duration < 12 || dynamicRangeDb < MIN_DYNAMIC_RANGE_DB) return abstained(duration, dynamicRangeDb, windows);
+  if (duration < MIN_SECTION_SECONDS || dynamicRangeDb < MIN_DYNAMIC_RANGE_DB) return abstained(duration, dynamicRangeDb, windows);
 
   // Keep the curated corpus available for validation metadata only; it does not score roles or boundaries.
   const refs = references;
@@ -479,7 +485,11 @@ export function analyzeEnergyFirstArrangement(
     }
     merged.push(boundaries[index]!);
   }
-  if (merged.length < 3) return abstained(duration, dynamicRangeDb, windows);
+  if (merged.length < 3) return abstained(
+    duration, dynamicRangeDb, windows,
+    "No independent transition evidence supported an internal section boundary; the measured full-track interval is retained with its musical role withheld.",
+    "SECTION_BOUNDARY_EVIDENCE_INSUFFICIENT",
+  );
 
   const raw = merged.slice(0, -1).map((start, index) => {
     const end = merged[index + 1]!, profile = segmentEnergy(windows, start, end, smooth);
@@ -596,7 +606,7 @@ export function analyzeEnergyFirstArrangement(
     return { id: "T" + (index + 1), timestampSeconds: boundary, fromLabel: sections[index]!.label, toLabel: section.label,
       fromSectionId: sections[index]!.id, toSectionId: section.id, energyDeltaDb: Number(delta.toFixed(2)),
       noveltyScore: Number(clamp(boundaryNovelty).toFixed(3)),
-      reason, ruleFired: "ENERGY_BASS_SPECTRAL_NOVELTY", confidence: Number(clamp(.45 + Math.abs(delta) / 12 + boundaryNovelty).toFixed(2)),
+      reason, ruleFired: "MULTI_DIMENSIONAL_BOUNDARY_NOVELTY", confidence: Number(clamp(.45 + Math.abs(delta) / 12 + boundaryNovelty).toFixed(2)),
       evidenceRef: "analysis-window:" + nearest.startSeconds.toFixed(3), status: "PROVISIONAL" };
   });
   const contourPoints: EnergyArrangementResult["contourPoints"] = [];
