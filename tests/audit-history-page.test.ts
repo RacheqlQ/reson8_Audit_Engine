@@ -160,7 +160,7 @@ describe("separate audit history page", () => {
     expect(history).toContain("accountHistorySyncInFlight");
     expect(history).toContain('fetch("/v1/account/audits"');
     expect(history).toContain("lastActivityAt: audit.lastActivityAt || audit.submittedAt");
-    expect(history).toContain("record.lastActivityAt || record.date");
+    expect(history).toContain("new Date(b.lastActivityAt || b.date)");
     expect(history).toContain("Sign in on this device to sync your account audit history.");
     expect(page).toContain('id="accountMessage"');
     expect(store).toContain('.from("audit_events")');
