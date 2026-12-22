@@ -455,8 +455,17 @@ export function analyzeEnergyFirstArrangement(
     const afterVector = frameVector(windows.slice(index, index + radius));
     const featureChange = beforeVector.length && afterVector.length
       ? 1 - similarity(beforeVector, afterVector) : 0;
-    const beforeVocal = mean(windows.slice(index - radius, index).map(window => window.vocalActivity ? 1 : 0));
-    const afterVocal = mean(windows.slice(index, index + radius).map(window => window.vocalActivity ? 1 : 0));
+    // Vocal entrances/exits need finer temporal localization than broad
+    // spectral/energy context. A three-second comparison smears a step change
+    // across several candidate indices; because the novelty score saturates,
+    // the earliest edge of that plateau can be selected as the boundary.
+    // Probe a shorter, symmetric interval around the candidate while retaining
+    // the wider context for timbral and energy changes.
+    const vocalRadius = Math.max(1, Math.round(1 / step));
+    const beforeVocal = mean(windows.slice(Math.max(0, index - vocalRadius), index)
+      .map(window => window.vocalActivity ? 1 : 0));
+    const afterVocal = mean(windows.slice(index, Math.min(windows.length, index + vocalRadius))
+      .map(window => window.vocalActivity ? 1 : 0));
     const vocalChange = Math.abs(afterVocal - beforeVocal);
     const energyChangeDb = Math.abs(afterEnergy - beforeEnergy);
     // Treat the musical dimensions as independent evidence channels. A strong
