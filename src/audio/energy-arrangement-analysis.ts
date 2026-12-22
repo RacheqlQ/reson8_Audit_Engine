@@ -404,7 +404,12 @@ export function analyzeEnergyFirstArrangement(
   const step = median(windows.slice(1, 80).map((window, index) => window.startSeconds - windows[index]!.startSeconds).filter(value => value > 0)) || 0.05;
   const hasConfirmedTempo = typeof tempoBpm === "number" && Number.isFinite(tempoBpm) && tempoBpm >= 40 && tempoBpm <= 220;
   const eightBarPhraseSeconds = hasConfirmedTempo ? 1920 / tempoBpm : 0;
-  const minimumSectionSeconds = hasConfirmedTempo ? Math.min(MIN_SECTION_SECONDS, eightBarPhraseSeconds * 0.6) : MIN_SECTION_SECONDS;
+  // A four-bar phrase is a valid macro-section in many contemporary and
+  // non-Western forms. The former 60%-of-eight-bars floor suppressed these
+  // sections at common tempos (e.g. 8 s four-bar phrases at 120 BPM).
+  const minimumSectionSeconds = hasConfirmedTempo
+    ? Math.min(MIN_SECTION_SECONDS, Math.max(4.5, (960 / tempoBpm) * 0.6))
+    : MIN_SECTION_SECONDS;
   const smooth = movingAverage(windows.map(window => window.rmsDbfs), Math.max(1, Math.round(1.5 / step)));
   const dynamicRangeDb = Number((quantile(smooth, .98) - quantile(smooth, .02)).toFixed(2));
   const vocalSummary = buildVocalSummary(windows, duration);
@@ -422,8 +427,21 @@ export function analyzeEnergyFirstArrangement(
     const beforeLow = mean(low.slice(index - radius, index)), afterLow = mean(low.slice(index, index + radius));
     const localFlux = flux[index]!;
     const fluxScale = Math.max(1e-6, fluxP95);
-    const measuredNovelty = .48 * clamp(Math.abs(afterEnergy - beforeEnergy) / 5) +
-      .24 * clamp(Math.abs(afterLow - beforeLow) / .25) + .28 * clamp(localFlux / fluxScale);
+    // Use independent musical dimensions, not only level/bass/transients:
+    // melody/harmony, timbre and spectral contrast can change while loudness
+    // stays constant. Window-local vectors are computed from this master only.
+    const beforeVector = frameVector(windows.slice(index - radius, index));
+    const afterVector = frameVector(windows.slice(index, index + radius));
+    const featureChange = beforeVector.length && afterVector.length
+      ? 1 - similarity(beforeVector, afterVector) : 0;
+    const beforeVocal = mean(windows.slice(index - radius, index).map(window => window.vocalActivity ? 1 : 0));
+    const afterVocal = mean(windows.slice(index, index + radius).map(window => window.vocalActivity ? 1 : 0));
+    const vocalChange = Math.abs(afterVocal - beforeVocal);
+    const measuredNovelty = .30 * clamp(Math.abs(afterEnergy - beforeEnergy) / 5) +
+      .12 * clamp(Math.abs(afterLow - beforeLow) / .25) +
+      .18 * clamp(localFlux / fluxScale) +
+      .32 * clamp(featureChange / .35) +
+      .08 * clamp(vocalChange / .5);
     // Boundary novelty is measured from this recording only. Reference
     // arrangements cannot move or reinforce another recording's section cuts.
     novelty[index] = measuredNovelty;
