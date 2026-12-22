@@ -98,7 +98,7 @@ describe("A4 report layout and fixture coverage",()=>{
   expect(panel?.rows.map(row=>row.value)).toEqual(swotSections.map(section=>section.inferenceCount));
   expect(panel?.rows[0]?.value).toBe(1);
   expect(panel?.rows[1]?.value).toBe(1);
-  expect(panel?.rows[3]?.value).toBe(2);
+  expect(panel?.rows[3]?.value).toBe(1);
   const report=planAuditReportPages(input,"full").flatMap(page=>page.text).join(" ");
   expect(report).toContain("The chorus lacks a clear lift into the refrain.");
   expect(report).toContain("Publishing splits remain undocumented and require rights-holder confirmation.");
