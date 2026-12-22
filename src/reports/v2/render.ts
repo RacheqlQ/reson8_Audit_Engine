@@ -2153,7 +2153,7 @@ export function buildExecutiveCoverBrief(input:AuditReportInput,data:ReportV2Dat
    "Priority creative or delivery risk: No specific risk is evidenced; check rights and identity.",
    "Release readiness: "+(readiness?.status??"NOT ASSESSED")+".",
    "Assessment status: evidence-limited.",
-   "Evidence: supplied records only; track-specific conclusions withheld and no audience or commercial outcomes inferred."
+   "Evidence: The supplied evidence is insufficient; track-specific conclusions are withheld. Supplied records only; no audience or commercial outcomes inferred."
   ];
   return completeSummaryCopy(fields.join(" "),760);
  }
