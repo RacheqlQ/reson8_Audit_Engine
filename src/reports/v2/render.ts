@@ -2146,7 +2146,16 @@ export function buildExecutiveCoverBrief(input:AuditReportInput,data:ReportV2Dat
  const confidence=finite(assessment.confidence)?Math.max(0,Math.min(1,Number(assessment.confidence))):null;
  const readiness=data.decisionDimensions.find(dimension=>dimension.name.toLowerCase()==="release");
  if(confidence!==null&&confidence<=0){
-  return "Executive verdict: PROPOSED — track-specific conclusions withheld because the supplied evidence is insufficient. Release readiness: "+(readiness?.status??"NOT ASSESSED")+". Assessment confidence: 0%. Complete the source-backed identity, rights and human-listening reviews before approving positioning or campaign investment.";
+  const fields=[
+   "Executive verdict: PROPOSED.",
+   "Primary creative opportunity: Not established; complete a human listening review.",
+   "Strongest evidence-backed strength: Not established; complete a human listening review.",
+   "Priority creative or delivery risk: No specific risk is evidenced; check rights and identity.",
+   "Release readiness: "+(readiness?.status??"NOT ASSESSED")+".",
+   "Assessment status: evidence-limited.",
+   "Evidence: supplied records only; track-specific conclusions withheld and no audience or commercial outcomes inferred."
+  ];
+  return completeSummaryCopy(fields.join(" "),760);
  }
  const creative=buildStrengthRiskSummary(input,assessment);
  const creativeLines=buildAandRCreativeLines(input);
@@ -2174,7 +2183,7 @@ export function buildExecutiveCoverBrief(input:AuditReportInput,data:ReportV2Dat
   "Strongest evidence-backed strength: "+coverPhrase(strength,60),
   "Priority creative or delivery risk: "+coverPhrase(priorityRisk,60),
   "Release readiness: "+(readiness?.status??"NOT ASSESSED")+".",
-  "Assessment confidence: "+(confidence===null?"not supplied":Math.round(confidence*100)+"%")+".",
+  "Assessment status: "+(confidence===null?"not supplied":"proposed; evidence-led")+".",
   "Evidence: "+evidenceBasis+"; no audience or commercial outcomes inferred."
  ].filter(Boolean);
  // Preserve every decision field on the executive cover; the card measures and
