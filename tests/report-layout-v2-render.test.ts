@@ -68,11 +68,12 @@ describe("complete reviewer-facing SWOT content", () => {
     const sections = buildSwotSmartSections(input);
     expect(sections.map(section => section.label)).toEqual(["STRENGTHS", "WEAKNESSES", "OPPORTUNITIES", "THREATS"]);
     expect(sections[0].items[0]).toContain(strength.trim());
-    expect(sections[1].items[0]).toContain(weakness.trim());
+    expect(sections[1].items.join(" ")).not.toMatch(/rights, credits and version identity/i);
+    expect(sections[3].items.join(" ")).toMatch(/rights, credits and version identity/i);
     expect(sections[0].items.length).toBeGreaterThan(0);
      expect(sections[1].items.length).toBeGreaterThan(0);
      expect(sections[2].items).toEqual([]);
-     expect(sections[3].items).toEqual([]);
+     expect(sections[3].items.length).toBeGreaterThan(0);
      expect(buildSwotSmartLines(input)[2]).toMatch(/Action:/i);
      expect(buildSwotSmartLines(input)[3]).toMatch(/Action:/i);
      expect(buildSwotSmartLines(input).join(" ")).not.toContain("NOT GENERATED");
