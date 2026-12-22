@@ -147,10 +147,10 @@ function assertCoverBrief(page,label) {
  for(const phrase of required){
   if(!page.includes(phrase))throw new Error(label+" cover is missing executive decision content: "+phrase);
  }
- if(!/no commercial outcomes or audience demand inferred/i.test(page)){
+ if(!/no audience or commercial outcomes inferred/i.test(page)){
   throw new Error(label+" cover is missing its market non-inference qualification.");
  }
- if(label.includes("v2-phillo")&&!page.includes("No specific creative strength is established")){
+ if(label.includes("v2-phillo")&&!page.includes("Not established from current evidence")){
   throw new Error(label+" cover silently omitted the evidence gap for creative strengths.");
  }
 }
