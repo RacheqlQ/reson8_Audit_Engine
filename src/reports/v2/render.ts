@@ -3794,10 +3794,19 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   {title:"Song structure and creative analysis",kind:"narrative",blocks:buildStructureEditorialBlocks(input)},
   {title:"A&R positioning and artist development",kind:"narrative",blocks:buildAandRPositioningBlocks(input)},
   ...(tier==="full"
-   ?[{title:"Creative strengths, risks and SWOT",blocks:buildSwotSmartSections(input).map(section=>({
-     label:section.label,
-     value:section.items.map((item,index)=>(section.label==="STRENGTHS"?"S":section.label==="WEAKNESSES"?"W":section.label==="OPPORTUNITIES"?"O":"T")+(index+1)+" — "+item).join(" ||| ")||buildSwotEvidenceGapAction(section.label,input)
-    })),lines:[buildSwotSmartLines(input).find(line=>line.startsWith("NEXT ACTIONS:"))??"NEXT ACTIONS: Complete the supported listening, rights and identity checks before external activation."]}]
+   ?[(()=>{
+     const actual=buildSwotSmartSections(input).filter(section=>section.items.length>0);
+     const missing=buildSwotSmartSections(input).filter(section=>section.items.length===0);
+     const blocks:Block[]=[
+      ...actual.map(section=>({
+       label:section.label,
+       value:section.items.map((item,index)=>(section.label==="STRENGTHS"?"S":section.label==="WEAKNESSES"?"W":section.label==="OPPORTUNITIES"?"O":"T")+(index+1)+" — "+item).join(" ||| ")
+      })),
+      ...(missing.length?[{label:"EVIDENCE GAPS TO INVESTIGATE",value:missing.map(section=>section.label+": "+buildSwotEvidenceGapAction(section.label,input)).join("\n")}]:[])
+     ];
+     return {title:"Creative strengths, risks and SWOT",kind:actual.length===4?undefined:"narrative",blocks,
+      lines:[buildSwotSmartLines(input).find(line=>line.startsWith("NEXT ACTIONS:"))??"NEXT ACTIONS: Complete the supported listening, rights and identity checks before external activation."]};
+    })()]
    :[{title:"Production and release recommendations",kind:"narrative",blocks:buildSampleActionBlocks(input)}])
 
  ];
@@ -3884,7 +3893,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     paragraph("Playlist and repertoire research",buildPlaylistArchetypesDisclosureLine(input)),
     paragraph("Audience and territory tests",buildRegionalFitHypothesisLine(input)),
     paragraph("Execution and approval gates",str(promotion.pitchExecution,"")||"Assign an accountable A&R owner, approve the master and excerpt, confirm rights and assets, and record eligibility before external outreach.")
-   ],lines:[...buildMarketStrategyAnswerLines(input).slice(0,1),...(e.label||e.partner?["Supplied label / partner: "+str(e.label??e.partner)]:[])],kind:"narrative"},
+   ],lines:[...(e.label||e.partner?["Supplied label / partner: "+str(e.label??e.partner)]:[])],kind:"narrative"},
    {title:"Release recommendation and evidence summary",blocks:[
     paragraph("Release lifecycle",buildReleaseFramingLine(input)),
     paragraph("Release readiness",(!str(a.releaseReadiness,"").trim()||/^(?:not supplied|not provided|not available)/i.test(str(a.releaseReadiness,"").trim()))
@@ -3893,7 +3902,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     paragraph("Priority release actions",buildReleasePrioritiesLine(input)),
     paragraph("Identity and evidence limitations",(()=>{
       const rows=buildIdentityReconciliationRows(input).filter(row=>["Conflict","Release variant","Unavailable","Unconfirmed"].includes(row.status));
-      return rows.length?rows.map(row=>row.field+": "+row.value+" ("+row.status+"; "+row.source+").").join(" ")
+      return rows.length?rows.map(row=>row.field+": "+row.value+" ("+row.status+").").join(" ")
        :"No explicit conflict was returned in the checked identity fields; confirm any remaining rights and delivery requirements with the responsible parties.";
     })()),
     paragraph("Recommended decision",buildNextActionLine(input))
@@ -3905,8 +3914,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
  
    ],kind:"narrative"}
   );
-  // Keep supplied Sonic DNA axis scores and notes inside the existing
-  // comparable-lanes narrative page; do not allocate a redundant thirteenth page.
+  // Supplied Sonic DNA axes remain attached to the comparable-recordings page.
 
   // Score, execution timeline and playback measurements are integrated into the cover, track snapshot and roadmap; no extra page is allocated.
  }
@@ -4468,7 +4476,7 @@ export function snapshotPage3LayoutContract():{
  return {pageNumber:3,metricHeight,keyMapHeight,vocalModuleHeight,overviewHeight,vocalTop,vocalBottom,overviewTop,overviewBottom,bottomMargin:overviewBottom};
 }
 export function reportNarrativeLayout(title:string):{bodyFontSize:number;bodyLineHeight:number;bodyGap:number;chartGap:number}{
- if(title==="Strengths, risks and actions")return {bodyFontSize:7,bodyLineHeight:8.2,bodyGap:1.5,chartGap:23};
+ if(title==="Creative strengths, risks and SWOT")return {bodyFontSize:7,bodyLineHeight:8.2,bodyGap:1.5,chartGap:23};
  return {bodyFontSize:6.7,bodyLineHeight:7.9,bodyGap:1.5,chartGap:14};
 }
 export function reportChartStartTop(pageNumber:number):number{
@@ -4895,7 +4903,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
     const barHeight=drawProposedArrangementBar(page,y,fonts,input);
     y-=barHeight+5;
    }
-   if(spec.title==="Comparable lanes and listening references"&&data.sonicAxes){
+   if(spec.title==="Comparable recordings and competitive positioning"&&data.sonicAxes){
     const axesHeight=drawCompactSonicAxes(page,data,fonts,y);
     y-=axesHeight+5;
    }
@@ -4947,7 +4955,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    "Identity and source reconciliation":"Recording identity and source details",
    "A&R positioning":"Creative identity and A&R positioning",
    "Creative strengths, risks and SWOT":"Strengths and creative leverage",
-   "Release and promotion plan":"Promotion plan",
+   "Release recommendation and evidence summary":"Release recommendation",
    "Production and technical recommendations":"Production and arrangement guidance",
    "30 / 60 / 90-day execution plan":"30 / 60 / 90-day execution plan",
    "Commercial opportunity and campaign strategy":"Promotion and campaign strategy"
