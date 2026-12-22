@@ -112,6 +112,37 @@ describe("human-vocal report confirmation provenance", () => {
   });
 });
 
+describe("executive cover decision brief",()=>{
+ it("surfaces the verdict, creative opportunity, strongest evidence, priority risk, readiness and confidence",()=>{
+  const input=structuredClone(fullAudioFixture) as any;
+  input.assessment={
+   ...input.assessment,
+   confidence:0.84,
+   creativeIdentity:"A restrained opening creates contrast for the refrain and gives the recording a clear emotional entry point.",
+   strengths:["The refrain has a memorable melodic contour supported by a distinctive rhythmic phrase."],
+   risks:["The chorus does not yet create a clear lift from the preceding verse; compare the arrival against the approved master."]
+  };
+  const brief=reportV2Render.buildExecutiveCoverBrief(input,adaptReportV2(input));
+  expect(brief).toContain("Executive verdict: PROPOSED");
+  expect(brief).toContain("Primary creative opportunity:");
+  expect(brief).toContain("Strongest evidence-backed strength:");
+  expect(brief).toContain("Priority creative or delivery risk:");
+  expect(brief).toContain("Release readiness:");
+  expect(brief).toContain("Assessment confidence: 84%");
+  expect(brief.length).toBeLessThanOrEqual(520);
+ });
+ it("withholds track-specific cover claims when assessment confidence is zero",()=>{
+  const input=structuredClone(ambiguousAudioFixture) as any;
+  input.assessment.confidence=0;
+  input.assessment.creativeIdentity="Unsupported synthetic creative claim.";
+  input.assessment.strengths=["Unsupported synthetic strength claim that must not be promoted."];
+  const brief=reportV2Render.buildExecutiveCoverBrief(input,adaptReportV2(input));
+  expect(brief).toContain("track-specific conclusions withheld");
+  expect(brief).not.toContain("Unsupported synthetic");
+  expect(brief).toContain("Assessment confidence: 0%");
+ });
+});
+
 describe("cover and identity reconciliation consistency", () => {
   it("states plainly when album and release date need independent source review", () => {
     const input = {
