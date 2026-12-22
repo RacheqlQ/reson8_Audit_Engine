@@ -2177,7 +2177,9 @@ export function buildExecutiveCoverBrief(input:AuditReportInput,data:ReportV2Dat
   "Assessment confidence: "+(confidence===null?"not supplied":Math.round(confidence*100)+"%")+".",
   "Evidence: "+evidenceBasis+"; no audience or commercial outcomes inferred."
  ].filter(Boolean);
- return completeSummaryCopy(fields.join(" "),520);
+ // Preserve every decision field on the executive cover; the card measures and
+ // wraps this complete brief rather than silently dropping later fields.
+ return completeSummaryCopy(fields.join(" "),760);
 }
 export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const signal=buildArIntelligence(input).vocalCadence;
