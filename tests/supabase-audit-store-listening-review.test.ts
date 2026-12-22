@@ -309,14 +309,14 @@ describe("account audit history activity ordering", () => {
             source_type: "combined",
             original_filename: "reused.wav",
             created_at: "2026-12-13T18:18:00.000Z",
-            completed_at: "2026-12-22T12:54:00.000Z",
+            completed_at: "2026-12-22T12:54:07.000Z",
             catalog_metadata: {},
           },
         ]), { status: 200, headers: { "content-type": "application/json" } });
       }
       if (url.pathname.endsWith("/rest/v1/audit_events")) {
         return new Response(JSON.stringify([
-          { audit_job_id: "retried-old-job", created_at: "2026-12-22T12:54:06.000Z" },
+          { audit_job_id: "retried-old-job", created_at: "2026-12-22T12:52:27.000Z" },
           { audit_job_id: "newer-job", created_at: "2026-12-19T04:47:00.000Z" },
         ]), { status: 200, headers: { "content-type": "application/json" } });
       }
@@ -332,7 +332,7 @@ describe("account audit history activity ordering", () => {
     expect(audits[0]).toMatchObject({
       jobId: "retried-old-job",
       submittedAt: "2026-12-13T18:18:00.000Z",
-      lastActivityAt: "2026-12-22T12:54:06.000Z",
+      lastActivityAt: "2026-12-22T12:54:07.000Z",
     });
     expect(audits[1].jobId).toBe("newer-job");
   });
