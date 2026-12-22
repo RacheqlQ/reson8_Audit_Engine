@@ -2162,9 +2162,9 @@ export function buildExecutiveCoverBrief(input:AuditReportInput,data:ReportV2Dat
   :"supplied source records; no uploaded master was available for audio conclusions";
  const fields=[
   "Executive verdict: PROPOSED.",
-  opportunity?"Primary creative opportunity: "+completeCardCopy(readerFacingCopy(sanitizePublicReportLine(opportunity)),92):"",
-  "Strongest evidence-backed strength: "+completeCardCopy(readerFacingCopy(sanitizePublicReportLine(strength)),78),
-  "Priority creative or delivery risk: "+completeCardCopy(readerFacingCopy(sanitizePublicReportLine(priorityRisk)),78),
+  opportunity?"Primary creative opportunity: "+completeCardCopy(readerFacingCopy(sanitizePublicReportLine(opportunity)),70):"",
+  "Strongest evidence-backed strength: "+completeCardCopy(readerFacingCopy(sanitizePublicReportLine(strength)),62),
+  "Priority creative or delivery risk: "+completeCardCopy(readerFacingCopy(sanitizePublicReportLine(priorityRisk)),62),
   "Release readiness: "+(readiness?.status??"NOT ASSESSED")+".",
   "Assessment confidence: "+(confidence===null?"not supplied":Math.round(confidence*100)+"%")+".",
   "Evidence basis: "+evidenceBasis+". Commercial performance and audience demand are not inferred."
