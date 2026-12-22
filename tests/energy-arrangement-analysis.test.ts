@@ -471,7 +471,7 @@ describe("multi-dimensional boundary novelty regression", () => {
       const block = Math.min(3, Math.floor(start / 8));
       windows.push({
         startSeconds: start, endSeconds: start + 0.5,
-        rmsDbfs: -18 + 2 * Math.sin(start * Math.PI / 2),
+        rmsDbfs: -23 + (10 * start / 32),
         lowBandRatio: 0.2, midBandRatio: 0.25, harmonicity: 0.6,
         spectralFlux: 0.01,
         chroma: Array.from({ length: 12 }, (_, index) => index === [0, 3, 7, 10][block] ? 1 : 0),
