@@ -567,3 +567,12 @@ describe("independent audit submission persistence", () => {
     expect(writes.some(write => write.method === "GET" && write.path.endsWith("/audit_jobs"))).toBe(false);
   });
 });
+
+describe("independent audit identity migration", () => {
+  it("keeps content hashes non-unique so repeated submissions can create separate jobs", () => {
+    const migration = readFileSync(new URL("../supabase/migrations/20261223000000_independent_audit_submissions.sql", import.meta.url), "utf8");
+    expect(migration).toContain("drop index if exists public.audit_jobs_owner_sha256_uidx");
+    expect(migration).toContain("create index if not exists audit_jobs_owner_sha256_idx");
+    expect(migration).not.toMatch(/create\s+unique\s+index[^;]*audit_jobs[^;]*sha256/i);
+  });
+});
