@@ -509,7 +509,12 @@ describe("meter-neutral arrangement boundary policy", () => {
     }
     const result = analyzeEnergyFirstArrangement(windows, 32, [], undefined, 120, 0);
     expect(result.sections).toHaveLength(1);
-    expect(result.sections[0]?.role).toBe("Section");
+    expect(result.sections[0]).toMatchObject({
+      role: "Section",
+      ruleFired: "SECTION_BOUNDARY_EVIDENCE_INSUFFICIENT",
+      status: "ABSTAINED",
+    });
+    expect(result.sections[0]?.reason).toMatch(/No independent transition evidence/i);
   });
 });
 
