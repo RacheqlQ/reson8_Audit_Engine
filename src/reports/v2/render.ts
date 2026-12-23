@@ -2426,7 +2426,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
 
 export function buildRegionalFitHypothesisLine(input:AuditReportInput):string{
  const sourceAnswer=buildArIntelligence(input).answers[4]?.answer??"";
- const matches=[...sourceAnswer.matchAll(/Regional fit hypothesis[^.]*\./g)];
+ const matches=[...sourceAnswer.matchAll(/Regional (?:scene )?fit hypothesis[^.]*\./g)];
  const sourceLine=matches[matches.length-1]?.[0]??"";
  const evidence=rec(input.evidence);
  const context=rec(evidence.artistMarketContext);
