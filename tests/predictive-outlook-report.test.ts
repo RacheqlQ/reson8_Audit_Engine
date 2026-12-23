@@ -794,6 +794,7 @@ describe("regional research source attribution", () => {
       sourceUrl: "https://ich.unesco.org/en/RL/congolese-rumba-01711",
     });
     expect(reference("nigeria-juju-apala")?.sourceUrl).toBe("https://doi.org/10.1080/18125980.2018.1554980");
+    expect(reference("nigeria-afrobeats")?.sourceUrl).toBe("https://doi.org/10.1080/07494467.2020.1753475");
     expect(reference("cameroon-makossa-bikutsi")?.sourceUrl).toBe("https://doi.org/10.1093/afraf/adi007");
     expect(reference("north-africa-rai")?.sourceUrl).toBe("https://ich.unesco.org/en/RL/rai-popular-folk-song-of-algeria-01894");
     expect(reference("north-africa-rai")?.context).toMatch(/Algeria-specific/i);
