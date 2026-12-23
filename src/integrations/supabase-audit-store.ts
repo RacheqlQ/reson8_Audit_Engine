@@ -993,7 +993,7 @@ export function createSupabaseAuditStore(
         throw new Error("AUDIT_LEASE_LOST");
       }
       const { data: savedAssessment, error: provenanceError } = await admin.from("audit_assessments")
-        .update({ provider }).eq("audit_job_id", jobId).select("audit_job_id").maybeSingle();
+        .update({ provider }).eq("audit_job_id", jobId).eq("model", model).eq("prompt_version", promptVersion).select("audit_job_id").maybeSingle();
       if (provenanceError || !savedAssessment) {
         throw new Error("Unable to persist actual assessment provider provenance");
       }
