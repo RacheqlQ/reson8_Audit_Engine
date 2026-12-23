@@ -275,15 +275,17 @@ function extractArtistOriginContexts(items: unknown[]): Array<{
   territory: string; demonym: string; title: string; url: string; summary: string; sourceQuality: string;
 }> {
   const results: Array<{ territory: string; demonym: string; title: string; url: string; summary: string; sourceQuality: string }> = [];
+  const normalizeText = (value: unknown) => clean(value).normalize("NFKD").replace(/\\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   for (const item of items) {
     const value = record(item);
     const summary = clean(value.summary);
     const title = clean(value.title);
     const url = clean(value.sourceUrl);
     if (!summary || !title || !url.startsWith("https://")) continue;
-    const searchable = normalize(summary);
+    const searchable = " " + normalizeText(summary) + " ";
     for (const [demonym, territory] of ARTIST_DEMONYM_COUNTRIES) {
-      if (!matches([demonym], [searchable])) continue;
+      const term = " " + normalizeText(demonym) + " ";
+      if (!searchable.includes(term)) continue;
       if (results.some(result => result.territory === territory)) continue;
       results.push({
         territory, demonym, title, url, summary,
@@ -429,27 +431,21 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
   const dynamicArtistOrigins = sourceBackedArtistOrigins
     .filter(origin => !matchedReferences.some(reference =>
       reference.territory === origin.territory && /artist identity/i.test(reference.matchBasis)))
-    .map(origin => {
-      const supportingReference = CURATED_REGIONAL_CONTEXT_REFERENCES.find(reference => reference.territory === origin.territory);
-      return {
-        ...(supportingReference ?? {
-          id: "artist-origin-" + normalize(origin.territory).replaceAll(" ", "-"),
-          territory: origin.territory,
-          genreLane: "Artist-origin context",
-          context: "The matched artist profile explicitly identifies this origin context. It is a research anchor only, not evidence of local scene fit, audience demand or commercial performance.",
-          sourceTitle: origin.title,
-          sourceUrl: origin.url,
-          matchTerms: [],
-          artistMatchTerms: [],
-        }),
-        territory: origin.territory,
-        genreLane: "Artist-origin context",
-        matchBasis: "artist identity from artist profile source: " + origin.demonym,
-        artistContextSourceTitle: origin.title,
-        artistContextSourceUrl: origin.url,
-        artistContextSourceSummary: origin.summary,
-      };
-    });
+    .map(origin => ({
+      id: "artist-origin-" + origin.territory.toLowerCase().replaceAll(" ", "-"),
+      territory: origin.territory,
+      genreLane: "Artist-origin context",
+      context: "The matched artist profile explicitly identifies this origin context. It is a research anchor only, not evidence of local scene fit, audience demand or commercial performance.",
+      sourceTitle: origin.title,
+      sourceUrl: origin.url,
+      matchTerms: [],
+      artistMatchTerms: [],
+      matchBasis: "artist identity from artist profile source: " + origin.demonym,
+      artistContextSourceTitle: origin.title,
+      artistContextSourceUrl: origin.url,
+      artistContextSourceSummary: origin.summary,
+      artistContextSourceQuality: origin.sourceQuality,
+    }));
   return [...matchedReferences, ...dynamicArtistOrigins];
 }
 
