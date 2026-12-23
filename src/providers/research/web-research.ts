@@ -1,7 +1,7 @@
 import { providerDecision } from "../provider-policy.js";
 
-export type ExternalResearchSource = "wikipedia" | "lastfm" | "musicbrainz";
-export type ExternalResearchQuality = "community_catalog" | "secondary" | "catalog_record";
+export type ExternalResearchSource = "wikipedia" | "lastfm";
+export type ExternalResearchQuality = "community_catalog" | "secondary";
 
 export interface ExternalResearchItem {
   source: ExternalResearchSource;
@@ -83,7 +83,7 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
   const now = (input.now ?? (() => new Date()))().toISOString();
   const items: ExternalResearchItem[] = [];
   const limitations: string[] = [];
-  const shouldResearch = (source: ExternalResearchSource) => input.sources ? input.sources.includes(source) : source !== "musicbrainz";
+  const shouldResearch = (source: ExternalResearchSource) => !input.sources || input.sources.includes(source);
   const headers = { Accept: "application/json", "User-Agent": "Reson8AuditEngine/1.0 (https://reson8-audit-engine.onrender.com)" };
 
   const lastFmApiKey = input.lastFmApiKey ?? process.env.LASTFM_API_KEY;
@@ -139,63 +139,6 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
     }
   } else if (shouldResearch("lastfm") && lastFmApiKey && title && artist) {
     limitations.push("Last.fm research is disabled by source policy.");
-  }
-
-  // MusicBrainz is used only to compare exact recording/version catalogue
-  // candidates after artist and title reconciliation. It never supplies
-  // uploaded-master section boundaries or overrides audio-derived timing.
-  if (shouldResearch("musicbrainz") && artist && title && providerDecision("musicbrainz").enabled) {
-    try {
-      input.signal?.throwIfAborted();
-      const musicBrainzUrl = new URL("https://musicbrainz.org/ws/2/recording/");
-      musicBrainzUrl.searchParams.set("query", 'recording:"' + title + '" AND artist:"' + artist + '"');
-      musicBrainzUrl.searchParams.set("fmt", "json");
-      musicBrainzUrl.searchParams.set("limit", "5");
-      const response = await fetcher(musicBrainzUrl, {
-        headers: { ...headers, Accept: "application/json" }, signal: input.signal, redirect: "error",
-      });
-      if (!response.ok) throw new Error("MusicBrainz recording search HTTP " + response.status);
-      const payload = await response.json() as {
-        recordings?: Array<{
-          id?: string; title?: string; length?: number; disambiguation?: string;
-          "artist-credit"?: Array<{ name?: string; artist?: { name?: string } } | string>;
-          releases?: Array<{ title?: string; date?: string; status?: string; country?: string }>;
-        }>;
-      };
-      const candidates = Array.isArray(payload.recordings) ? payload.recordings : [];
-      const matched = candidates.filter(recording => {
-        const recordingTitle = normalized(clean(recording.title, 180));
-        const artistCredits = (recording["artist-credit"] ?? []).flatMap(credit =>
-          typeof credit === "string" ? [clean(credit, 160)] :
-            [clean(credit.artist?.name ?? credit.name, 160)].filter(Boolean));
-        return recordingTitle === normalized(title) && artistCredits.some(name => normalized(name) === normalized(artist));
-      }).slice(0, 3);
-      for (const recording of matched) {
-        if (!recording.id || !/^[0-9a-f-]{36}$/i.test(recording.id)) continue;
-        const duration = typeof recording.length === "number" && Number.isFinite(recording.length) && recording.length > 0
-          ? Math.floor(recording.length / 1000) : null;
-        const durationText = duration === null ? "" : " Catalogue duration " + Math.floor(duration / 60) + ":" + String(duration % 60).padStart(2, "0") + ".";
-        const releases = (recording.releases ?? []).flatMap(release => {
-          const name = clean(release.title, 120);
-          return name ? [name + (release.date ? " (" + clean(release.date, 20) + ")" : "")] : [];
-        }).slice(0, 3);
-        const detail = clean(recording.disambiguation, 180);
-        items.push({
-          source: "musicbrainz", sourceName: "MusicBrainz",
-          sourceUrl: "https://musicbrainz.org/recording/" + recording.id,
-          title: clean(recording.title, 180) || title,
-          summary: "Exact artist/title recording candidate." + durationText
-            + (detail ? " Version note: " + detail + "." : "")
-            + (releases.length ? " Associated releases: " + releases.join("; ") + "." : ""),
-          sourceQuality: "catalog_record", confidence: 0.82,
-          retrievedAt: now, use: "context_only",
-        });
-      }
-      if (!matched.length) limitations.push("MusicBrainz returned no exact artist-and-title recording/version match; candidate versions were not inferred.");
-    } catch (error) {
-      if (input.signal?.aborted) throw input.signal.reason;
-      limitations.push("MusicBrainz recording/version research unavailable: " + (error instanceof Error ? error.message.slice(0, 100) : "request failed"));
-    }
   }
 
   if (shouldResearch("wikipedia") && providerDecision("wikipedia").enabled) {
