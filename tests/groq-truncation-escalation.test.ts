@@ -441,9 +441,10 @@ describe("evidence-based timeline completion fallback", () => {
     const fallback = buildEvidenceBasedTimelineFallback({
       reconciliation: {
         identity: { artist: "Example Artist", title: "Released Track" },
+        reconciledFields: ["artist", "title"],
         sources: [
-          { provider: "tidal", sourceUrl: "https://tidal.com/browse/track/123", evidenceClass: "RECOGNIZED" },
-          { provider: "apple_music", sourceUrl: "https://music.apple.com/song/456", evidenceClass: "RECOGNIZED" },
+          { provider: "tidal", catalogId: "123", sourceUrl: "https://tidal.com/browse/track/123", evidenceClass: "RECOGNIZED" },
+          { provider: "apple_music", catalogId: "456", sourceUrl: "https://music.apple.com/song/456", evidenceClass: "RECOGNIZED" },
         ],
       },
     }).executionPlan;
@@ -457,10 +458,11 @@ describe("evidence-based timeline completion fallback", () => {
     const fallback = buildEvidenceBasedTimelineFallback({
       reconciliation: {
         identity: { artist: "Example Artist", title: "Released Track" },
+        reconciledFields: ["artist", "title"],
       },
       catalogSources: [
-        { platform: "tidal", canonicalUrl: "https://tidal.com/browse/track/123", status: "recognized" },
-        { platform: "apple_music", canonicalUrl: "https://music.apple.com/song/456", status: "recognized" },
+        { platform: "tidal", catalogId: "123", canonicalUrl: "https://tidal.com/browse/track/123", status: "recognized" },
+        { platform: "apple_music", catalogId: "456", canonicalUrl: "https://music.apple.com/song/456", status: "recognized" },
         { platform: "musicbrainz", canonicalUrl: null, status: "unavailable" },
       ],
     }).executionPlan;
