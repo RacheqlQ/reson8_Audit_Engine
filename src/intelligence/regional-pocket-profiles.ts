@@ -415,15 +415,15 @@ export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContex
     territory: "Côte d’Ivoire and relevant Ivorian diaspora contexts",
     genreLane: "Zouglou / Coupé-Décalé",
     context: "Zouglou and Coupé-Décalé are documented within Ivorian popular music history and social expression. Check lyrical language, local references and diaspora context before selecting a territory test.",
-    sourceTitle: "John Collins — West African Popular Music, CODESRIA",
-    sourceUrl: "https://books.codesria.org/index.php/pub/en/catalog/book/553"
+    sourceTitle: "CODESRIA — Le Coupé-Décalé en Côte d’Ivoire : sens et enjeux d’un succès musical",
+    sourceUrl: "https://journals.codesria.org/index.php/asr/fr/article/download/3674/3415/5645"
   },
   {
     id: "central-africa-soukous-rumba",
     matchTerms: ["congolese rumba", "rumba congolaise"],
     territory: "Democratic Republic of the Congo and Central African diaspora contexts",
-    genreLane: "Congolese Rumba / Soukous / Ndombolo",
-    context: "Congolese rumba and soukous are established Central African popular music traditions. Verify language, guitar and dance lineage, artist ties and local partner access before proposing a test.",
+    genreLane: "Congolese Rumba",
+    context: "UNESCO documents Congolese rumba in urban areas of the Democratic Republic of the Congo and the Republic of the Congo, including transmission through neighbourhood clubs and community training. Treat this as cultural research context, not current demand; do not infer Soukous or Ndombolo fit from this source alone.",
     sourceTitle: "UNESCO — Congolese rumba, Representative List of the Intangible Cultural Heritage of Humanity (2021)",
     sourceUrl: "https://ich.unesco.org/en/RL/congolese-rumba-01711"
   },
@@ -481,7 +481,7 @@ export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContex
     matchTerms: ["rai"],
     territory: "North Africa, with particular attention to Algeria",
     genreLane: "Rai",
-    context: "Rai is documented as a North African popular music tradition. The broad regional label is not a substitute for country, language and cultural review; verify local context before selecting an activation.",
+    context: "UNESCO's inscription documents Raï as a popular folk song of Algeria, including vernacular Arabic performance and social commentary. Treat the match as Algeria-specific cultural research; do not generalise it to all North Africa or infer current audience demand.",
     sourceTitle: "UNESCO — Raï, popular folk song of Algeria, Intangible Cultural Heritage (2022)",
     sourceUrl: "https://ich.unesco.org/en/RL/rai-popular-folk-song-of-algeria-01894"
   },
