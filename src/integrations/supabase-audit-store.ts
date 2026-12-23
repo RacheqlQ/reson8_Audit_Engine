@@ -500,12 +500,13 @@ export function createSupabaseAuditStore(
       }
       return new Uint8Array(await response.arrayBuffer());
     },
-    async getMasterAudio(jobId) {
+    async getMasterAudio(jobId, ownerId) {
       const { data: job, error } = await admin.from("audit_jobs")
-        .select("source_audio_path,mime_type,original_filename")
+        .select("owner_id,source_audio_path,mime_type,original_filename")
         .eq("id", jobId).maybeSingle();
       if (error) throw new Error("Unable to read uploaded master details");
-      if (!job || typeof job.source_audio_path !== "string" || !job.source_audio_path) return null;
+      if (!job || (ownerId && job.owner_id !== ownerId)
+        || typeof job.source_audio_path !== "string" || !job.source_audio_path) return null;
       const { data: object, error: downloadError } = await admin.storage.from("audit-audio").download(job.source_audio_path);
       if (downloadError || !object) throw new Error("Unable to retrieve uploaded master for playback");
       const bytes = new Uint8Array(await object.arrayBuffer());
