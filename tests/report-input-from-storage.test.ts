@@ -88,6 +88,93 @@ describe("stored audit report input recovery", () => {
     expect((input?.assessment as unknown as Record<string, unknown>)?.humanVocalReview).toEqual(review);
   });
 
+  it("recovers the strongest track-level catalogue event when the job snapshot contains only an ISRC lookup", () => {
+    const events = [
+      {
+        event_type: "catalog_ingestion", status: "recognized", created_at: "2026-12-23T12:30:12.605Z",
+        payload: {
+          provider: "tidal", platform: "tidal", catalogId: "1781812",
+          fields: { artist: "Michael Jackson", title: "Human Nature", album: "Thriller", releaseDate: "1982-11-30", isrc: "USSM19902992", label: "Sony Music" },
+          raw: { title: "Human Nature" },
+        },
+      },
+      {
+        event_type: "catalog_ingestion", status: "recognized", created_at: "2026-12-23T12:30:13.127Z",
+        payload: {
+          provider: "apple_music", platform: "apple_music", catalogId: "269573405",
+          fields: { artist: "Michael Jackson", title: "Human Nature", album: "Thriller", releaseDate: "1982-11-29", genre: "Pop" },
+          raw: { artistName: "Michael Jackson", trackName: "Human Nature", collectionName: "Thriller" },
+        },
+      },
+      {
+        event_type: "catalog_ingestion", status: "unavailable", created_at: "2026-12-23T12:32:09.752Z",
+        payload: { provider: "spotify", platform: "spotify", catalogId: "USSM19902992", lookupType: "isrc", raw: { lookupType: "isrc" } },
+      },
+    ];
+    const input = buildStoredAuditReportInput({
+      job: {
+        id: "job-isrc-overwrite",
+        source_type: "dsp_link",
+        catalog_url: "https://tidal.com/browse/track/1781812",
+        catalog_platform: "spotify",
+        catalog_id: "USSM19902992",
+        catalog_metadata: { lookupType: "isrc", providerStatus: "unavailable" },
+      },
+      sonicDna: null,
+      assessment: { assessment: { executiveSummary: "Stored assessment." } },
+      events,
+    });
+    expect(input?.evidence.catalogMetadata).toMatchObject({
+      artist: "Michael Jackson",
+      title: "Human Nature",
+      album: "Thriller",
+      releaseDate: "1982-11-29",
+      genres: ["Pop"],
+      platform: "apple_music",
+      catalogId: "269573405",
+      provider: "apple_music",
+      evidenceStatus: "recognized",
+    });
+    expect(input?.evidence).toMatchObject({ artist: "Michael Jackson", title: "Human Nature", album: "Thriller" });
+    expect(input?.evidence.metadataSourcesUnavailable).toContain("spotify");
+  });
+
+  it("prefers a recognized track-level event over a later partial snapshot", () => {
+    const input = buildStoredAuditReportInput({
+      job: {
+        id: "job-partial-overwrite",
+        source_type: "dsp_link",
+        catalog_platform: "spotify",
+        catalog_id: "partial-track",
+        catalog_metadata: { artist: "Michael Jackson", title: "Partial track result" },
+      },
+      sonicDna: null,
+      assessment: { assessment: { executiveSummary: "Stored assessment." } },
+      events: [
+        {
+          event_type: "catalog_ingestion", status: "recognized", created_at: "2026-12-23T12:30:12.000Z",
+          payload: {
+            provider: "tidal", platform: "tidal", catalogId: "1781812",
+            fields: { artist: "Michael Jackson", title: "Human Nature", album: "Thriller", releaseDate: "1982-11-30" },
+            raw: { title: "Human Nature" },
+          },
+        },
+        {
+          event_type: "catalog_ingestion", status: "partial", created_at: "2026-12-23T12:30:14.000Z",
+          payload: {
+            provider: "spotify", platform: "spotify", catalogId: "partial-track",
+            fields: { artist: "Michael Jackson", title: "Partial track result" },
+            raw: { title: "Partial track result" },
+          },
+        },
+      ],
+    });
+    expect(input?.evidence.catalogMetadata).toMatchObject({
+      platform: "tidal", catalogId: "1781812", evidenceStatus: "recognized",
+      title: "Human Nature", album: "Thriller",
+    });
+  });
+
   it("uses source-attributed release dates for lifecycle without requiring exact DSP date consensus", () => {
     const build = (reconciledFields: string[]) => buildStoredAuditReportInput({
       job: {
