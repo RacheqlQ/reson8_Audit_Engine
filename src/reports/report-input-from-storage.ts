@@ -13,6 +13,49 @@ const array = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 const string = (value: unknown): string => typeof value === "string" ? value : "";
 const unique = (values: string[]): string[] => [...new Set(values.filter(Boolean))];
 
+function catalogEventLookupType(event: StoredEvent): string {
+  const payload = record(event.payload);
+  return (string(payload.lookupType) || string(record(payload.raw).lookupType)).toLowerCase();
+}
+
+function catalogEventHasTrackIdentity(event: StoredEvent): boolean {
+  const payload = record(event.payload);
+  const fields = record(payload.fields);
+  const raw = record(payload.raw);
+  const attributes = record(record(raw.data).attributes);
+  return Boolean(
+    string(fields.title) || string(fields.artist) ||
+    string(raw.title) || string(raw.trackName) || string(raw.artistName) ||
+    string(attributes.title)
+  );
+}
+
+function catalogMetadataFromEvent(event: StoredEvent): JsonRecord {
+  const payload = record(event.payload);
+  const fields = record(payload.fields);
+  const raw = record(payload.raw);
+  const attributes = record(record(raw.data).attributes);
+  const genre = string(fields.genre);
+  return {
+    ...raw,
+    ...fields,
+    artist: string(fields.artist) || string(raw.artist) || string(raw.artistName),
+    title: string(fields.title) || string(raw.title) || string(raw.trackName) || string(attributes.title),
+    album: string(fields.album) || string(raw.album) || string(raw.collectionName),
+    releaseDate: string(fields.releaseDate) || string(raw.releaseDate),
+    isrc: string(fields.isrc) || string(raw.isrc),
+    upc: string(fields.upc) || string(raw.upc) || string(raw.barcode),
+    label: string(fields.label) || string(raw.label),
+    genres: array(fields.genres).length ? array(fields.genres) : genre ? [genre] : array(raw.genres),
+    platform: string(payload.platform),
+    catalogId: string(payload.catalogId),
+    provider: string(payload.provider) || string(payload.platform),
+    evidenceStatus: string(event.status),
+    raw,
+    fields,
+  };
+}
+
 function stableJson(value: unknown): string {
   if (value === null || value === undefined) return "null";
   if (typeof value === "number" && !Number.isFinite(value)) return "null";
@@ -173,7 +216,44 @@ export function buildStoredAuditReportInput(input: {
     hasMaster ? (hasDspLinks ? "combined" : "master") : "dsp_link";
   const generatedAt = string(job.completed_at) || string(job.updated_at) ||
     string(latest("report_generated")?.created_at) || new Date().toISOString();
-  const catalogMetadata = record(job.catalog_metadata);
+  const catalogMetadataSnapshot = record(job.catalog_metadata);
+  const snapshotRaw = record(catalogMetadataSnapshot.raw);
+  const snapshotAttributes = record(record(snapshotRaw.data).attributes);
+  const snapshotLookupType = (string(catalogMetadataSnapshot.lookupType) || string(snapshotRaw.lookupType)).toLowerCase();
+  const snapshotHasTrackIdentity = Boolean(
+    string(catalogMetadataSnapshot.title) || string(catalogMetadataSnapshot.artist) ||
+    string(catalogMetadataSnapshot.trackName) || string(catalogMetadataSnapshot.artistName) ||
+    string(snapshotAttributes.title)
+  );
+  const trackLevelCatalogEvents = catalogEvents.filter(event =>
+    ["recognized", "partial"].includes(string(event.status).toLowerCase()) &&
+    catalogEventLookupType(event) !== "isrc" &&
+    catalogEventHasTrackIdentity(event)
+  );
+  const newestFirst = (left: StoredEvent, right: StoredEvent) =>
+    (Date.parse(string(right.created_at)) || 0) - (Date.parse(string(left.created_at)) || 0);
+  const bestRecognizedCatalogEvent = trackLevelCatalogEvents
+    .filter(event => string(event.status).toLowerCase() === "recognized")
+    .sort(newestFirst)[0];
+  const bestPartialCatalogEvent = trackLevelCatalogEvents
+    .filter(event => string(event.status).toLowerCase() === "partial")
+    .sort(newestFirst)[0];
+  const hasSnapshotPointer = Boolean(string(job.catalog_platform) || string(job.catalog_id));
+  const snapshotCatalogEvent = hasSnapshotPointer ? trackLevelCatalogEvents.find(event => {
+    const payload = record(event.payload);
+    return (!string(job.catalog_platform) || string(payload.platform) === string(job.catalog_platform)) &&
+      (!string(job.catalog_id) || string(payload.catalogId) === string(job.catalog_id));
+  }) : undefined;
+  const snapshotEventStatus = string(snapshotCatalogEvent?.status).toLowerCase();
+  const selectedCatalogEvent = snapshotEventStatus === "recognized"
+    ? snapshotCatalogEvent
+    : bestRecognizedCatalogEvent ?? snapshotCatalogEvent ?? bestPartialCatalogEvent;
+  const recoverCatalogMetadata = Boolean(
+    snapshotCatalogEvent || snapshotLookupType === "isrc" || !snapshotHasTrackIdentity
+  );
+  const catalogMetadata = recoverCatalogMetadata && selectedCatalogEvent
+    ? catalogMetadataFromEvent(selectedCatalogEvent)
+    : catalogMetadataSnapshot;
   const releaseDate = string(identity.releaseDate) || string(catalogMetadata.releaseDate);
   const releaseDateDetermined = isReleaseDateIndependentlyReconciled({
     releaseDate,
