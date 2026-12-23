@@ -1117,3 +1117,28 @@ describe("creative SWOT evidence scope", () => {
     expect(isReportableSwotItem("Acoustic feature profiling successfully measures spectral density and dynamic range parameters from the master recording.")).toBe(false);
   });
 });
+
+describe("SWOT evidence-gap separation", () => {
+  it("moves unavailable measurements, commercial telemetry and secondary research out of creative risks", () => {
+    const tempoRisk = "TEMPO could not be extracted (tempoConfidence 0.06), creating uncertainty for rhythm-based placements or remix projects.";
+    const rightsRisk = "NO explicit rights or publishing split data beyond label Sony Music; missing performer/songwriter credits may impede clearance.";
+    const commercialRisk = "LIMITED commercial telemetry (no sales, streaming counts) means marketability and revenue forecasts are undetermined.";
+    const researchRisk = "EXTERNAL research is secondary and confidence-rated 0.62; lack of primary source verification introduces potential factual gaps.";
+    const sanitized = sanitizeAssessmentForEvidence({
+      ...baseAssessment,
+      risks: [tempoRisk, rightsRisk, commercialRisk, researchRisk],
+      evidenceGaps: [],
+    }, {
+      provenance: "uploaded_audio_master",
+      bpm: null,
+      tempoConfidence: 0.06,
+      rhythmFeatures: { status: "insufficient_evidence" },
+    }, { catalogSources: [] });
+
+    expect(sanitized.risks).toEqual([rightsRisk]);
+    expect(sanitized.evidenceGaps).toEqual([tempoRisk, commercialRisk, researchRisk]);
+    expect(isReportableSwotItem(tempoRisk)).toBe(false);
+    expect(isReportableSwotItem(commercialRisk)).toBe(false);
+    expect(isReportableSwotItem(researchRisk)).toBe(false);
+  });
+});
