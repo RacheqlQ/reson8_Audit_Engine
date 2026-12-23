@@ -195,6 +195,7 @@ describe("shared marketing lifecycle resolver", () => {
       executionMode: "master",
     });
     expect(result.lifecycle).toBe("PRE_RELEASE");
+    expect(result.releaseDateDetermined).toBe(false);
   });
 
   it("keeps a reconciled future release date in PRE_RELEASE", () => {
