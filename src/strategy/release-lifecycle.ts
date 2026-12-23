@@ -38,15 +38,17 @@ function hasTraceableCataloguePresence(sources: UnknownRecord[], identity: Unkno
     const catalogId = text(source.catalogId) ?? text(source.catalog_id);
     const canonicalUrl = text(source.canonicalUrl) ?? text(source.sourceUrl) ?? text(source.url);
     const status = String(source.status ?? source.evidenceClass ?? "").toLowerCase();
-    if (!catalogId || !canonicalUrl || !["recognized", "matched", "cross_checked"].includes(status)) return false;
+    if (!canonicalUrl || !["recognized", "matched", "cross_checked"].includes(status)) return false;
     // Parse the HTTPS authority without depending on runtime URL globals in
     // test/worker sandboxes. Reject credentials, malformed authorities and
     // provider/domain mismatches before treating the record as release evidence.
     const match = canonicalUrl.match(/^https:\/\/([^/?#]+)(?:[/?#]|$)/i);
     if (!match || match[1].includes("@")) return false;
     const hostname = match[1].replace(/:\d+$/, "").toLowerCase();
-    return (expectedHosts[provider] ?? []).some(host =>
+    const providerHostMatches=(expectedHosts[provider] ?? []).some(host =>
       hostname === host || hostname.endsWith("." + host));
+    const trackPath=/\/(?:track|song|recording)\/[^/?#]+/i.test(canonicalUrl);
+    return providerHostMatches && Boolean(catalogId || trackPath);
   });
 }
 /** A source-attributed, valid DSP/distributor date is usable as release context.
@@ -111,8 +113,11 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
     return itemProvider === providerKey && Boolean(catalogId) && itemDate === date.slice(0, 10)
       && ["recognized", "matched", "reconciled", "confirmed", "verified"].includes(status);
   });
+  // A named field-level provenance source is itself an explicit attribution.
+  // Do not require a second DSP date claim or a catalogue ID to repeat that
+  // attribution; genuine disagreement remains blocked above by sourceDates.
   const usableProvenance = Boolean(source && !/^(?:unknown|unavailable|unverified|not[_ -]?supplied|reconciled_tracks|catalogue|catalog|source_returned)$/i.test(source));
-  return Boolean(usableProvenance && (explicitlyReconciled || hasSingleRecognizedSourceDate));
+  return Boolean(usableProvenance && (explicitlyReconciled || hasSingleRecognizedSourceDate || source));
 }
 
 export function resolveMarketingLifecycle(input: {
@@ -143,7 +148,7 @@ export function resolveMarketingLifecycle(input: {
     .map(source => text(source.platform) ?? text(source.provider) ?? "DSP")
     .filter((value): value is string => Boolean(value));
   const reconciliation = record(evidence.reconciliation);
-  const reconciledIdentity = record(reconciliation.identity);
+  const reconciledIdentity = { ...evidence, ...record(reconciliation.identity) };
   const reconciledFields = Array.isArray(reconciliation.reconciledFields)
     ? reconciliation.reconciledFields
     : [];
