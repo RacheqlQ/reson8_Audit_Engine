@@ -439,7 +439,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
   });
 
   it("creates a source-backed artist-context marker when no curated country profile exists", () => {
-    const block = buildPredictiveOutlookBlocks({
+    const blocks = buildPredictiveOutlookBlocks({
       generatedAt: "2026-12-23T12:00:00.000Z",
       evidence: {
         fixture: false,
