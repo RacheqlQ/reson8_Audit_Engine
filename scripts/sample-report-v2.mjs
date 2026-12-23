@@ -187,6 +187,10 @@ for (const [label,file] of [["Phillo Full",philloFullFile],["Human Nature Full",
  assertCoverBrief(pages[0]??"",label);
  assertPageHeadings(pages,expectedFullHeadings,label);
  if(!pages[3]?.includes("GLOBAL CULTURAL & REGIONAL ATLAS"))throw new Error(label+" page 4 is missing the rendered regional map panel.");
+ const swotPage=pages[4]??"";
+ if(swotPage.includes("EVIDENCE GAPS TO INVESTIGATE")||!["STRENGTHS","WEAKNESSES","OPPORTUNITIES","THREATS"].every(section=>swotPage.includes(section))){
+  throw new Error(label+" page 5 must render four distinct SWOT quadrants, not a single generic evidence-gap paragraph.");
+ }
  const pageEight=pages[7]??"";
  const hasMeasuredComparison=pageEight.includes("ARRANGEMENT ENERGY PROPOSAL")
   && pageEight.includes("ORIGINAL MASTER") && pageEight.includes("PROPOSED ARRANGEMENT");
