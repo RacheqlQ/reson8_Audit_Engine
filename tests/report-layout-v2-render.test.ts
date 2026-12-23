@@ -1865,6 +1865,20 @@ describe("v2 zero-confidence cover decision context", () => {
 });
 
 
+describe("executive report page allocation", () => {
+  it("places the regional atlas on page 4, SWOT on page 5 and the 3D arrangement comparison on page 8 without changing tier lengths", () => {
+    const fullTitles = buildReportSectionTitles(philloAuditInput, "full");
+    expect(fullTitles).toHaveLength(11);
+    expect(fullTitles[3]).toBe("A&R positioning and regional market");
+    expect(fullTitles[4]).toBe("Creative strengths, risks and SWOT");
+    expect(fullTitles[7]).toBe("Original master and proposed arrangement comparison");
+
+    const sampleTitles = buildReportSectionTitles(philloAuditInput, "sample");
+    expect(sampleTitles).toHaveLength(6);
+    expect(sampleTitles[3]).toBe("A&R positioning and regional market");
+  });
+});
+
 describe("v2 production page chart clearance", () => {
   it("keeps the complete evidence chart visible when production guidance and listening checks are verbose", async () => {
     const input = structuredClone(fullAudioFixture) as any;
