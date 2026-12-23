@@ -812,16 +812,26 @@ describe("executive report specificity guardrails", () => {
       externalResearch: { items: [{ sourceQuality: "secondary", use: "context_only", sourceUrl: "https://example.invalid" }] },
     }) as any;
     expect(result.promotionPlan).toMatchObject({
-      preRelease: "", releaseWindow: "", postRelease: "",
-      contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "",
+      preRelease: expect.stringContaining("No artist-approved pre-release brief"),
+      releaseWindow: expect.stringContaining("Release date and edition details"),
+      postRelease: expect.stringContaining("No artist-approved post-release campaign brief"),
+      contentIdeas: [], pitchingAngles: [], playlistCategories: [],
+      industryPractice: expect.stringContaining("No source record for a named label or partner"),
     });
     expect(result.executionPlan).toEqual({ days30: "", days60: "", days90: "" });
-    expect(result.releaseStrategy).toEqual({ recommendation: "", priorities: [] });
+    expect(result.releaseStrategy.recommendation).toContain("Do not approve external campaign activity");
+    expect(result.releaseStrategy.priorities).toEqual([]);
     expect(result.productionArrangementGuidance).toBe("");
     expect(result.industryPractice).toBe("");
-    expect(result.labelPartnerFit).toMatchObject({ partnerProfile: "", criteriaToDemonstrate: [], diligenceBeforeContact: "", industryPractice: "" });
+    expect(result.labelPartnerFit).toMatchObject({
+      partnerProfile: expect.stringContaining("not established from this recording alone"),
+      criteriaToDemonstrate: [],
+      diligenceBeforeContact: expect.stringContaining("Before contact, verify"),
+      industryPractice: expect.stringContaining("No source record for a named label or partner"),
+    });
     expect(result.referencesToVerify).toEqual([]);
-    expect(result.laneHypothesis).toBe("");
+    expect(result.laneHypothesis).toContain("Source-returned genre context");
+    expect(result.laneHypothesis).toContain("not independently reconciled genre consensus");
   });
 
   it("does not let model-generated artist context authenticate its own campaign template", () => {
@@ -835,9 +845,12 @@ describe("executive report specificity guardrails", () => {
     const result = sanitizeAssessmentForEvidence(assessment, null, {}) as any;
     expect(result.promotionPlan.contentIdeas).toEqual([]);
     expect(result.promotionPlan.pitchingAngles).toEqual([]);
+    expect(result.promotionPlan.playlistCategories).toEqual([]);
+    expect(result.promotionPlan.preRelease).toContain("No artist-approved pre-release brief");
+    expect(result.promotionPlan.postRelease).toContain("No artist-approved post-release campaign brief");
     expect(result.executionPlan).toEqual({ days30: "", days60: "", days90: "" });
-    expect(result.releaseStrategy).toEqual({ recommendation: "", priorities: [] });
-    expect(result.labelPartnerFit.partnerProfile).toBe("");
+    expect(result.releaseStrategy.recommendation).toContain("Do not approve external campaign activity");
+    expect(result.labelPartnerFit.partnerProfile).toContain("not established from this recording alone");
   });
 
   it("preserves campaign strategy when artist goals and audience context are actually supplied", () => {
