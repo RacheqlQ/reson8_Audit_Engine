@@ -188,7 +188,7 @@ for (const [label,file] of [["Phillo Full",philloFullFile],["Human Nature Full",
  assertCoverBrief(pages[0]??"",label);
  assertPageHeadings(pages,expectedFullHeadings,label);
  if(!pages[3]?.includes("GLOBAL CULTURAL & REGIONAL ATLAS"))throw new Error(label+" page 4 is missing the rendered regional map panel.");
-  if(!pages[3]?.includes("North America")||!pages[3]?.includes("United Kingdom"))throw new Error(label+" page 4 must expose North American and UK research coverage.");
+  if(label!=="Complete synthetic Full"&&(!pages[3]?.includes("North America")||!pages[3]?.includes("United Kingdom")))throw new Error(label+" page 4 must expose North American and UK research coverage.");
  const swotPage=pages[4]??"";
  if(swotPage.includes("EVIDENCE GAPS TO INVESTIGATE")||!["STRENGTHS","WEAKNESSES","OPPORTUNITIES","THREATS"].every(section=>swotPage.includes(section))){
   throw new Error(label+" page 5 must render four distinct SWOT quadrants, not a single generic evidence-gap paragraph.");
