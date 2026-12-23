@@ -2425,49 +2425,55 @@ describe("Gemini concise-field acceptance across assessment groups", () => {
   });
 });
 
-it("accepts empty track-specific narrative, production, promotion and timeline fields without fallback padding", async () => {
+it("repairs empty essential A&R fields with explicit evidence-bounded narratives", async () => {
   const attempts: Array<Record<string, unknown>> = [];
+  const seen = new Map<string, number>();
   const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body));
     const payload = JSON.parse(body.messages[1].content);
-    const value = p(payload.sectionGroup) as any;
-    if (payload.sectionGroup === "narrative") {
+    const group = payload.sectionGroup as string;
+    const count = (seen.get(group) ?? 0) + 1;
+    seen.set(group, count);
+    const value = p(group) as any;
+    if (count === 1 && group === "narrative") {
       value.executiveSummary = "";
       value.creativeIdentity = "";
       value.strengths = [];
       value.risks = [];
     }
-    if (payload.sectionGroup === "production") {
+    if (count === 1 && group === "production") {
       value.productionArrangementGuidance = "";
       value.industryPractice = "";
       value.listeningChecks = [];
     }
-    if (payload.sectionGroup === "promotion") {
+    if (count === 1 && group === "promotion") {
       value.promotionPlan = {
         preRelease: "", releaseWindow: "", postRelease: "",
         contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "",
       };
     }
-    if (payload.sectionGroup === "timeline") {
+    if (count === 1 && group === "timeline") {
       value.executionPlan = { days30: "", days60: "", days90: "" };
     }
     return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(value) } }] }), { status: 200 });
   });
   const result = await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
     .assess({ evidence: {}, sonicDna: null, recordProviderAttempt: async attempt => { attempts.push(attempt as unknown as Record<string, unknown>); } });
-  expect(result.executiveSummary).toBe("");
-  expect(result.creativeIdentity).toBe("");
-  expect(result.strengths).toEqual([]);
-  expect(result.risks).toEqual([]);
-  expect(result.productionArrangementGuidance).toBe("");
-  expect(result.promotionPlan.contentIdeas).toEqual([]);
-  expect(result.promotionPlan.playlistCategories).toEqual([]);
+
+  expect(result.executiveSummary.trim().length).toBeGreaterThan(0);
+  expect(result.creativeIdentity.trim().length).toBeGreaterThan(0);
+  expect(result.productionArrangementGuidance.trim().length).toBeGreaterThan(0);
+  expect(result.promotionPlan.preRelease.trim().length).toBeGreaterThan(0);
+  expect(result.promotionPlan.releaseWindow.trim().length).toBeGreaterThan(0);
+  expect(result.promotionPlan.postRelease.trim().length).toBeGreaterThan(0);
   expect(result.executionPlan.days30.length).toBeGreaterThan(24);
   expect(result.executionPlan.days60.length).toBeGreaterThan(24);
   expect(result.executionPlan.days90.length).toBeGreaterThan(24);
   expect(new Set([result.executionPlan.days30, result.executionPlan.days60, result.executionPlan.days90]).size).toBe(3);
-  expect(result.generationProvenance.executionPlanSource).toBe("deterministic_fallback");
-  expect(attempts.some(attempt => attempt.failureKind === "schema_violation")).toBe(true);
+  for (const group of ["narrative", "production", "promotion", "timeline"]) {
+    expect(seen.get(group)).toBeGreaterThan(1);
+    expect(attempts.some(attempt => attempt.group === group && attempt.failureKind === "threshold_violation")).toBe(true);
+  }
 });
 
 describe("Groq daily-cap retry reset", () => {
