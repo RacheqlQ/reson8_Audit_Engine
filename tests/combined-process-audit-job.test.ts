@@ -84,6 +84,10 @@ describe("combined master and DSP processing", () => {
       generateAssessment: async (input) => {
         events.push("assessment");
         assessmentInput = input;
+        expect(input.evidence).toMatchObject({
+          releaseLifecycle: "POST_RELEASE",
+          releaseDateDetermined: false,
+        });
         expect(input.evidence.externalResearch).toMatchObject({
           status: "available",
           items: [expect.objectContaining({ source: "wikipedia", use: "context_only" })],
@@ -94,7 +98,7 @@ describe("combined master and DSP processing", () => {
       generateReport: async (input, tier) => {
         reportInputs.push(input);
         events.push("generated-"+tier);
-        expect(input.evidence).toMatchObject({ sourceCombination: "master_and_dsp", artist: "Master Artist", title: "Master Song" });
+        expect(input.evidence).toMatchObject({ sourceCombination: "master_and_dsp", artist: "Master Artist", title: "Master Song", releaseLifecycle: "POST_RELEASE" });
         expect(input.evidence.canonicalEvidence).toMatchObject({
           schemaVersion: "1.0.0",
           auditId: "combined-1",
