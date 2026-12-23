@@ -2425,6 +2425,47 @@ describe("Gemini concise-field acceptance across assessment groups", () => {
   });
 });
 
+it("requires post-release promotion actions when the canonical lifecycle is POST_RELEASE", async () => {
+  const attempts: Array<Record<string, unknown>> = [];
+  let promotionCalls = 0;
+  const postReleasePromotion = {
+    preRelease: "Not applicable: the recording has already been released; this phase is closed and should not be scheduled.",
+    releaseWindow: "Retrospective audit only: verify actual distributor delivery, platform availability and source-attributed release dates; no upcoming release-window activation is proposed.",
+    postRelease: "Run a post-release content refresh and audience-development test using artist-approved assets, then qualify media and curator re-pitch opportunities. Record dates, permissions, sources and attributable outcomes; do not imply placements or results.",
+    contentIdeas: [], pitchingAngles: [], playlistCategories: [],
+    industryPractice: "Industry practice only: use approved assets and rights-cleared excerpts, and report only attributable activity.",
+  };
+  const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body));
+    const payload = JSON.parse(body.messages[1].content);
+    const group = payload.sectionGroup as string;
+    const value = p(group) as any;
+    if (group === "promotion") {
+      promotionCalls += 1;
+      value.promotionPlan = promotionCalls === 1
+        ? {
+            preRelease: "Prepare a pre-release campaign and schedule teasers before launch.",
+            releaseWindow: "Schedule the upcoming release window and coordinate release-day launch activity.",
+            postRelease: "No post-release activity is required.",
+            contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "",
+          }
+        : postReleasePromotion;
+    }
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(value) } }] }), { status: 200 });
+  });
+  const result = await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+    .assess({
+      evidence: { releaseLifecycle: "POST_RELEASE", releaseLifecycleReason: "A DSP link was supplied.", sourceCombination: "master_and_dsp" },
+      sonicDna: null,
+      recordProviderAttempt: async attempt => { attempts.push(attempt as unknown as Record<string, unknown>); },
+    });
+  expect(promotionCalls).toBeGreaterThan(1);
+  expect(result.promotionPlan.preRelease).toMatch(/not applicable/i);
+  expect(result.promotionPlan.releaseWindow).toMatch(/retrospective audit/i);
+  expect(result.promotionPlan.postRelease).toMatch(/post-release content refresh/i);
+  expect(attempts.some(attempt => attempt.group === "promotion" && attempt.validationIssues?.[0]?.code === "promotion_lifecycle_misaligned")).toBe(true);
+});
+
 it("rejects a pre-release 30/60/90 plan when the canonical lifecycle is POST_RELEASE", async () => {
   const attempts: Array<Record<string, unknown>> = [];
   let timelineCalls = 0;
