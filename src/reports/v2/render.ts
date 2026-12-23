@@ -2120,10 +2120,10 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const releaseClause=postRelease
   ?release.verdict==="DETERMINED"
    ?"Release context: post-release. Release date: "+release.date+"."
-   :"Release context: post-release; "+releaseDateDisclosure
+   :"Release context: post-release. "+releaseDateDisclosure
   :release.verdict==="DETERMINED"
    ?"Release context: pre-release. Target release date: "+release.date+"."
-   :"Release context: pre-release; "+releaseDateDisclosure;
+   :"Release context: pre-release. "+releaseDateDisclosure;
  const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
  const vocalCadence=buildVocalCadenceSummaryLine(input);
  const signalClause="Audio and arrangement observations: "+[vocalCadence,buildArrangementGuidanceSummary(input)].filter(Boolean).join(" ")+(humanReviewConfirmed
@@ -2149,7 +2149,11 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  ].filter((value):value is string=>Boolean(value));
  const identityNeedsReview=identityRows.some(row=>["Artist","Track","Album","Recording code","Release code","Label"].includes(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status));
  const albumPending=Boolean(albumRow&&!albumSourceAvailable);
- const identityDetailClause=albumPending?"Album details are pending independent source review.":"Some identity fields still need independent source review.";
+ const releaseDateRow=identityRows.find(row=>row.field==="Release date");
+ const releaseDatePending=Boolean(releaseDateRow&&!["Cross-checked","DETERMINED"].includes(releaseDateRow.status));
+ const identityDetailClause=albumPending&&releaseDatePending
+  ?"Album and release date are pending independent source review."
+  :albumPending?"Album details are pending independent source review.":"Some identity fields still need independent source review.";
  const identityClause=identityNeedsReview?" "+identityDetailClause+" Confirm the recording version and identifiers before approving metadata or campaign copy.":"";
  const tonal=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
  const humanKeyReview=rec(tonal.humanReview);
