@@ -964,7 +964,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       if (!hasUploadedAudioMaster && record.label === "OBSERVED") return false;
       if (record.source === "synthetic_audio_fixture") return false;
       const claim = typeof record.claim === "string" ? record.claim : "";
-      if (!hasAudioGenreClassification && record.label === "INFERRED" && /\\bgenre\\b/i.test(claim)) return false;
+      if (!hasAudioGenreClassification && record.label === "INFERRED" && /\bgenre\b/i.test(claim)) return false;
       if (record.label === "RECONCILED") {
         const fieldPatterns: Array<[string, RegExp]> = [
           ["artist", /\bartist\b/i], ["title", /\btitle\b/i], ["album", /\balbum\b/i],
