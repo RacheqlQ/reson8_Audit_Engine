@@ -1316,6 +1316,9 @@ describe("Phillo signal and cover rendering regressions", () => {
 
   it("keeps signed loudness and abstains on weak arrangement roles", () => {
     const input = structuredClone(philloAuditInput) as any;
+    // Exercise the no-review path independently of the separately tested,
+    // exact-identity legacy Phillo listening review.
+    input.auditId = "phillo-no-human-review-fixture";
     const loudness = reportV2Render.metricBlock(adaptReportV2(input), input)
       .find(block => block.label === "LOUDNESS / SIGNAL")?.value ?? "";
     expect(loudness).toMatch(/^-11\.4 LUFS/);
