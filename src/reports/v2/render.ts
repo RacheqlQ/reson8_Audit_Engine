@@ -3332,17 +3332,9 @@ export function mergedVocalArrangementSource(input:AuditReportInput):Record<stri
    label:String(item.decision).toLowerCase()==="reject"?"Section":
     String(item.decision).toLowerCase()==="correct"?str(item.correctedLabel,"").trim():str(item.automatedLabel,"").trim(),
    startSeconds:Number(item.startSeconds),endSeconds:Number(item.endSeconds),
-   decision:String(item.decision).toLowerCase(),decisionId:str(item.id,""),note:str(item.note,""),
+   decision:String(item.decision).toLowerCase(),decisionId:str(item.id,str(item.decisionId,str(item.markerId,""))),note:str(item.note,""),
    automatedLabel:str(item.automatedLabel,""),correctedLabel:str(item.correctedLabel,""),
   })).filter(section=>section.decision==="reject"||!!section.label);
- const sourceSections=[
-  rec(page.arrangementAnalysis).sections,page.inferredSections,
-  rec(persisted.arrangementAnalysis).sections,persisted.inferredSections,
-  rec(legacy.arrangementAnalysis).sections,legacy.inferredSections
- ].filter(value=>Array.isArray(value)&&value.length)
-  .flatMap(value=>value as unknown[]);
- const durationValue=finite(audio.durationSeconds)?Number(audio.durationSeconds):rec(evidence.masterAudio).durationSeconds;
- const duration=finite(durationValue)?Number(durationValue):null;
  const review=listeningSectionCorrections.length?{
   auditId:input.auditId,
   source:"USER_REVIEW" as const,status:"CONFIRMED" as const,scope:"section_intervals" as const,
