@@ -2647,12 +2647,20 @@ function isBusinessDeliveryRiskLine(value:string):boolean{
  return /\b(?:rights?|credits?|distributor|release[- ]date|release version|version identity|ownership|sample clearance|master approval|delivery|catalogue identity|recording identity|publishing splits|business\/delivery risks|source metadata|metadata gaps|identifier gaps?|ISRC|UPC)\b/i.test(value);
 }
 
+function isEvidenceGapOnlySwotLine(value:string):boolean{
+ return /\b(?:undetermined|unavailable|not supplied|not provided|not established|not verified|unverified|unconfirmed|cannot be scored|requires? (?:a )?human listening review|requires? (?:a )?review)\b/i.test(value);
+}
+
+function supportedCreativeWeaknesses(items:string[]):string[]{
+ return uniqueFindingLines(items.filter(item=>!isBusinessDeliveryRiskLine(item)&&!isEvidenceGapOnlySwotLine(item)));
+}
+
 export function buildSwotSmartSections(input: AuditReportInput, assessmentOverride?: Record<string,unknown>): SwotReviewerSection[] {
  const intelligence=buildArIntelligence(input);
  const canonicalAssessment=assessmentOverride??sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution));
  const creative=buildStrengthRiskSummary(input,canonicalAssessment);
  const strengths=uniqueFindingLines(creative.strengths.map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input)));
- const weaknesses=uniqueFindingLines(creative.risks);
+ const weaknesses=supportedCreativeWeaknesses(creative.risks);
  const existingOpportunities=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items??[]).filter(isReportableSwotItem).filter(item=>!/(?:artist-approved|target audience|no target territory|no audience segment|not established|not supplied)/i.test(item)));
  const opportunities=existingOpportunities;
  const existingThreats=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="threats")?.items??[])
@@ -2680,7 +2688,7 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const intelligence=buildArIntelligence(input);
  const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution)));
  const strengths=uniqueFindingLines(creative.strengths.map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input)));
- const weaknesses=uniqueFindingLines(creative.risks);
+ const weaknesses=supportedCreativeWeaknesses(creative.risks);
  const businessRisks=uniqueFindingLines(creative.businessRisks);
  const existingOpportunities=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items??[]).filter(isReportableSwotItem).filter(item=>!/(?:artist-approved|target audience|no target territory|no audience segment|not established|not supplied)/i.test(item)));
  const opportunities=existingOpportunities;
