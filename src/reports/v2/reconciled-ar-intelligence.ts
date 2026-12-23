@@ -484,7 +484,9 @@ export function buildReconciledArIntelligence(input: {
   }).filter(Boolean);
   const genreClassification=record(audio.genreClassification);
   const providerGenre=text(genreClassification.primaryGenre)??(Array.isArray(genreClassification.genres)?text(record(genreClassification.genres[0]).label):null);
-  const genre = text(evidence.genre) ?? providerGenre ?? text(record(assessment.aAndRPositioning).primaryLane) ?? list(audio.genreContext)[0] ?? "";
+  const sourceGenre=text(evidence.genre)??"";
+  const genre = sourceGenre || providerGenre || list(audio.genreContext)[0] || "";
+  const genreBasis = sourceGenre ? "source-returned recording genre cue" : "provisional audio-derived genre candidate";
   const reconciliation = record(evidence.reconciliation);
   const reconciledGenreFields = Array.isArray(reconciliation.reconciledRecordingFields)
     ? reconciliation.reconciledRecordingFields
@@ -563,7 +565,7 @@ export function buildReconciledArIntelligence(input: {
       "proposed cultural/scene context only; no audience size or demand is inferred"
     ].filter(Boolean).join("; ") + "."
     : genre
-      ? "Regional scene fit hypothesis: the supplied recording genre cue (" + genre + ") is a starting point for researching relevant regional scenes, local media, radio, live circuits and genre communities. This is a research direction, not a confirmed territory, artist audience, reach or demand; validate it with dated independent sources and the artist's strategy."
+      ? "Regional scene fit hypothesis: the " + genreBasis + " (" + genre + ") is a starting point for researching relevant regional scenes, local media, radio, live circuits and genre communities. This is a research direction, not a confirmed territory, artist audience, reach or demand; validate it with dated independent sources and the artist's strategy."
       : "No target territory is proposed because no usable genre or artist-market context was supplied. Obtain an approved artist brief and research relevant local scenes using dated independent sources; do not infer audience demand.";
   const answers = [
     { question: "1. What is the sonic and groove identity?", answer: [tempoConfirmed ? "Confirmed tempo: " + (tempoReading ?? "not available") + " BPM." : "Tempo is not confirmed.", humanKeyReviewed ? "" : keyAnswer, tempoDetail, humanKeyReviewed ? "" : tonalDetail, signal.vocalPresencePct !== null ? "Signal-derived vocal-band activity: " + signal.vocalPresencePct.toFixed(1) + "%." : "Vocal-band activity not analysed.", signal.vocalMedianF0Hz !== null ? "F0 candidate median: " + signal.vocalMedianF0Hz.toFixed(1) + " Hz." : "No reliable F0 candidate.", signalFinding].filter(Boolean).join(" ") },
