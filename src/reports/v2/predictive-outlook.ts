@@ -176,8 +176,8 @@ function canonicalizeCreativeIdentityTonalClaims(value:string,input:{tonalResolu
 function artistPositioningBlock(input: { evidence?: unknown; assessment?: unknown; sonicDna?: unknown }): string {
   const evidence = record(input.evidence);
   const assessment = record(input.assessment);
-  const artist = record(evidence.artistDevelopmentContext ?? assessment.artistDevelopmentContext);
-  const artistMarket = record(evidence.artistMarketContext ?? assessment.artistMarketPositioning);
+  const artist = record(evidence.artistDevelopmentContext);
+  const artistMarket = record(evidence.artistMarketContext ?? evidence.artistMarketPositioning);
   const positioning = record(assessment.aAndRPositioning);
   const audio = record(input.sonicDna);
   const genreClassification = record(audio.genreClassification);
@@ -328,11 +328,9 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
   // Sonic-DNA language and lyricLanguage fields are deliberately excluded:
   // inferred lyric content is not a valid market-positioning or report input.
   const artistContext = {
-    ...record(assessmentRecord.artistProfile), ...record(assessmentRecord.artistDevelopmentContext),
     ...record(evidenceRecord.artistProfile), ...record(evidenceRecord.artistDevelopmentContext),
   };
   const artistMarket = {
-    ...record(assessmentRecord.artistMarketPositioning), ...record(assessmentRecord.artistMarketContext),
     ...record(evidenceRecord.artistMarketPositioning), ...record(evidenceRecord.artistMarketContext),
   };
   const externalResearch = record(evidenceRecord.externalResearch);
@@ -674,7 +672,7 @@ function recommendationsBlock(
     evidence.visualDirection,campaignBrief.visualDirection,campaignBrief.visualReferences,campaignBrief.approvedAssets];
   const hasApprovedVisualContext=visualContextValues.some(value=>typeof value==="string"?value.trim().length>=12:Array.isArray(value)?value.length>0:Boolean(value&&typeof value==="object"&&Object.keys(value as Record<string,unknown>).length>0));
   const contentIdeas=hasApprovedVisualContext?array(promotion.contentIdeas).map(clean).filter(value=>trackSpecificCopy(value)&&!/fixture|synthetic test/i.test(value)).slice(0,3):[];
-  const career=fixture?{}:record(evidence.artistDevelopmentContext??assessment.artistDevelopmentContext);
+  const career=fixture?{}:record(evidence.artistDevelopmentContext);
   const artistGoals=array(career.artistGoals??career.goals??evidence.artistGoals).map(clean).filter(Boolean).slice(0,3);
   const careerStage=clean(career.careerStage??evidence.careerStage);
   const repertoire=array(career.repertoire??evidence.repertoire)
