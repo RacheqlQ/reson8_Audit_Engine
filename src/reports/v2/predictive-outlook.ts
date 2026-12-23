@@ -248,11 +248,11 @@ function releaseMaturityLine(evidence: unknown, generatedAt: string): string {
 
 const ARTIST_DEMONYM_COUNTRIES: Array<[string, string]> = [
   ["american", "United States"], ["british", "United Kingdom"], ["english", "United Kingdom"],
-  ["scottish", "United Kingdom"], ["welsh", "United Kingdom"], ["irish", "Ireland"],
+  ["scottish", "United Kingdom"], ["welsh", "United Kingdom"],
   ["nigerian", "Nigeria"], ["ghanaian", "Ghana"], ["south african", "South Africa"],
   ["jamaican", "Jamaica"], ["canadian", "Canada"], ["australian", "Australia"],
   ["new zealander", "New Zealand"], ["japanese", "Japan"], ["south korean", "South Korea"],
-  ["korean", "South Korea"], ["indian", "India"], ["pakistani", "Pakistan"],
+  ["indian", "India"], ["pakistani", "Pakistan"],
   ["bangladeshi", "Bangladesh"], ["brazilian", "Brazil"], ["mexican", "Mexico"],
   ["colombian", "Colombia"], ["argentinian", "Argentina"], ["french", "France"],
   ["german", "Germany"], ["dutch", "Netherlands"], ["swedish", "Sweden"],
@@ -266,7 +266,7 @@ const ARTIST_DEMONYM_COUNTRIES: Array<[string, string]> = [
   ["ukrainian", "Ukraine"], ["polish", "Poland"], ["greek", "Greece"],
   ["filipino", "Philippines"], ["indonesian", "Indonesia"], ["chinese", "China"],
   ["taiwanese", "Taiwan"], ["sri lankan", "Sri Lanka"], ["nepalese", "Nepal"],
-  ["congolese", "Democratic Republic of the Congo"], ["cameroonian", "Cameroon"],
+  ["cameroonian", "Cameroon"],
   ["algerian", "Algeria"], ["tunisian", "Tunisia"], ["peruvian", "Peru"],
   ["chilean", "Chile"], ["cuban", "Cuba"], ["puerto rican", "Puerto Rico"],
 ];
@@ -420,6 +420,7 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
         artistContextSourceTitle: clean(matchedArtistResearchRecord.title),
         artistContextSourceUrl: clean(matchedArtistResearchRecord.sourceUrl),
         artistContextSourceSummary: clean(matchedArtistResearchRecord.summary),
+        artistContextSourceQuality: clean(matchedArtistResearchRecord.sourceQuality) || "secondary",
       } : {}),
       ...(matchedGenreResearch ? {
         genreSceneSourceTitle: clean(matchedGenreResearchRecord.title),
@@ -756,6 +757,7 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     const artistSummary = artistSource && "artistContextSourceSummary" in artistSource ? clean(artistSource.artistContextSourceSummary) : "";
     const artistSourceTitle = artistSource && "artistContextSourceTitle" in artistSource ? clean(artistSource.artistContextSourceTitle) : "";
     const artistSourceUrl = artistSource && "artistContextSourceUrl" in artistSource ? clean(artistSource.artistContextSourceUrl) : "";
+    const artistSourceQuality = artistSource && "artistContextSourceQuality" in artistSource ? clean(artistSource.artistContextSourceQuality) : "";
     const genreSource = references.find(reference => "genreSceneSourceUrl" in reference && Boolean(reference.genreSceneSourceUrl));
     const genreSourceTitle = genreSource && "genreSceneSourceTitle" in genreSource ? clean(genreSource.genreSceneSourceTitle) : "";
     const genreSourceUrl = genreSource && "genreSceneSourceUrl" in genreSource ? clean(genreSource.genreSceneSourceUrl) : "";
@@ -763,6 +765,7 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     const context = [...new Set(references.map(reference => reference.context))].join(" ")
       + (artistSummary ? " Artist-profile source context: " + artistSummary : "")
       + (artistSourceTitle && artistSourceUrl ? " Artist-profile source: " + artistSourceTitle + " (" + artistSourceUrl + ")." : "")
+      + (artistSourceQuality ? " Artist-profile source quality: " + artistSourceQuality + "." : "")
       + (genreSummary ? " Genre-scene research source context: " + genreSummary : "")
       + (genreSourceTitle && genreSourceUrl ? " Genre-scene research source: " + genreSourceTitle + " (" + genreSourceUrl + ")." : "");
     return {
