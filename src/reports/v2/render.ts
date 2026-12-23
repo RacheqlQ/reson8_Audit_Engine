@@ -2707,7 +2707,10 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
   .filter(item=>!/(audience|territory|marketability|commercial performance|telemetry|demand forecast)/i.test(item)));
  const threats=uniqueFindingLines([...existingThreats,...businessRisks]);
  const compact=(value:string)=>readerFacingCopy(completeCardCopy(value,145));
- const render=(label:string,prefix:string,items:string[])=>{const findings=items.length?items:[buildSwotEvidenceGapAction(label,input)];return label+": "+findings.map((item,index)=>prefix+(index+1)+" — "+compact(item)).join(" ");};
+ const render=(label:string,prefix:string,items:string[])=>{
+  if(!items.length)return label+": "+readerFacingCopy(sanitizePublicReportLine(buildSwotEvidenceGapAction(label,input)));
+  return label+": "+items.map((item,index)=>prefix+(index+1)+" — "+compact(item)).join(" ");
+ };
  return [
   render("STRENGTHS","S",strengths),
   render("WEAKNESSES","W",weaknesses),
