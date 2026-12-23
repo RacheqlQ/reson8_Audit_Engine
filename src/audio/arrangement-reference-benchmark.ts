@@ -36,6 +36,33 @@ export interface MachinePredictionSet {
 
 const round = (value: number) => Number(value.toFixed(4));
 
+function canonicalRole(label: string): string {
+  const normalized = label.trim().toLowerCase()
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/\s+\d+$/, "");
+  const aliases: Record<string, string> = {
+    refrain: "chorus", hook: "chorus", opening: "intro", ending: "outro",
+  };
+  return aliases[normalized] ?? normalized;
+}
+
+function repeatedGroupMembers(
+  sections: Array<{ startSeconds: number; endSeconds: number; label: string; repeatGroup?: string | null }>,
+): Map<string, string[]> {
+  const groups = new Map<string, Array<{ startSeconds: number; label: string }>>();
+  for (const section of sections) {
+    if (!section.repeatGroup) continue;
+    const members = groups.get(section.repeatGroup) ?? [];
+    members.push({ startSeconds: section.startSeconds, label: canonicalRole(section.label) });
+    groups.set(section.repeatGroup, members);
+  }
+  return new Map([...groups].map(([id, members]) => [
+    id,
+    members.sort((a, b) => a.startSeconds - b.startSeconds).map(member => member.label),
+  ]));
+}
+
 function matchBoundaryTimes(predicted: number[], reference: number[], toleranceSeconds: number): number[] {
   // Sorted two-pointer matching maximizes one-to-one matches for interval
   // tolerance on a timeline. It avoids greedy nearest-neighbour undercounts.
@@ -129,12 +156,21 @@ export function benchmarkArrangementReferences(
     if (!match) continue;
     compared += 1;
     if (match.label === reference.label) exact += 1;
-    if (match.label.toLowerCase() === reference.label.toLowerCase()) role += 1;
+    if (canonicalRole(match.label) === canonicalRole(reference.label)) role += 1;
   }
-  const referenceGroups = new Set(references.sections.map(section => section.repeatGroup).filter(Boolean));
-  const predictedGroups = new Set(predictions.sections.map(section => section.repeatGroup).filter(Boolean));
+  // Annotation group IDs are local. Compare ordered role patterns instead.
+  const referenceGroups = repeatedGroupMembers(references.sections);
+  const predictedGroups = repeatedGroupMembers(predictions.sections);
+  const unmatchedPredicted = [...predictedGroups.values()];
   let matchedGroups = 0;
-  for (const group of referenceGroups) if (predictedGroups.has(group)) matchedGroups += 1;
+  for (const referenceMembers of referenceGroups.values()) {
+    const matchIndex = unmatchedPredicted.findIndex(predictedMembers =>
+      predictedMembers.length === referenceMembers.length &&
+      predictedMembers.every((member, index) => member === referenceMembers[index]));
+    if (matchIndex < 0) continue;
+    matchedGroups += 1;
+    unmatchedPredicted.splice(matchIndex, 1);
+  }
   return {
     status: "COMPUTED",
     reason: "Computed against the cited human-approved reference corpus only.",
