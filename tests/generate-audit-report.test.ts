@@ -84,7 +84,7 @@ describe("A4 report layout and fixture coverage",()=>{
    expect(panel?.rows[0]?.value).toBe(0);
    expect(panel?.rows[1]?.value).toBe(0);
    const report=planAuditReportPages(input,"full").flatMap(page=>page.text).join(" ");
-   expect(report).toContain("No creative strength is asserted without a human listening finding.");
+   expect(report).toContain("Creative strength is not asserted without a human listening finding; the supplied evidence does not establish one.");
    expect(report).toContain("obtain artist-approved goals");
    expect(report).toContain("hold external activation until applicable gates are cleared");
    expect(report).toMatch(/STRENGTHS[\s\S]*WEAKNESSES[\s\S]*OPPORTUNITIES[\s\S]*THREATS/i);
