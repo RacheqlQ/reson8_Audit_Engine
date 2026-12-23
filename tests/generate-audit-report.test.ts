@@ -77,16 +77,17 @@ describe("A4 report layout and fixture coverage",()=>{
   expect(report).not.toContain("Recording strength 11:");
   expect(report).not.toContain("Development risk 11:");
  });
-  it("keeps unsupported SWOT categories empty instead of inserting fallback findings",()=>{
+  it("explains unsupported SWOT categories without inventing findings",()=>{
    const input=structuredClone(fullAudioFixture) as any;
    input.assessment={...input.assessment,confidence:0.8,strengths:[],risks:[]};
-   const panel=chartsForSection(input,"Strengths and creative leverage")[0];
+   const panel=chartsForSection(input,"SWOT analysis")[0];
    expect(panel?.rows[0]?.value).toBe(0);
    expect(panel?.rows[1]?.value).toBe(0);
    const report=planAuditReportPages(input,"full").flatMap(page=>page.text).join(" ");
-   expect(report).not.toContain("Artist-specific strengths require a documented review");
-   expect(report).not.toContain("Artist-development priorities have not yet been established");
-   expect(report).not.toContain("Audience demand and commercial performance are not supported");
+   expect(report).toContain("Artist-specific strengths require a documented review");
+   expect(report).toContain("Artist-development priorities have not yet been established");
+   expect(report).toContain("Audience demand and commercial performance are not supported");
+   expect(report).toMatch(/STRENGTHS[\s\S]*WEAKNESSES[\s\S]*OPPORTUNITIES[\s\S]*THREATS/i);
   });
  it("counts only the same in-scope SWOT items that the written report can display",()=>{
   const input=structuredClone(fullAudioFixture) as any;
