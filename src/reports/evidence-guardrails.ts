@@ -712,7 +712,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       ...promotion,
       preRelease:retainEvidenceBackedGapCopy(promotion.preRelease)
         || (postReleaseContext
-          ? "Not applicable: this recording is already released; do not schedule pre-release activity."
+          ? "Pre-release work is not applicable because this recording is already released; no pre-release activity is recommended."
           : "No artist-approved pre-release brief or release details were supplied; confirm whether a future release is planned and document the objective before proposing pre-release activity."),
       releaseWindow:retainEvidenceBackedGapCopy(promotion.releaseWindow)
         || (postReleaseContext
@@ -1156,7 +1156,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     if (mutable.promotionPlan) mutable.promotionPlan = {
       ...mutable.promotionPlan,
       preRelease: postReleaseContext
-        ? "Not applicable: this recording is already released; do not schedule pre-release activity."
+        ? "Pre-release work is not applicable because this recording is already released; no pre-release activity is recommended."
         : retainEvidenceBackedGapCopy(mutable.promotionPlan.preRelease),
       releaseWindow: postReleaseContext
         ? "Retrospective audit only: review actual delivery history and dated release-window records; do not schedule a new original-release campaign."
