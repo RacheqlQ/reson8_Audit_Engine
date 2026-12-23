@@ -1080,16 +1080,31 @@ export async function processAuditJob(
         }
       }
     }
+    const sourceReconciliation = evidence.reconciliation && typeof evidence.reconciliation === "object"
+      ? evidence.reconciliation as Record<string, unknown> : {};
+    const sourceReleaseContextDifferences = Array.isArray(sourceReconciliation.releaseContextDifferences)
+      ? sourceReconciliation.releaseContextDifferences : [];
+    const assessmentReleaseContextDifferences = Array.isArray(assessmentReconciliation.releaseContextDifferences)
+      ? assessmentReconciliation.releaseContextDifferences : [];
+    const releaseContextDifferences = sourceReleaseContextDifferences.length
+      ? sourceReleaseContextDifferences : assessmentReleaseContextDifferences;
+    const reconciliationStatus = sourceReconciliation.status === "partial" || sourceReconciliation.status === "conflict"
+      || releaseContextDifferences.length > 0 ? "partial" : assessmentReconciliation.status;
     const assessmentReconciliationEvidence = {
-      status: assessmentReconciliation.status,
-      evidenceClass: assessmentReconciliation.status === "reconciled"
+      ...sourceReconciliation,
+      status: reconciliationStatus,
+      evidenceClass: reconciliationStatus === "reconciled"
         ? "RECONCILED"
         : assessmentIdentity.sourceProviders.length > 0 ? "RECOGNIZED" : null,
-      reconciledFields: assessmentReconciliation.reconciledFields,
-      reconciledRecordingFields: assessmentReconciliation.reconciledRecordingFields,
-      releaseContextFields: assessmentReconciliation.releaseContextFields,
-      conflicts: assessmentReconciliation.conflicts,
-      releaseContextDifferences: assessmentReconciliation.releaseContextDifferences,
+      reconciledFields: Array.isArray(sourceReconciliation.reconciledFields)
+        ? sourceReconciliation.reconciledFields : assessmentReconciliation.reconciledFields,
+      reconciledRecordingFields: Array.isArray(sourceReconciliation.reconciledRecordingFields)
+        ? sourceReconciliation.reconciledRecordingFields : assessmentReconciliation.reconciledRecordingFields,
+      releaseContextFields: Array.isArray(sourceReconciliation.releaseContextFields)
+        ? sourceReconciliation.releaseContextFields : assessmentReconciliation.releaseContextFields,
+      conflicts: Array.isArray(sourceReconciliation.conflicts)
+        ? sourceReconciliation.conflicts : assessmentReconciliation.conflicts,
+      releaseContextDifferences,
       identity: identityEvidence(assessmentIdentity),
     };
     const assessmentRecognition = recognitionEvidence(recognition, recognitionProviderOutcome, recognitionWasAttempted);
