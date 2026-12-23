@@ -173,7 +173,7 @@ describe("zero-cost reconciled A&R intelligence", () => {
     expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("DETERMINED");
   });
 
-  it("accepts one- or two-day DSP release-date offsets while retaining source attribution", () => {
+  it("keeps even a one-day DSP release-date difference unresolved and preserves both source claims", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.generatedAt = "2026-12-04T00:00:00.000Z";
     input.evidence.releaseDate = "1982-11-30";
@@ -183,12 +183,11 @@ describe("zero-cost reconciled A&R intelligence", () => {
       { provider: "tidal", releaseDate: "1982-11-29" },
     ];
     const result = buildReconciledArIntelligence(input).releaseDate;
-    expect(result.verdict).toBe("DETERMINED");
-    expect(result.context).toBe("POST-RELEASE");
-    expect(result.date).toBe("1982-11-30");
+    expect(result.verdict).toBe("UNVERIFIED");
+    expect(result.context).toBe("RELEASE DATE NOT RECONCILED");
+    expect(result.date).toBe("Date not reconciled");
     expect(result.source).toContain("Apple Music (1982-11-30)");
     expect(result.source).toContain("TIDAL (1982-11-29)");
-    expect(result.source).not.toMatch(/Apple Music \\+ TIDAL/);
 
     input.evidence.metadataSources[1].releaseDate = "1982-12-04";
     expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("UNVERIFIED");
