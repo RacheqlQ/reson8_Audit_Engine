@@ -643,6 +643,31 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   const genreProviderValue=genreProvider;
   const recognizedGenreSource=Boolean(genreProviderValue&&sourceRows.some(row=>String(row.provider??row.platform??"").trim().toLowerCase()===genreProviderValue.toLowerCase()&&["recognized","matched","cross_checked"].includes(String(row.status??"").trim().toLowerCase())));
   const mutableAssessment=result as Record<string,any>;
+  // If a source-returned catalogue genre conflicts with a free-form Sonic-DNA
+  // genre tag, do not let that unverified tag survive inside generated prose.
+  // Keep the original sentence while explicitly marking the supported descriptor.
+  if (hasSourceReturnedGenre && sourceGenre && Array.isArray(sonicDna?.genreContext)) {
+    const conflictingTags = (sonicDna.genreContext as unknown[])
+      .filter((value): value is string => typeof value === "string" && value.trim()
+        && value.trim().toLowerCase() !== sourceGenre.toLowerCase())
+      .sort((left, right) => right.length - left.length);
+    const replaceClaims = (value: unknown): unknown => {
+      if (typeof value === "string") {
+        return conflictingTags.reduce((current, tag) => {
+          const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\  const mutableAssessment=result as Record<string,any>;");
+          return current.replace(new RegExp("\\b" + escaped + "\\b", "gi"), sourceGenre + " (source-returned genre)");
+        }, value);
+      }
+      if (Array.isArray(value)) return value.map(replaceClaims);
+      if (value && typeof value === "object") {
+        for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+          (value as Record<string, unknown>)[key] = replaceClaims(child);
+        }
+      }
+      return value;
+    };
+    replaceClaims(mutableAssessment);
+  }
   const artistProfileSupplied=[sourceEvidence.artistProfile,sourceEvidence.artistDevelopmentContext,sourceEvidence.artistMarketContext,sourceEvidence.artistMarketPositioning]
     .some(value=>value!==undefined&&value!==null&&((typeof value==="string"&&value.trim().length>0)||(typeof value==="object"&&Object.keys(value as Record<string,unknown>).length>0)));
   if(typeof mutableAssessment.creativeIdentity==="string"
