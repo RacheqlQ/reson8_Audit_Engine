@@ -4499,6 +4499,16 @@ describe("executive A&R report page architecture", () => {
     ]);
     expect(titles.join(" ")).not.toMatch(/Predictive A&R|Regional Micro-Trend Outlook|NOT GENERATED/i);
   });
+
+  it("explains empty SWOT quadrants without manufacturing findings", () => {
+    const sections = buildSwotSmartSections(editorialInput);
+    expect(sections).toHaveLength(4);
+    for (const section of sections) {
+      expect(section.inferenceCount).toBe(0);
+      expect(section.items.length).toBeGreaterThan(0);
+      expect(section.items.join(" ")).toMatch(/not established|not available|human review|evidence/i);
+    }
+  });
 });
 
 
