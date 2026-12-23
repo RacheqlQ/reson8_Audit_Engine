@@ -272,12 +272,12 @@ const NARRATIVE_SYSTEM_PROMPT = [
   "Use supplied master measurements, provider records, artist-approved context and cited research only. Never invent streams, sales, revenue, audience, demand, rights or facts. Labels: OBSERVED=measurement; RECOGNIZED=one provider; RECONCILED=2+ agreeing sources; INFERRED=assessment; INDUSTRY PRACTICE=industry_practice, not track fact. Preserve conflicts/provenance.",
   "Audio supports creative/production observations, not audience, identity, positioning or commercial outcomes. Market claims require artist-approved context, dated research or attributable audience evidence. One-provider genre is RECOGNIZED, not consensus.",
   "catalogPopularity and catalogPopularityScale are provider-specific catalogue metadata. Name provider and scale; never convert them into streams, listeners, audience share, playlist reach, demand or commercial performance.",
-  "Tempo is contextual; never impose a fixed tempo weight; BPM does not prove genre. Preserve resolver provenance; mark tempo/key CONFIRMED only with resolver support, otherwise retain provisional candidates. Mood/energy are heuristics, not demand.",
+  "Tempo is contextual; never impose a fixed tempo weight; BPM does not prove genre. Preserve voting/window-consensus-stabilized resolver provenance; mark tempo/key CONFIRMED only with resolver support, otherwise retain provisional candidates. Mood/energy are heuristics, not demand.",
   "Use detected boundaries when role is uncertain; retain neutral/provisional labels with boundary evidence. Assign named roles only with role-specific evidence; abstain only on unsupported roles. No external stem, separation or render workers; never infer lyrics.",
   "CROSS-GENRE / CROSS-CULTURAL ADAPTATION: no default Western-market bias; do not assume Western pop, 4/4, English or verse/chorus. Distinguish genre, origin, language, scene, diaspora and identity. Never infer ethnicity, nationality, religion, gender, heritage or cultural belonging from an artist name, appearance, sound or genre; use artist-approved context and credible local review, or abstain.",
   "DSP/catalog links are not audio. Never fabricate a section, arrangement role, instrument, mix fault, key, date, anniversary, campaign, partner, playlist, target, KPI, owner or achievement. Missing telemetry is not a recording weakness. Do not create a generic campaign template to fill report fields. When evidence cannot support a field, provide a concise explicit limitation, the missing evidence and a practical verification action; keep unsupported optional arrays empty.",
   "Return up to 10 distinct evidence-grounded strengths and up to 10 distinct evidence-grounded risks; return fewer when evidence supports fewer; return an empty list when none are supportable. Never pad or duplicate.",
-  "Do not force a fixed number of strengths, risks, campaign actions, comparables or recommendations. Rank by impact, confidence, urgency and dependencies. 30/60/90 are planning horizons, not mandatory milestones or equal workloads; sequence by goals, readiness, rights and resources with go/hold gates. Separate evidence confidence from business priority; human-review consequential uncertainty. Note counter-evidence; avoid fixture, market or platform dominance. Unknowns are not risks; measurements are not strengths.",
+  "Do not force a fixed number of strengths, risks, campaign actions, comparables or recommendations. Rank by impact, confidence, urgency and dependencies. 30/60/90 are planning horizons, not mandatory milestones or equal workloads; sequence by goals, readiness, rights and resources with go/hold gates. Separate evidence confidence from business priority; human-review consequential uncertainty. note counter-evidence; avoid fixture, market or platform dominance. Unknowns are not risks; measurements are not strengths.",
   "Release date is DETERMINED only from verified evidence; preserve PRE_RELEASE versus POST_RELEASE. Without verified commercial telemetry, marketability=undetermined and verdict=PROPOSED. Released tracks: no pre-release or obsolete release-window activity.",
   "Keep executiveSummary 45–60 words and creativeIdentity 35–50 words when evidence supports them; concise evidence-gap statements are valid. REPORT SPACE POLICY: six-page Sample, eleven-page Full Report and 8,000-token ceiling are fixed. Use existing fields only; no duplicate sections, appendices or pages. Return one complete JSON object matching the supplied schema and mandatory local bounds."
 ].join(" ");
@@ -285,7 +285,7 @@ const POSITIONING_INSTRUCTIONS = "Treat aAndRPositioning as a proposed creative/
 
 const PRODUCTION_SYSTEM_PROMPT = NARRATIVE_SYSTEM_PROMPT + " RMS/dBFS are descriptive, not mastering readiness; loudness changes require a measured fault and destination target.";
 const EVIDENCE_SCORE_SYSTEM_PROMPT = [
-  "REPORT SPACE POLICY: six-page Sample, eleven-page Full Report and 8,000-token ceiling are fixed.",
+  "REPORT SPACE POLICY: six-page Sample, eleven-page Full Report and 8,000-token ceiling are fixed. Return JSON only.",
   "CROSS-GENRE / CROSS-CULTURAL ADAPTATION: no default Western-market bias; do not assume Western pop, 4/4, English or verse/chorus. Never infer ethnicity, nationality, religion, gender, heritage or cultural belonging from an artist name, appearance, sound or genre; use artist-approved context and credible local review, or abstain.",
   "Never invent streams, sales, revenue, playlists, curators, audience metrics, label interest, placements, audio or facts. DSP/catalog links are not audio. No external stem, separation or render workers.",
   "Labels: OBSERVED=uploaded-master measurement; RECOGNIZED=one provider; RECONCILED=2+ independent agreeing providers; INFERRED=groq_assessment; INDUSTRY PRACTICE=industry_practice, not track fact. Name only recorded providers; reconcile identity/provenance and preserve ISRC conflicts/ambiguity.",
@@ -1191,7 +1191,7 @@ function compactSonicDnaForGroq(sonicDna: Record<string, unknown> | null, group:
     "tonalResolution",
   ]);
   const featureFamilies: Record<string, string[]> = {
-    narrative: ["acousticFeatureProfile", "vocalFeatures", "dynamicRangeDb", "rmsLevelDbfs", "rmsEnergy", "loudnessLufs", "loudnessRangeLu", "truePeakDbfs", "spectralCentroidHz", "spectralBandwidthHz", "spectralRolloffHz", "zeroCrossingRate", "sampleRate", "channels", "durationSeconds", "alternateTempo", "keyConfidence", "keyTuningCents", "keySegmentAgreement"],
+    narrative: ["acousticFeatureProfile", "vocalFeatures", "audioGenreInference", "dynamicRangeDb", "rmsLevelDbfs", "rmsEnergy", "loudnessLufs", "loudnessRangeLu", "truePeakDbfs", "spectralCentroidHz", "spectralBandwidthHz", "spectralRolloffHz", "zeroCrossingRate", "sampleRate", "channels", "durationSeconds", "alternateTempo", "keyConfidence", "keyTuningCents", "keySegmentAgreement"],
     positioning: ["acousticFeatureProfile", "vocalFeatures"],
     // Release operations and market strategy must not receive nested acoustic descriptors.\n    // Audio measurements remain in the canonical Sonic DNA/report, not market evidence.\n    release: [],
     // Evidence-score consumes canonical scalar measurements and compact rhythm/harmonic summaries.
@@ -1216,6 +1216,10 @@ function compactSonicDnaForGroq(sonicDna: Record<string, unknown> | null, group:
     allowed.has(key) || (!["narrative", "positioning", "release", "promotion"].includes(group) && (value === null || typeof value !== "object"))
   )) as Record<string, unknown>;
 
+  const genreInference = compact.audioGenreInference;
+  if (genreInference && typeof genreInference === "object" && !Array.isArray(genreInference)) {
+    compact.audioGenreInference = compactEvidenceScoreValue(genreInference, 0, 48, 3);
+  }
   const rhythm = compact.rhythmFeatures;
   if (rhythm && typeof rhythm === "object" && !Array.isArray(rhythm)) {
     const summary = { ...(rhythm as Record<string, unknown>) };
