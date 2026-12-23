@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertMasterArrangementAnalysisExecuted } from "../src/jobs/process-audit-job.js";
+import { assertMasterArrangementAnalysisExecuted, selectExternalResearchGenreCue } from "../src/jobs/process-audit-job.js";
 import { AI_ASSESSMENT_STAGE_TIMEOUT_MS, AUDIT_JOB_DEADLINE_MS, buildAuditStageFailureDiagnostic, classifyAuditFailure, identityEvidence, processAuditJob, userSafeFailureMessage } from "../src/jobs/process-audit-job.js";
 
 const assessment = {} as import("../src/providers/groq/client.js").ArAssessment;
@@ -667,6 +667,29 @@ describe("report failure diagnostics", () => {
   });
 });
 
+
+describe("genre cue selection for public scene research", () => {
+  it("does not let a generic Pop tag hide a more specific catalogue or audio-derived genre", () => {
+    expect(selectExternalResearchGenreCue({
+      catalogGenres: ["Pop", "Contemporary R&B"],
+      fusedGenres: ["Pop"],
+      audioGenre: { status: "PROVISIONAL", primaryGenre: "Hip-Hop/R&B" },
+    })).toBe("Contemporary R&B");
+    expect(selectExternalResearchGenreCue({
+      catalogGenres: ["Pop"],
+      fusedGenres: ["Pop"],
+      audioGenre: { status: "PROVISIONAL", primaryGenre: "Hip-Hop/R&B" },
+    })).toBe("Hip-Hop/R&B");
+  });
+
+  it("does not manufacture a research cue when all genre evidence is broad or abstained", () => {
+    expect(selectExternalResearchGenreCue({
+      catalogGenres: ["Pop", "Popular Music"],
+      fusedGenres: ["Pop"],
+      audioGenre: { status: "ABSTAINED", primaryGenre: null },
+    })).toBeNull();
+  });
+});
 
 describe("required master arrangement analysis gate", () => {
   it("accepts measured timelines and explicit short-signal abstentions, but never an unproven skip", () => {
