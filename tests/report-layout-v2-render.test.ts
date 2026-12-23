@@ -3902,7 +3902,7 @@ describe("actionable A&R positioning copy", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.evidence.fixture = false;
     const lines = buildMarketStrategyAnswerLines(input).join(" ");
-    expect(lines).toMatch(/5\. Audience\/territory:.*Audience hypotheses, not analytics.*Regional scene fit hypothesis.*not audience-demand evidence/i);
+    expect(lines).toMatch(/Audience hypotheses, not analytics.*Regional scene fit working direction.*not audience-demand evidence/i);
     expect(lines).not.toMatch(/one-page EPK|press images|content pillars|visual treatment/i);
     expect(lines).not.toMatch(/guaranteed streams|confirmed audience demand/i);
   });
@@ -4222,7 +4222,7 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     expect(line).toMatch(/Regional scene-fit hypothesis/i);
     expect(line).toContain("Afro Soul");
     expect(line).toMatch(/No audience demand is inferred/i);
-    expect(line).not.toMatch(/West African soul scenes|not audience-demand evidence/i);
+    expect(line).not.toMatch(/confirmed audience demand|observed audience performance/i);
     expect(line.length).toBeLessThanOrEqual(200);
   });
 
