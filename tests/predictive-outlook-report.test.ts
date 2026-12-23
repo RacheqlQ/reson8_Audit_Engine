@@ -5,7 +5,7 @@ import { buildReportSectionTitles, generateAuditReportV2, PAGE4_REGIONAL_MAP_HEI
 import { PDFDocument } from "@cantoo/pdf-lib";
 
 describe("Page 4 A&R recommendations and regional map", () => {
-  it("shows linked global research coverage while withholding unqualified cultural-fit markers", () => {
+  it("uses genre-led scene hypotheses without presenting them as audience demand", () => {
     const genreOnly = buildPredictiveOutlookBlocks({
       generatedAt: "2026-12-15T06:00:00.000Z",
       evidence: { fixture: false, genre: "Afrobeats" },
@@ -13,10 +13,11 @@ describe("Page 4 A&R recommendations and regional map", () => {
       assessment: {},
       marketObservations: [],
     }).find(block => block.label === "REGIONAL MARKET MAP")!;
-    expect(genreOnly.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
-    expect(genreOnly.marketVisuals?.length).toBeGreaterThan(0);
-    expect(genreOnly.marketVisuals?.every(item => item.kind === "RESEARCH_COVERAGE" && item.sourceUrl?.startsWith("https://"))).toBe(true);
-    expect(genreOnly.value).toContain("No track-specific cultural-fit hypothesis is assigned");
+    const genreHypotheses = genreOnly.marketVisuals?.filter(item => item.kind === "PREDICTED_CULTURAL_FIT") ?? [];
+    expect(genreHypotheses.length).toBeGreaterThan(0);
+    expect(genreHypotheses.every(item => item.basis?.some(value => /genre/i.test(value)) && item.sourceUrl?.startsWith("https://"))).toBe(true);
+    expect(genreOnly.value).toMatch(/not a demand ranking|audience reach, growth and territory performance are not inferred/i);
+    expect(genreOnly.marketVisuals?.some(item => item.kind === "OBSERVED")).toBe(false);
 
     const identityAndLanguageMatch = buildPredictiveOutlookBlocks({
       generatedAt: "2026-12-15T06:00:00.000Z",
