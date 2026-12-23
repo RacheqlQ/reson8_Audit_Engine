@@ -24,6 +24,7 @@ export interface AuditStore {
     errorRetryable?: boolean;
     sample: { available: boolean; version?: number };
     full: { available: boolean; version?: number };
+    listeningReview?: { revision: number; submittedAt: string; overallNotes: string; decisions: unknown[]; contributeToEngineLearning: boolean } | null;
     assessmentDiagnostics?: {
       providerAttempts: unknown[];
       completedSections: Array<{ group: string; provider: string; model: string; createdAt: string }>;
