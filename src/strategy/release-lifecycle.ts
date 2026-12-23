@@ -134,7 +134,7 @@ export function resolveMarketingLifecycle(input: {
   );
   const isrcMatched = Boolean(text(evidence.isrc))
     && reconciledFields.includes("isrc")
-    && matchedProviders.length > 0;
+    && traceableCataloguePresence;
   const postRelease = dspLinkSupplied || historicalReleaseDateReconciled || traceableCataloguePresence;
 
   if (!postRelease) {
