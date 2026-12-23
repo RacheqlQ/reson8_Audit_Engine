@@ -440,7 +440,8 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
           .replace(/First,\s*confirm that both providers independently assign[^.!?]*primary genre[^.!?]*[.!?]?/gi, "")
           .replace(/[^.!?]*\bstrong platform consensus\b[^.!?]*[.!?]?/gi, "")
           // Genre-source disclosures belong in verificationMethod, never in creative strengths or risks.
-          .replace(/[^.!?]*(?:\bgenre\b|Apple Music|ID3|Deezer|Spotify|Tidal)[^.!?]*[.!?]?/gi, "");
+          .replace(/[^.!?]*\bgenre\b[^.!?]*(?:Apple Music|ID3|Deezer|Spotify|Tidal)[^.!?]*[.!?]?/gi, "")
+          .replace(/[^.!?]*(?:Apple Music|ID3|Deezer|Spotify|Tidal)[^.!?]*\bgenre\b[^.!?]*[.!?]?/gi, "");
       }
       return result;
     }
@@ -724,7 +725,10 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       ?mutableAssessment.labelPartnerFit as Record<string,unknown>:{};
     mutableAssessment.labelPartnerFit={...labelFit,partnerProfile:"",criteriaToDemonstrate:[],diligenceBeforeContact:"",industryPractice:""};
     if (typeof mutableAssessment.industryPractice !== "string") mutableAssessment.industryPractice="";
-    mutableAssessment.laneHypothesis=retainEvidenceBackedGapCopy(mutableAssessment.laneHypothesis);
+    const retainedLaneHypothesis=retainEvidenceBackedGapCopy(mutableAssessment.laneHypothesis);
+    mutableAssessment.laneHypothesis=retainedLaneHypothesis || (hasSourceReturnedGenre
+      ? "Source-returned genre context: "+sourceGenre+" ("+genreProvider+"). This is a provisional catalogue cue, not independently reconciled genre consensus or proven regional scene fit."
+      : "No independently supported creative lane is established; complete a human listening review and confirm artist-approved positioning before making a lane recommendation.");
     mutableAssessment.referencesToVerify=Array.isArray(mutableAssessment.referencesToVerify)?mutableAssessment.referencesToVerify.filter(isEvidenceBackedGapText):[];
   }
   if(Array.isArray(mutableAssessment.strengths))mutableAssessment.strengths=deduplicateAssessmentFindings(mutableAssessment.strengths);
@@ -770,7 +774,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
         || /\b(?:secondary research|lack of primary source verification|not independently verified)\b/i.test(risk)
       ));
     if (evidenceLimitations.length) {
-      mutable.risks = mutable.risks.filter((risk: unknown) => !evidenceLimitations.includes(risk));
+      mutable.risks = mutable.risks.filter((risk: unknown) => typeof risk === "string" && !evidenceLimitations.includes(risk));
       const existingGaps = Array.isArray(mutable.evidenceGaps)
         ? mutable.evidenceGaps.filter((gap: unknown): gap is string => typeof gap === "string" && gap.trim().length > 0) : [];
       mutable.evidenceGaps = [...new Set([...existingGaps, ...evidenceLimitations])];
