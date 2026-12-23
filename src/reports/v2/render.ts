@@ -2111,13 +2111,18 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const album=str(evidence.album,"");
  const albumSourceAvailable=Boolean(album&&albumRow&&["Source-returned","Cross-checked","Matched","DETERMINED","Release variant"].includes(albumRow.status));
  const postRelease=marketing.lifecycle==="POST_RELEASE"||release.context==="POST-RELEASE";
+ const releaseDateDisclosure=release.context==="RELEASE DATE NOT RECONCILED"&&release.source
+  ?"Release-date conflict: "+release.source+". The canonical date remains unresolved."
+  :release.context==="SOURCE-REPORTED RELEASE DATE"&&release.date
+   ?"Source-reported release date: "+release.date+" ("+release.source+"); independent reconciliation remains pending."
+   :"The release date is not independently established in the supplied catalogue records.";
  const releaseClause=postRelease
   ?release.verdict==="DETERMINED"
    ?"Release context: post-release. Release date: "+release.date+"."
-   :"Release context: post-release; the release date is not independently established in the supplied catalogue records."
+   :"Release context: post-release; "+releaseDateDisclosure
   :release.verdict==="DETERMINED"
    ?"Release context: pre-release. Target release date: "+release.date+"."
-   :"Release context: pre-release; no independently supported target release date is available in the supplied catalogue records.";
+   :"Release context: pre-release; "+releaseDateDisclosure;
  const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
  const vocalCadence=buildVocalCadenceSummaryLine(input);
  const signalClause="Audio and arrangement observations: "+[vocalCadence,buildArrangementGuidanceSummary(input)].filter(Boolean).join(" ")+(humanReviewConfirmed
@@ -2141,10 +2146,10 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
   tempoSummary,
   typeof rec(input.sonicDna).loudnessLufs==="number"?"integrated loudness "+Number(rec(input.sonicDna).loudnessLufs).toFixed(1)+" LUFS":null
  ].filter((value):value is string=>Boolean(value));
- const identityNeedsReview=identityRows.some(row=>["Artist","Track","Album","Release date","Recording code","Release code","Label"].includes(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status));
+ const identityNeedsReview=identityRows.some(row=>["Artist","Track","Album","Recording code","Release code","Label"].includes(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status));
  const albumPending=Boolean(albumRow&&!albumSourceAvailable);
  const releasePending=release.verdict!=="DETERMINED";
- const identityDetailClause=albumPending&&releasePending?"Album and release date are pending independent source review.":albumPending?"Album details are pending independent source review.":releasePending?"Release date is pending independent source review.":"Some identity fields still need independent source review.";
+ const identityDetailClause=albumPending?"Album details are pending independent source review.":"Some identity fields still need independent source review.";
  const identityClause=identityNeedsReview?" "+identityDetailClause+" Confirm the recording version and identifiers before approving metadata or campaign copy.":"";
  const tonal=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
  const humanKeyReview=rec(tonal.humanReview);
