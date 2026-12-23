@@ -19,8 +19,20 @@ $old$;
     when 'catalog_metadata' then
       -- Failed lookups remain audit evidence but cannot replace the last successful
       -- track-level catalogue snapshot. ISRC lookups are not new track records.
-      if coalesce(p_payload->>'evidenceStatus', 'recognized') in ('recognized', 'partial')
-         and nullif(coalesce(p_payload->>'lookupType', p_payload->'raw'->>'lookupType'), '') is null then
+      if nullif(coalesce(p_payload->>'lookupType', p_payload->'raw'->>'lookupType'), '') is null
+         and (
+           coalesce(p_payload->>'evidenceStatus', 'recognized') = 'recognized'
+           or (
+             coalesce(p_payload->>'evidenceStatus', 'recognized') = 'partial'
+             and not exists (
+               select 1
+               from public.audit_events prior
+               where prior.audit_job_id = p_job_id
+                 and prior.event_type = 'catalog_ingestion'
+                 and prior.status = 'recognized'
+             )
+           )
+         ) then
         update public.audit_jobs
         set catalog_platform = p_payload->>'platform',
             catalog_id = p_payload->>'catalogId',
