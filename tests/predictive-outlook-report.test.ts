@@ -373,6 +373,42 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(block.value).toMatch(/audience reach, growth and territory performance are not inferred/i);
   });
 
+  it("creates a source-backed artist-context marker when no curated country profile exists", () => {
+    const block = buildPredictiveOutlookBlocks({
+      generatedAt: "2026-12-23T12:00:00.000Z",
+      evidence: {
+        fixture: false,
+        artist: "Test Artist",
+        title: "Test Recording",
+        genre: "Pop",
+        externalResearch: {
+          status: "partial",
+          items: [{
+            source: "wikipedia",
+            sourceName: "Wikipedia",
+            sourceUrl: "https://en.wikipedia.org/wiki/Test_Artist",
+            title: "Test Artist",
+            summary: "Test Artist is a Kenyan singer-songwriter.",
+            sourceQuality: "secondary",
+            confidence: 0.62,
+            use: "context_only",
+            researchScope: "artist_context",
+          }],
+        },
+      },
+      sonicDna: { genreClassification: { primaryGenre: "Pop" } },
+      assessment: {},
+      marketObservations: [],
+    }).find(item => item.label === "REGIONAL MARKET MAP")!;
+
+    const marker = block.marketVisuals?.find(item => item.territory === "Kenya");
+    expect(marker?.kind).toBe("RESEARCH_COVERAGE");
+    expect(marker?.sourceUrl).toBe("https://en.wikipedia.org/wiki/Test_Artist");
+    expect(marker?.basis?.join(" ")).toMatch(/artist identity from artist profile source: kenyan/i);
+    expect(block.value).toMatch(/Artist-context markers are research anchors only/i);
+    expect(block.value).toMatch(/audience reach, growth and territory performance are not inferred/i);
+  });
+
   it("recognizes language and artist identity supplied through explicit profile fields", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
