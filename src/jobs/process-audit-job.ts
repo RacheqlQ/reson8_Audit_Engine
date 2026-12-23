@@ -1279,6 +1279,14 @@ export async function processAuditJob(
 
     const reportSourceEvidence = {
       ...evidence,
+      artist: assessmentIdentity.artist,
+      title: assessmentIdentity.title,
+      album: assessmentIdentity.album,
+      isrc: assessmentIdentity.isrc,
+      upc: assessmentIdentity.upc,
+      label: assessmentIdentity.label,
+      releaseDate: assessmentIdentity.releaseDate,
+      fieldProvenance: assessmentIdentity.fieldProvenance,
       releaseLifecycle: assessmentLifecycle.lifecycle,
       releaseLifecycleReason: assessmentLifecycle.nextGate,
       releaseDateDetermined: assessmentLifecycle.releaseDateDetermined,
