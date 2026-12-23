@@ -102,6 +102,7 @@ export function assertMasterArrangementAnalysisExecuted(
   const arrangement = analysis?.arrangementAnalysis;
   const hasArrangementTimeline = Boolean(
     arrangement
+    && arrangement.status === "INFERRED_PROVISIONAL"
     && Number.isFinite(arrangement.durationSec)
     && arrangement.durationSec > 0
     && Array.isArray(arrangement.sections)
