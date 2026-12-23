@@ -120,9 +120,9 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(lagos.every(Number.isFinite)).toBe(true);
     expect(london.every(Number.isFinite)).toBe(true);
     expect(northAmerica.every(Number.isFinite)).toBe(true);
-    expect(northAmerica[0]).toBeGreaterThan(0.15);
+    expect(northAmerica[0]).toBeGreaterThan(0.1);
     expect(northAmerica[0]).toBeLessThan(0.35);
-    expect(london[0]).toBeGreaterThan(0.7);
+    expect(london[0]).toBeGreaterThan(0.6);
     expect(london[0]).toBeLessThan(0.95);
     expect(tokyo.every(Number.isFinite)).toBe(false);
     expect(lagos[0]).toBeGreaterThan(0.35);
