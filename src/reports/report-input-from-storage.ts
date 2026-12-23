@@ -444,12 +444,13 @@ export function buildStoredAuditReportInput(input: {
       const matchingEvents = catalogEvents.filter(event => {
         const payload = record(event.payload);
         return platform && catalogId && string(payload.platform) === platform && string(payload.catalogId) === catalogId;
-      }).sort((left, right) =>
-        (Date.parse(string(right.created_at)) || 0) - (Date.parse(string(left.created_at)) || 0)
-      );
-      const matchingEvent = matchingEvents.find(event =>
-        ["recognized", "partial"].includes(string(event.status).toLowerCase())
-      ) ?? matchingEvents[0];
+      }).sort((left, right) => {
+        const rank = (status: string) => status === "recognized" ? 2 : status === "partial" ? 1 : 0;
+        const rankDifference = rank(string(right.status).toLowerCase()) - rank(string(left.status).toLowerCase());
+        return rankDifference ||
+          (Date.parse(string(right.created_at)) || 0) - (Date.parse(string(left.created_at)) || 0);
+      });
+      const matchingEvent = matchingEvents[0];
       return {
         ...source,
         provider: string(source.provider) || platform,
