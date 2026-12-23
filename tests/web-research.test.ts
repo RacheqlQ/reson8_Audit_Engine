@@ -34,7 +34,7 @@ describe("A&R external research", () => {
     expect(JSON.stringify(result)).not.toContain("Artist background");
   });
 
-  it("rejects same-title dictionary results when they do not identify the reconciled artist", async () => {
+  it("rejects same-title dictionary results and separately retrieves artist context", async () => {
     const fetcher = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({
         query: { search: [
@@ -51,6 +51,14 @@ describe("A&R external research", () => {
         title: "Human nature",
         extract: "Human nature comprises the fundamental dispositions and characteristics of people.",
         content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Human_nature" } },
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        query: { search: [{ title: "Michael Jackson" }] },
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        title: "Michael Jackson",
+        extract: "Michael Jackson was an American singer, songwriter and dancer.",
+        content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Michael_Jackson" } },
       }), { status: 200 }));
 
     const result = await researchArtistAndRelease({
@@ -58,8 +66,11 @@ describe("A&R external research", () => {
       fetcher: fetcher as typeof fetch, lastFmApiKey: "",
     });
 
-    expect(result.items).toHaveLength(1);
-    expect(result.items[0].sourceUrl).toBe("https://en.wikipedia.org/wiki/Human_Nature_(Michael_Jackson_song)");
+    expect(result.items).toHaveLength(2);
+    expect(result.items.some(item => item.researchScope === "recording_context"
+      && item.sourceUrl === "https://en.wikipedia.org/wiki/Human_Nature_(Michael_Jackson_song)")).toBe(true);
+    expect(result.items.some(item => item.researchScope === "artist_context"
+      && item.sourceUrl === "https://en.wikipedia.org/wiki/Michael_Jackson")).toBe(true);
     expect(result.items.some(item => item.sourceUrl.endsWith("/Human_nature"))).toBe(false);
   });
 
