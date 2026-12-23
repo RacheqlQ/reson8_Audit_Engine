@@ -46,6 +46,25 @@ function clean(value: unknown, max = MAX_SUMMARY_CHARS): string {
 function normalized(value: string): string {
   return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
+function containsNormalizedPhrase(text: string, phrase: string): boolean {
+  const haystack = " " + normalized(text) + " ";
+  const needle = " " + normalized(phrase) + " ";
+  return needle.trim().length > 0 && haystack.includes(needle);
+}
+
+/** A title-only match is not enough when an artist identity is available:
+ * generic dictionary pages can share a song title. Require the named artist
+ * to appear in the result title or summary before retaining it as context. */
+export function isRelevantResearchResult(
+  pageTitle: string,
+  summary: string,
+  artist: string | null,
+  genre: string | null,
+): boolean {
+  const searchableText = pageTitle + " " + summary;
+  if (artist) return containsNormalizedPhrase(searchableText, artist);
+  return Boolean(genre && containsNormalizedPhrase(searchableText, genre));
+}
 function validHttpUrl(value: unknown): string | null {
   if (typeof value !== "string") return null;
   try {
@@ -175,7 +194,8 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
         };
         const excerpt = clean(summary.extract);
         const sourceUrl = validHttpUrl(summary.content_urls?.desktop?.page);
-        if (!excerpt || !sourceUrl || summary.type === "disambiguation") continue;
+        if (!excerpt || !sourceUrl || summary.type === "disambiguation"
+            || !isRelevantResearchResult(summary.title ?? pageTitle, excerpt, artist, genreResearchEligible ? genre : null)) continue;
         items.push({
           source: "wikipedia", sourceName: "Wikipedia",
           sourceUrl, title: clean(summary.title, 180) || pageTitle,
