@@ -2129,14 +2129,19 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       const lifecycle = String(input.evidence.releaseLifecycle ?? "").toUpperCase();
       const postReleaseMisaligned = lifecycle === "POST_RELEASE" && phases.some(value => {
         const phase = String(value ?? "");
-        const hasUpcomingLaunchLanguage = /\b(?:pre[- ]release readiness|pre[- ]release campaign|upcoming release|release[- ]window launch|release[- ]day rollout)\b/i.test(phase);
-        const hasPostReleaseWork = /\b(?:post[- ]release|catalog(?:ue)? audit|existing release|content refresh|audience development|engagement review|re[- ]pitch|catalogue reactivation|next[- ]cycle)\b/i.test(phase);
-        return hasUpcomingLaunchLanguage || !hasPostReleaseWork;
+        const launchPhrases = [...phase.matchAll(/\b(?:pre[- ]release readiness|pre[- ]release campaign|upcoming release|release[- ]window launch|release[- ]day rollout)\b/gi)];
+        return launchPhrases.some(match => {
+          const preceding = phase.slice(Math.max(0, (match.index ?? 0) - 32), match.index ?? 0);
+          const following = phase.slice((match.index ?? 0) + match[0].length, (match.index ?? 0) + match[0].length + 28);
+          const explicitlyClosed = /\b(?:no|not|never|without|closed|not applicable|n\/a)\b/i.test(preceding)
+            || /^\s*(?:is\s+)?(?:not applicable|closed|not scheduled|not proposed)\b/i.test(following);
+          return !explicitlyClosed;
+        });
       });
       if (invalidPhase || duplicatePhases || postReleaseMisaligned) {
         previousAttempt = result.data;
         const detail = postReleaseMisaligned
-          ? "Lifecycle semantic validation failed: evidence.releaseLifecycle is POST_RELEASE. Rewrite every phase as a current post-release catalogue, content, audience-development, qualified-outreach or performance-review action; pre-release readiness and upcoming release-window activity are not applicable."
+          ? "Lifecycle semantic validation failed: evidence.releaseLifecycle is POST_RELEASE. Remove any actionable pre-release readiness, upcoming release-window or release-day launch work; retain retrospective checks only when clearly marked closed or not applicable."
           : "Timeline semantic validation failed: all three phases must contain distinct, substantive actions and deliverables; empty, placeholder or repeated phases are not complete.";
         await recordProviderAttempt(input, {
           provider: providerName as ProviderAttemptDiagnostic["provider"], model, status: response.status,
