@@ -312,11 +312,12 @@ describe("Page 4 A&R recommendations and regional map", () => {
       },
       marketObservations: [],
     });
-    const predictedTerritories = blocks[0]?.marketVisuals?.filter(item => item.kind === "PREDICTED_CULTURAL_FIT").map(item => item.territory) ?? [];
-    expect(predictedTerritories.some(item => /Nigeria|West Africa/i.test(item))).toBe(true);
-    expect(predictedTerritories.some(item => /North America|United Kingdom|South Korea/i.test(item))).toBe(false);
+    const originMarkers = blocks[0]?.marketVisuals?.filter(item => item.kind === "RESEARCH_COVERAGE") ?? [];
+    expect(originMarkers.some(item => /Nigeria|West Africa/i.test(item.territory))).toBe(true);
+    expect(blocks[0]?.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT" && /Nigeria|West Africa/i.test(item.territory))).toBe(false);
     expect(blocks[1]?.value).toMatch(/REGIONAL RESEARCH LEADS: West Africa \/ Artist-origin context; match basis: artist identity supplied: nigerian/i);
     expect(blocks[0]?.marketVisuals?.find(item => /Nigeria/i.test(item.territory))?.basis?.some(item => /artist identity supplied: nigerian/i.test(item))).toBe(true);
+    expect(blocks[0]?.value).toMatch(/Artist-origin markers are research anchors only/i);
   });
 
   it("uses a sourced artist profile as origin context without mislabelling it as regional fit or audience demand", () => {
