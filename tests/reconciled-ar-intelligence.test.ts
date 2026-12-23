@@ -404,3 +404,19 @@ describe("audio-led A&R interpretation without commercial telemetry", () => {
     expect(answer).not.toMatch(/established audience|confirmed audience segment|market leader/i);
   });
 });
+
+
+describe("release-date reconciliation versus platform availability context", () => {
+  it("does not downgrade a source-attributed release date for availability-only date differences", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.releaseDate = "2025-08-24";
+    input.evidence.fieldProvenance = { releaseDate: "apple_music" };
+    input.evidence.reconciliation = {
+      reconciledFields: ["releaseDate"],
+      releaseContextDifferences: [{ field: "releaseDate", values: ["2025-08-24", "2025-08-25"] }],
+    };
+    input.evidence.metadataSources = [];
+    input.evidence.catalogSources = [];
+    expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("DETERMINED");
+  });
+});
