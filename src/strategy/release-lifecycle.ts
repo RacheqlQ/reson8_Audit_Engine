@@ -85,9 +85,10 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
   const distinctSourceDates = [...new Set(sourceDates)];
   const sourceDateConflict = distinctSourceDates.length > 1
     || (distinctSourceDates.length === 1 && distinctSourceDates[0] !== date.slice(0, 10));
-  if (hasDateConflict || sourceDateConflict || ["source_difference", "conflict", "conflicted"].includes(
-    String(releaseDateEvidence.verificationStatus ?? releaseDateEvidence.conflictStatus ?? "").toLowerCase(),
-  )) return false;
+  const releaseDateStatuses = [releaseDateEvidence.verificationStatus, releaseDateEvidence.conflictStatus]
+    .map(value => String(value ?? "").toLowerCase());
+  if (hasDateConflict || sourceDateConflict || releaseDateStatuses.some(status =>
+    ["source_difference", "conflict", "conflicted"].includes(status))) return false;
 
   const explicitlyReconciled = reconciledFields.includes("releaseDate")
     || String(releaseDateEvidence.verificationStatus ?? "").toLowerCase() === "reconciled";
