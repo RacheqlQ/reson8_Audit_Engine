@@ -2671,16 +2671,16 @@ export function buildSwotSmartSections(input: AuditReportInput, assessmentOverri
  const threats=uniqueFindingLines([...existingThreats,...explicitlyDocumentedBusinessRisks]);
  const readable=(items:string[])=>items.map(item=>readerFacingCopy(sanitizePublicReportLine(item))).filter(Boolean);
  const countNonProposed=(items:string[])=>items.filter(item=>!/^\s*\[PROPOSED\]/i.test(item)).length;
- const section=(label:SwotReviewerSection["label"],items:string[],inferenceCount:number):SwotReviewerSection=>{
+ const section=(label:SwotReviewerSection["label"],items:string[]):SwotReviewerSection=>{
   const findings=readable(items);
   const disclosure=findings.length?"":readerFacingCopy(sanitizePublicReportLine(buildSwotEvidenceGapAction(label,input)));
-  return {label,items:findings,inferenceCount,disclosure};
+  return {label,items:findings,inferenceCount:countNonProposed(findings),disclosure};
  };
  return [
-  section("STRENGTHS",strengths,strengths.length),
-  section("WEAKNESSES",weaknesses,weaknesses.length),
-  section("OPPORTUNITIES",opportunities,countNonProposed(existingOpportunities)),
-  section("THREATS",threats,countNonProposed(threats))
+  section("STRENGTHS",strengths),
+  section("WEAKNESSES",weaknesses),
+  section("OPPORTUNITIES",opportunities),
+  section("THREATS",threats)
  ];
 }
 
