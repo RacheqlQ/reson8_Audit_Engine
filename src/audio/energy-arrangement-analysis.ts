@@ -113,6 +113,24 @@ export function hasIndependentChorusRoleEvidence(evidence: ChorusRoleEvidence): 
     Number.isFinite(evidence.boundaryNovelty) && evidence.boundaryNovelty >= 0.35;
 }
 
+export interface VerseRoleEvidence {
+  repeated: boolean;
+  vocalCoverage: number;
+  relativeEnergy: number;
+  boundaryNovelty: number;
+  independentlySupportedChorusPresent: boolean;
+}
+
+/** A repeated vocal-led passage is not called a Verse unless the same recording
+ * also contains an independently supported chorus contrast. Otherwise retain
+ * the interval neutrally rather than forcing a conventional pop form. */
+export function hasIndependentVerseRoleEvidence(evidence: VerseRoleEvidence): boolean {
+  return evidence.repeated && evidence.independentlySupportedChorusPresent &&
+    Number.isFinite(evidence.vocalCoverage) && evidence.vocalCoverage >= 0.18 &&
+    Number.isFinite(evidence.relativeEnergy) && evidence.relativeEnergy < 0.72 &&
+    Number.isFinite(evidence.boundaryNovelty) && evidence.boundaryNovelty >= 0.35;
+}
+
 export interface OpeningRoleEvidence {
   energyLiftDb: number;
   featureSimilarity: number;
@@ -547,6 +565,14 @@ export function analyzeEnergyFirstArrangement(
   const clusterCounts = new Map<number, number>();
   raw.forEach(segment => clusterCounts.set(segment.cluster, (clusterCounts.get(segment.cluster) ?? 0) + 1));
   const trackVocalCoverage = mean(raw.map(segment => segment.vocal));
+  const independentlySupportedChorusPresent = raw.some((segment, index) =>
+    index > 0 && index < raw.length - 1 && hasIndependentChorusRoleEvidence({
+      repeated: (clusterCounts.get(segment.cluster) ?? 1) >= 2,
+      vocalCoverage: segment.vocal,
+      relativeEnergy: segment.relativeEnergy,
+      vocalCoverageLift: segment.vocal - trackVocalCoverage,
+      boundaryNovelty: segment.boundaryNovelty ?? 0,
+    }));
   const scored = mergeAdjacentSameRoleFragments(raw.map((segment, index) => {
     const first = index === 0, last = index === raw.length - 1, ratio = segment.start / duration;
     const count = clusterCounts.get(segment.cluster) ?? 1, repeats = count >= 2;
@@ -572,8 +598,14 @@ export function analyzeEnergyFirstArrangement(
     // Recurrence and energy alone cannot distinguish a Verse/Chorus from a
     // repeated instrumental motif. Require vocal-like activity as an additional
     // independent family; the role remains provisional and may still abstain.
-    const vocalRoleSupport = segment.vocal >= .18;
-    if (!first && !last && repeats && vocalRoleSupport && segment.relativeEnergy < .72) scores.Verse = .65;
+    const verseRoleSupported = hasIndependentVerseRoleEvidence({
+      repeated: repeats,
+      vocalCoverage: segment.vocal,
+      relativeEnergy: segment.relativeEnergy,
+      boundaryNovelty: segment.boundaryNovelty ?? 0,
+      independentlySupportedChorusPresent,
+    });
+    if (!first && !last && verseRoleSupported) scores.Verse = .65;
     if (!first && !last && hasIndependentChorusRoleEvidence({
       repeated: repeats,
       vocalCoverage: segment.vocal,
