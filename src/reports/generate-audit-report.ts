@@ -60,6 +60,26 @@ const isValidVerificationDate=(value:unknown):boolean=>
  && Number.isFinite(Date.parse(value));
 const val=(v:unknown,fallback="Not supplied")=>text(v)||fallback;
 const metric=(v:unknown,decimals:number,fallback="Not supplied")=>typeof v==="number"&&Number.isFinite(v)?v.toFixed(decimals):val(v,fallback);
+
+export function catalogPopularityEvidenceLine(evidence: Record<string, unknown>): string {
+ const raw = evidence.catalogPopularity;
+ const score = typeof raw === "number" && Number.isFinite(raw) ? raw
+  : typeof raw === "string" && raw.trim() && Number.isFinite(Number(raw)) ? Number(raw) : null;
+ if (score === null) {
+  return "Provider catalogue-popularity field: unavailable. No popularity, audience or demand estimate is inferred.";
+ }
+ const scale = text(evidence.catalogPopularityScale);
+ const scaleLabel = scale === "0_1" ? "0–1 provider scale"
+  : scale === "0_100" ? "0–100 provider scale" : "provider scale not specified";
+ const rawProvider = text(evidence.platform) ?? text(evidence.catalogPopularitySource)
+  ?? text(record(evidence.fieldProvenance).catalogPopularity) ?? "DSP provider";
+ const provider = rawProvider.toLowerCase() === "tidal" ? "TIDAL"
+  : rawProvider.toLowerCase() === "apple_music" ? "Apple Music"
+  : rawProvider.toLowerCase() === "spotify" ? "Spotify"
+  : rawProvider.replace(/[_-]+/g, " ").replace(/(^|[ _-])([a-z])/g, (_match, prefix, letter) => prefix + letter.toUpperCase());
+ return provider + " catalogue-popularity field: " + score.toFixed(scale === "0_100" ? 1 : 3)
+  + " (" + scaleLabel + "). Provider-specific catalogue metadata only; not streams, listeners, audience share, playlist reach, demand or campaign performance.";
+}
 const EXTERNAL_ID_LABELS:Record<string,string>={spotify:"Spotify",apple_music:"Apple Music",tidal:"TIDAL",deezer:"Deezer",youtube_music:"YouTube Music",audiomack:"Audiomack",audd:"AudD",musicbrainz:"MusicBrainz"};
 function externalIdentifierValue(value:unknown):string[]{
  const scalar=(candidate:unknown):string|null=>{
@@ -977,7 +997,7 @@ const curatorCampaignBody=[
  ]}]:[])
  ]:[]),
  {title:"Commercial evidence, measurement and decision gates",accent:"blue",body:[
-   "Catalog popularity: "+val(e.catalogPopularity),"Audience telemetry: "+val(e.audienceTelemetry),
+   catalogPopularityEvidenceLine(e),"Audience telemetry: "+val(e.audienceTelemetry),
    ...(hasArtistDevelopmentEvidence(e)?["DECISION RECORD",...(a.releaseStrategy.recommendation.trim()?[a.releaseStrategy.recommendation]:[]),...a.releaseStrategy.priorities.map((p,n)=>"Priority "+(n+1)+": "+p)]:["No artist-level release strategy is approved. Request the artist objectives, repertoire, rights status, target audience and resource plan before committing campaign activity."]),
    "Evidence gaps: "+a.evidenceGaps.join(" "),"Limitations: "+a.limitations.join(" ")
   ]}
