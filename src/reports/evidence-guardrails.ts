@@ -457,7 +457,7 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
       .filter((entry: unknown) => {
         if (!entry || typeof entry !== "object" || Array.isArray(entry)) return false;
         const claim = (entry as Record<string, unknown>).claim;
-        return typeof claim !== "string" || !/\\brelease date\\b/i.test(claim);
+        return typeof claim !== "string" || !/\brelease date\b/i.test(claim);
       });
   }
   return sanitized;
