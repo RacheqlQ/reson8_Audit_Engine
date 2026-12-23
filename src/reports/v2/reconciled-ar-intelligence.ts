@@ -105,7 +105,7 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
   const dateConflict = explicitSourceConflict || distinctDates.length > 1
     || (distinctDates.length === 1 && evidenceDate && distinctDates[0] !== evidenceDate);
   const source = dateClaims.length
-    ? [...new Map(dateClaims.map(item => [item.provider, item])).values()].map(item => {
+    ? dateClaims.map(item => {
         const provider = item.provider.toLowerCase() === "apple_music" ? "Apple Music"
           : item.provider.toLowerCase() === "tidal" ? "TIDAL"
           : item.provider.replace(/[_-]+/g, " ").replace(/(^|[ _-])([a-z])/g, (_match, prefix, letter) => prefix + letter.toUpperCase());
