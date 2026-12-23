@@ -1290,7 +1290,7 @@ export async function processAuditJob(
       schemaVersion: "1.0.0",
       auditId: jobId,
       sourceEvidence: reportSourceEvidence,
-      assessmentEvidence,
+      assessmentEvidence: assessmentEvidenceForProvider,
       identityFieldProvenance: assessmentIdentity.fieldProvenance,
       reconciliation: assessmentReconciliationEvidence,
     });
