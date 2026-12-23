@@ -1561,7 +1561,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     const targetInputTokens = maxTotalTokens
       - Math.max(MIN_COMPLETION_TOKENS, sectionOutputBudget)
       - (groupName === "narrative" && attempt === 0 ? NARRATIVE_INITIAL_HEADROOM_TOKENS : 0);
-    if (sharedTotalBudgetApplies && estimatedInputTokens > targetInputTokens) {
+    if (sharedTotalBudgetApplies && (estimatedInputTokens > targetInputTokens || groupName === "narrative")) {
       const before = estimatedInputTokens;
       const compacted = compactProviderPromptForBudget(messages, requestBody.response_format, groupName, targetInputTokens, {
         rawCorrection: lastError,
