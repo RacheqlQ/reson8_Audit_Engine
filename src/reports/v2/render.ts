@@ -2632,7 +2632,7 @@ export function buildSwotEvidenceGapAction(label:string,input:AuditReportInput):
   if(!rightsCleared)risks.push("master/composition ownership, splits, sample clearance or master approval need documentary confirmation");
   if(!hasVerifiedCommercialMetrics(evidence))risks.push("no attributable audience or campaign-performance baseline was supplied");
   return risks.length
-   ?"Business/delivery risks to close: "+risks.join("; ")+". Action: assign a responsible role, retain source documents and hold external activation until applicable gates are cleared."
+   ?"No track-specific threat is established; outstanding business/delivery diligence: "+risks.join("; ")+". Action: assign a responsible role, retain source documents and hold external activation until applicable gates are cleared."
    :"No additional business threat is established by the supplied record. Maintain a dated rights, delivery and first-party measurement register before expanding activity.";
  }
  return "No track-specific finding is supported by the current evidence. Complete a time-coded human review and retain source references before making a decision.";
