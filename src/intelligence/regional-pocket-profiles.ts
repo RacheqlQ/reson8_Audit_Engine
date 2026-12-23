@@ -534,8 +534,19 @@ export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContex
     sourceUrl: "https://www.govinfo.gov/content/pkg/GOVPUB-S20-PURL-gpo1267/pdf/GOVPUB-S20-PURL-gpo1267.pdf"
   },
   {
+    id: "united-states-artist-origin-context",
+    matchTerms: [],
+    artistMatchTerms: ["american", "united states", "u.s."],
+    territory: "United States",
+    genreLane: "Artist-origin context",
+    context: "An artist profile that explicitly identifies a United States connection can anchor further local-scene research. The Library of Congress documents U.S. popular-song history and commercial distribution; neither source establishes this recording's audience, genre fit or demand.",
+    sourceTitle: "Library of Congress — Popular Songs of the Day",
+    sourceUrl: "https://www.loc.gov/collections/songs-of-america/articles-and-essays/musical-styles/popular-songs-of-the-day/"
+  },
+  {
     id: "united-kingdom-mainstream-pop-lineage",
     matchTerms: ["pop", "popular music"],
+    artistMatchTerms: ["british", "united kingdom", "uk"],
     territory: "United Kingdom",
     genreLane: "Mainstream Pop / British popular-song lineage",
     context: "British popular-song history includes the music-hall and ballad traditions and has developed in continuing exchange with American popular music. Treat the United Kingdom as a historical-cultural research reference for a broad Pop descriptor, not evidence of this track's audience, demand or campaign suitability.",
