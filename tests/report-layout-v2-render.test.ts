@@ -1352,6 +1352,7 @@ describe("arrangement section normalization", () => {
       inferredSections: [],
     };
     input.evidence.humanListeningReview = {
+      auditId: input.auditId,
       reviewer: "human_listener", submittedAt: "2026-12-23T12:00:00.000Z", revision: 2,
       decisions: [{
         id: "decision-reject", category: "section", decision: "reject",
@@ -3708,6 +3709,7 @@ describe("full-report cross-page consistency regressions", () => {
     input.evidence.releaseStatusVerified = true;
     input.evidence.masterApprovalVerified = true;
     input.evidence.humanListeningReview = {
+      auditId: input.auditId,
       reviewer: "human_listener",
       overallNotes: "Full master reviewed and hook timestamps confirmed.",
       decisions: [{ timeSeconds: 32, category: "hook", decision: "approved" }],
@@ -4140,6 +4142,7 @@ describe("persisted human arrangement decisions and Page 8 editorial contour", (
       ],
     };
     input.evidence.humanListeningReview = {
+      auditId: input.auditId,
       reviewer: "human_listener", submittedAt: "2026-12-23T12:00:00.000Z", revision: 1,
       decisions: [
         { id: "decision-1", category: "section", decision: "correct", automatedLabel: "Section 2", correctedLabel: "Final Chorus", startSeconds: firstReviewedStart, endSeconds: secondReviewedStart, note: "Human listener confirmed the final repeated section." },
