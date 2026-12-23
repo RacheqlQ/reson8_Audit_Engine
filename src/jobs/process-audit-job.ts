@@ -1089,8 +1089,10 @@ export async function processAuditJob(
       ? assessmentReconciliation.releaseContextDifferences : [];
     const releaseContextDifferences = sourceReleaseContextDifferences.length
       ? sourceReleaseContextDifferences : assessmentReleaseContextDifferences;
-    const reconciliationStatus = sourceReconciliation.status === "partial" || sourceReconciliation.status === "conflict"
-      || releaseContextDifferences.length > 0 ? "partial" : assessmentReconciliation.status;
+    const reconciliationStatus = sourceReconciliation.status === "conflict" || assessmentReconciliation.status === "conflict"
+      ? "conflict"
+      : sourceReconciliation.status === "partial" || releaseContextDifferences.length > 0
+        ? "partial" : assessmentReconciliation.status;
     const assessmentReconciliationEvidence = {
       ...sourceReconciliation,
       status: reconciliationStatus,
