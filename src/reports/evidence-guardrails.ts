@@ -5,7 +5,7 @@ import { isReleaseDateIndependentlyReconciled } from "../strategy/release-lifecy
 import { hasSubmittedMasterAudio } from "../audio/master-audio-evidence.js";
 export { MIN_RELIABLE_KEY_CONFIDENCE, MIN_RELIABLE_TEMPO_CONFIDENCE };
 
-const SWOT_OUT_OF_SCOPE = /(?:\bBPM\b|tempo reading|musical key|key reading|tonal centre|LUFS|loudness|RMS|dBFS|true peak|sample rate|spectral|vocal-band|vocal-range activity|vocal feature detection|vocal presence|vocal-like activity|voice identity|singer count|stream(?:s|ing)? count|listener count|revenue|commercial metrics|\bISRC\b|\bUPC\b|territory audience|audience data|marketability(?:\s+(?:score|cannot be scored))?|release[- ]edition metadata|release[- ]date differences|catalogue metadata|recording[- ]identity)/i;
+const SWOT_OUT_OF_SCOPE = /(?:\bBPM\b|tempo reading|tempo.{0,50}(?:could not be extracted|not extracted|unavailable|uncertain)|musical key|key reading|tonal centre|LUFS|loudness|RMS|dBFS|true peak|sample rate|spectral|vocal-band|vocal-range activity|vocal feature detection|vocal presence|vocal-like activity|voice identity|singer count|stream(?:s|ing)? count|listener count|revenue|commercial metrics|commercial telemetry|secondary research|primary source verification|\bISRC\b|\bUPC\b|territory audience|audience data|marketability(?:\s+(?:score|cannot be scored))?|release[- ]edition metadata|release[- ]date differences|catalogue metadata|recording[- ]identity)/i;
 
 /** True only for creative A&R observations suitable for the SWOT page. */
 export function isReportableSwotItem(value: unknown): boolean {
@@ -762,6 +762,20 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   }
 
   const mutable = result as Record<string, any>;
+  if (Array.isArray(mutable.risks)) {
+    const evidenceLimitations = mutable.risks.filter((risk: unknown): risk is string =>
+      typeof risk === "string" && (
+        /\\b(?:tempo|key|vocal)\\b.{0,90}\\b(?:could not be extracted|not extracted|unavailable|unresolved|not determined)\\b/i.test(risk)
+        || /\\b(?:limited|no|missing|unavailable)\\b.{0,70}\\b(?:commercial|audience|streaming|sales|playlist|market)\\s+(?:telemetry|data|metrics|counts)\\b/i.test(risk)
+        || /\\b(?:secondary research|lack of primary source verification|not independently verified)\\b/i.test(risk)
+      ));
+    if (evidenceLimitations.length) {
+      mutable.risks = mutable.risks.filter((risk: unknown) => !evidenceLimitations.includes(risk));
+      const existingGaps = Array.isArray(mutable.evidenceGaps)
+        ? mutable.evidenceGaps.filter((gap: unknown): gap is string => typeof gap === "string" && gap.trim().length > 0) : [];
+      mutable.evidenceGaps = [...new Set([...existingGaps, ...evidenceLimitations])];
+    }
+  }
   // Listening checklist entries are human review prompts, not asserted findings.
   // Preserve the supplied prompts even when their wording mentions listeners,
   // replay or lane concepts that the claim sanitizer correctly suppresses elsewhere.
