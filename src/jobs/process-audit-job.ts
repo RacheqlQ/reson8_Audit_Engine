@@ -140,7 +140,7 @@ export function assertMasterArrangementAnalysisExecuted(
     && analysis.analysisWindowCount === 0
     && analysis.diagnostics?.observationOnly === true
     && typeof analysis.analysisReason === "string"
-    && /Insufficient PCM duration or sample rate for windowed vocal-band analysis\\./.test(analysis.analysisReason),
+    && /Insufficient PCM duration or sample rate for windowed vocal-band analysis\./.test(analysis.analysisReason),
   );
   if (!analysis || analysis.analysisStatus === "NOT_ANALYSED" || analysis.analysisMode === "NOT_RUN"
     || (!hasArrangementTimeline && !explicitShortSignalAbstention)) {
