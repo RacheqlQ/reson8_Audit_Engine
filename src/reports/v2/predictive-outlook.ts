@@ -282,7 +282,7 @@ function extractArtistOriginContexts(items: unknown[]): Array<{
     const title = clean(value.title);
     const url = clean(value.sourceUrl);
     if (!summary || !title || !url.startsWith("https://")) continue;
-    const searchable = " " + normalizeText(summary) + " ";
+    const searchable = " " + normalizeText(summary.slice(0, 360)) + " ";
     for (const [demonym, territory] of ARTIST_DEMONYM_COUNTRIES) {
       const term = " " + normalizeText(demonym) + " ";
       if (!searchable.includes(term)) continue;
