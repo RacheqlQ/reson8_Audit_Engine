@@ -177,11 +177,12 @@ describe("Page 4 A&R recommendations and regional map", () => {
   it("keeps broad Pop context unranked when no curated genre or artist-scene match exists", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
-      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Pop" },
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Pop", artistMarketContext: {}, artistDevelopmentContext: {}, artistProfile: {}, language: "", languages: [] },
+      assessment: { ...(fullAudioFixture as any).assessment, artistMarketContext: {}, artistDevelopmentContext: {}, artistProfile: {} },
       sonicDna: { ...(fullAudioFixture as any).sonicDna, genreContext: ["K-pop"], languages: [] },
       marketObservations: [],
     });
-    expect(blocks[0]?.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT" && item.basis?.some(value => /genre/i.test(value)))).toBe(true);
+    expect(blocks[0]?.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
     expect(blocks[0]?.marketVisuals?.some(item => item.kind === "RESEARCH_COVERAGE" && item.sourceUrl?.startsWith("https://"))).toBe(true);
     expect(blocks[0]?.value).toMatch(/No track-specific cultural-fit hypothesis is assigned|No attributable territory or audience-performance telemetry was supplied/);
     expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed|ranked market/i);
@@ -190,7 +191,8 @@ describe("Page 4 A&R recommendations and regional map", () => {
   it("uses Afro-soul genre alone to propose a source-backed scene hypothesis, not audience demand", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
-      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Afro Soul" },
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Afro Soul", artistMarketContext: {}, artistDevelopmentContext: {}, artistProfile: {}, language: "", languages: [] },
+      assessment: { ...(fullAudioFixture as any).assessment, artistMarketContext: {}, artistDevelopmentContext: {}, artistProfile: {} },
       sonicDna: { ...(fullAudioFixture as any).sonicDna, genreContext: [], languages: [] },
       marketObservations: [],
     });
@@ -246,7 +248,9 @@ describe("Page 4 A&R recommendations and regional map", () => {
         fixture: false,
         genre: "Pop",
         artistDevelopmentContext: { nationality: "Nigerian" },
+        artistMarketContext: {}, artistProfile: {}, language: "", languages: [],
       },
+      assessment: { ...(fullAudioFixture as any).assessment, artistMarketContext: {}, artistProfile: {}, artistDevelopmentContext: {} },
       sonicDna: {
         ...(fullAudioFixture as any).sonicDna,
         genreContext: ["K-pop"], languages: [], lyricLanguage: "",
@@ -285,11 +289,12 @@ describe("Page 4 A&R recommendations and regional map", () => {
   it("keeps source-backed research coverage distinct from proposed fit and observed audience activity", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
-      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "" },
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "", artistMarketContext: {}, artistDevelopmentContext: {}, artistProfile: {}, language: "", languages: [] },
+      assessment: { ...(fullAudioFixture as any).assessment, artistMarketContext: {}, artistDevelopmentContext: {}, artistProfile: {} },
       sonicDna: { ...(fullAudioFixture as any).sonicDna, genreContext: ["Amapiano"] },
       marketObservations: [],
     });
-    expect(blocks[0]?.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
+    expect(blocks[0]?.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT" && item.basis?.some(value => /genre/i.test(value)))).toBe(true);
     expect(blocks[0]?.marketVisuals?.some(item => item.kind === "RESEARCH_COVERAGE" && item.sourceUrl?.startsWith("https://"))).toBe(true);
     expect(blocks[0]?.value).toMatch(/not a demand ranking|audience reach, growth and territory performance are not inferred/i);
     expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed/i);
@@ -310,7 +315,8 @@ describe("Page 4 A&R recommendations and regional map", () => {
 
   it("uses reconciled Pop rather than conflicting K-pop free-form context", () => {
     const input = structuredClone(fullAudioFixture) as any;
-    input.evidence = { ...input.evidence, fixture: false, artist: "Michael Jackson", title: "Human Nature", genre: "Pop" };
+    input.evidence = { ...input.evidence, fixture: false, artist: "Michael Jackson", title: "Human Nature", genre: "Pop", artistMarketContext: {}, artistDevelopmentContext: {}, artistProfile: {}, language: "", languages: [] };
+    input.assessment = { ...input.assessment, artistMarketContext: {}, artistDevelopmentContext: {}, artistProfile: {} };
     input.sonicDna = { ...input.sonicDna, genreContext: ["K-pop"], languages: ["English"] };
     const blocks = buildPredictiveOutlookBlocks(input);
     expect(blocks[0]?.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT" && /South Korea/i.test(item.territory))).toBe(false);
