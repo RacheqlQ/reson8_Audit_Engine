@@ -406,6 +406,10 @@ it("replays immutable report inputs and refuses changed sonic DNA", () => {
       evidenceStatus: "recognized",
     },
   });
+  expect(result?.evidence.metadataSources).toEqual(expect.arrayContaining([
+    expect.objectContaining({ platform: "tidal", provider: "tidal", evidenceStatus: "recognized" }),
+    expect.objectContaining({ platform: "apple_music", provider: "apple_music", evidenceStatus: "recognized" }),
+  ]));
   expect(result?.assessment.executiveSummary).toBe("Snapshot assessment, not the current mutable database value.");
   expect(result?.marketPlacement).toMatchObject({ version: "snapshot-market-plan" });
   expect(result?.evidence.humanListeningReview).toMatchObject({ reviewerRole: "A&R reviewer" });
