@@ -647,7 +647,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   // a catalogue provider has returned a different recording genre.
   if (hasGenreEvidence && sourceGenre && Array.isArray(sonicDna?.genreContext)) {
     const conflictingTags = (sonicDna.genreContext as unknown[])
-      .filter((value): value is string => typeof value === "string" && value.trim()
+      .filter((value): value is string => typeof value === "string" && value.trim().length > 0
         && value.trim().toLowerCase() !== sourceGenre.toLowerCase())
       .sort((left, right) => right.length - left.length);
     const replaceClaims = (value: unknown): unknown => {
