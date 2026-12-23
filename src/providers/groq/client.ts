@@ -2115,9 +2115,18 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         || !/deadline:/i.test(String(value)) || !/dependencies:/i.test(String(value))
         || !/go\s*\/\s*hold:/i.test(String(value)));
       const duplicatePhases = new Set(normalized).size !== normalized.length;
-      if (invalidPhase || duplicatePhases) {
+      const lifecycle = String(input.evidence.releaseLifecycle ?? "").toUpperCase();
+      const postReleaseMisaligned = lifecycle === "POST_RELEASE" && phases.some(value => {
+        const phase = String(value ?? "");
+        const hasUpcomingLaunchLanguage = /\b(?:pre[- ]release readiness|pre[- ]release campaign|upcoming release|release[- ]window launch|release[- ]day rollout)\b/i.test(phase);
+        const hasPostReleaseWork = /\b(?:post[- ]release|catalog(?:ue)? audit|existing release|content refresh|audience development|engagement review|re[- ]pitch|catalogue reactivation|next[- ]cycle)\b/i.test(phase);
+        return hasUpcomingLaunchLanguage || !hasPostReleaseWork;
+      });
+      if (invalidPhase || duplicatePhases || postReleaseMisaligned) {
         previousAttempt = result.data;
-        const detail = "Timeline semantic validation failed: all three phases must contain distinct, substantive actions and deliverables; empty, placeholder or repeated phases are not complete.";
+        const detail = postReleaseMisaligned
+          ? "Lifecycle semantic validation failed: evidence.releaseLifecycle is POST_RELEASE. Rewrite every phase as a current post-release catalogue, content, audience-development, qualified-outreach or performance-review action; pre-release readiness and upcoming release-window activity are not applicable."
+          : "Timeline semantic validation failed: all three phases must contain distinct, substantive actions and deliverables; empty, placeholder or repeated phases are not complete.";
         await recordProviderAttempt(input, {
           provider: providerName as ProviderAttemptDiagnostic["provider"], model, status: response.status,
           errorType: "malformed_output", retryable: true, attempt: attempt + 1, group: groupName,
@@ -2247,7 +2256,7 @@ export class GroqClient implements GroqAssessmentClient {
       async ()=>{
         try {
           return await requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"timeline",
-            "Build actionable 30/60/90-day artist-development and positioning-led campaign steps. Every phase must explicitly state a responsible ROLE (not an invented person's name), deliverables, evidence required, a measurable success/exit measure, its deadline, dependencies, and a go/hold gate. Tie actions to supplied objectives, audience, channel and approved assets where available. Do not invent dates, budgets, targets, owners' names or performance. Return three substantive, distinct phases; never return empty strings or placeholder text. When campaign inputs are absent, propose evidence-gathering and readiness actions without assuming an artist objective, audience, budget, owner or campaign result.\\n" + aAndRContext + "\\n" + buildMarketPracticeContext("timeline"),
+            "Build actionable 30/60/90-day artist-development and positioning-led campaign steps. Every phase must explicitly state a responsible ROLE (not an invented person's name), deliverables, evidence required, a measurable success/exit measure, its deadline, dependencies, and a go/hold gate. Tie actions to supplied objectives, audience, channel and approved assets where available. Do not invent dates, budgets, targets, owners' names or performance. Return three substantive, distinct phases; never return empty strings or placeholder text. When campaign inputs are absent, propose evidence-gathering and readiness actions without assuming an artist objective, audience, budget, owner or campaign result. Use evidence.releaseLifecycle as the governing lifecycle: POST_RELEASE means all three horizons address the existing release (catalogue/version audit, post-release content and audience development, qualified re-pitch or partner tests, attributable performance review and next-cycle decisions); do not write pre-release readiness or an upcoming release-window plan. PRE_RELEASE means rights, metadata, delivery, artist-approved assets and conditional launch readiness; do not claim a launch date or campaign activity that is not evidenced. If lifecycle is unresolved, keep both branches conditional and gate any stage-specific activation.\\n" + aAndRContext + "\\n" + buildMarketPracticeContext("timeline"),
             TimelineSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName);
         } catch (error) {
           if (signal?.aborted) throw error;
