@@ -89,6 +89,21 @@ function assertLeaseActive(deps: AuditProcessorDependencies): void {
   if (deps.signal?.aborted) throw leaseLostError(deps.signal);
 }
 
+/**
+ * A master-audio audit must execute the in-process arrangement/vocal analysis.
+ * An explicitly disabled or omitted analysis is not a successful abstention:
+ * it is a missing required stage and must not produce a completed report.
+ * INS UFFICIENT_SIGNAL remains a valid measured/abstained outcome.
+ */
+export function assertMasterArrangementAnalysisExecuted(
+  dna: Pick<SonicDnaFeatures, "vocalArrangementAnalysis">,
+): void {
+  const analysis = dna.vocalArrangementAnalysis;
+  if (!analysis || analysis.analysisStatus === "NOT_ANALYSED" || analysis.analysisMode === "NOT_RUN") {
+    throw new Error("ARRANGEMENT_ANALYSIS_NOT_EXECUTED");
+  }
+}
+
 export const AI_ASSESSMENT_STAGE_TIMEOUT_MS = 15 * 60_000;
 export const AUDIT_JOB_DEADLINE_MS = 20 * 60_000;
 
@@ -729,6 +744,7 @@ export async function processAuditJob(
         signal?.throwIfAborted();
         const dspArrangementGenre = fuseGenreEvidence({ providerTags: genreProviderTags(metadataSources, null) }).primaryGenre ?? undefined;
         const result = analyzePcm(decoded.samples, decoded.sampleRate, decoded.channels, dspArrangementGenre);
+        assertMasterArrangementAnalysisExecuted(result);
         signal?.throwIfAborted();
         return result;
       });
