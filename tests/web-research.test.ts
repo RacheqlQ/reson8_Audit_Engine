@@ -13,7 +13,7 @@ describe("A&R external research", () => {
         title: "Test Artist", extract: "A concise, sourced artist biography.", content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Test_Artist" } },
       }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({
-        title: "Example Song", extract: "A concise track-context summary.", content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Example_Song" } },
+        title: "Example Song", extract: "A concise track-context summary for Test Artist's recording.", content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Example_Song" } },
       }), { status: 200 }));
 
     const result = await researchArtistAndRelease({
@@ -32,6 +32,35 @@ describe("A&R external research", () => {
     });
     expect(result.items.every(item => item.retrievedAt && item.confidence > 0 && item.confidence <= 1)).toBe(true);
     expect(JSON.stringify(result)).not.toContain("Artist background");
+  });
+
+  it("rejects same-title dictionary results when they do not identify the reconciled artist", async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        query: { search: [
+          { title: "Human Nature (Michael Jackson song)" },
+          { title: "Human nature" },
+        ] },
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        title: "Human Nature (Michael Jackson song)",
+        extract: "Human Nature is a song by Michael Jackson from the Thriller album.",
+        content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Human_Nature_(Michael_Jackson_song)" } },
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        title: "Human nature",
+        extract: "Human nature comprises the fundamental dispositions and characteristics of people.",
+        content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Human_nature" } },
+      }), { status: 200 }));
+
+    const result = await researchArtistAndRelease({
+      artist: "Michael Jackson", title: "Human Nature",
+      fetcher: fetcher as typeof fetch, lastFmApiKey: "",
+    });
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].sourceUrl).toBe("https://en.wikipedia.org/wiki/Human_Nature_(Michael_Jackson_song)");
+    expect(result.items.some(item => item.sourceUrl.endsWith("/Human_nature"))).toBe(false);
   });
 
   it("returns an explicit unavailable state rather than inventing research when sources fail", async () => {
