@@ -1130,6 +1130,10 @@ describe("creative SWOT evidence scope", () => {
   it("excludes technical measurement methodology from creative strengths", () => {
     expect(isReportableSwotItem("Acoustic feature profiling successfully measures spectral density and dynamic range parameters from the master recording.")).toBe(false);
   });
+
+  it("does not turn historical release chronology into a creative strength", () => {
+    expect(isReportableSwotItem("External research confirms this was the fifth single from its parent album, supporting cultural relevance.")).toBe(false);
+  });
 });
 
 describe("SWOT evidence-gap separation", () => {
