@@ -62,10 +62,15 @@ function bestCatalogMetadataFromSnapshotSources(sources: unknown[], events: Stor
     const raw = record(source.raw);
     const platform = string(source.platform);
     const catalogId = string(source.catalogId);
-    const event = events.find(candidate => {
+    const matchingEvents = events.filter(candidate => {
       const payload = record(candidate.payload);
       return platform && catalogId && string(payload.platform) === platform && string(payload.catalogId) === catalogId;
-    });
+    }).sort((left, right) =>
+      (Date.parse(string(right.created_at)) || 0) - (Date.parse(string(left.created_at)) || 0)
+    );
+    const event = matchingEvents.find(candidate =>
+      ["recognized", "partial"].includes(string(candidate.status).toLowerCase())
+    ) ?? matchingEvents[0];
     const lookupType = (string(source.lookupType) || string(raw.lookupType) || (event ? catalogEventLookupType(event) : "")).toLowerCase();
     const status = (event ? string(event.status) : string(source.evidenceStatus) || string(source.status)).toLowerCase();
     const evidenceClass = string(source.evidenceClass).toUpperCase();
