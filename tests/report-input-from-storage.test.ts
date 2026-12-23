@@ -93,7 +93,7 @@ describe("stored audit report input recovery", () => {
       {
         event_type: "catalog_ingestion", status: "recognized", created_at: "2026-12-23T12:30:12.605Z",
         payload: {
-          provider: "tidal", platform: "tidal", catalogId: "1781812",
+          platform: "tidal", catalogId: "1781812",
           fields: { artist: "Michael Jackson", title: "Human Nature", album: "Thriller", releaseDate: "1982-11-30", isrc: "USSM19902992", label: "Sony Music" },
           raw: { title: "Human Nature" },
         },
@@ -101,14 +101,14 @@ describe("stored audit report input recovery", () => {
       {
         event_type: "catalog_ingestion", status: "recognized", created_at: "2026-12-23T12:30:13.127Z",
         payload: {
-          provider: "apple_music", platform: "apple_music", catalogId: "269573405",
+          platform: "apple_music", catalogId: "269573405",
           fields: { artist: "Michael Jackson", title: "Human Nature", album: "Thriller", releaseDate: "1982-11-29", genre: "Pop" },
           raw: { artistName: "Michael Jackson", trackName: "Human Nature", collectionName: "Thriller" },
         },
       },
       {
         event_type: "catalog_ingestion", status: "unavailable", created_at: "2026-12-23T12:32:09.752Z",
-        payload: { provider: "spotify", platform: "spotify", catalogId: "USSM19902992", lookupType: "isrc", raw: { lookupType: "isrc" } },
+        payload: { platform: "spotify", catalogId: "USSM19902992", lookupType: "isrc", raw: { lookupType: "isrc" } },
       },
     ];
     const input = buildStoredAuditReportInput({
@@ -136,6 +136,7 @@ describe("stored audit report input recovery", () => {
       evidenceStatus: "recognized",
     });
     expect(input?.evidence).toMatchObject({ artist: "Michael Jackson", title: "Human Nature", album: "Thriller" });
+    expect(input?.evidence.metadataSourcesChecked).toEqual(["tidal", "apple_music", "spotify"]);
     expect(input?.evidence.metadataSourcesUnavailable).toContain("spotify");
   });
 
