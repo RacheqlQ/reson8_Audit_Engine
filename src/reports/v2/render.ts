@@ -2403,7 +2403,9 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
      ].filter(Boolean).join("; ")+".";
 
     }
-   }else answer="No provisional macro arrangement blocks are available; complete a human listening review.";
+   }else answer=unclassified>0
+    ?unclassified+" blocks remain unclassified; complete a human listening review before assigning macro song-form roles."
+    :"No provisional macro arrangement blocks are available; complete a human listening review.";
 
   }
   if(index===3){
