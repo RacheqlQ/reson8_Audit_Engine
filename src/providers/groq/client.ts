@@ -200,14 +200,23 @@ export function buildEvidenceBasedTimelineFallback(evidence: Record<string, unkn
   ? identity.identity as Record<string, unknown> : {};
  const hasMatchedRecordingIdentity = typeof reconciledIdentity.artist === "string" && reconciledIdentity.artist.trim().length > 0
   && typeof reconciledIdentity.title === "string" && reconciledIdentity.title.trim().length > 0;
+ const catalogSourceValues = [
+  ...(Array.isArray(identity.sources) ? identity.sources : []),
+  ...(Array.isArray(evidence.catalogSources) ? evidence.catalogSources : []),
+ ];
  const hasRecognizedCatalogPresence = hasMatchedRecordingIdentity
-  && Array.isArray(identity.sources)
-  && identity.sources.some(value => {
+  && catalogSourceValues.some(value => {
    if (!value || typeof value !== "object" || Array.isArray(value)) return false;
    const source = value as Record<string, unknown>;
-   const provider = typeof source.provider === "string" ? source.provider.trim() : "";
-   const sourceUrl = typeof source.sourceUrl === "string" ? source.sourceUrl.trim() : typeof source.url === "string" ? source.url.trim() : "";
-   return provider.length > 0 && /^https:\/\//i.test(sourceUrl) && source.evidenceClass === "RECOGNIZED";
+   const provider = typeof source.provider === "string" ? source.provider.trim()
+    : typeof source.platform === "string" ? source.platform.trim() : "";
+   const sourceUrl = typeof source.sourceUrl === "string" ? source.sourceUrl.trim()
+    : typeof source.canonicalUrl === "string" ? source.canonicalUrl.trim()
+    : typeof source.url === "string" ? source.url.trim() : "";
+   const evidenceClass = typeof source.evidenceClass === "string" ? source.evidenceClass.toUpperCase() : "";
+   const status = typeof source.status === "string" ? source.status.toLowerCase() : "";
+   return provider.length > 0 && /^https:\/\//i.test(sourceUrl)
+    && (evidenceClass === "RECOGNIZED" || status === "recognized" || status === "partial");
   });
  const hasDspLink = (typeof evidence.dspLink === "string" && evidence.dspLink.trim().length > 0)
   || evidence.sourceType === "dsp_link" || evidence.sourceType === "combined"
