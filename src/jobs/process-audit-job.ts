@@ -1201,7 +1201,7 @@ export async function processAuditJob(
     };
     const assessmentLifecycle = resolveMarketingLifecycle({
       evidence: assessmentEvidence,
-      executionMode: hasMaster ? (hasCatalog ? "combined" : "master") : "dsp_link",
+      executionMode: hasMaster ? (hasCatalog ? "combined" : "master") : hasCatalog ? "dsp_link" : "master",
       generatedAt: new Date().toISOString(),
     });
     const assessmentEvidenceForProvider = {
