@@ -27,7 +27,13 @@ export interface ReferenceArrangementManifest {
   transitionNotes: string;
   sourceEvidence: Array<{ url: string; description: string }>;
 }
-export type CanonicalSectionRole = ReferenceSectionRole | "Section";
+// Canonical roles are intentionally broader than the current signal-only
+// classifier. The additional terms are available for human-reviewed/local
+// song-form annotations; they are not auto-assigned without role-specific evidence.
+export type CanonicalSectionRole = ReferenceSectionRole
+  | "Refrain" | "Post-Chorus" | "Hook" | "Drop" | "Build-up" | "Interlude"
+  | "Solo" | "Repeated Motif" | "Evolving Passage" | "Through-composed"
+  | "Unclassified" | "Section";
 export interface CanonicalArrangementSection extends InferredArrangementSection {
   id: string;
   role: CanonicalSectionRole;
