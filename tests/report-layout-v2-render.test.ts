@@ -1382,6 +1382,7 @@ describe("arrangement section normalization", () => {
       inferredSections: [],
     };
     input.evidence.humanListeningReview = {
+      auditId: input.auditId,
       reviewer: "human_listener", submittedAt: "2026-12-23T12:00:00.000Z", revision: 1,
       decisions: [
         { id: "decision-refrain", category: "section", decision: "correct", automatedLabel: "Section 2", correctedLabel: "Refrain", startSeconds: 10, endSeconds: 20, note: "The repeated passage functions as a refrain." },
@@ -4153,6 +4154,47 @@ describe("persisted human arrangement decisions and Page 8 editorial contour", (
     const checks = reportV2Render.buildHumanListeningChecks(input).join(" ");
     expect(checks).toMatch(/Final Chorus.*Outro.*human listening review/i);
   });
+  it("retains only the exact legacy Phillo human review when audit identity and duration match", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.auditId = "d2790023-0b4d-431b-a00a-3d7b484ebf33";
+    input.vocalAndSectionPageData = { ...input.vocalAndSectionPageData, humanArrangementReview: undefined };
+    const review = reportV2Render.mergedVocalArrangementSource(input).humanArrangementReview;
+    expect(review).toMatchObject({
+      auditId: input.auditId, source: "USER_REVIEW", status: "CONFIRMED", scope: "terminal_sections",
+      sections: [
+        { label: "Final Chorus", startSeconds: 159.289, endSeconds: 179.397 },
+        { label: "Outro", startSeconds: 179.397, endSeconds: 192.037 },
+      ],
+    });
+
+    const wrongAudit = structuredClone(input) as any;
+    wrongAudit.auditId = "another-audit";
+    expect(reportV2Render.mergedVocalArrangementSource(wrongAudit).humanArrangementReview).toBeUndefined();
+
+    const wrongDuration = structuredClone(input) as any;
+    wrongDuration.sonicDna.durationSeconds = 210;
+    expect(reportV2Render.mergedVocalArrangementSource(wrongDuration).humanArrangementReview).toBeUndefined();
+  });
+
+  it("does not apply a listening review whose audit ID belongs to another job", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.auditId = "review-owner-audit";
+    input.evidence.humanListeningReview = {
+      auditId: "different-audit",
+      reviewer: "human_listener",
+      decisions: [{
+        id: "foreign-review",
+        category: "section",
+        decision: "correct",
+        automatedLabel: "Section 2",
+        correctedLabel: "Final Chorus",
+        startSeconds: 159.289,
+        endSeconds: 179.397,
+      }],
+    };
+    expect(reportV2Render.mergedVocalArrangementSource(input).humanArrangementReview).toBeUndefined();
+  });
+
   it("uses the supplied human listening review for Final Chorus -> Outro without changing the reviewed boundaries", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.auditId = "d2790023-0b4d-431b-a00a-3d7b484ebf33";
