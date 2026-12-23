@@ -1204,7 +1204,14 @@ function compactSonicDnaForGroq(sonicDna: Record<string, unknown> | null, group:
     "label-fit": [],
     timeline: [],
   };
-  const allowed = new Set([...common, ...(featureFamilies[group] ?? [])]);
+  const groupFeatures = [...(featureFamilies[group] ?? [])];
+  // A production-sized narrative may retain compact rhythm/harmonic summaries
+  // alongside the measured acoustic/vocal profile; sparse narratives do not
+  // receive these nested families merely because the raw object contains them.
+  if (group === "narrative" && sonicDna.acousticFeatureProfile && sonicDna.vocalFeatures) {
+    groupFeatures.push("rhythmFeatures", "harmonicFeatures");
+  }
+  const allowed = new Set([...common, ...groupFeatures]);
   const compact = Object.fromEntries(Object.entries(sonicDna).filter(([key, value]) =>
     allowed.has(key) || (!["narrative", "positioning", "release", "promotion"].includes(group) && (value === null || typeof value !== "object"))
   )) as Record<string, unknown>;
@@ -1230,7 +1237,7 @@ function compactSonicDnaForGroq(sonicDna: Record<string, unknown> | null, group:
     : compactPromptValue(compact)) as Record<string, unknown>;
   // Keep every bounded feature family that this section explicitly consumes,
   // even when numerous scalar telemetry fields precede it in the source object.
-  for (const key of [...common, ...(featureFamilies[group] ?? [])]) {
+  for (const key of [...common, ...groupFeatures]) {
     const value = compact[key];
     if (value !== undefined) compacted[key] = ["evidence-score", "narrative", "positioning", "release", "production", "promotion"].includes(group)
       ? compactEvidenceScoreValue(value, 0, group === "production" ? 40 : group === "narrative" ? 48 : 72, group === "narrative" ? 3 : group === "evidence-score" ? 4 : 3)
