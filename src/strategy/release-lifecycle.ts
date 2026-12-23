@@ -102,10 +102,12 @@ export function resolveMarketingLifecycle(input: {
     .filter((value): value is string => Boolean(value));
   const reconciliation = record(evidence.reconciliation);
   const reconciledIdentity = record(reconciliation.identity);
-  const traceableCataloguePresence = hasTraceableCataloguePresence(catalogSources, reconciledIdentity);
   const reconciledFields = Array.isArray(reconciliation.reconciledFields)
     ? reconciliation.reconciledFields
     : [];
+  const identityFieldsReconciled = reconciledFields.includes("artist") && reconciledFields.includes("title");
+  const traceableCataloguePresence = identityFieldsReconciled
+    && hasTraceableCataloguePresence(catalogSources, reconciledIdentity);
   const releaseDate = text(evidence.releaseDate);
 
   // Validate ISO calendar dates before using them as lifecycle evidence.
