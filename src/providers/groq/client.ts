@@ -663,7 +663,7 @@ function compactEvidenceForGroq(evidence: Record<string, unknown>, group: string
     "auditType", "artist", "title", "album", "releaseDate", "label", "isrc", "upc",
     "genres", "sourceProviders", "fieldProvenance", "identity", "reconciliation",
     "genreClassification", "catalogSources", "sourceCombination", "masterAudio",
-    "metadataSourcesChecked", "evidenceClass", "fixture",
+    "metadataSourcesChecked", "releaseLifecycle", "releaseLifecycleReason", "releaseDateDetermined", "identityConfidence", "evidenceClass", "fixture",
   ];
   const groupFields: Record<string, string[]> = {
     narrative: ["artistDevelopmentContext", "artistGoals", "repertoire", "creativePriorities", "careerStage", "teamContext", "rightsStatus", "externalResearch", "commercialEvidence", "commercialPerformance", "commercialMetrics", "audienceTelemetry", "catalogPopularity", "catalogPopularityScale", "catalogPopularitySource", "platform"],
