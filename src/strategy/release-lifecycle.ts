@@ -64,6 +64,23 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
   const parsed = new Date(Date.UTC(year, month - 1, day));
   if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) return false;
 
+  const reconciliation = record(evidence.reconciliation);
+  const reconciledFields = Array.isArray(reconciliation.reconciledFields) ? reconciliation.reconciledFields : [];
+  const fieldEvidence = record(reconciliation.fieldEvidence ?? evidence.fieldEvidence);
+  const releaseDateEvidence = record(fieldEvidence.releaseDate);
+  const conflictRows = [
+    ...(Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : []),
+    ...(Array.isArray(reconciliation.releaseContextDifferences) ? reconciliation.releaseContextDifferences : []),
+  ].map(record);
+  const hasDateConflict = conflictRows.some(item =>
+    String(item.field ?? "").replace(/[^a-z]/gi, "").toLowerCase() === "releasedate");
+  if (hasDateConflict || ["source_difference", "conflict", "conflicted"].includes(
+    String(releaseDateEvidence.verificationStatus ?? releaseDateEvidence.conflictStatus ?? "").toLowerCase(),
+  )) return false;
+
+  const explicitlyReconciled = reconciledFields.includes("releaseDate")
+    || String(releaseDateEvidence.verificationStatus ?? "").toLowerCase() === "reconciled";
+  if (!explicitlyReconciled) return false;
   const provenance = record(evidence.fieldProvenance).releaseDate
     ?? record(identity.fieldProvenance).releaseDate
     ?? evidence.releaseDateSource;
