@@ -1282,12 +1282,12 @@ export function createSupabaseAuditStore(
         };
       }).sort((a, b) => new Date(b.lastActivityAt).getTime() - new Date(a.lastActivityAt).getTime());
     },
-    async getAuditStatus(jobId) {
+    async getAuditStatus(jobId, ownerId) {
       const statusStartedAt = Date.now();
       const { data: job, error: jobError } = await admin.from("audit_jobs")
-        .select("id,status,source_type,error_code,error_message,catalog_metadata").eq("id", jobId).maybeSingle();
+        .select("id,owner_id,status,source_type,error_code,error_message,catalog_metadata").eq("id", jobId).maybeSingle();
       if (jobError) throw new Error("Unable to read audit status");
-      if (!job) throw new Error("Audit job not found");
+      if (!job || (ownerId && job.owner_id !== ownerId)) throw new Error("Audit job not found");
 
       const { data: events, error: eventError } = await admin.from("audit_events")
         .select("event_type,status,created_at,payload").eq("audit_job_id", jobId)
