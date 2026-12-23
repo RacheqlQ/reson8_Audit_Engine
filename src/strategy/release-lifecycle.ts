@@ -39,13 +39,14 @@ function hasTraceableCataloguePresence(sources: UnknownRecord[], identity: Unkno
     const canonicalUrl = text(source.canonicalUrl) ?? text(source.sourceUrl) ?? text(source.url);
     const status = String(source.status ?? source.evidenceClass ?? "").toLowerCase();
     if (!catalogId || !canonicalUrl || !["recognized", "matched", "cross_checked"].includes(status)) return false;
-    try {
-      const url = new URL(canonicalUrl);
-      return url.protocol === "https:" && (expectedHosts[provider] ?? []).some(host =>
-        url.hostname === host || url.hostname.endsWith("." + host));
-    } catch {
-      return false;
-    }
+    // Parse the HTTPS authority without depending on runtime URL globals in
+    // test/worker sandboxes. Reject credentials, malformed authorities and
+    // provider/domain mismatches before treating the record as release evidence.
+    const match = canonicalUrl.match(/^https:\/\/([^/?#]+)(?:[/?#]|$)/i);
+    if (!match || match[1].includes("@")) return false;
+    const hostname = match[1].replace(/:\d+$/, "").toLowerCase();
+    return (expectedHosts[provider] ?? []).some(host =>
+      hostname === host || hostname.endsWith("." + host));
   });
 }
 /** A source-attributed, valid DSP/distributor date is usable as release context.
