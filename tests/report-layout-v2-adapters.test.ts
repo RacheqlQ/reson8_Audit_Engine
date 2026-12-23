@@ -287,7 +287,7 @@ describe("v2 read-only evidence adapters", () => {
       releaseContextDifferences: [{ field: "releaseDate", values: ["1982-11-30", "1982-11-29"] }],
     };
     const row = buildIdentityReconciliationRows(input).find(item => item.field === "Release date");
-    expect(row?.status).toBe("DETERMINED");
+    expect(row?.status).toBe("UNVERIFIED");
     expect(row?.value).toContain("Apple Music: 1982-11-30");
     expect(row?.value).toContain("Tidal: 1982-11-29");
   });
