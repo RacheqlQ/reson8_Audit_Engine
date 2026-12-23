@@ -83,6 +83,33 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(nameOnly.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT" && item.basis?.some(value => /genre/i.test(value)))).toBe(true);
   });
 
+  it("prints dated source-attributed external research without presenting it as audience evidence", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      ...(fullAudioFixture as any),
+      evidence: {
+        ...(fullAudioFixture as any).evidence,
+        fixture: false,
+        genre: "Afrobeats",
+        externalResearch: {
+          status: "available",
+          query: { artist: null, title: null, genre: "Afrobeats" },
+          items: [{
+            source: "wikipedia", sourceName: "Wikipedia", sourceUrl: "https://en.wikipedia.org/wiki/Afrobeats",
+            title: "Afrobeats", summary: "A source-attributed genre context excerpt.",
+            sourceQuality: "secondary", confidence: 0.62, retrievedAt: "2026-12-23T10:00:00.000Z",
+            use: "context_only",
+          }],
+          limitations: [],
+        },
+      },
+      marketObservations: [],
+    });
+    expect(blocks[0]?.value).toContain("EXTERNAL RESEARCH CONTEXT");
+    expect(blocks[0]?.value).toContain("A source-attributed genre context excerpt.");
+    expect(blocks[0]?.value).toContain("https://en.wikipedia.org/wiki/Afrobeats");
+    expect(blocks[0]?.value).toContain("NOT AUDIENCE OR DEMAND EVIDENCE");
+  });
+
   it("projects visible countries onto a globe and excludes the far hemisphere", () => {
     const lagos = projectAtlasCoordinate(3.3792, 6.5244);
     const london = projectAtlasCoordinate(-0.1276, 51.5072);
