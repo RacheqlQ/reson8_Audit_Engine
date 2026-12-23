@@ -461,7 +461,8 @@ describe("evidence-based timeline completion fallback", () => {
       reconciliation: {
         identity: { artist: "Example Artist", title: "Unreleased Track" },
         sources: [
-          { provider: "search", sourceUrl: "https://example.com/article", evidenceClass: "INFERRED" },
+          { provider: "search", sourceUrl: "https://example.com/article", evidenceClass: "RECOGNIZED", status: "recognized" },
+          { provider: "spotify", sourceUrl: "https://example.com/track/123", evidenceClass: "RECOGNIZED", status: "recognized" },
         ],
       },
     }).executionPlan;
