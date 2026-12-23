@@ -2,7 +2,7 @@ import { PDFDocument, rgb, type PDFFont, type PDFPage } from "@cantoo/pdf-lib";
 import type { ArAssessment } from "../providers/groq/client.js";
 import type { MarketObservation } from "../intelligence/predictive-trend-engine.js";
 import { loadReportFonts } from "./fonts.js";
-import { hasReportableKeyCandidates, isReliableKey, isReliableTempo, hasMultipleTuningWindows, sanitizeAssessmentForEvidence, isReportableSwotItem } from "./evidence-guardrails.js";
+import { hasReportableKeyCandidates, isReliableKey, isReliableTempo, hasMultipleTuningWindows, sanitizeAssessmentForEvidence } from "./evidence-guardrails.js";
 import { buildStrengthRiskChartRows, chartPanelHeight, chartPanelLayoutErrors, countEvidenceLayers, drawChartPanel, type ChartPanelInput, type ChartRow } from "./charts.js";
 import { hasSubmittedMasterAudio } from "../audio/master-audio-evidence.js";
 import type { RealMasterAuditContract } from "../audio/real-master-contract.js";
@@ -297,11 +297,6 @@ function normalizeRmsEnvelopeWording(value:string):string {
 }
 export function reportableAssessmentItems(items:string[]):string[] {
  return items.map(professionalEvidenceLanguage).map((item)=>item.trim()).filter(Boolean);
-}
-function publicSwotItems(items:unknown):string[] {
- const values=Array.isArray(items)?items:[];
- return [...new Set(reconciledAssessmentItems(values.map(item=>sanitizePublicReportLine(String(item??""))).filter(Boolean))
-  .filter(isReportableSwotItem))].slice(0,10);
 }
 export function reconciledAssessmentItems(items:string[]):string[] {
  return reportableAssessmentItems(items.map(item=>String(item??"").trim()).filter(item=>
