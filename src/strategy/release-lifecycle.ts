@@ -74,7 +74,18 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
   ].map(record);
   const hasDateConflict = conflictRows.some(item =>
     String(item.field ?? "").replace(/[^a-z]/gi, "").toLowerCase() === "releasedate");
-  if (hasDateConflict || ["source_difference", "conflict", "conflicted"].includes(
+  const sourceRecords = [
+    ...(Array.isArray(evidence.metadataSources) ? evidence.metadataSources : []),
+    ...(Array.isArray(evidence.catalogSources) ? evidence.catalogSources : []),
+  ].map(record);
+  const sourceDates = sourceRecords.map(item =>
+    (text(item.releaseDate) ?? text(record(item.metadata).releaseDate)
+      ?? text(record(item.catalogMetadata).releaseDate) ?? "").slice(0, 10))
+    .filter(value => /^\d{4}-\d{2}-\d{2}$/.test(value));
+  const distinctSourceDates = [...new Set(sourceDates)];
+  const sourceDateConflict = distinctSourceDates.length > 1
+    || (distinctSourceDates.length === 1 && distinctSourceDates[0] !== date.slice(0, 10));
+  if (hasDateConflict || sourceDateConflict || ["source_difference", "conflict", "conflicted"].includes(
     String(releaseDateEvidence.verificationStatus ?? releaseDateEvidence.conflictStatus ?? "").toLowerCase(),
   )) return false;
 
