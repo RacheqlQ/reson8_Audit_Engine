@@ -183,8 +183,17 @@ function artistPositioningBlock(input: { evidence?: unknown; assessment?: unknow
   const sourceGenre = clean(evidence.genre) || clean(genreClassification.primaryGenre);
   const proposition = clean(artist.positioningStatement ?? artistMarket.positioningStatement ?? artistMarket.statement ?? assessment.creativeIdentity);
   const rationale = clean(positioning.rationale);
-  const proposedLane = clean(positioning.primaryLane);
-  const adjacent = array(positioning.adjacentLanes).map(clean).filter(Boolean).filter(value => value.toLowerCase() !== proposedLane.toLowerCase()).slice(0, 2);
+  const proposedLaneRaw = clean(positioning.primaryLane);
+  // A model-proposed repertoire lane cannot overrule a source-returned recording
+  // genre. Keep adjacent comparisons, but suppress any that merely repeat an
+  // unverified conflicting Sonic-DNA genre tag.
+  const proposedLane = sourceGenre && proposedLaneRaw.toLowerCase() !== sourceGenre.toLowerCase() ? "" : proposedLaneRaw;
+  const unverifiedAudioGenres = array(audio.genreContext).map(clean).filter(Boolean);
+  const adjacent = array(positioning.adjacentLanes).map(clean).filter(Boolean)
+    .filter(value => value.toLowerCase() !== proposedLane.toLowerCase())
+    .filter(value => !(sourceGenre && value.toLowerCase() !== sourceGenre.toLowerCase()
+      && unverifiedAudioGenres.some(tag => tag.toLowerCase() === value.toLowerCase())))
+    .slice(0, 2);
   const goals = array(artist.artistGoals ?? artist.goals ?? evidence.artistGoals).map(clean).filter(Boolean).slice(0, 3);
   const repertoire = array(artist.repertoire ?? evidence.repertoire).map(value => typeof value === "string" ? value.trim() : clean(record(value).title ?? record(value).description)).filter(Boolean).slice(0, 3);
   const careerStage = clean(artist.careerStage ?? evidence.careerStage);
