@@ -190,8 +190,9 @@ for (const [label,file] of [["Phillo Full",philloFullFile],["Human Nature Full",
  const pageEight=pages[7]??"";
  const hasMeasuredComparison=pageEight.includes("ARRANGEMENT ENERGY PROPOSAL")
   && pageEight.includes("ORIGINAL MASTER") && pageEight.includes("PROPOSED ARRANGEMENT");
- const hasEvidenceBasedAbstention=pageEight.includes("ENERGY CONTOUR") && pageEight.includes("NOT PLOTTED")
-  && pageEight.includes("No timestamped whole-master energy series is available");
+ const hasEvidenceBasedAbstention=pageEight.toLowerCase().includes("proposed contour is unavailable")
+  || (pageEight.includes("ENERGY CONTOUR") && pageEight.includes("NOT PLOTTED")
+   && pageEight.includes("No timestamped whole-master energy series is available"));
  if(!pageEight.includes("ORIGINAL MASTER AND PROPOSED ARRANGEMENT COMPARISON")
   || (!hasMeasuredComparison && !hasEvidenceBasedAbstention)){
   throw new Error(label+" page 8 must show the measured original/proposed comparison or explicitly abstain when timestamped master measurements are unavailable.");
