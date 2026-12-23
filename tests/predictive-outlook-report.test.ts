@@ -762,13 +762,13 @@ describe("regional research source attribution", () => {
 describe("regional atlas evidence legend", () => {
   it("does not let broad research coverage hide source-backed hypotheses or observed activity", () => {
     expect(regionalAtlasSubtitle({ coverage: 8, proposed: 1, observed: 0 }))
-      .toMatch(/SOURCE-BACKED CULTURAL-FIT HYPOTHESES.*GLOBAL RESEARCH COVERAGE.*NOT OBSERVED AUDIENCE ACTIVITY/i);
+      .toMatch(/SOURCE-BACKED TEST-MARKET HYPOTHESES.*GLOBAL RESEARCH COVERAGE.*NOT OBSERVED AUDIENCE ACTIVITY/i);
     expect(regionalAtlasSubtitle({ coverage: 8, proposed: 0, observed: 0 }))
       .toMatch(/NO TRACK-SPECIFIC TARGET MARKETS ESTABLISHED.*GLOBAL RESEARCH COVERAGE ONLY/i);
     expect(regionalAtlasSubtitle({ coverage: 0, proposed: 0, observed: 2 }))
       .toMatch(/OBSERVED MARKET RECORDS/i);
     expect(regionalAtlasSubtitle({ coverage: 2, proposed: 1, observed: 2 }))
-      .toMatch(/SOURCE-BACKED CULTURAL FIT.*OBSERVED ACTIVITY SHOWN SEPARATELY.*RESEARCH COVERAGE/i);
+      .toMatch(/SOURCE-BACKED TEST-MARKET HYPOTHESES.*OBSERVED ACTIVITY SHOWN SEPARATELY.*RESEARCH COVERAGE/i);
   });
 });
 
