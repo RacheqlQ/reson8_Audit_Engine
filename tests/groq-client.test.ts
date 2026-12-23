@@ -2425,6 +2425,43 @@ describe("Gemini concise-field acceptance across assessment groups", () => {
   });
 });
 
+it("rejects a pre-release 30/60/90 plan when the canonical lifecycle is POST_RELEASE", async () => {
+  const attempts: Array<Record<string, unknown>> = [];
+  let timelineCalls = 0;
+  const postReleasePlan = {
+    days30: "Days 1–30 — Complete a catalogue audit of the existing release and exact uploaded-master version, then close rights and metadata gaps. Owner: A&R lead. Deliverables: version audit and rights register. Evidence: source records and contracts. Success measure: every mismatch has an owner and next action. Deadline: Day 30. Dependencies: provider access. Go / hold: hold re-pitching until identity is matched.",
+    days60: "Days 31–60 — Run a post-release content refresh and artist-approved excerpt tests, then qualify relevant media and curator re-pitch opportunities. Owner: Campaign lead. Deliverables: approved content pack and outreach shortlist. Evidence: artist approval and dated research. Success measure: assets approved and leads qualified. Deadline: Day 60. Dependencies: rights clearance. Go / hold: activate only approved, eligible pitches.",
+    days90: "Days 61–90 — Complete a post-release engagement review using authenticated platform analytics and documented partner responses, then decide the next catalogue growth cycle. Owner: A&R lead. Deliverables: dated performance review and next-cycle plan. Evidence: provider reports and outreach log. Success measure: every result source-attributed. Deadline: Day 90. Dependencies: analytics access. Go / hold: scale only where evidence supports.",
+  };
+  const preReleasePlan = {
+    days30: "Days 1–30 — Complete a pre-release readiness review and prepare the release package. Owner: A&R lead. Deliverables: readiness checklist. Evidence: supplied records. Success measure: checklist completed. Deadline: Day 30. Dependencies: artist approval. Go / hold: hold until ready.",
+    days60: "Days 31–60 — Prepare a pre-release campaign and schedule the upcoming release window. Owner: Campaign lead. Deliverables: launch plan. Evidence: release brief. Success measure: plan approved. Deadline: Day 60. Dependencies: assets. Go / hold: launch when approved.",
+    days90: "Days 61–90 — Execute the release-day rollout and monitor the launch. Owner: Campaign lead. Deliverables: launch report. Evidence: platform reporting. Success measure: launch completed. Deadline: Day 90. Dependencies: distribution. Go / hold: proceed when delivered.",
+  };
+  const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body));
+    const payload = JSON.parse(body.messages[1].content);
+    const group = payload.sectionGroup as string;
+    const value = p(group) as any;
+    if (group === "timeline") {
+      timelineCalls += 1;
+      value.executionPlan = timelineCalls === 1 ? preReleasePlan : postReleasePlan;
+    }
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(value) } }] }), { status: 200 });
+  });
+  const result = await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+    .assess({
+      evidence: { releaseLifecycle: "POST_RELEASE", releaseLifecycleReason: "A DSP link was supplied.", sourceCombination: "master_and_dsp" },
+      sonicDna: null,
+      recordProviderAttempt: async attempt => { attempts.push(attempt as unknown as Record<string, unknown>); },
+    });
+  expect(timelineCalls).toBeGreaterThan(1);
+  expect(result.executionPlan.days30).toContain("catalogue audit");
+  expect(result.executionPlan.days60).toContain("post-release content refresh");
+  expect(result.executionPlan.days90).toContain("post-release engagement review");
+  expect(attempts.some(attempt => attempt.group === "timeline" && attempt.failureKind === "schema_violation")).toBe(true);
+});
+
 it("repairs empty essential A&R fields with explicit evidence-bounded narratives", async () => {
   const attempts: Array<Record<string, unknown>> = [];
   const seen = new Map<string, number>();
