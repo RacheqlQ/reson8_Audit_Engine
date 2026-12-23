@@ -3857,7 +3857,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
       })),
       ...(missing.length?[{label:"EVIDENCE GAPS TO INVESTIGATE",value:missing.map(section=>section.label+": "+buildSwotEvidenceGapAction(section.label,input)).join("\n")}]:[])
      ];
-     return {title:"Creative strengths, risks and SWOT",kind:actual.length===4?undefined:"narrative",blocks,
+     return {title:"Creative strengths, risks and SWOT",kind:undefined,blocks,
       lines:[buildSwotSmartLines(input).find(line=>line.startsWith("NEXT ACTIONS:"))??"NEXT ACTIONS: Complete the supported listening, rights and identity checks before external activation."]};
     })()]
    :[
