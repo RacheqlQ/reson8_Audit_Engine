@@ -1160,3 +1160,35 @@ describe("SWOT evidence-gap separation", () => {
     expect(isReportableSwotItem(researchRisk)).toBe(false);
   });
 });
+
+
+  it("replaces withheld promotion and label-fit fields with useful evidence-gap guidance instead of blank sections", () => {
+    const result = sanitizeAssessmentForEvidence({
+      ...baseAssessment,
+      promotionPlan: {
+        preRelease: "",
+        releaseWindow: "",
+        postRelease: "",
+        contentIdeas: [],
+        pitchingAngles: [],
+        playlistCategories: [],
+        industryPractice: "",
+      },
+      labelPartnerFit: {
+        partnerProfile: "",
+        criteriaToDemonstrate: [],
+        diligenceBeforeContact: "",
+        industryPractice: "",
+      },
+    }, {
+      bpm: null,
+      tempoConfidence: 0,
+      genreClassification: { primaryGenre: null, abstained: true, model: { status: "disabled" } },
+    }, {});
+    expect(result.promotionPlan.preRelease.trim().length).toBeGreaterThan(40);
+    expect(result.promotionPlan.postRelease.trim().length).toBeGreaterThan(40);
+    expect(result.labelPartnerFit.partnerProfile).toMatch(/not established|cannot be assessed/i);
+    expect(result.labelPartnerFit.diligenceBeforeContact).toMatch(/before (?:contact|outreach)/i);
+    expect(result.labelPartnerFit.criteriaToDemonstrate).toEqual([]);
+    expect(result.promotionPlan.playlistCategories).toEqual([]);
+  });
