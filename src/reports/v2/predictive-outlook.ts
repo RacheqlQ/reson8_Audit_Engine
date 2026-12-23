@@ -301,7 +301,6 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
   if (record(evidence).fixture === true) return [];
   const dna = record(sonicDna);
   const evidenceRecord = record(evidence);
-  const assessmentRecord = record(assessment);
   const normalize = (value: unknown) => clean(value).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const explicitTags = (...values: unknown[]) => values.flatMap((value) =>
     Array.isArray(value) ? value : typeof value === "string" ? [value] : []
