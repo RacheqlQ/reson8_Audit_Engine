@@ -30,6 +30,7 @@ $old$;
                where prior.audit_job_id = p_job_id
                  and prior.event_type = 'catalog_ingestion'
                  and prior.status = 'recognized'
+                 and nullif(coalesce(prior.payload->>'lookupType', prior.payload->'raw'->>'lookupType'), '') is null
              )
            )
          ) then
