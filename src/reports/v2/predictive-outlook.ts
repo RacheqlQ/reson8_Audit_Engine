@@ -402,7 +402,7 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
       const value = record(item);
       const researchText = normalize(clean(value.title) + " " + clean(value.summary));
       const genreMatch = matches(reference.matchTerms ?? [], [researchText]);
-      const territoryTerms = [reference.territory, reference.market, reference.region]
+      const territoryTerms = [reference.territory]
         .map(value => normalize(clean(value))).filter(Boolean);
       return genreMatch && territoryTerms.some(term => researchText.includes(term));
     });
@@ -827,11 +827,12 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     })),
     ...mapReferences.map(reference => {
       const hasSceneFitEvidence = /(?:genre|language)/i.test(reference.matchBasis);
+      const visualKind: RegionalMarketVisual["kind"] = hasSceneFitEvidence ? "PREDICTED_CULTURAL_FIT" : "RESEARCH_COVERAGE";
       return {
         territory: reference.territory,
         metric: "cultural_context",
         status: hasSceneFitEvidence ? "PREDICTED_CULTURAL_FIT" : "RESEARCH_COVERAGE",
-        kind: (hasSceneFitEvidence ? "PREDICTED_CULTURAL_FIT" : "RESEARCH_COVERAGE") as const,
+        kind: visualKind,
         growthRate: null,
         acceleration: null,
         concentrationShare: null,
