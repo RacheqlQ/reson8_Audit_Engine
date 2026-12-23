@@ -13,6 +13,7 @@ export interface ExternalResearchItem {
   confidence: number;
   retrievedAt: string;
   use: "context_only";
+  researchScope?: "recording_context" | "artist_context" | "genre_scene";
 }
 
 export interface ExternalResearchResult {
