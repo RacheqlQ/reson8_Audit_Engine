@@ -336,7 +336,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
   });
 
   it("uses a sourced artist profile as origin context without mislabelling it as regional fit or audience demand", () => {
-    const block = buildPredictiveOutlookBlocks({
+    const blocks = buildPredictiveOutlookBlocks({
       generatedAt: "2026-12-23T12:00:00.000Z",
       evidence: {
         fixture: false,
@@ -371,6 +371,9 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(block.marketVisuals?.some(item => item.territory === "United States" && item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
     expect(block.value).toMatch(/Artist-context markers are research anchors only/i);
     expect(block.value).toMatch(/audience reach, growth and territory performance are not inferred/i);
+    expect(recommendations.value).toMatch(/ARTIST-CONTEXT RESEARCH ANCHORS/i);
+    expect(recommendations.value).not.toMatch(/REGIONAL SCENE-FIT HYPOTHESES:.*Kenya/i);
+    expect(recommendations.value).not.toMatch(/proposed genre\/scene research leads.*Kenya/i);
   });
 
   it("creates a source-backed artist-context marker when no curated country profile exists", () => {
@@ -399,7 +402,9 @@ describe("Page 4 A&R recommendations and regional map", () => {
       sonicDna: { genreClassification: { primaryGenre: "Pop" } },
       assessment: {},
       marketObservations: [],
-    }).find(item => item.label === "REGIONAL MARKET MAP")!;
+    });
+    const block = blocks.find(item => item.label === "REGIONAL MARKET MAP")!;
+    const recommendations = blocks.find(item => item.label === "A&R RECOMMENDATIONS")!;
 
     const marker = block.marketVisuals?.find(item => item.territory === "Kenya");
     expect(marker?.kind).toBe("RESEARCH_COVERAGE");
