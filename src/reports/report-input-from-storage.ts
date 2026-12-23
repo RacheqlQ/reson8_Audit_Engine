@@ -142,8 +142,16 @@ export function buildStoredAuditReportInput(input: {
   const reconciliation = eventPayload("evidence_reconciliation");
   const identity = record(reconciliation.identity);
   const humanKeyReview = parseHumanKeyReview(eventPayload("human_key_review"));
-  const listeningReviewPayload = eventPayload("human_listening_review");
-  const humanListeningReview = record(listeningReviewPayload.review);
+  const humanListeningReviewEvent = latest("human_listening_review");
+  const listeningReviewPayload = record(humanListeningReviewEvent?.payload);
+  const listeningReviewRecord = record(listeningReviewPayload.review);
+  const humanListeningReview = Object.keys(listeningReviewRecord).length ? {
+    ...listeningReviewRecord,
+    auditId: string(listeningReviewRecord.auditId) || string(job.id),
+    submittedAt: string(listeningReviewPayload.submittedAt) || string(humanListeningReviewEvent?.created_at),
+    revision: typeof listeningReviewPayload.revision === "number"
+      ? listeningReviewPayload.revision : listeningReviewRecord.revision,
+  } : {};
   const submittedLinks = array(eventPayload("catalog_links_submitted").submittedLinks)
     .filter((value): value is string => typeof value === "string");
   const catalogEvents = events.filter((event) => event.event_type === "catalog_ingestion");
