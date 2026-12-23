@@ -721,8 +721,8 @@ it("does not manufacture SWOT findings when the assessment has no category evide
   }
   const gapLines=buildSwotSmartLines(input).join(" ");
   expect(gapLines).not.toMatch(/NOT GENERATED|undefined|null/i);
-  expect(gapLines).toMatch(/time-coded review|human listening/i);
-  expect(gapLines).toMatch(/artist-approved goals|target audience/i);
+  expect(gapLines).toContain("FIXTURE — synthetic renderer test data is excluded");
+  expect(gapLines).not.toMatch(/time-coded review|artist-approved goals|target audience/i);
 });
 
 it("builds the SWOT chart from all four evidence-backed categories",()=>{
