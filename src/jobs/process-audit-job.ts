@@ -99,7 +99,17 @@ export function assertMasterArrangementAnalysisExecuted(
   dna: Pick<SonicDnaFeatures, "vocalArrangementAnalysis">,
 ): void {
   const analysis = dna.vocalArrangementAnalysis;
-  if (!analysis || analysis.analysisStatus === "NOT_ANALYSED" || analysis.analysisMode === "NOT_RUN") {
+  const arrangement = analysis?.arrangementAnalysis;
+  const hasArrangementTimeline = Boolean(
+    arrangement
+    && Number.isFinite(arrangement.durationSec)
+    && arrangement.durationSec > 0
+    && Array.isArray(arrangement.sections)
+    && arrangement.sections.length > 0
+    && Array.isArray(arrangement.transitions),
+  );
+  if (!analysis || analysis.analysisStatus === "NOT_ANALYSED" || analysis.analysisMode === "NOT_RUN"
+    || !hasArrangementTimeline) {
     throw new Error("ARRANGEMENT_ANALYSIS_NOT_EXECUTED");
   }
 }
