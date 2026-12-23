@@ -7,6 +7,40 @@ import { CURATED_REGIONAL_CONTEXT_REFERENCES } from "../src/intelligence/regiona
 import { externalResearchCacheMatchesGenre } from "../src/jobs/worker.js";
 
 describe("Page 4 A&R recommendations and regional map", () => {
+  it("filters unrelated cached same-title research from client-facing report context", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      ...(fullAudioFixture as any),
+      generatedAt: "2026-12-23T12:40:00.000Z",
+      evidence: {
+        ...(fullAudioFixture as any).evidence,
+        fixture: false, artist: "Michael Jackson", title: "Human Nature", genre: "Pop",
+        externalResearch: {
+          status: "partial",
+          items: [
+            {
+              source: "wikipedia", sourceName: "Wikipedia",
+              sourceUrl: "https://en.wikipedia.org/wiki/Human_Nature_(Michael_Jackson_song)",
+              title: "Human Nature (Michael Jackson song)",
+              summary: "Human Nature is a song performed by Michael Jackson and appears on Thriller.",
+              sourceQuality: "secondary", confidence: 0.62, use: "context_only",
+            },
+            {
+              source: "wikipedia", sourceName: "Wikipedia",
+              sourceUrl: "https://en.wikipedia.org/wiki/Human_nature",
+              title: "Human nature",
+              summary: "Human nature comprises fundamental dispositions and characteristics, including ways of thinking, feeling and acting.",
+              sourceQuality: "secondary", confidence: 0.62, use: "context_only",
+            },
+          ],
+        },
+      },
+      sonicDna: { ...(fullAudioFixture as any).sonicDna, genreClassification: { primaryGenre: "Pop" } },
+      marketObservations: [],
+    });
+    expect(blocks[0]?.value).toContain("Human Nature (Michael Jackson song)");
+    expect(blocks[0]?.value).not.toContain("Human nature comprises fundamental dispositions");
+  });
+
   it("uses genre-led scene hypotheses without presenting them as audience demand", () => {
     const genreOnly = buildPredictiveOutlookBlocks({
       generatedAt: "2026-12-15T06:00:00.000Z",
