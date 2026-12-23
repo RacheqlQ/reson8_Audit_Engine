@@ -696,7 +696,7 @@ it("renders four SWOT category counts from the same category items shown in the 
     ["Strengths", 1], ["Weaknesses", 0], ["Opportunities", 1], ["Threats", 2],
   ]);
   expect(panel?.rows.slice(0, 4).map(row => row.value)).toEqual(swotSections.map(section => section.inferenceCount));
-  expect(swotSections[1].items).toEqual([]);
+  expect(swotSections[1].items.join(" ")).toMatch(/Creative weakness is not inferred/i);
   expect(swotSections[3].items.join(" ")).toMatch(/publishing splits/i);
 });
 
@@ -715,8 +715,9 @@ it("does not manufacture SWOT findings when the assessment has no category evide
   expect(sections.map(section => section.label)).toEqual(["STRENGTHS", "WEAKNESSES", "OPPORTUNITIES", "THREATS"]);
   for (const section of sections) {
     expect(section.inferenceCount).toBe(0);
-    expect(section.items).toEqual([]);
-    expect(section.disclosure).toMatch(/not asserted|not inferred|not established|human review|obtain artist-approved goals/i);
+    expect(section.items).toHaveLength(1);
+    expect(section.items.join(" ")).toMatch(/Action:/i);
+    expect(section.disclosure).toMatch(/not asserted|not inferred|not established|human review|human listening|obtain artist-approved goals/i);
   }
   const gapLines=buildSwotSmartLines(input).join(" ");
   expect(gapLines).not.toMatch(/NOT GENERATED|undefined|null/i);
