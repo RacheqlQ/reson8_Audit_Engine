@@ -960,6 +960,17 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       if (!hasUploadedAudioMaster && record.label === "OBSERVED") return false;
       if (record.source === "synthetic_audio_fixture") return false;
       const claim = typeof record.claim === "string" ? record.claim : "";
+      if (record.label === "RECONCILED") {
+        const fieldPatterns: Array<[string, RegExp]> = [
+          ["artist", /\\bartist\\b/i], ["title", /\\btitle\\b/i], ["album", /\\balbum\\b/i],
+          ["releaseDate", /\\brelease[ -]date\\b/i], ["isrc", /\\bisrc\\b/i],
+          ["upc", /\\b(?:upc|ean)\\b/i], ["label", /\\blabel\\b/i],
+        ];
+        const claimedFields = fieldPatterns.filter(([, pattern]) => pattern.test(claim)).map(([field]) => field);
+        if (claimedFields.length
+            ? claimedFields.some(field => !reconciledFields.includes(field) || hasIdentityConflict(field))
+            : !identityFullyReconciled) return false;
+      }
       if (!reliableTempo && /\b(?:tempo|bpm|beats per minute)\b/i.test(claim)) return false;
       if (!isReliableKey(sonicDna as Record<string, unknown> | null | undefined) && /\b(?:key|mode|major|minor|tonic)\b/i.test(claim)) return false;
       if (!hasVocalAnalysis(sonicDna) && /\b(?:vocal|instrumental|singing|singer|voice)\b/i.test(claim)) return false;
