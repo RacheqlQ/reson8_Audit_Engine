@@ -120,7 +120,7 @@ export function isRelevantExternalResearchItem(
     const url = validLastFmUrl(value.sourceUrl);
     if (!url || !input.artist || !input.title) return false;
     try {
-      const path = decodeURIComponent(new URL(url).pathname.replace(/\\+/g, " "));
+      const path = decodeURIComponent(new URL(url).pathname.replace(/\+/g, " "));
       return containsNormalizedPhrase(path, input.artist) && containsNormalizedPhrase(path, input.title);
     } catch { return false; }
   }
