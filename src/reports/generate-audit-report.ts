@@ -71,8 +71,10 @@ export function catalogPopularityEvidenceLine(evidence: Record<string, unknown>)
  const scale = text(evidence.catalogPopularityScale);
  const scaleLabel = scale === "0_1" ? "0–1 provider scale"
   : scale === "0_100" ? "0–100 provider scale" : "provider scale not specified";
+ const fieldProvenance = evidence.fieldProvenance && typeof evidence.fieldProvenance === "object" && !Array.isArray(evidence.fieldProvenance)
+  ? evidence.fieldProvenance as Record<string, unknown> : {};
  const rawProvider = text(evidence.platform) ?? text(evidence.catalogPopularitySource)
-  ?? text(record(evidence.fieldProvenance).catalogPopularity) ?? "DSP provider";
+  ?? text(fieldProvenance.catalogPopularity) ?? "DSP provider";
  const provider = rawProvider.toLowerCase() === "tidal" ? "TIDAL"
   : rawProvider.toLowerCase() === "apple_music" ? "Apple Music"
   : rawProvider.toLowerCase() === "spotify" ? "Spotify"
