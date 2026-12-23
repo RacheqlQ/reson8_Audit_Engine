@@ -715,8 +715,8 @@ it("does not manufacture SWOT findings when the assessment has no category evide
   expect(sections.map(section => section.label)).toEqual(["STRENGTHS", "WEAKNESSES", "OPPORTUNITIES", "THREATS"]);
   for (const section of sections) {
     expect(section.inferenceCount).toBe(0);
-    expect(section.items.length).toBeGreaterThan(0);
-    expect(section.items.join(" ")).toMatch(/not asserted|not inferred|obtain artist-approved goals|hold external activation/i);
+    expect(section.items).toEqual([]);
+    expect(section.disclosure).toMatch(/not asserted|not inferred|not established|human review|obtain artist-approved goals/i);
   }
   const gapLines=buildSwotSmartLines(input).join(" ");
   expect(gapLines).not.toMatch(/NOT GENERATED|undefined|null/i);
