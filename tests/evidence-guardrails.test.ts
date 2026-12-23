@@ -1042,6 +1042,40 @@ describe("production evidence claim reconciliation", () => {
     expect(sanitized.executiveSummary).toContain("release date and identifiers remain subject to independent source review");
     expect(sanitized.strengths).toEqual([]);
   });
+
+  it("rejects reconciled evidence labels that include a conflicting release-date field", () => {
+    const assessment = {
+      ...structuredClone(baseAssessment),
+      evidenceLabels: [
+        {
+          label: "RECONCILED",
+          claim: "Title, artist, album, and release date are reconciled between Tidal and Apple Music.",
+          source: "metadata reconciliation report",
+        },
+        {
+          label: "RECONCILED",
+          claim: "Artist, title and album match across Tidal and Apple Music.",
+          source: "metadata reconciliation report",
+        },
+      ],
+    };
+    const sanitized = sanitizeAssessmentForEvidence(assessment, {
+      provenance: "uploaded_audio_master",
+      durationSeconds: 245,
+    }, {
+      artist: "Example Artist",
+      title: "Example Track",
+      album: "Example Album",
+      releaseDate: "2026-01-01",
+      reconciliation: {
+        reconciledFields: ["artist", "title", "album"],
+        releaseContextDifferences: [{ field: "releaseDate", values: ["2026-01-01", "2026-01-02"] }],
+      },
+    });
+
+    expect(sanitized.evidenceLabels).toHaveLength(1);
+    expect(sanitized.evidenceLabels[0].claim).toMatch(/Artist, title and album match/i);
+  });
 });
 
 describe("creative SWOT evidence scope", () => {
