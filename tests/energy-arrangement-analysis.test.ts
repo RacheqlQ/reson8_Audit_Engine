@@ -118,6 +118,25 @@ describe("energy-first arrangement analysis", () => {
     expect(new Set(labels).size).toBe(labels.length);
   });
 
+  it("withholds Verse labels for repeated vocal-led passages when no chorus contrast is independently supported", () => {
+    const base = windowsForTrack(72, [-27, -19, -10, -19, -10, -26], 12);
+    const windows = base.map(window => {
+      const block = Math.floor(window.startSeconds / 12);
+      const pattern = block === 1 || block === 3 ? 1 : block === 2 || block === 4 ? 2 : block;
+      return {
+        ...window,
+        vocalActivity: true,
+        lowBandRatio: pattern === 1 ? .16 : pattern === 2 ? .28 : .12,
+        spectralCentroidHz: pattern === 1 ? 1050 : pattern === 2 ? 1750 : 800 + pattern * 100,
+        chroma: Array.from({ length: 12 }, (_, index) => pattern === 1 ? Math.sin(index + 1) : pattern === 2 ? Math.cos(index + 1) : .1 * index),
+        mfcc: Array.from({ length: 13 }, (_, index) => pattern === 1 ? index : pattern === 2 ? index * 1.7 : index * .2),
+        spectralContrast: Array.from({ length: 6 }, (_, index) => pattern === 1 ? index : pattern === 2 ? index + 2 : index * .2),
+      };
+    });
+    const result = analyzeEnergyFirstArrangement(windows, 72, []);
+    expect(result.sections.some(section => section.role === "Verse")).toBe(false);
+  });
+
   it("recognizes a rising pre-chorus only when it hands into a repeated higher-energy chorus", () => {
     const windows = windowsForTrack(84, [-27, -20, -18, -8, -20, -8, -26]).map(window => {
       const block = Math.floor(window.startSeconds / 12);
@@ -536,6 +555,24 @@ describe("independent chorus role evidence", () => {
     expect(hasIndependentChorusRoleEvidence({
       repeated: false, vocalCoverage: 0.72, relativeEnergy: 0.82,
       vocalCoverageLift: 0.24, boundaryNovelty: 0.55,
+    })).toBe(false);
+  });
+});
+
+describe("independent verse role evidence", () => {
+  it("requires a repeated vocal-led passage and a separately supported chorus contrast", async () => {
+    const { hasIndependentVerseRoleEvidence } = await import("../src/audio/energy-arrangement-analysis.js");
+    expect(hasIndependentVerseRoleEvidence({
+      repeated: true, vocalCoverage: 0.55, relativeEnergy: 0.48,
+      boundaryNovelty: 0.5, independentlySupportedChorusPresent: true,
+    })).toBe(true);
+    expect(hasIndependentVerseRoleEvidence({
+      repeated: true, vocalCoverage: 0.55, relativeEnergy: 0.48,
+      boundaryNovelty: 0.5, independentlySupportedChorusPresent: false,
+    })).toBe(false);
+    expect(hasIndependentVerseRoleEvidence({
+      repeated: true, vocalCoverage: 0.55, relativeEnergy: 0.48,
+      boundaryNovelty: 0.1, independentlySupportedChorusPresent: true,
     })).toBe(false);
   });
 });
