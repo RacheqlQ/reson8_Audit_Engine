@@ -1703,7 +1703,7 @@ describe("Human Nature tonal-key report consistency", () => {
     expect(summary).not.toContain("Provisional song key: E minor");
   });
 
-  it("keeps the Page 4 A&R narrative on the human-reviewed key, not stale signal candidates", () => {
+  it("keeps the Page 4 regional A&R recommendations on the human-reviewed key, not stale signal candidates", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.tonalResolution = {
       status: "PROVISIONAL", tonic: "E", mode: "minor", windowAgreement: 0.31,
@@ -1752,7 +1752,7 @@ describe("Human Nature tonal-key report consistency", () => {
     expect(reportV2Render.buildKeyDiagnosticLines(input).join(" ")).toContain("Human-reviewed song key: D major.");
   });
 
-  it("removes superseded plural key-reading claims from Page 4 while preserving the operator-reviewed reference", () => {
+  it("removes superseded plural key-reading claims from Page 4 regional recommendations while preserving the operator-reviewed reference", () => {
     const input = structuredClone(fullAudioFixture) as any;
     const reviewed = {
       tonic: "D", mode: "major", relativeMinor: "B", source: "operator_review",
@@ -2404,7 +2404,7 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     expect(geometry.overviewHeight).toBe(58);
     expect(geometry.overviewBottom).toBeGreaterThan(42);
     expect(titles[2]).toBe("Sonic identity and track snapshot");
-    expect(titles[3]).toBe("Song structure and creative analysis");
+    expect(titles[3]).toBe("A&R positioning and regional market");
     expect(reportV2Render.buildExecutiveSummary(input)).toContain("0:18–0:47");
     expect(reportV2Render.buildVocalCadenceSummaryLine(input)).toContain("0:18–0:47");
     const swotSmart = reportV2Render.buildSwotSmartLines(input).join(" ");
@@ -4450,14 +4450,14 @@ describe("executive A&R report page architecture", () => {
     marketPlacement: {},
   } as any;
 
-  it("builds a coherent six-page Sample report without a regional telemetry page", () => {
+  it("builds a coherent six-page Sample report with a source-backed regional atlas", () => {
     const titles = buildReportSectionTitles(editorialInput, "sample");
     expect(titles).toHaveLength(6);
     expect(titles).toEqual([
       "Executive A&R assessment",
       "Recording identity and release details",
       "Sonic identity and track snapshot",
-      "Song structure and creative analysis",
+      "A&R positioning and regional market",
       "A&R positioning and artist development",
       "Production and release recommendations",
     ]);
@@ -4471,11 +4471,11 @@ describe("executive A&R report page architecture", () => {
       "Executive A&R assessment",
       "Recording identity and release details",
       "Sonic identity and track snapshot",
-      "Song structure and creative analysis",
-      "A&R positioning and artist development",
+      "A&R positioning and regional market",
       "Creative strengths, risks and SWOT",
       "Production and technical recommendations",
       "Comparable recordings and competitive positioning",
+      "Original master and proposed arrangement comparison",
       "Commercial opportunity and campaign strategy",
       "Release recommendation and evidence summary",
       "30 / 60 / 90-day execution plan",
