@@ -47,7 +47,7 @@ export interface AuditProcessorDependencies {
   collectIsrcCatalogMetadata?(isrc: string, signal?: AbortSignal): Promise<IsrcCatalogLookup>;
   saveIsrcLookupOutcome?(jobId: string, claimToken: string, isrc: string, outcome: IsrcProviderOutcome, signal?: AbortSignal): Promise<void>;
   discoverPlaylists?(input: PlaylistDiscoveryInput, signal?: AbortSignal): Promise<PlaylistDiscoveryResult>;
-  researchExternalContext?(artist: string | null, title: string | null, signal?: AbortSignal): Promise<ExternalResearchResult>;
+  researchExternalContext?(artist: string | null, title: string | null, signal?: AbortSignal, genre?: string | null): Promise<ExternalResearchResult>;
   recognizeUrl(url: string, signal?: AbortSignal): Promise<AuditRecognition>;
   recognitionProviderStatus?: "available" | "disabled" | "not_configured";
   downloadMaster(path: string, signal?: AbortSignal): Promise<Uint8Array>;
@@ -1003,23 +1003,30 @@ export async function processAuditJob(
         && !conflictedFields.has("artist")
         && assessmentReconciliation.reconciledRecordingFields.includes("artist"),
       );
-      if (!artistIdentityReconciled) {
+      const genreCue = metadataSources.find(source => typeof source.genre === "string" && source.genre.trim())?.genre
+        ?? (typeof genreClassification.primaryGenre === "string" ? genreClassification.primaryGenre : null);
+      if (!artistIdentityReconciled && !genreCue) {
         externalResearch = {
           status: "not_attempted",
-          query: { artist: assessmentIdentity.artist, title: assessmentIdentity.title },
+          query: { artist: null, title: null, genre: null },
           items: [],
-          limitations: ["External research was not attempted because artist identity was not independently reconciled across at least two agreeing sources."],
+          limitations: ["External research was not attempted because neither a reconciled artist identity nor a sufficiently specific genre cue was available."],
         };
       } else {
         try {
           externalResearch = await awaitWithStage(deps, "external_research", 25_000, (signal) =>
-            deps.researchExternalContext!(assessmentIdentity.artist, assessmentIdentity.title, signal),
+            deps.researchExternalContext!(
+              artistIdentityReconciled ? assessmentIdentity.artist : null,
+              artistIdentityReconciled ? assessmentIdentity.title : null,
+              signal,
+              genreCue,
+            ),
           );
         } catch (error) {
           if (deps.signal?.aborted) throw leaseLostError(deps.signal);
           externalResearch = {
             status: "unavailable",
-            query: { artist: assessmentIdentity.artist, title: assessmentIdentity.title },
+            query: { artist: artistIdentityReconciled ? assessmentIdentity.artist : null, title: artistIdentityReconciled ? assessmentIdentity.title : null, genre: genreCue },
             items: [],
             limitations: ["External context research was unavailable; the audio and reconciled catalogue evidence remain authoritative."],
           };
