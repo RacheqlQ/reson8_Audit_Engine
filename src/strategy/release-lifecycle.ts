@@ -20,19 +20,21 @@ const hasHttpUrl = (value: unknown): boolean =>
     : Array.isArray(value) && value.some(item => typeof item === "string" && /^https?:\/\//i.test(item.trim()));
 
 function hasTraceableCataloguePresence(sources: UnknownRecord[], identity: UnknownRecord): boolean {
-  if (!text(identity.artist) || !text(identity.title)) return false;
+  const artist = text(identity.artist) ?? text(identity.canonicalArtist);
+  const title = text(identity.title) ?? text(identity.canonicalTitle);
+  if (!artist || !title) return false;
   const expectedHosts: Record<string, string[]> = {
     spotify: ["open.spotify.com", "spotify.com"],
-    apple_music: ["music.apple.com"],
+    applemusic: ["music.apple.com"],
     tidal: ["tidal.com"],
     deezer: ["deezer.com"],
-    amazon_music: ["amazon.com", "amazon.co.uk", "amazon.de", "amazon.co.jp"],
-    youtube_music: ["music.youtube.com", "youtube.com"],
+    amazonmusic: ["amazon.com", "amazon.co.uk", "amazon.de", "amazon.co.jp"],
+    youtubemusic: ["music.youtube.com", "youtube.com"],
     musicbrainz: ["musicbrainz.org"],
     discogs: ["discogs.com"],
   };
   return sources.some(source => {
-    const provider = (text(source.platform) ?? text(source.provider) ?? "").toLowerCase().replace(/[\\s-]+/g, "_");
+    const provider = (text(source.platform) ?? text(source.provider) ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
     const catalogId = text(source.catalogId) ?? text(source.catalog_id);
     const canonicalUrl = text(source.canonicalUrl) ?? text(source.sourceUrl) ?? text(source.url);
     const status = String(source.status ?? source.evidenceClass ?? "").toLowerCase();
@@ -46,7 +48,6 @@ function hasTraceableCataloguePresence(sources: UnknownRecord[], identity: Unkno
     }
   });
 }
-
 /** A source-attributed, valid DSP/distributor date is usable as release context.
  * DSP availability dates can legitimately differ by territory or ingestion delay.
  * Those differences are retained as platform-specific context, not identity conflicts.
