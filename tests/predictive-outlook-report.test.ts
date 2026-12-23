@@ -10,13 +10,27 @@ describe("Page 4 A&R recommendations and regional map", () => {
   it("uses genre-led scene hypotheses without presenting them as audience demand", () => {
     const genreOnly = buildPredictiveOutlookBlocks({
       generatedAt: "2026-12-15T06:00:00.000Z",
-      evidence: { fixture: false, genre: "Afrobeats" },
+      evidence: {
+        fixture: false, genre: "Afrobeats",
+        externalResearch: {
+          status: "partial",
+          items: [{
+            source: "wikipedia", sourceName: "Wikipedia",
+            sourceUrl: "https://en.wikipedia.org/wiki/Afrobeats",
+            title: "Afrobeats",
+            summary: "Afrobeats is a music genre with roots in Nigeria and Ghana and a wider West African scene.",
+            sourceQuality: "secondary", confidence: 0.62, use: "context_only",
+            researchScope: "genre_scene",
+          }],
+        },
+      },
       sonicDna: { genreClassification: { primaryGenre: "Afrobeats" } },
       assessment: {},
       marketObservations: [],
     }).find(block => block.label === "REGIONAL MARKET MAP")!;
     const genreHypotheses = genreOnly.marketVisuals?.filter(item => item.kind === "PREDICTED_CULTURAL_FIT") ?? [];
     expect(genreHypotheses.length).toBeGreaterThan(0);
+    expect(genreOnly.marketVisuals?.find(item => item.territory === "Nigeria")?.basis?.join(" ")).toContain("https://en.wikipedia.org/wiki/Afrobeats");
     expect(genreHypotheses.every(item => item.basis?.some(value => /genre/i.test(value)) && item.sourceUrl?.startsWith("https://"))).toBe(true);
     expect(genreOnly.value).toMatch(/not a demand ranking|audience reach, growth and territory performance are not inferred/i);
     expect(genreOnly.marketVisuals?.some(item => item.kind === "OBSERVED")).toBe(false);
