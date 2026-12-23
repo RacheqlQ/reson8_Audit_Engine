@@ -438,6 +438,22 @@ describe("evidence-based timeline completion fallback", () => {
     expect(fallback.days60).not.toMatch(/pre-release readiness review/i);
   });
 
+  it("recognizes the persisted catalogSources shape used by production assessments", () => {
+    const fallback = buildEvidenceBasedTimelineFallback({
+      reconciliation: {
+        identity: { artist: "Example Artist", title: "Released Track" },
+      },
+      catalogSources: [
+        { platform: "tidal", canonicalUrl: "https://tidal.com/browse/track/123", status: "recognized" },
+        { platform: "apple_music", canonicalUrl: "https://music.apple.com/song/456", status: "recognized" },
+        { platform: "musicbrainz", canonicalUrl: null, status: "unavailable" },
+      ],
+    }).executionPlan;
+
+    expect(fallback.days60).toMatch(/post-release catalogue review/i);
+    expect(fallback.days90).toMatch(/post-release review/i);
+  });
+
   it("does not infer post-release status from unrelated or unrecognized source URLs", () => {
     const fallback = buildEvidenceBasedTimelineFallback({
       reconciliation: {
