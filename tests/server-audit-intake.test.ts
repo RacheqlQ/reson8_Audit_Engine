@@ -152,6 +152,47 @@ function wavWithDuration(seconds: number): Buffer {
   return wav;
 }
 
+describe("GET /v1/audits/:jobId", () => {
+  it("allows an authenticated owner to read back the latest audit and report versions after review save", async () => {
+    const accountHeaders = stubAccountSession();
+    const calls: Array<{ jobId: string; ownerId?: string }> = [];
+    const app = buildServer({
+      getAuditStatus: async (jobId: string, ownerId?: string) => {
+        calls.push({ jobId, ownerId });
+        if (ownerId !== OWNER_ID) throw new Error("Audit job not found");
+        return {
+          jobId, status: "completed", currentStepIndex: 5,
+          sample: { available: true, version: 2 }, full: { available: true, version: 2 },
+        };
+      },
+      createJobDependencies: () => deps(),
+    } as any);
+    const response = await app.inject({
+      method: "GET", url: "/v1/audits/job-123", headers: accountHeaders,
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      jobId: "job-123", sample: { available: true, version: 2 }, full: { available: true, version: 2 },
+    });
+    expect(calls).toEqual([{ jobId: "job-123", ownerId: OWNER_ID }]);
+    await app.close();
+  });
+
+  it("does not expose audit status to an account that does not own the job", async () => {
+    const accountHeaders = stubAccountSession();
+    const app = buildServer({
+      getAuditStatus: async () => { throw new Error("Audit job not found"); },
+      createJobDependencies: () => deps(),
+    } as any);
+    const response = await app.inject({
+      method: "GET", url: "/v1/audits/job-123", headers: accountHeaders,
+    });
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toMatchObject({ error: "AUDIT_NOT_FOUND" });
+    await app.close();
+  });
+});
+
 describe("POST /v1/audits", () => {
   it("rejects a valid master without a bearer session instead of creating a cross-device invisible job", async () => {
     let createCalls = 0;
