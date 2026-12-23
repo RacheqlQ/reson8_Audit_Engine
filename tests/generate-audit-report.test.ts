@@ -84,9 +84,9 @@ describe("A4 report layout and fixture coverage",()=>{
    expect(panel?.rows[0]?.value).toBe(0);
    expect(panel?.rows[1]?.value).toBe(0);
    const report=planAuditReportPages(input,"full").flatMap(page=>page.text).join(" ");
-   expect(report).toContain("Artist-specific strengths require a documented review");
-   expect(report).toContain("Artist-development priorities have not yet been established");
-   expect(report).toContain("Audience demand and commercial performance are not supported");
+   expect(report).toContain("No creative strength is asserted without a human listening finding.");
+   expect(report).toContain("obtain artist-approved goals");
+   expect(report).toContain("hold external activation until applicable gates are cleared");
    expect(report).toMatch(/STRENGTHS[\s\S]*WEAKNESSES[\s\S]*OPPORTUNITIES[\s\S]*THREATS/i);
   });
  it("counts only the same in-scope SWOT items that the written report can display",()=>{
@@ -715,7 +715,8 @@ it("does not manufacture SWOT findings when the assessment has no category evide
   expect(sections.map(section => section.label)).toEqual(["STRENGTHS", "WEAKNESSES", "OPPORTUNITIES", "THREATS"]);
   for (const section of sections) {
     expect(section.inferenceCount).toBe(0);
-    expect(section.items).toEqual([]);
+    expect(section.items.length).toBeGreaterThan(0);
+    expect(section.items.join(" ")).toMatch(/not asserted|not inferred|obtain artist-approved goals|hold external activation/i);
   }
   const gapLines=buildSwotSmartLines(input).join(" ");
   expect(gapLines).not.toMatch(/NOT GENERATED|undefined|null/i);
