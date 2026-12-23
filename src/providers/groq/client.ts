@@ -441,6 +441,17 @@ function flexibleWordFloor(targetWords: number): number {
   return Math.max(1, targetWords - Math.max(1, Math.floor(targetWords * 0.2)));
 }
 
+function isEvidenceGapStatement(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  const statement = value.trim();
+  if (words(statement) < 8) return false;
+  const hasGap = /\b(?:insufficient evidence|not enough evidence|no verified|not available|not established|unresolved|cannot determine|not supported|no source|not provided|no evidence|not confirmed|unknown)\b/i.test(statement);
+  const hasAction = /\b(?:verify|confirm|obtain|request|supply|provide|review|listen|reconcile|check|document|establish|trace|source|validate|approve|clear|audit)\b/i.test(statement);
+  const hasReasonedNonApplicability = /\bnot applicable\b/i.test(statement) && /\bbecause\b/i.test(statement);
+  const hasRetrospectiveAudit = /\b(?:retrospective|historical)\b/i.test(statement) && /\baudit\b/i.test(statement) && hasAction;
+  return (hasGap && hasAction) || hasReasonedNonApplicability || hasRetrospectiveAudit;
+}
+
 function thresholdViolations(group: string, value: unknown): ThresholdViolation[] {
   const violations: ThresholdViolation[] = [];
   for (const rule of SECTION_WORD_RULES[group] ?? []) {
@@ -473,7 +484,7 @@ function thresholdViolations(group: string, value: unknown): ThresholdViolation[
     // Allow a concise identity only inside its explicit lower/upper band; one- or two-word fragments still fail.
     if (rule.conciseMinWords !== undefined && rule.conciseMaxWords !== undefined
         && count >= rule.conciseMinWords && count <= rule.conciseMaxWords) continue;
-    if (rule.minWords !== undefined && count < flexibleWordFloor(rule.minWords)) violations.push({
+    if (rule.minWords !== undefined && count < flexibleWordFloor(rule.minWords) && !isEvidenceGapStatement(actual)) violations.push({
       validationField: rule.path, validationRule: "minimum_word_count",
       minimumWords: rule.minWords, actualWords: count,
     });
