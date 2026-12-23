@@ -96,10 +96,10 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
     ...(Array.isArray(reconciliation.releaseContextDifferences) ? reconciliation.releaseContextDifferences : []),
   ].map(record).filter(item =>
     String(item.field ?? "").replace(/[^a-z]/gi, "").toLowerCase() === "releasedate");
+  const releaseDateStatuses = [releaseDateEvidence.verificationStatus, releaseDateEvidence.conflictStatus]
+    .map(value => String(value ?? "").toLowerCase());
   const explicitSourceConflict = releaseDateConflictRows.length > 0
-    || ["source_difference", "conflict", "conflicted"].includes(
-      String(releaseDateEvidence.verificationStatus ?? releaseDateEvidence.conflictStatus ?? "").toLowerCase(),
-    );
+    || releaseDateStatuses.some(status => ["source_difference", "conflict", "conflicted"].includes(status));
   const evidenceDate = text(evidence.releaseDate) && validCalendarDate(text(evidence.releaseDate)!)
     ? text(evidence.releaseDate)! : "";
   const dateConflict = explicitSourceConflict || distinctDates.length > 1
