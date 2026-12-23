@@ -163,7 +163,7 @@ for (const name of ["v2-phillo-stunixx-reference","v2-human-nature-reference"]) 
  assertNoDeadEnds(text,name);
  assertCoverBrief(pages[0]??"",name+" Sample");
  assertPageHeadings(pages,expectedSampleHeadings,name+" Sample");
- if(!pages[3]?.includes("REGIONAL MARKET MAP"))throw new Error(name+" Sample page 4 is missing the rendered regional map panel.");
+ if(!pages[3]?.includes("GLOBAL CULTURAL & REGIONAL ATLAS"))throw new Error(name+" Sample page 4 is missing the rendered regional map panel.");
 }
 const philloFullBytes=await generateAuditReportV2({...phillo,generatedAt:"2026-11-29T00:00:00.000Z"},"full");
 const philloFullPdf=await PDFDocument.load(philloFullBytes);
@@ -186,7 +186,7 @@ for (const [label,file] of [["Phillo Full",philloFullFile],["Human Nature Full",
  assertNoDeadEnds(text,label);
  assertCoverBrief(pages[0]??"",label);
  assertPageHeadings(pages,expectedFullHeadings,label);
- if(!pages[3]?.includes("REGIONAL MARKET MAP"))throw new Error(label+" page 4 is missing the rendered regional map panel.");
+ if(!pages[3]?.includes("GLOBAL CULTURAL & REGIONAL ATLAS"))throw new Error(label+" page 4 is missing the rendered regional map panel.");
  if(!pages[7]?.includes("ARRANGEMENT ENERGY PROPOSAL")||!pages[7]?.includes("ORIGINAL MASTER")||!pages[7]?.includes("PROPOSED ARRANGEMENT")){
   throw new Error(label+" page 8 is missing the distinct original-master and proposed-arrangement 3D comparison.");
  }
