@@ -686,6 +686,13 @@ describe("required master arrangement analysis gate", () => {
       } } as any,
     })).not.toThrow();
     expect(() => assertMasterArrangementAnalysisExecuted({
+      vocalArrangementAnalysis: { analysisStatus: "INSUFFICIENT_SIGNAL", analysisMode: "MIXED_MASTER_ONLY", arrangementAnalysis: {
+        status: "UNAVAILABLE", durationSec: 9,
+        sections: [{ id: "S1", label: "Section 1", startSeconds: 0, endSeconds: 9 }],
+        transitions: [],
+      } } as any,
+    })).toThrow("ARRANGEMENT_ANALYSIS_NOT_EXECUTED");
+    expect(() => assertMasterArrangementAnalysisExecuted({
       vocalArrangementAnalysis: { analysisStatus: "INSUFFICIENT_SIGNAL", analysisMode: "MIXED_MASTER_ONLY" } as any,
     })).toThrow("ARRANGEMENT_ANALYSIS_NOT_EXECUTED");
   });
