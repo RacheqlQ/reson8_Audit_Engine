@@ -4864,7 +4864,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    drawMoments(page,data,fonts);
   }else if(spec.kind==="cover"){
    const e=rec(input.evidence),a=rec(input.assessment);
-   if(tier==="sample")drawPublicText(page,"TRACK AUDIT",{x:M,y:H-112,size:8,font:fonts.bold,color:C.gold});
+   drawPublicText(page,tier==="sample"?"TRACK AUDIT":"EXECUTIVE A&R ASSESSMENT",{x:M,y:H-112,size:8,font:fonts.bold,color:C.gold});
    drawWrapped(page,str(e.artist,"Artist not supplied"),M,H-155,W-2*M,fonts.bold,22,C.ink,27);   drawWrapped(page,str(e.title,"Track not supplied"),M,H-186,W-2*M,fonts.regular,14,C.muted,18);
    const releaseDateStatus=buildReleaseDateStatus(input);
    const releaseDateLabel=releaseDateStatus.verdict==="DETERMINED"?dateText(releaseDateStatus.date):"Release date pending";
