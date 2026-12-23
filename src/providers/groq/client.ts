@@ -215,7 +215,23 @@ export function buildEvidenceBasedTimelineFallback(evidence: Record<string, unkn
     : typeof source.url === "string" ? source.url.trim() : "";
    const evidenceClass = typeof source.evidenceClass === "string" ? source.evidenceClass.toUpperCase() : "";
    const status = typeof source.status === "string" ? source.status.toLowerCase() : "";
-   return provider.length > 0 && /^https:\/\//i.test(sourceUrl)
+   const providerKey = provider.toLowerCase().replace(/[\\s-]+/g, "_");
+   const expectedHosts: Record<string, string[]> = {
+    spotify: ["open.spotify.com", "spotify.com"],
+    apple_music: ["music.apple.com"],
+    tidal: ["tidal.com"],
+    deezer: ["deezer.com"],
+    amazon_music: ["amazon.com", "amazon.co.uk", "amazon.de", "amazon.co.jp"],
+    youtube_music: ["music.youtube.com", "youtube.com"],
+    musicbrainz: ["musicbrainz.org"],
+    discogs: ["discogs.com"],
+   };
+   let hostMatches = false;
+   try {
+    const hostname = new URL(sourceUrl).hostname.toLowerCase();
+    hostMatches = (expectedHosts[providerKey] ?? []).some(host => hostname === host || hostname.endsWith("." + host));
+   } catch { /* invalid URLs are not catalogue evidence */ }
+   return hostMatches && /^https:\/\//i.test(sourceUrl)
     && (evidenceClass === "RECOGNIZED" || status === "recognized" || status === "partial");
   });
  const hasDspLink = (typeof evidence.dspLink === "string" && evidence.dspLink.trim().length > 0)
