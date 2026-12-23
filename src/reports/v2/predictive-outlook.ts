@@ -667,18 +667,18 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
   }
   const mapReferences = [...referencesByTerritory.entries()].map(([territory, references]) => {
     const artistSource = references.find(reference => "artistContextSourceUrl" in reference && Boolean(reference.artistContextSourceUrl));
-    const context = [...new Set(references.map(reference => reference.context))].join(" ");
     const artistSummary = artistSource && "artistContextSourceSummary" in artistSource ? clean(artistSource.artistContextSourceSummary) : "";
+    const artistSourceTitle = artistSource && "artistContextSourceTitle" in artistSource ? clean(artistSource.artistContextSourceTitle) : "";
+    const artistSourceUrl = artistSource && "artistContextSourceUrl" in artistSource ? clean(artistSource.artistContextSourceUrl) : "";
+    const context = [...new Set(references.map(reference => reference.context))].join(" ")
+      + (artistSummary ? " Artist-profile source context: " + artistSummary : "")
+      + (artistSourceTitle && artistSourceUrl ? " Artist-profile source: " + artistSourceTitle + " (" + artistSourceUrl + ")." : "");
     return {
       ...references[0],
       territory,
       genreLane: [...new Set(references.map(reference => reference.genreLane))].join(" / "),
       matchBasis: [...new Set(references.map(reference => reference.matchBasis))].join("; "),
-      context: artistSummary ? context + " Artist-profile source context: " + artistSummary : context,
-      ...(artistSource && "artistContextSourceUrl" in artistSource ? {
-        sourceTitle: clean(artistSource.artistContextSourceTitle) || references[0].sourceTitle,
-        sourceUrl: clean(artistSource.artistContextSourceUrl) || references[0].sourceUrl,
-      } : {}),
+      context,
     };
   });
   const sceneFitReferences = mapReferences.filter(reference => /(?:genre|language)/i.test(reference.matchBasis));
