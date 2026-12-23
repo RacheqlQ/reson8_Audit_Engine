@@ -4,6 +4,7 @@ import { buildPredictiveOutlookBlocks } from "../src/reports/v2/predictive-outlo
 import { buildReportSectionTitles, generateAuditReportV2, PAGE4_REGIONAL_MAP_HEIGHT, projectAtlasCoordinate, regionalAtlasSubtitle } from "../src/reports/v2/render.js";
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { CURATED_REGIONAL_CONTEXT_REFERENCES } from "../src/intelligence/regional-pocket-profiles.js";
+import { externalResearchCacheMatchesGenre } from "../src/jobs/worker.js";
 
 describe("Page 4 A&R recommendations and regional map", () => {
   it("uses genre-led scene hypotheses without presenting them as audience demand", () => {
@@ -585,6 +586,15 @@ describe("Page 4 A&R recommendations and regional map", () => {
   });
 });
 
+
+describe("per-audit external research cache isolation", () => {
+  it("reuses artist context only when the cached genre cue matches the current audit", () => {
+    expect(externalResearchCacheMatchesGenre("Afrobeats", "Afrobeats")).toBe(true);
+    expect(externalResearchCacheMatchesGenre("Afrobeats", "Amapiano")).toBe(false);
+    expect(externalResearchCacheMatchesGenre(undefined, "Amapiano")).toBe(false);
+    expect(externalResearchCacheMatchesGenre(undefined, undefined)).toBe(true);
+  });
+});
 
 describe("regional research source attribution", () => {
   it("uses a source specifically about Senegalese Mbalax rather than a Ghanaian highlife reference", () => {
