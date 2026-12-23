@@ -309,12 +309,12 @@ const SECTION_WORD_RULES: Record<string, SectionWordRule[]> = {
   "evidence-score": [
     { path: "evidenceGaps", minItems: 1, itemMinWords: 8 },
     { path: "limitations", minItems: 0, itemMinWords: 8 },
-    { path: "scorecard.tempoLaneFit.rationale", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20 },
-    { path: "scorecard.rhythmicConsistency.rationale", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20 },
-    { path: "scorecard.tonalConsensus.rationale", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20 },
-    { path: "scorecard.dynamicRangeLoudness.rationale", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20 },
-    { path: "scorecard.metadataCompleteness.rationale", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20 },
-    { path: "scorecard.releaseReadiness.rationale", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20 },
+    { path: "scorecard.tempoLaneFit.rationale", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
+    { path: "scorecard.rhythmicConsistency.rationale", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
+    { path: "scorecard.tonalConsensus.rationale", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
+    { path: "scorecard.dynamicRangeLoudness.rationale", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
+    { path: "scorecard.metadataCompleteness.rationale", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
+    { path: "scorecard.releaseReadiness.rationale", minWords: 20, conciseMinWords: 12, conciseMaxWords: 20, optional: true },
     { path: "humanListeningChecklist", minItems: 0, itemMinWords: 5 },
   ],
   production: [
