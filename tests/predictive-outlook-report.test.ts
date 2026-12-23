@@ -39,6 +39,26 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(identityAndLanguageMatch.value).toMatch(/track-specific cultural-fit hypotheses are separately marked/i);
   });
 
+  it("keeps specific sonic genre and subgenre cues when the supplied primary genre is broad Pop", () => {
+    const block = buildPredictiveOutlookBlocks({
+      generatedAt: "2026-12-23T10:00:00.000Z",
+      evidence: { fixture: false, genre: "Pop" },
+      sonicDna: {
+        genreClassification: { primaryGenre: "Pop" },
+        genreTags: ["Afrobeats"],
+        subgenres: ["Afrobeats"],
+      },
+      assessment: {},
+      marketObservations: [],
+    }).find(item => item.label === "REGIONAL MARKET MAP")!;
+    expect(block.marketVisuals?.some(item =>
+      item.kind === "PREDICTED_CULTURAL_FIT" &&
+      item.territory === "Nigeria" &&
+      item.basis?.some(value => /genre/i.test(value))
+    )).toBe(true);
+    expect(block.marketVisuals?.some(item => item.kind === "OBSERVED")).toBe(false);
+  });
+
   it("replaces stale creative-identity key claims with the canonical human-reviewed key", () => {
     const tonalResolution = {
       status: "PROVISIONAL",
