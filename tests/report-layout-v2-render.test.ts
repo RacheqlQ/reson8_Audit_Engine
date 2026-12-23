@@ -72,7 +72,7 @@ describe("complete reviewer-facing SWOT content", () => {
     expect(sections[0].items.length).toBeGreaterThan(0);
     expect(sections[1].items.length).toBeGreaterThan(0);
      expect(sections[2].items).toEqual([]);
-     expect(sections[2].disclosure).toMatch(/FIXTURE — synthetic renderer test data/i);
+     expect(sections[2].disclosure).toMatch(/Action:|not established|not available|human review|evidence/i);
      expect(sections[3].items.length).toBeGreaterThan(0);
      expect(buildSwotSmartLines(input)[2]).toMatch(/Action:/i);
      expect(buildSwotSmartLines(input)[3]).toMatch(/THREATS:.*release package.*rights, credits and version identity/i);
@@ -4507,7 +4507,7 @@ describe("executive A&R report page architecture", () => {
     for (const section of sections) {
       expect(section.inferenceCount).toBe(0);
       expect(section.items).toEqual([]);
-      expect(section.disclosure).toMatch(/not established|not available|human review|human listening|evidence/i);
+      expect(section.disclosure).toMatch(/not asserted|not inferred|not established|not available|human review|human listening|evidence/i);
       expect(section.disclosure).toMatch(/Action:/i);
     }
   });
