@@ -1893,7 +1893,21 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
    page.drawCircle({x:x+330,y:bottom+17,size:3.1,color:rgb(143/255,160/255,174/255)});
    drawPublicText(page,"Research coverage only",{x:x+337,y:bottom+15,size:5.2,font:fonts.regular,color:rgb(190/255,202/255,211/255)});
   }
-  drawPublicText(page,String(predicted.length)+" proposed  ·  "+String(observed.filter(v=>v.status==="OBSERVED").length)+" observed  ·  "+String(coverage.length)+" coverage-only  ·  Natural Earth country boundaries",{x:x+12,y:bottom+5,size:4.4,font:fonts.italic,color:rgb(.72,.81,.84)});
+  const coverageTerritories=new Set(coverage.map(item=>item.territory));
+  const coverageGroups:Array<{label:string;territories:string[]}>= [
+   {label:"North America",territories:["North America","United States"]},
+   {label:"United Kingdom",territories:["United Kingdom","UK"]},
+   {label:"West Africa",territories:["Nigeria","Ghana","Senegal","Côte d’Ivoire","Côte d'Ivoire","West Africa","Ghana and neighbouring West African markets","Nigeria and relevant West African / diaspora contexts","Côte d’Ivoire and relevant Ivorian diaspora contexts"]},
+   {label:"Southern / East Africa",territories:["South Africa","Kenya","Tanzania","Uganda","East Africa","DR Congo","Democratic Republic of the Congo and Central African diaspora contexts","Cameroon","Zimbabwe"]},
+   {label:"Latin America / Caribbean",territories:["Latin America","Latin America and the Spanish-speaking Caribbean","Caribbean","Jamaica"]},
+   {label:"East Asia",territories:["East Asia","South Korea","South Korea, with wider East Asian and global K-pop discovery contexts"]},
+   {label:"South Asia",territories:["South Asia"]},
+   {label:"Australia / Pacific",territories:["Australia & Pacific","Australia"]}
+  ];
+  const coverageRegions=coverageGroups.filter(group=>group.territories.some(territory=>coverageTerritories.has(territory))).map(group=>group.label);
+  const footer=String(predicted.length)+" proposed  ·  "+String(observed.filter(v=>v.status==="OBSERVED").length)+" observed  ·  "+String(coverage.length)+" coverage-only  ·  Coverage: "+coverageRegions.join(" / ");
+  const footerSize=Math.min(4.4,(width-24)/Math.max(1,fonts.italic.widthOfTextAtSize(footer,4.4))*4.4);
+  drawPublicText(page,footer,{x:x+12,y:bottom+5,size:footerSize,font:fonts.italic,color:rgb(.72,.81,.84)});
  }else{
   page.drawCircle({x:x+18,y:bottom+17,size:3.0,color:rgb(232/255,196/255,119/255)});
   drawPublicText(page,"No territory markers could be mapped from the supplied location labels.",{x:x+27,y:bottom+15,size:5.1,font:fonts.bold,color:rgb(242/255,215/255,158/255)});
