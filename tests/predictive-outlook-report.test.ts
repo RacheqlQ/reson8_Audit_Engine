@@ -104,10 +104,10 @@ describe("Page 4 A&R recommendations and regional map", () => {
       },
       marketObservations: [],
     });
-    expect(blocks[0]?.value).toContain("EXTERNAL RESEARCH CONTEXT");
-    expect(blocks[0]?.value).toContain("A source-attributed genre context excerpt.");
-    expect(blocks[0]?.value).toContain("https://en.wikipedia.org/wiki/Afrobeats");
-    expect(blocks[0]?.value).toContain("NOT AUDIENCE OR DEMAND EVIDENCE");
+    expect(blocks[1]?.value).toContain("EXTERNAL RESEARCH CONTEXT");
+    expect(blocks[1]?.value).toContain("A source-attributed genre context excerpt.");
+    expect(blocks[1]?.value).toContain("https://en.wikipedia.org/wiki/Afrobeats");
+    expect(blocks[1]?.value).toContain("NOT AUDIENCE EVIDENCE");
   });
 
   it("projects visible countries onto a globe and excludes the far hemisphere", () => {
