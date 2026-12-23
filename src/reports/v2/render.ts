@@ -1717,8 +1717,8 @@ function addPdfUriLink(doc:PDFDocument,page:PDFPage,rect:{x:number;y:number;widt
 }
 export function regionalAtlasSubtitle(counts: { coverage: number; proposed: number; observed: number }): string {
  const {coverage,proposed,observed}=counts;
- if(proposed>0&&observed>0)return coverage>0?"SOURCE-BACKED CULTURAL FIT · OBSERVED ACTIVITY SHOWN SEPARATELY · RESEARCH COVERAGE":"SOURCE-BACKED CULTURAL FIT · OBSERVED ACTIVITY SHOWN SEPARATELY";
- if(proposed>0)return coverage>0?"SOURCE-BACKED CULTURAL-FIT HYPOTHESES + GLOBAL RESEARCH COVERAGE · NOT OBSERVED AUDIENCE ACTIVITY":"SOURCE-BACKED CULTURAL-FIT HYPOTHESES · NOT OBSERVED AUDIENCE ACTIVITY";
+ if(proposed>0&&observed>0)return coverage>0?"SOURCE-BACKED TEST-MARKET HYPOTHESES · OBSERVED ACTIVITY SHOWN SEPARATELY · RESEARCH COVERAGE":"SOURCE-BACKED TEST-MARKET HYPOTHESES · OBSERVED ACTIVITY SHOWN SEPARATELY";
+ if(proposed>0)return coverage>0?"SOURCE-BACKED TEST-MARKET HYPOTHESES + GLOBAL RESEARCH COVERAGE · NOT OBSERVED AUDIENCE ACTIVITY":"SOURCE-BACKED TEST-MARKET HYPOTHESES · NOT OBSERVED AUDIENCE ACTIVITY";
  if(observed>0)return "OBSERVED MARKET RECORDS · SCHEMATIC GEOGRAPHY";
  return "NO TRACK-SPECIFIC TARGET MARKETS ESTABLISHED · GLOBAL RESEARCH COVERAGE ONLY";
 }
@@ -1887,7 +1887,7 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
  if(mapped.length){
   if(predicted.length){
    page.drawCircle({x:x+17,y:bottom+17,size:3.1,color:rgb(72/255,218/255,223/255)});
-   drawPublicText(page,"Proposed cultural fit",{x:x+24,y:bottom+15,size:5.2,font:fonts.regular,color:C.white});
+   drawPublicText(page,"Proposed test-market hypothesis",{x:x+24,y:bottom+15,size:5.2,font:fonts.regular,color:C.white});
   }
   if(observed.some(v=>v.status==="OBSERVED")){
    page.drawRectangle({x:x+175,y:bottom+14,width:6,height:6,color:C.teal});
@@ -1909,7 +1909,7 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
    {label:"Australia / Pacific",territories:["Australia & Pacific","Australia"]}
   ];
   const coverageRegions=coverageGroups.filter(group=>group.territories.some(territory=>coverageTerritories.has(territory))).map(group=>group.label);
-  const footer=String(predicted.length)+" proposed  ·  "+String(observed.filter(v=>v.status==="OBSERVED").length)+" observed  ·  "+String(coverage.length)+" coverage-only  ·  Coverage: "+coverageRegions.join(" / ");
+  const footer=String(predicted.length)+" test-market hypotheses  ·  "+String(observed.filter(v=>v.status==="OBSERVED").length)+" observed  ·  "+String(coverage.length)+" coverage-only  ·  Coverage: "+coverageRegions.join(" / ");
   const footerSize=Math.min(4.4,(width-24)/Math.max(1,fonts.italic.widthOfTextAtSize(footer,4.4))*4.4);
   drawPublicText(page,footer,{x:x+12,y:bottom+5,size:footerSize,font:fonts.italic,color:rgb(.72,.81,.84)});
  }else{
