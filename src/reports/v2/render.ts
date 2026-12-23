@@ -2655,6 +2655,11 @@ function supportedCreativeWeaknesses(items:string[]):string[]{
  return uniqueFindingLines(items.filter(item=>!isBusinessDeliveryRiskLine(item)&&!isEvidenceGapOnlySwotLine(item)));
 }
 
+function isIdentifierAvailabilityGap(value:string):boolean{
+ return /\b(?:ISRC|UPC|recording code|release code|identifier)\b/i.test(value)
+  && /\b(?:not supplied|not provided|unavailable|missing|undetermined|unconfirmed|unverified)\b/i.test(value);
+}
+
 export function buildSwotSmartSections(input: AuditReportInput, assessmentOverride?: Record<string,unknown>): SwotReviewerSection[] {
  const intelligence=buildArIntelligence(input);
  const canonicalAssessment=assessmentOverride??sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution));
@@ -2667,7 +2672,8 @@ export function buildSwotSmartSections(input: AuditReportInput, assessmentOverri
   .filter(isReportableSwotItem)
   .filter(item=>!/(audience|territory|marketability|commercial performance|telemetry|demand forecast)/i.test(item)));
  const explicitlyDocumentedBusinessRisks=uniqueFindingLines(arr(canonicalAssessment.risks)
-  .map(value=>str(value,"").trim()).filter(value=>value&&isBusinessDeliveryRiskLine(value)));
+  .map(value=>str(value,"").trim())
+  .filter(value=>value&&isBusinessDeliveryRiskLine(value)&&!isIdentifierAvailabilityGap(value)));
  const threats=uniqueFindingLines([...existingThreats,...explicitlyDocumentedBusinessRisks]);
  const readable=(items:string[])=>items.map(item=>readerFacingCopy(sanitizePublicReportLine(item))).filter(Boolean);
  const countNonProposed=(items:string[])=>items.filter(item=>!/^\s*\[PROPOSED\]/i.test(item)).length;
