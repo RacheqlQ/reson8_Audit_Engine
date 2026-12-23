@@ -199,6 +199,7 @@ describe("MusicBrainz ISRC catalogue client", () => {
       retrievedAt: expect.any(String),
     });
     expect(Number.isNaN(Date.parse(result.metadata[0].retrievedAt!))).toBe(false);
+    expect(result.metadata[0].raw).toMatchObject({ lookupType: "isrc" });
     expect(result.outcomes.find((outcome) => outcome.provider === "musicbrainz")).toMatchObject({
       status: "recognized",
       reason: expect.stringContaining("ISRC recording match"),
