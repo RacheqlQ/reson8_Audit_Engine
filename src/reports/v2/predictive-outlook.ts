@@ -255,17 +255,23 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
   const explicitTags = (...values: unknown[]) => values.flatMap((value) =>
     Array.isArray(value) ? value : typeof value === "string" ? [value] : []
   ).map(normalize).filter(Boolean);
+  const classifiedPrimaryGenre = clean(record(dna.genreClassification).primaryGenre);
+  const hasAuthoritativeGenre = Boolean(clean(evidenceRecord.genre) || classifiedPrimaryGenre);
+  // The free-form genreContext field can contain conflicting model suggestions
+  // (for example K-pop on a source-returned Pop recording). It is useful only
+  // when no source-returned or primary classified genre exists. Explicit
+  // genreTags/subgenres remain eligible alongside a broad Pop primary genre.
+  const contextualGenreTags = hasAuthoritativeGenre
+    ? []
+    : [dna.genreContext, dna.genre, dna.primaryGenre];
   const genreTags = explicitTags(
     evidenceRecord.genre,
-    record(dna.genreClassification).primaryGenre,
-    dna.genreContext,
-    dna.genre,
-    dna.primaryGenre,
+    classifiedPrimaryGenre,
+    ...contextualGenreTags,
     dna.genreTags,
     dna.subgenres,
   )
-    // Retain specific supplied genre and subgenre evidence even when the
-    // primary classification is broad Pop. Broad Pop itself cannot create pins.
+    // Broad Pop is descriptive context, not a sufficiently specific scene cue.
     .filter(tag => !["pop", "popular music", "mainstream pop"].includes(tag));
   // Language is accepted only from explicit artist/evidence profile fields.
   // Sonic-DNA language and lyricLanguage fields are deliberately excluded:
