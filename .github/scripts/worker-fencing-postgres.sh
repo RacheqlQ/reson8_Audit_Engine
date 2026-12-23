@@ -88,7 +88,7 @@ assert_sql "Human Nature" "select catalog_metadata->>'title' from public.audit_j
 seed_job "$JOB_ISRC_ONLY"
 TOKEN_ISRC_ONLY="$(claim_job "$JOB_ISRC_ONLY" ci-isrc-only-worker)"
 rpc "$JOB_ISRC_ONLY" "$TOKEN_ISRC_ONLY" catalog_metadata '{"platform":"musicbrainz","catalogId":"USSM19902992","raw":{"lookupType":"isrc","providerStatus":"recognized"},"evidenceStatus":"recognized","eventPayload":{"platform":"musicbrainz","catalogId":"USSM19902992","lookupType":"isrc","status":"recognized"}}'
-assert_sql "null" "select catalog_platform from public.audit_jobs where id='$JOB_ISRC_ONLY'"
+assert_sql "" "select coalesce(catalog_platform,'') from public.audit_jobs where id='$JOB_ISRC_ONLY'"
 rpc "$JOB_ISRC_ONLY" "$TOKEN_ISRC_ONLY" catalog_metadata '{"platform":"spotify","catalogId":"partial-track","raw":{"title":"Partial track result"},"evidenceStatus":"partial"}'
 assert_sql "spotify:partial-track" "select catalog_platform || ':' || catalog_id from public.audit_jobs where id='$JOB_ISRC_ONLY'"
 
