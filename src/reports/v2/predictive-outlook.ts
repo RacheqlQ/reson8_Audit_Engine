@@ -300,9 +300,11 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
     if (matches(reference.matchTerms, genreTags)) matchedBy.push("genre");
     if (reference.languageMatchTerms?.length && matches(reference.languageMatchTerms, languageTags)) matchedBy.push("language");
     if (reference.artistMatchTerms?.length && matches(reference.artistMatchTerms, artistIdentityTags)) matchedBy.push("artist identity");
-    // A genre label alone identifies a listening lineage, not a track-specific
-    // cultural fit. Require explicit language or artist-identity context as well.
-    if (!matchedBy.includes("language") && !matchedBy.includes("artist identity")) return [];
+    // Genre is valid evidence for a *scene opportunity hypothesis*, not for
+    // audience demand or artist-origin claims. A curated source match may therefore
+    // qualify on genre alone; keep the match basis explicit and the map marker
+    // distinct from observed performance.
+    if (!matchedBy.length) return [];
     const genreMatched=matchedBy.includes("genre");
     const matchedTerm = [
       ...reference.matchTerms.filter(term => matches([term], genreTags)),
