@@ -1340,34 +1340,38 @@ describe("Phillo signal and cover rendering regressions", () => {
 });
 
 describe("arrangement section normalization", () => {
-  it("applies a human correction only to its reviewed interval and preserves unrelated sections", () => {
+  it("applies human corrections only to reviewed intervals and preserves unrelated sections", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.auditId = "review-scope-test";
-    input.sonicDna = { ...input.sonicDna, durationSeconds: 30 };
+    input.sonicDna = { ...input.sonicDna, durationSeconds: 50 };
     input.vocalAndSectionPageData = {
       arrangementAnalysis: { status: "AVAILABLE", sections: [
         { id: "S1", label: "Section 1", startSeconds: 0, endSeconds: 10, status: "ABSTAINED", abstained: true, confidence: 0.25 },
         { id: "S2", label: "Section 2", startSeconds: 10, endSeconds: 20, status: "ABSTAINED", abstained: true, confidence: 0.25 },
         { id: "S3", label: "Section 3", startSeconds: 20, endSeconds: 30, status: "ABSTAINED", abstained: true, confidence: 0.25 },
+        { id: "S4", label: "Section 4", startSeconds: 30, endSeconds: 40, status: "ABSTAINED", abstained: true, confidence: 0.25 },
+        { id: "S5", label: "Section 5", startSeconds: 40, endSeconds: 50, status: "ABSTAINED", abstained: true, confidence: 0.25 },
       ] },
       inferredSections: [],
     };
     input.evidence.humanListeningReview = {
       reviewer: "human_listener", submittedAt: "2026-12-23T12:00:00.000Z", revision: 1,
-      decisions: [{
-        id: "decision-refrain", category: "section", decision: "correct",
-        automatedLabel: "Section 2", correctedLabel: "Refrain",
-        startSeconds: 10, endSeconds: 20, note: "The repeated passage functions as a refrain.",
-      }],
+      decisions: [
+        { id: "decision-refrain", category: "section", decision: "correct", automatedLabel: "Section 2", correctedLabel: "Refrain", startSeconds: 10, endSeconds: 20, note: "The repeated passage functions as a refrain." },
+        { id: "decision-final", category: "section", decision: "correct", automatedLabel: "Section 4", correctedLabel: "Final Chorus", startSeconds: 30, endSeconds: 40, note: "Human listener confirmed the final repeated section." },
+        { id: "decision-outro", category: "section", decision: "correct", automatedLabel: "Section 5", correctedLabel: "Outro", startSeconds: 40, endSeconds: 50, note: "Human listener confirmed the closing passage." },
+      ],
     };
     const sections = reportV2Render.buildPage3ArrangementEvidence(input).sections;
-    expect(sections).toHaveLength(3);
+    expect(sections).toHaveLength(5);
     expect(sections[0]).toMatchObject({ label: "Section 1", status: "ABSTAINED", startSeconds: 0, endSeconds: 10 });
     expect(sections[1]).toMatchObject({
       label: "Refrain", status: "HUMAN_REVIEWED", humanReviewAuditId: "review-scope-test",
       humanReviewDecisionId: "decision-refrain", startSeconds: 10, endSeconds: 20,
     });
     expect(sections[2]).toMatchObject({ label: "Section 3", status: "ABSTAINED", startSeconds: 20, endSeconds: 30 });
+    expect(sections[3]).toMatchObject({ label: "Final Chorus", status: "HUMAN_REVIEWED", startSeconds: 30, endSeconds: 40 });
+    expect(sections[4]).toMatchObject({ label: "Outro", status: "HUMAN_REVIEWED", startSeconds: 40, endSeconds: 50 });
   });
 
   it("preserves overlapping source boundaries, flags conflicts and merges adjacent duplicate labels", () => {
