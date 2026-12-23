@@ -2153,6 +2153,34 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       }
     }
 
+    if (groupName === "promotion" && String(input.evidence.releaseLifecycle ?? "").toUpperCase() === "POST_RELEASE") {
+      const plan = (result.data as { promotionPlan?: Record<string, unknown> }).promotionPlan ?? {};
+      const preRelease = String(plan.preRelease ?? "");
+      const releaseWindow = String(plan.releaseWindow ?? "");
+      const postRelease = String(plan.postRelease ?? "");
+      const preReleaseMisaligned = !/not applicable|already released|no pre-release activity/i.test(preRelease)
+        || /(?:prepare|schedule|launch|announce|tease|pre[- ]release campaign)/i.test(preRelease);
+      const releaseWindowMisaligned = !/historical|retrospective|audit|not applicable|already released/i.test(releaseWindow)
+        || /(?:upcoming release|release[- ]day launch|launch campaign|release[- ]window rollout)/i.test(releaseWindow);
+      const postReleaseMissing = !/post[- ]release|catalog(?:ue)?|content refresh|audience development|engagement|campaign|re[- ]pitch|partner|territor/i.test(postRelease);
+      if (preReleaseMisaligned || releaseWindowMisaligned || postReleaseMissing) {
+        previousAttempt = result.data;
+        const detail = "Lifecycle semantic validation failed: evidence.releaseLifecycle is POST_RELEASE. Mark pre-release work not applicable because the release already exists; treat release-window activity only as a retrospective delivery audit; make the post-release phase the actionable current campaign, catalogue and audience-development plan.";
+        await recordProviderAttempt(input, {
+          provider: providerName as ProviderAttemptDiagnostic["provider"], model, status: response.status,
+          errorType: "malformed_output", retryable: true, attempt: attempt + 1, group: groupName,
+          failureKind: "schema_violation", failureClass: "malformed_output",
+          validationIssues: [{ code: "promotion_lifecycle_misaligned", path: ["promotionPlan"] }],
+          estimatedInputTokens, actualUsage, finishReason, completionTokenBudget,
+        });
+        if (scheduleCorrection(detail + " Keep all recommendations source-qualified and do not claim any campaign, placement, partnership or outcome has happened.", preserveGeminiContentMode)) {
+          escalateGeminiStructuredSectionCompletionBudget();
+          continue;
+        }
+        break;
+      }
+    }
+
     const wordErrors = thresholdViolations(groupName, result.data);
     if (wordErrors.length) {
       previousAttempt = projectAssessmentRepairCandidate(result.data, wordErrors.map(violation => violation.validationField));
