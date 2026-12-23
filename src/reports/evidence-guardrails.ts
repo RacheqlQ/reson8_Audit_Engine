@@ -740,7 +740,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     mutableAssessment.labelPartnerFit={
       ...labelFit,
       partnerProfile:retainEvidenceBackedGapCopy(labelFit.partnerProfile)
-        || "No label or partner fit is established from this recording alone; compare the artist-approved profile, repertoire and objectives against a named partner's current catalogue before recommending contact.",
+        || "Label or partner fit is not established from this recording alone; compare the artist-approved profile, repertoire and objectives against a named partner's current catalogue before recommending contact.",
       criteriaToDemonstrate:Array.isArray(labelFit.criteriaToDemonstrate)?labelFit.criteriaToDemonstrate.filter(isEvidenceBackedGapText):[],
       diligenceBeforeContact:retainEvidenceBackedGapCopy(labelFit.diligenceBeforeContact)
         || "Before contact, verify the exact recording identity and release version, artist-approved objectives, master and composition rights, credits, and the named partner's current submission requirements.",
