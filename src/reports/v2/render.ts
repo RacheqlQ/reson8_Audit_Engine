@@ -2659,7 +2659,7 @@ export function buildSwotSmartSections(input: AuditReportInput, assessmentOverri
  const intelligence=buildArIntelligence(input);
  const canonicalAssessment=assessmentOverride??sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution));
  const creative=buildStrengthRiskSummary(input,canonicalAssessment);
- const strengths=uniqueFindingLines(creative.strengths.map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input)));
+ const strengths=uniqueFindingLines(creative.strengths.filter(value=>!isEvidenceGapOnlySwotLine(value)).map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input)));
  const weaknesses=supportedCreativeWeaknesses(creative.risks);
  const existingOpportunities=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items??[]).filter(isReportableSwotItem).filter(item=>!/(?:artist-approved|target audience|no target territory|no audience segment|not established|not supplied)/i.test(item)));
  const opportunities=existingOpportunities;
@@ -2687,7 +2687,7 @@ export function buildSwotSmartSections(input: AuditReportInput, assessmentOverri
 export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const intelligence=buildArIntelligence(input);
  const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution)));
- const strengths=uniqueFindingLines(creative.strengths.map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input)));
+ const strengths=uniqueFindingLines(creative.strengths.filter(value=>!isEvidenceGapOnlySwotLine(value)).map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input)));
  const weaknesses=supportedCreativeWeaknesses(creative.risks);
  const businessRisks=uniqueFindingLines(creative.businessRisks);
  const existingOpportunities=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items??[]).filter(isReportableSwotItem).filter(item=>!/(?:artist-approved|target audience|no target territory|no audience segment|not established|not supplied)/i.test(item)));
