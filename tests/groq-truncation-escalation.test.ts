@@ -421,6 +421,9 @@ describe("evidence-based timeline completion fallback", () => {
       expect(phase).toMatch(/Go \/ hold:/i);
     }
     expect(buildEvidenceBasedTimelineFallback({ sourceType: "combined" }).executionPlan.days60).toMatch(/post-release catalogue review/i);
+    expect(JSON.stringify(fallback)).not.toMatch(/\b(?:streams|listeners|sales|revenue)\s*[:=]\s*\d+/i);
+  })
+
 
   it("recognizes independently ingested catalogue records as post-release evidence when intake mode is absent", () => {
     const fallback = buildEvidenceBasedTimelineFallback({
@@ -467,6 +470,5 @@ describe("evidence-based timeline completion fallback", () => {
     expect(fallback.days60).toMatch(/pre-release readiness review/i);
     expect(fallback.days90).toMatch(/pre-release readiness review/i);
   });
-    expect(JSON.stringify(fallback)).not.toMatch(/\b(?:streams|listeners|sales|revenue)\s*[:=]\s*\d+/i);
-  });
+;
 });
