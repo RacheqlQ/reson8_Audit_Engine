@@ -177,7 +177,7 @@ describe("stored audit report input recovery", () => {
         { event_type: "human_listening_review", status: "saved", payload: { revision: 2, submittedAt: "2026-12-09T12:05:00.000Z", review } },
       ],
     });
-    expect(input?.evidence.humanListeningReview).toMatchObject({ ...review, revision: 2 });
+    expect(input?.evidence.humanListeningReview).toMatchObject({ ...review, auditId: "job-reviewed", revision: 2, submittedAt: "2026-12-09T12:05:00.000Z" });
   });
 
   it("does not fabricate a report when the persisted A&R assessment is missing", () => {
