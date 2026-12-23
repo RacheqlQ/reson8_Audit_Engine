@@ -93,6 +93,25 @@ describe("shared marketing lifecycle resolver", () => {
     expect(result.nextGate).toMatch(/exact uploaded recording version/i);
   });
 
+  it("requires reconciled artist and title fields before a catalogue record changes lifecycle", () => {
+    const result = resolveMarketingLifecycle({
+      evidence: {
+        reconciliation: {
+          identity: { artist: "Example Artist", title: "Unreleased Track" },
+          reconciledFields: ["artist"],
+        },
+        catalogSources: [{
+          platform: "apple_music",
+          catalogId: "1834560222",
+          canonicalUrl: "https://music.apple.com/us/album/unreleased-track/1834560222",
+          status: "recognized",
+        }],
+      },
+      executionMode: "master",
+    });
+    expect(result.lifecycle).toBe("PRE_RELEASE");
+  });
+
   it("does not infer catalogue presence from a generic search source or a mismatched provider domain", () => {
     const genericSearch = resolveMarketingLifecycle({
       evidence: {
