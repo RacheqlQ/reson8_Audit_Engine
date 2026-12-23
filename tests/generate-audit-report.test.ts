@@ -103,6 +103,7 @@ describe("A4 report layout and fixture coverage",()=>{
    risks:["Vocal presence is undetermined and requires a human listening review.","The ISRC is not supplied.","Territory audience data is unavailable.","Commercial marketability cannot be scored.","The chorus lacks a clear lift into the refrain.","Publishing splits remain undocumented and require rights-holder confirmation."]};
   const panel=chartsForSection(input,"Strengths and creative leverage")[0];
   const swotSections=buildSwotSmartSections(input);
+  expect(swotSections[1]?.items).toEqual(["The chorus lacks a clear lift into the refrain."]);
   expect(panel?.rows.map(row=>row.value)).toEqual(swotSections.map(section=>section.inferenceCount));
   expect(panel?.rows[0]?.value).toBe(1);
   expect(panel?.rows[1]?.value).toBe(1);
