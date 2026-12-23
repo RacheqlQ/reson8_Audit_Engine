@@ -213,6 +213,8 @@ export function buildStoredAuditReportInput(input: {
     && Object.keys(record(record(event.payload).reportInput)).length > 0
   );
   const storedReportInput = record(record(storedFullReportEvent?.payload).reportInput);
+  const snapshotAuditId = string(storedReportInput.auditId);
+  if (snapshotAuditId && snapshotAuditId !== string(job.id)) return null;
   const storedReportEvidence = record(storedReportInput.evidence);
   if (!Object.keys(assessment).length && !Object.keys(record(storedReportInput.assessment)).length) return null;
   const storedExternalResearch = record(storedReportEvidence.externalResearch);
