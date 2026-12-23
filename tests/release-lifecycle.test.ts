@@ -209,13 +209,19 @@ describe("shared marketing lifecycle resolver", () => {
     expect(result.identityConfidence).toBe("UNVERIFIED");
   });
 
-  it("marks identity MATCHED only when ISRC is reconciled to a recognized provider", () => {
+  it("marks identity MATCHED only when ISRC and recording identity are reconciled to a source-linked catalogue record", () => {
     const result = resolveMarketingLifecycle({
       evidence: {
         sourceCombination: "master_and_dsp",
         isrc: "USAAA2600001",
-        reconciliation: { reconciledFields: ["isrc"] },
-        catalogSources: [{ platform: "Spotify", status: "matched" }],
+        reconciliation: {
+          identity: { artist: "Example Artist", title: "Released Track" },
+          reconciledFields: ["artist", "title", "isrc"],
+        },
+        catalogSources: [{
+          platform: "Spotify", status: "matched", catalogId: "example-track",
+          canonicalUrl: "https://open.spotify.com/track/example-track",
+        }],
       },
     });
     expect(result.lifecycle).toBe("POST_RELEASE");
