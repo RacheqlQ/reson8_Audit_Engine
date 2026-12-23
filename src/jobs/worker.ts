@@ -113,13 +113,13 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
     recognizeUrl: (url, signal) => audd ? audd.recognizeUrl(url, signal) : Promise.resolve({ matched: false }),
     collectCatalogMetadata: (url, signal) => collectCatalogMetadata(url, signal),
     discoverPlaylists: (input, signal) => discoverPlaylistCandidates(input, {}, signal),
-    researchExternalContext: async (artist, title, signal) => {
-      const cached = await store.loadExternalResearchMemory(artist ?? "", title);
+    researchExternalContext: async (artist, title, signal, genre) => {
+      const cached = artist ? await store.loadExternalResearchMemory(artist, title) : null;
       if (cached) {
         // Refresh public context on each audit so the system does not learn
         // indefinitely from stale summaries. Fall back to the still-fresh cache
         // only when the current source request yields no usable items.
-        const freshResearch = await researchArtistAndRelease({ artist, title, signal });
+        const freshResearch = await researchArtistAndRelease({ artist, title, genre, signal });
         const bySourceUrl = new Map<string, (typeof freshResearch.items)[number]>();
         for (const item of [...freshResearch.items, ...cached.items]) {
           if (!bySourceUrl.has(item.sourceUrl)) bySourceUrl.set(item.sourceUrl, item);
