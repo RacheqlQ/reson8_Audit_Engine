@@ -107,7 +107,7 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
     const status = String(item.status ?? item.evidenceClass ?? item.evidence_status ?? "").toLowerCase();
     const catalogId = String(item.catalogId ?? item.catalog_id ?? item.id ?? "").trim();
     const itemDate = (text(item.releaseDate) ?? text(record(item.metadata).releaseDate)
-      ?? text(record(item.catalogMetadata).releaseDate) ?? text(record(evidence.catalogMetadata).releaseDate) ?? "").slice(0, 10);
+      ?? text(record(item.catalogMetadata).releaseDate) ?? text(record(evidence.catalogMetadata).releaseDate) ?? text(identity.releaseDate) ?? "").slice(0, 10);
     return itemProvider === providerKey && Boolean(catalogId) && itemDate === date.slice(0, 10)
       && ["recognized", "matched", "reconciled", "confirmed", "verified"].includes(status);
   });
