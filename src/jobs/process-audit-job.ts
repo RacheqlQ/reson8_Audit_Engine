@@ -89,6 +89,24 @@ function assertLeaseActive(deps: AuditProcessorDependencies): void {
   if (deps.signal?.aborted) throw leaseLostError(deps.signal);
 }
 
+/** Choose a useful research cue without allowing a generic Pop tag to mask a
+ * more informative source tag or a clearly provisional audio-derived family. */
+export function selectExternalResearchGenreCue(input: {
+  catalogGenres: readonly (string | null | undefined)[];
+  fusedGenres: readonly (string | null | undefined)[];
+  audioGenre?: { status?: string; primaryGenre?: string | null } | null;
+}): string | null {
+  const isSpecific = (value: string): boolean => Boolean(value.trim())
+    && !/^(?:pop|popular music|music|unknown|other)$/i.test(value.trim());
+  const candidates = [...input.catalogGenres, ...input.fusedGenres]
+    .flatMap(value => typeof value === "string" ? [value.trim()] : [])
+    .filter(isSpecific);
+  if (candidates.length) return candidates[0]!;
+  const audioGenre = input.audioGenre;
+  return audioGenre?.status === "PROVISIONAL" && typeof audioGenre.primaryGenre === "string"
+    && isSpecific(audioGenre.primaryGenre) ? audioGenre.primaryGenre : null;
+}
+
 /**
  * A master-audio audit must execute the in-process arrangement/vocal analysis.
  * An explicitly disabled or omitted analysis is not a successful abstention:
@@ -1029,8 +1047,11 @@ export async function processAuditJob(
         && !conflictedFields.has("artist")
         && assessmentReconciliation.reconciledRecordingFields.includes("artist"),
       );
-      const genreCue = metadataSources.find(source => typeof source.genre === "string" && source.genre.trim())?.genre
-        ?? (typeof genreClassification.primaryGenre === "string" ? genreClassification.primaryGenre : null);
+      const genreCue = selectExternalResearchGenreCue({
+        catalogGenres: metadataSources.map(source => source.genre),
+        fusedGenres: genreClassification.genres.map(genre => genre.label),
+        audioGenre: masterDna?.audioGenreInference ?? null,
+      });
       if (!artistIdentityReconciled && !genreCue) {
         externalResearch = {
           status: "not_attempted",
