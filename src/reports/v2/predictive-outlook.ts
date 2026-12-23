@@ -633,15 +633,6 @@ function recommendationsBlock(
   const externalResearchItems=array(externalResearch.items).map(record).filter(item =>
     typeof item.title==="string"&&typeof item.sourceUrl==="string"&&/^https:\/\//i.test(item.sourceUrl)
   ).slice(0,4);
-  const normalizedNeedle=(value:string)=>value.normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
-  const recordingContextItems=externalResearchItems.filter(item=>{
-    const scope=clean(item.researchScope);
-    const pageTitle=normalizedNeedle(clean(item.title));
-    const artist=normalizedNeedle(clean(evidence.artist));
-    const title=normalizedNeedle(clean(evidence.title));
-    return isRelevantExternalResearchItem(item,{artist:clean(evidence.artist)||null,title:clean(evidence.title)||null,genre:suppliedGenre||clean(record(audio.genreClassification).primaryGenre)||null})
-      &&(scope==="recording_context"||(Boolean(artist&&title)&&pageTitle.includes(artist)&&pageTitle.includes(title)));
-  }).slice(0,2);
   const sceneFitReferences = culturalReferences.filter(reference => /(?:genre|language)/i.test(reference.matchBasis));
   const artistContextReferences = culturalReferences.filter(reference =>
     /artist (?:identity|profile)/i.test(reference.matchBasis) && !/(?:genre|language)/i.test(reference.matchBasis));
@@ -768,6 +759,22 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     marketObservations: input.marketObservations ?? [],
   });
   const regionalReferences = matchedRegionalContextReferences(input.sonicDna, input.evidence, input.assessment);
+  const evidenceRecord=record(input.evidence),audioRecord=record(input.sonicDna);
+  const mapResearchItems=array(record(evidenceRecord.externalResearch).items).map(record).filter(item =>
+    typeof item.title==="string"&&typeof item.sourceUrl==="string"&&/^https:\/\//i.test(item.sourceUrl)
+  );
+  const normalizedNeedle=(value:string)=>value.normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+  const recordingContextItems=mapResearchItems.filter(item=>{
+    const scope=clean(item.researchScope);
+    const pageTitle=normalizedNeedle(clean(item.title));
+    const artist=normalizedNeedle(clean(evidenceRecord.artist));
+    const title=normalizedNeedle(clean(evidenceRecord.title));
+    return isRelevantExternalResearchItem(item,{
+      artist:clean(evidenceRecord.artist)||null,
+      title:clean(evidenceRecord.title)||null,
+      genre:clean(evidenceRecord.genre)||clean(record(audioRecord.genreClassification).primaryGenre)||null,
+    })&&(scope==="recording_context"||(Boolean(artist&&title)&&pageTitle.includes(artist)&&pageTitle.includes(title)));
+  }).slice(0,2);
   const referencesByTerritory = new Map<string, typeof regionalReferences>();
   for (const reference of regionalReferences) {
     const existing = referencesByTerritory.get(reference.territory) ?? [];
