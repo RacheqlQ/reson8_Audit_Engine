@@ -12,7 +12,7 @@ import type { VocalArrangementAnalysis } from "../audio/vocal-arrangement-analys
 import { sanitizePublicReportLine, sanitizePublicReportText } from "./v2/public-language.js";
 import { buildReconciledArIntelligence, hasExecutableCampaignBrief } from "./v2/reconciled-ar-intelligence.js";
 import { adaptReportV2 } from "./v2/adapters.js";
-import { buildStrengthRiskSummary, buildSwotSmartSections } from "./v2/render.js";
+import { buildStrengthRiskSummary, buildSwotSmartLines, buildSwotSmartSections } from "./v2/render.js";
 
 export function strengthRiskChartDisclosure():string{
  return "Counts evidence-backed inferences across Strengths, Weaknesses, Opportunities and Threats. Proposed opportunities and generic fallback statements are not counted; the category counts are not a severity score or target number.";
@@ -613,7 +613,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    {label:"Vocal-band energy",value:vocalBandEnergy,rationale:"Signal-derived proxy; not proof of human vocals"}
   ],shows:"Direct master-signal measurements and a signal-derived vocal-band proxy where an uploaded master is present.",cantShow:"Mastering quality, delivery compliance, vocal identity or audience response.",evidenceRefs:["sonicDna"]}];
  }
- if(title==="Strengths, risks and actions"||title==="Strengths and creative leverage"){
+ if(title==="Strengths, risks and actions"||title==="Strengths and creative leverage"||title==="SWOT analysis"){
   const swot=buildSwotSmartSections(i,a as unknown as Record<string,unknown>);
   const rows=swot.map(section=>({label:section.label[0]+section.label.slice(1).toLowerCase(),value:section.inferenceCount}));
   return [{title:"SWOT inference counts",kind:"swot",evidenceClass:"inferred",rows,
@@ -916,8 +916,7 @@ const curatorCampaignBody=[
  ...(playlistCandidateLines.length?["DSP playlist candidates aligned to the confirmed genre/adjacent lanes:",...playlistCandidateLines]:["No aligned DSP playlist candidates are currently available from the configured catalogue search APIs."]),
  playlistMoodSummary,
  (a.aAndRPositioning.rationale?.trim()||"No positioning rationale was supplied. Request artist-approved goals and creative proposition, then document the evidence behind any lane hypothesis.")]} ,
- {title:"Strengths and creative leverage",accent:"teal",body:publicSwotItems(a.strengths).length?publicSwotItems(a.strengths):["No creative strength is asserted without a human listening finding. Complete a time-coded review of hook, performance, arrangement and production before documenting a strength."]},
- {title:"Risks and diligence",accent:"coral",body:publicSwotItems(a.risks).length?publicSwotItems(a.risks):["No specific creative weakness is inferred from spectral or catalogue data alone. Review vocal/instrument balance, mix translation, dynamics, rights and delivery, and document only observed issues."]},
+ {title:"SWOT analysis",accent:"teal",body:buildSwotSmartLines(i).filter(line=>!/^Days\\s+\\d+/i.test(line))},
  {title:"Evidence-derived scorecard",accent:"blue",body:[score("Tempo and lane fit",a.scorecard.tempoLaneFit),score("Rhythmic consistency",a.scorecard.rhythmicConsistency),score("RMS-envelope spread (internal proxy) and RMS signal level",a.scorecard.dynamicRangeLoudness),score("Metadata completeness",a.scorecard.metadataCompleteness),score("Release readiness",a.scorecard.releaseReadiness)]},
  {title:"Human listening checklist (unscored)",accent:"violet",body:a.humanListeningChecklist.length?a.humanListeningChecklist:["Complete a time-coded human listening review of the hook, vocal/instrument distinction, provisional section boundaries, transitions and ending; retain uncertain findings as provisional."]},
  {title:"Production and arrangement guidance",accent:"teal",body:!hasAudio
