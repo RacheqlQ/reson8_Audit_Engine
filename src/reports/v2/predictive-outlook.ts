@@ -681,6 +681,10 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
       } : {}),
     };
   });
+  const sceneFitReferences = mapReferences.filter(reference => /(?:genre|language)/i.test(reference.matchBasis));
+  const artistOriginReferences = mapReferences.filter(reference =>
+    /artist identity/i.test(reference.matchBasis) && !/(?:genre|language)/i.test(reference.matchBasis));
+  const artistOriginTerritories = new Set(artistOriginReferences.map(reference => reference.territory));
   const multiRegionCoverageAliases: Record<string, string[]> = {
     "Europe, East Asia and South Africa": ["Europe", "East Asia", "South Africa"],
     "United Kingdom, North America and Africa": ["United Kingdom", "North America", "Africa"],
@@ -710,10 +714,6 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
   const researchCoverage = record(input.evidence).fixture === true ? [] : [...prioritizedCoverage, ...coverageReferences.filter(reference =>
     !prioritizedKeys.has(reference.territory + "|" + (reference.city ?? ""))
   )].filter(reference => !artistOriginTerritories.has(reference.territory)).slice(0, 16);
-  const sceneFitReferences = mapReferences.filter(reference => /(?:genre|language)/i.test(reference.matchBasis));
-  const artistOriginReferences = mapReferences.filter(reference =>
-    /artist identity/i.test(reference.matchBasis) && !/(?:genre|language)/i.test(reference.matchBasis));
-  const artistOriginTerritories = new Set(artistOriginReferences.map(reference => reference.territory));
   const visuals: RegionalMarketVisual[] = [
     ...result.marketMomentum.slice(0, 8).map(item => ({
       territory: item.territory,
