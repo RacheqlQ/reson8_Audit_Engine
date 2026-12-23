@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { researchArtistAndRelease } from "../src/providers/research/web-research.js";
+import { isRelevantExternalResearchItem, researchArtistAndRelease } from "../src/providers/research/web-research.js";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -72,6 +72,29 @@ describe("A&R external research", () => {
     expect(result.items.some(item => item.researchScope === "artist_context"
       && item.sourceUrl === "https://en.wikipedia.org/wiki/Michael_Jackson")).toBe(true);
     expect(result.items.some(item => item.sourceUrl.endsWith("/Human_nature"))).toBe(false);
+  });
+
+  it("revalidates legacy cached pages against the current artist and recording identity", () => {
+    const identity = { artist: "Michael Jackson", title: "Human Nature", genre: "Pop" };
+    const matchedSong = {
+      source: "wikipedia", sourceUrl: "https://en.wikipedia.org/wiki/Human_Nature_(Michael_Jackson_song)",
+      title: "Human Nature (Michael Jackson song)",
+      summary: "Human Nature is a song performed by Michael Jackson.",
+    };
+    const artistProfile = {
+      source: "wikipedia", sourceUrl: "https://en.wikipedia.org/wiki/Michael_Jackson",
+      title: "Michael Jackson", summary: "Michael Jackson was an American singer and songwriter.",
+    };
+    const dictionary = {
+      source: "wikipedia", sourceUrl: "https://en.wikipedia.org/wiki/Human_nature",
+      title: "Human nature", summary: "Human nature comprises the fundamental dispositions of people.",
+    };
+    expect(isRelevantExternalResearchItem(matchedSong, identity)).toBe(true);
+    expect(isRelevantExternalResearchItem(artistProfile, identity)).toBe(true);
+    expect(isRelevantExternalResearchItem(dictionary, identity)).toBe(false);
+    expect(isRelevantExternalResearchItem({
+      ...matchedSong, sourceUrl: "https://example.com/Human_Nature_(Michael_Jackson_song)",
+    }, identity)).toBe(false);
   });
 
   it("returns an explicit unavailable state rather than inventing research when sources fail", async () => {
