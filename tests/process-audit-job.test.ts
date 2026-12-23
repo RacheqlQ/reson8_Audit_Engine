@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { assertMasterArrangementAnalysisExecuted } from "../src/jobs/process-audit-job.js";
 import { AI_ASSESSMENT_STAGE_TIMEOUT_MS, AUDIT_JOB_DEADLINE_MS, buildAuditStageFailureDiagnostic, classifyAuditFailure, identityEvidence, processAuditJob, userSafeFailureMessage } from "../src/jobs/process-audit-job.js";
 
 const assessment = {} as import("../src/providers/groq/client.js").ArAssessment;
@@ -663,5 +664,24 @@ describe("report failure diagnostics", () => {
 
     expect(classifyAuditFailure(aggregate)).toBe("timeout");
     expect(userSafeFailureMessage(aggregate)).toBe("Full report: the PDF could not be saved in time. Please retry.");
+  });
+});
+
+
+describe("required master arrangement analysis gate", () => {
+  it("accepts measured and insufficient-signal outcomes", () => {
+    expect(() => assertMasterArrangementAnalysisExecuted({
+      vocalArrangementAnalysis: { analysisStatus: "MEASURED_SIGNAL", analysisMode: "MIXED_MASTER_ONLY" } as any,
+    })).not.toThrow();
+    expect(() => assertMasterArrangementAnalysisExecuted({
+      vocalArrangementAnalysis: { analysisStatus: "INSUFFICIENT_SIGNAL", analysisMode: "MIXED_MASTER_ONLY" } as any,
+    })).not.toThrow();
+  });
+
+  it("rejects disabled, not-run or missing arrangement analysis before report generation", () => {
+    expect(() => assertMasterArrangementAnalysisExecuted({
+      vocalArrangementAnalysis: { analysisStatus: "NOT_ANALYSED", analysisMode: "NOT_RUN" } as any,
+    })).toThrow("ARRANGEMENT_ANALYSIS_NOT_EXECUTED");
+    expect(() => assertMasterArrangementAnalysisExecuted({})).toThrow("ARRANGEMENT_ANALYSIS_NOT_EXECUTED");
   });
 });
