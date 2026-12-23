@@ -277,7 +277,7 @@ const NARRATIVE_SYSTEM_PROMPT = [
   "CROSS-GENRE/CULTURAL: no Western-market default or assumptions about pop, 4/4, English or verse/chorus. Distinguish genre, origin, language, scene, diaspora and identity. Never infer ethnicity, nationality, religion, gender, heritage or belonging from name, appearance, sound or genre; require artist-approved context and credible local review or abstain.",
   "DSP/catalog links are not audio. Never fabricate a section, role, instrument, mix fault, key, date, anniversary, campaign, partner, playlist, target, KPI, owner or achievement. Missing telemetry is not a recording weakness. Do not create generic campaign templates. When evidence cannot support a field, return empty values and provide a concise explicit limitation, the missing evidence and a practical verification action.",
   "Findings must be evidence-traceable. Return up to 10 distinct evidence-grounded strengths and up to 10 distinct evidence-grounded risks; return fewer when evidence supports fewer, and return an empty list when none are supportable. Never pad or duplicate.",
-  "ADAPTIVE OPERATING POLICY: Do not force a fixed number of strengths, risks, campaign actions, comparables or recommendations. Rank by impact, confidence, urgency and dependencies. 30/60/90 are planning horizons, not mandatory milestones or equal workloads; sequence by goals, readiness, rights and resources; use go/hold gates. Separate evidence confidence from business priority; human-review high-consequence uncertainty, never state as fact. Test alternatives, note counter-evidence and narrow samples; avoid genre, territory, platform, style or fixture dominance. Unknowns are not automatically risks; measurements are not strengths.",
+  "ADAPTIVE POLICY: no fixed counts for strengths, risks, actions, comparables or recommendations. Rank by impact, confidence, urgency and dependencies; treat 30/60/90 as flexible horizons sequenced by goals, readiness, rights and resources with go/hold gates. Separate confidence from priority; human-review consequential uncertainty. Test alternatives and counter-evidence; avoid genre, territory, platform, style or fixture dominance. Unknowns are not automatically risks; measurements are not strengths.",
   "Release date is DETERMINED only from verified evidence; preserve PRE_RELEASE versus POST_RELEASE. Without verified commercial telemetry, marketability=undetermined and verdict=PROPOSED. Released tracks: no pre-release or obsolete release-window activity.",
   "Keep executiveSummary 45–60 words and creativeIdentity 35–50 words. Never infer rights, campaign facts or lyrics. REPORT SPACE POLICY: existing fields only; no duplicate sections, appendices or pages. six-page Sample, eleven-page Full Report and 8,000-token ceiling are fixed. Return JSON only as one complete object matching the supplied schema and mandatory local bounds."
 ].join(" ");
@@ -2184,14 +2184,14 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
           const index = match.index ?? 0;
           const preceding = value.slice(Math.max(0, index - 64), index);
           const following = value.slice(index + match[0].length, index + match[0].length + 40);
-          const negated = /\\b(?:no|not|never|without|closed|retrospective|historical|already)\\b/i.test(preceding)
-            || /^\\s*(?:not applicable|closed|not scheduled|not proposed)\\b/i.test(following);
+          const negated = /\b(?:no|not|never|without|closed|retrospective|historical|already)\b/i.test(preceding)
+            || /^\s*(?:not applicable|closed|not scheduled|not proposed)\b/i.test(following);
           return !negated;
         });
       const preReleaseMisaligned = !/not applicable|already (?:been )?released|no pre-release activity/i.test(preRelease)
-        || hasUnnegatedAction(preRelease, /\\b(?:prepare|schedule|launch|announce|tease|pre[- ]release campaign)\\b/gi);
+        || hasUnnegatedAction(preRelease, /\b(?:prepare|schedule|launch|announce|tease|pre[- ]release campaign)\b/gi);
       const releaseWindowMisaligned = !/historical|retrospective|audit|not applicable|already released/i.test(releaseWindow)
-        || hasUnnegatedAction(releaseWindow, /\\b(?:upcoming release|release[- ]day launch|launch campaign|release[- ]window rollout)\\b/gi);
+        || hasUnnegatedAction(releaseWindow, /\b(?:upcoming release|release[- ]day launch|launch campaign|release[- ]window rollout)\b/gi);
       const postReleaseMissing = !/post[- ]release|catalog(?:ue)?|content refresh|audience development|engagement|campaign|re[- ]pitch|partner|territor/i.test(postRelease);
       if (preReleaseMisaligned || releaseWindowMisaligned || postReleaseMissing) {
         previousAttempt = result.data;
