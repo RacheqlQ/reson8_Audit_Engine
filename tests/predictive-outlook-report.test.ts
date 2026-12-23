@@ -115,9 +115,12 @@ describe("Page 4 A&R recommendations and regional map", () => {
   it("projects visible countries onto a globe and excludes the far hemisphere", () => {
     const lagos = projectAtlasCoordinate(3.3792, 6.5244);
     const london = projectAtlasCoordinate(-0.1276, 51.5072);
+    const northAmerica = projectAtlasCoordinate(-100, 40);
     const tokyo = projectAtlasCoordinate(139.6917, 35.6895);
     expect(lagos.every(Number.isFinite)).toBe(true);
     expect(london.every(Number.isFinite)).toBe(true);
+    expect(northAmerica.every(Number.isFinite)).toBe(true);
+    expect(northAmerica[0]).toBeLessThan(0.5);
     expect(tokyo.every(Number.isFinite)).toBe(false);
     expect(lagos[0]).toBeGreaterThan(0.35);
     expect(lagos[0]).toBeLessThan(0.65);
