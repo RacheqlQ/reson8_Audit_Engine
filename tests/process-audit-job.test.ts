@@ -669,7 +669,7 @@ describe("report failure diagnostics", () => {
 
 
 describe("required master arrangement analysis gate", () => {
-  it("accepts measured and insufficient-signal outcomes only when a timeline was actually produced", () => {
+  it("accepts measured timelines and explicit short-signal abstentions, but never an unproven skip", () => {
     const measuredTimeline = {
       status: "INFERRED_PROVISIONAL", durationSec: 245,
       sections: [{ id: "S1", label: "Verse 1", startSeconds: 0, endSeconds: 80 }],
@@ -678,19 +678,30 @@ describe("required master arrangement analysis gate", () => {
     expect(() => assertMasterArrangementAnalysisExecuted({
       vocalArrangementAnalysis: { analysisStatus: "MEASURED_SIGNAL", analysisMode: "MIXED_MASTER_ONLY", arrangementAnalysis: measuredTimeline } as any,
     })).not.toThrow();
+
+    const shortSignalAbstention = {
+      provenance: "SIGNAL_DERIVED_NO_STEM_WORKER",
+      analysisStatus: "INSUFFICIENT_SIGNAL",
+      analysisMode: "MIXED_MASTER_ONLY",
+      analysisWindowCount: 0,
+      analysisReason: "Insufficient PCM duration or sample rate for windowed vocal-band analysis.",
+      diagnostics: { observationOnly: true },
+    };
     expect(() => assertMasterArrangementAnalysisExecuted({
-      vocalArrangementAnalysis: { analysisStatus: "INSUFFICIENT_SIGNAL", analysisMode: "MIXED_MASTER_ONLY", arrangementAnalysis: {
-        status: "INFERRED_PROVISIONAL", durationSec: 9,
-        sections: [{ id: "S1", label: "Section 1", startSeconds: 0, endSeconds: 9, abstained: true }],
-        transitions: [],
-      } } as any,
+      vocalArrangementAnalysis: shortSignalAbstention as any,
     })).not.toThrow();
+
     expect(() => assertMasterArrangementAnalysisExecuted({
-      vocalArrangementAnalysis: { analysisStatus: "INSUFFICIENT_SIGNAL", analysisMode: "MIXED_MASTER_ONLY", arrangementAnalysis: {
-        status: "UNAVAILABLE", durationSec: 9,
-        sections: [{ id: "S1", label: "Section 1", startSeconds: 0, endSeconds: 9 }],
-        transitions: [],
-      } } as any,
+      vocalArrangementAnalysis: {
+        ...shortSignalAbstention,
+        analysisReason: "Pre-flight memory estimate exceeds the fixed 256 MiB vocal-analysis budget; analysis was not run.",
+      } as any,
+    })).toThrow("ARRANGEMENT_ANALYSIS_NOT_EXECUTED");
+    expect(() => assertMasterArrangementAnalysisExecuted({
+      vocalArrangementAnalysis: {
+        ...shortSignalAbstention,
+        analysisMode: "NOT_RUN",
+      } as any,
     })).toThrow("ARRANGEMENT_ANALYSIS_NOT_EXECUTED");
     expect(() => assertMasterArrangementAnalysisExecuted({
       vocalArrangementAnalysis: { analysisStatus: "INSUFFICIENT_SIGNAL", analysisMode: "MIXED_MASTER_ONLY" } as any,
