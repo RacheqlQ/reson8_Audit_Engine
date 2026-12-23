@@ -412,7 +412,7 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
       genreLane: genreMatched ? reference.genreLane
         : matchedBy.includes("language") && matchedBy.includes("artist identity")
           ? "Language and artist-origin context"
-          : matchedBy.includes("language") ? "Language-led context" : "Artist-origin context",
+          : matchedBy.includes("language") ? "Language-led context" : "Artist-context research anchor",
       city: undefined,
       cityPoint: undefined,
       matchBasis: matchedBy.join(" + ") + " supplied: " + matchedTerm,
@@ -435,7 +435,7 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
     .map(origin => ({
       id: "artist-origin-" + origin.territory.toLowerCase().replaceAll(" ", "-"),
       territory: origin.territory,
-      genreLane: "Artist-origin context",
+      genreLane: "Artist-context research anchor",
       context: "The matched artist profile explicitly identifies this origin context. It is a research anchor only, not evidence of local scene fit, audience demand or commercial performance.",
       sourceTitle: origin.title,
       sourceUrl: origin.url,
@@ -863,7 +863,7 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
       ? "Track-specific scene-fit hypotheses are separately marked and use explicitly supplied "+culturalBasis.join("; ")+". "
       : "No track-specific genre- or language-led scene-fit hypothesis is established from the current evidence. ",
     artistOriginReferences.length
-      ? "Artist-origin markers are research anchors only; they do not establish local scene fit, audience demand or commercial performance."
+      ? "Artist-context markers are research anchors only; they do not establish local scene fit, audience demand or commercial performance."
       : "",
     result.marketMomentum.some(item=>item.status==="OBSERVED")
       ? "Observed market records are shown separately; they are not inferred from cultural references."
