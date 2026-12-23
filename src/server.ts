@@ -37,7 +37,7 @@ export interface AuditStore {
   }>;
   getAuditReportPayload?(jobId: string, tier: "sample" | "full", ownerId?: string): Promise<unknown | null>;
   verifyAuditAccessToken?(jobId: string, token: string): Promise<boolean>;
-  getMasterAudio?(jobId: string): Promise<{ bytes: Uint8Array; mimeType: string; filename: string } | null>;
+  getMasterAudio?(jobId: string, ownerId?: string): Promise<{ bytes: Uint8Array; mimeType: string; filename: string } | null>;
   saveListeningReview?(jobId: string, review: unknown, ownerId?: string): Promise<{ revision: number; sampleVersion: number; fullVersion: number }>;
   diagnoseAuditReportAccess?(jobId: string, tier: "sample" | "full", token: string | undefined): Promise<{ reason: string | null; normalized: { suppliedLength: number; whitespaceRemoved: number; nonHexRemoved: number } | null }>;
   checkDatabaseReadiness?(): Promise<void>;
@@ -403,17 +403,20 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
 
   app.get<{
     Params: { jobId: string };
-    Headers: { "x-reson8-report-token"?: string; range?: string };
+    Headers: { authorization?: string; "x-reson8-report-token"?: string; range?: string };
   }>("/v1/audits/:jobId/master", async (request, reply) => {
     const token = request.headers["x-reson8-report-token"];
-    if (!token || !store.verifyAuditAccessToken || !store.getMasterAudio) {
+    if (!store.getMasterAudio) {
       return reply.code(404).send({ error: "MASTER_NOT_FOUND", message: "Uploaded master not found" });
     }
     try {
-      if (!await store.verifyAuditAccessToken(request.params.jobId, token)) {
+      const ownerId = (await accountOwnerFromAuthorization(request.headers.authorization)) ?? null;
+      const tokenAuthorized = Boolean(token && store.verifyAuditAccessToken
+        && await store.verifyAuditAccessToken(request.params.jobId, token));
+      if (!tokenAuthorized && !ownerId) {
         return reply.code(404).send({ error: "MASTER_NOT_FOUND", message: "Uploaded master not found" });
       }
-      const master = await store.getMasterAudio(request.params.jobId);
+      const master = await store.getMasterAudio(request.params.jobId, tokenAuthorized ? undefined : ownerId ?? undefined);
       if (!master) return reply.code(404).send({ error: "MASTER_NOT_FOUND", message: "Uploaded master not found" });
       const bytes = Buffer.from(master.bytes);
       const range = request.headers.range;
