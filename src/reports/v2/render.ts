@@ -2648,7 +2648,7 @@ function isBusinessDeliveryRiskLine(value:string):boolean{
 }
 
 function isEvidenceGapOnlySwotLine(value:string):boolean{
- return /\b(?:undetermined|unavailable|not supplied|not provided|not established|not verified|unverified|unconfirmed|cannot be scored|requires? (?:a )?human listening review|requires? (?:a )?review)\b/i.test(value);
+ return /\b(?:undetermined|unknown|unavailable|unresolved|unreconciled|undocumented|not supplied|not provided|not established|not assessed|not measured|not confirmed|not verified|unverified|unconfirmed|cannot be scored|requires? (?:a )?human listening review|requires? (?:a )?review|pending)\b/i.test(value);
 }
 
 function supportedCreativeWeaknesses(items:string[]):string[]{
