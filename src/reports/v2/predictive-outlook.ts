@@ -246,6 +246,54 @@ function releaseMaturityLine(evidence: unknown, generatedAt: string): string {
   return "RELEASE MATURITY: CATALOGUE WINDOW — " + days + " days since the supplied release date. Assess current catalogue activity separately from launch-week performance.";
 }
 
+const ARTIST_DEMONYM_COUNTRIES: Array<[string, string]> = [
+  ["american", "United States"], ["british", "United Kingdom"], ["english", "United Kingdom"],
+  ["scottish", "United Kingdom"], ["welsh", "United Kingdom"], ["irish", "Ireland"],
+  ["nigerian", "Nigeria"], ["ghanaian", "Ghana"], ["south african", "South Africa"],
+  ["jamaican", "Jamaica"], ["canadian", "Canada"], ["australian", "Australia"],
+  ["new zealander", "New Zealand"], ["japanese", "Japan"], ["south korean", "South Korea"],
+  ["korean", "South Korea"], ["indian", "India"], ["pakistani", "Pakistan"],
+  ["bangladeshi", "Bangladesh"], ["brazilian", "Brazil"], ["mexican", "Mexico"],
+  ["colombian", "Colombia"], ["argentinian", "Argentina"], ["french", "France"],
+  ["german", "Germany"], ["dutch", "Netherlands"], ["swedish", "Sweden"],
+  ["norwegian", "Norway"], ["danish", "Denmark"], ["spanish", "Spain"],
+  ["italian", "Italy"], ["portuguese", "Portugal"], ["turkish", "Turkey"],
+  ["kenyan", "Kenya"], ["ugandan", "Uganda"], ["tanzanian", "Tanzania"],
+  ["senegalese", "Senegal"], ["ivorian", "Côte d'Ivoire"], ["malian", "Mali"],
+  ["zimbabwean", "Zimbabwe"], ["ethiopian", "Ethiopia"], ["moroccan", "Morocco"],
+  ["egyptian", "Egypt"], ["lebanese", "Lebanon"], ["iranian", "Iran"],
+  ["iraqi", "Iraq"], ["israeli", "Israel"], ["russian", "Russia"],
+  ["ukrainian", "Ukraine"], ["polish", "Poland"], ["greek", "Greece"],
+  ["filipino", "Philippines"], ["indonesian", "Indonesia"], ["chinese", "China"],
+  ["taiwanese", "Taiwan"], ["sri lankan", "Sri Lanka"], ["nepalese", "Nepal"],
+  ["congolese", "Democratic Republic of the Congo"], ["cameroonian", "Cameroon"],
+  ["algerian", "Algeria"], ["tunisian", "Tunisia"], ["peruvian", "Peru"],
+  ["chilean", "Chile"], ["cuban", "Cuba"], ["puerto rican", "Puerto Rico"],
+];
+
+function extractArtistOriginContexts(items: unknown[]): Array<{
+  territory: string; demonym: string; title: string; url: string; summary: string; sourceQuality: string;
+}> {
+  const results: Array<{ territory: string; demonym: string; title: string; url: string; summary: string; sourceQuality: string }> = [];
+  for (const item of items) {
+    const value = record(item);
+    const summary = clean(value.summary);
+    const title = clean(value.title);
+    const url = clean(value.sourceUrl);
+    if (!summary || !title || !url.startsWith("https://")) continue;
+    const searchable = normalize(summary);
+    for (const [demonym, territory] of ARTIST_DEMONYM_COUNTRIES) {
+      if (!matches([demonym], [searchable])) continue;
+      if (results.some(result => result.territory === territory)) continue;
+      results.push({
+        territory, demonym, title, url, summary,
+        sourceQuality: clean(value.sourceQuality) || "secondary",
+      });
+    }
+  }
+  return results;
+}
+
 function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, assessment?: unknown) {
   if (record(evidence).fixture === true) return [];
   const dna = record(sonicDna);
@@ -293,6 +341,7 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
     const value = record(item);
     return clean(value.title) + " " + clean(value.summary);
   });
+  const sourceBackedArtistOrigins = extractArtistOriginContexts(artistResearchItems);
 
   const languageTags = explicitTags(
     evidenceRecord.languages,
@@ -326,7 +375,7 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
     return tags.some(tag => (" " + tag + " ").includes(" " + normalized + " ") ||
       (" " + normalized + " ").includes(" " + tag + " "));
   });
-  return CURATED_REGIONAL_CONTEXT_REFERENCES.flatMap((reference) => {
+  const matchedReferences = CURATED_REGIONAL_CONTEXT_REFERENCES.flatMap((reference) => {
     const matchedBy: string[] = [];
     if (matches(reference.matchTerms, genreTags)) matchedBy.push("genre");
     if (reference.languageMatchTerms?.length && matches(reference.languageMatchTerms, languageTags)) matchedBy.push("language");
@@ -377,6 +426,31 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
       } : {}),
     }];
   });
+  const dynamicArtistOrigins = sourceBackedArtistOrigins
+    .filter(origin => !matchedReferences.some(reference =>
+      reference.territory === origin.territory && /artist identity/i.test(reference.matchBasis)))
+    .map(origin => {
+      const supportingReference = CURATED_REGIONAL_CONTEXT_REFERENCES.find(reference => reference.territory === origin.territory);
+      return {
+        ...(supportingReference ?? {
+          id: "artist-origin-" + normalize(origin.territory).replaceAll(" ", "-"),
+          territory: origin.territory,
+          genreLane: "Artist-origin context",
+          context: "The matched artist profile explicitly identifies this origin context. It is a research anchor only, not evidence of local scene fit, audience demand or commercial performance.",
+          sourceTitle: origin.title,
+          sourceUrl: origin.url,
+          matchTerms: [],
+          artistMatchTerms: [],
+        }),
+        territory: origin.territory,
+        genreLane: "Artist-origin context",
+        matchBasis: "artist identity from artist profile source: " + origin.demonym,
+        artistContextSourceTitle: origin.title,
+        artistContextSourceUrl: origin.url,
+        artistContextSourceSummary: origin.summary,
+      };
+    });
+  return [...matchedReferences, ...dynamicArtistOrigins];
 }
 
 function conditionalRegionalHypotheses(sonicDna: unknown, evidence: unknown, assessment?: unknown): string[] {
@@ -705,7 +779,7 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
   });
   const sceneFitReferences = mapReferences.filter(reference => /(?:genre|language)/i.test(reference.matchBasis));
   const artistOriginReferences = mapReferences.filter(reference =>
-    /artist identity/i.test(reference.matchBasis) && !/(?:genre|language)/i.test(reference.matchBasis));
+    /artist (?:identity|profile)/i.test(reference.matchBasis) && !/(?:genre|language)/i.test(reference.matchBasis));
   const artistOriginTerritories = new Set(artistOriginReferences.map(reference => reference.territory));
   const multiRegionCoverageAliases: Record<string, string[]> = {
     "Europe, East Asia and South Africa": ["Europe", "East Asia", "South Africa"],
