@@ -3616,7 +3616,7 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
  }
  if(arrangement.sections.length){
   const sections=arrangement.sections.slice(0,8).map(item=>String(item.label??"Section")+" "+formatTime(Number(item.startSeconds))+"–"+formatTime(Number(item.endSeconds))).join("; ");
-  checks.push("Confirm or correct the provisional section labels against the master: "+sections+".");
+  checks.push("Confirm or correct the provisional section labels in the human listening review against the master: "+sections+".");
  }
  if(arrangement.transitions.length){
   const transitions=arrangement.transitions.slice(0,6).map(item=>formatTime(Number(item.timestampSeconds))+" ("+String(item.fromLabel??"")+ " → "+String(item.toLabel??"")+")").join("; ");
