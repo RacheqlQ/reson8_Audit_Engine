@@ -5,6 +5,7 @@ import {
 } from "../../intelligence/predictive-trend-engine.js";
 import { CURATED_REGIONAL_CONTEXT_REFERENCES, INITIAL_REGIONAL_POCKET_COVERAGE } from "../../intelligence/regional-pocket-profiles.js";
 import { isReliableTempo, sanitizeAssessmentForEvidence } from "../evidence-guardrails.js";
+import { isRelevantExternalResearchItem } from "../../providers/research/web-research.js";
 
 type RecordValue = Record<string, unknown>;
 export type RegionalMarketVisual = { territory: string; city?: string; cityPoint?: readonly [number, number]; metric: string; status: string; kind?: "OBSERVED" | "PREDICTED_CULTURAL_FIT" | "RESEARCH_COVERAGE"; growthRate: number | null; acceleration: number | null; concentrationShare: number | null; observationCount: number; basis?: string[]; sourceTitle?: string; sourceUrl?: string };
@@ -461,8 +462,16 @@ function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResul
   const releaseLine = releaseMaturityLine(context.evidence, context.generatedAt);
   const hypotheses = conditionalRegionalHypotheses(context.sonicDna, context.evidence, context.assessment);
   const externalResearch = record(record(context.evidence).externalResearch);
+  const evidenceRecord = record(context.evidence);
+  const sonicDnaRecord = record(context.sonicDna);
+  const researchScope = {
+    artist: clean(evidenceRecord.artist) || clean(evidenceRecord.artistName),
+    title: clean(evidenceRecord.title) || clean(evidenceRecord.trackTitle),
+    genre: clean(evidenceRecord.genre) || clean(record(sonicDnaRecord.genreClassification).primaryGenre),
+  };
   const externalItems = array(externalResearch.items).map(record).filter(item =>
     typeof item.title === "string" && typeof item.sourceUrl === "string" && /^https:\/\//i.test(item.sourceUrl)
+      && isRelevantExternalResearchItem(item, researchScope)
   ).slice(0, 4);
   const externalResearchLines = externalItems.length
     ? ["EXTERNAL RESEARCH CONTEXT (CONTEXT ONLY; NOT AUDIENCE OR DEMAND EVIDENCE):",
