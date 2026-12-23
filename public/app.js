@@ -20,7 +20,7 @@ const EVIDENCE_STEPS=[
   {id:"finalization",number:"07",title:"Audit finalization",description:"Terminal completion + integrity checks"}
 ];
 let selectedFile=null,digest=null,catalogReady=false,currentAuditPayload=null,reportAccessToken=null,tokenRevealed=false;
-let masterPlaybackUrl=null,listeningDecisions=[],waveformPeaks=new Float32Array(0),waveformDuration=0,reviewUndoStack=[],reviewRedoStack=[],reviewLoopEnabled=false,lastSavedReviewSignature="";
+let masterPlaybackUrl=null,listeningDecisions=[],waveformPeaks=new Float32Array(0),waveformDuration=0,reviewUndoStack=[],reviewRedoStack=[],reviewLoopEnabled=false,lastSavedReviewSignature="",loadedListeningReviewRevision=0;
 
 function setCheck(el,state,value){el.classList.remove("ok","bad");if(state)el.classList.add(state);el.querySelector("b").textContent=value;}
 function extensionOf(name){return name.includes(".")?name.split(".").pop().toLowerCase():"";}
@@ -68,7 +68,7 @@ function restoreReviewSnapshot(from,to){if(!from.length)return;to.push(JSON.stri
 function listeningReviewSignature(){return JSON.stringify({overallNotes:reviewOverallNotes.value,decisions:listeningDecisions,contributeToEngineLearning:document.getElementById("contributeListeningLearning")?.checked===true});}
 function updateListeningReviewControls(){const completed=currentAuditPayload?.status==="completed";saveListeningReviewButton.disabled=!completed||listeningDecisions.length===0||listeningReviewSignature()===lastSavedReviewSignature;addReviewDecision.disabled=!currentAuditPayload?.jobId;if(!completed)listeningReviewState.textContent=currentAuditPayload?.status==="failed"?"Audit failed":"Listen and annotate; save is enabled when analysis completes.";}
 function resetListeningReviewDraft(){
-  listeningDecisions=[];reviewUndoStack=[];reviewRedoStack=[];lastSavedReviewSignature="";
+  listeningDecisions=[];reviewUndoStack=[];reviewRedoStack=[];lastSavedReviewSignature="";loadedListeningReviewRevision=0;
   reviewOverallNotes.value="";reviewTime.value="0";reviewRangeStart.value="";reviewRangeEnd.value="";
   reviewNote.value="";reviewAutomatedLabel.value="";reviewCorrectedLabel.value="";
   const learningConsent=document.getElementById("contributeListeningLearning");if(learningConsent)learningConsent.checked=false;
@@ -231,6 +231,16 @@ function renderAssessmentDiagnostics(payload){
 function stopPolling(){auditPoller.stop();}
 function applyAuditPayload(payload){
   currentAuditPayload={...payload,displayName:currentAuditPayload?.displayName??payload.displayName};
+  const savedReview=payload.listeningReview;
+  if(savedReview&&Number.isInteger(savedReview.revision)&&savedReview.revision>loadedListeningReviewRevision){
+    loadedListeningReviewRevision=savedReview.revision;
+    listeningDecisions=Array.isArray(savedReview.decisions)?savedReview.decisions.map(item=>({...item})): [];
+    reviewOverallNotes.value=typeof savedReview.overallNotes==="string"?savedReview.overallNotes:"";
+    const learningConsent=document.getElementById("contributeListeningLearning");
+    if(learningConsent)learningConsent.checked=savedReview.contributeToEngineLearning===true;
+    lastSavedReviewSignature=listeningReviewSignature();
+    renderListeningDecisions();
+  }
   renderCatalogStatuses(payload);
   renderAssessmentDiagnostics(payload);
   const sampleAvailable=payload.sample?.available===true;
