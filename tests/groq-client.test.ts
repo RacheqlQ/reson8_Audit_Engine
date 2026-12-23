@@ -852,7 +852,15 @@ describe("narrative prompt budget compaction",()=>{
   const sonicDna={
    provenance:"uploaded_audio_master",evidenceClass:"OBSERVED",analysisVersion:"sonic-dna-v1",
    sourceProviders:["essentia"],confidence:0.82,warnings:[detail],limitations:[detail],
-   bpm:95,tempoConfidence:0.82,key:"A",mode:"minor",moodTags:["reflective","warm"],genreTags:["Contemporary R&B"],
+   bpm:95,tempoConfidence:0.82,tempoCandidateBpm:95,alternateTempo:47,key:"A",mode:"minor",
+   keyConfidence:0.82,keyTuningCents:4.2,keySegmentAgreement:0.91,durationSeconds:210,sampleRate:48000,channels:2,
+   rmsEnergy:0.16,rmsLevelDbfs:-18.7,loudnessLufs:-14.9,loudnessRangeLu:4.1,dynamicRangeDb:11.2,
+   truePeakDbfs:-1.1,spectralCentroidHz:1800,spectralBandwidthHz:2400,spectralRolloffHz:7200,zeroCrossingRate:0.08,
+   energyOverTime:Array.from({length:40},(_,i)=>({timeSeconds:i*5,energy:0.2+i/100})),
+   audioGenreInference:{status:"provisional",primaryGenre:"Contemporary R&B",confidence:0.71,method:"audio-window-v1",rawFrames:Array(100).fill(1)},
+   rhythmFeatures:{status:"measured",confidence:0.82,method:"beat-grid-v1",beatGridStatus:"provisional",candidateBpms:[95,47],onsetEnvelope:Array(100).fill(0.2)},
+   harmonicFeatures:{status:"measured",confidence:0.8,method:"chroma-v1",resolutionStatus:"provisional",topCandidates:[{key:"A minor",score:0.8}],segmentChroma:Array(100).fill(0.2)},
+   moodTags:["reflective","warm"],genreTags:["Contemporary R&B"],
    acousticFeatureProfile:{
     schemaVersion:"1.0.0",status:"measured",
     provenance:{featureVersion:"acoustic-profile-v1",sourceAudioSha256:"a".repeat(64),algorithm:"reson8-windowed-radix2-fft",
@@ -900,6 +908,17 @@ describe("narrative prompt budget compaction",()=>{
   expect(narrative!.payload.sonicDna.vocalFeatures).not.toHaveProperty("pitchSegments");
   expect(narrative!.payload.evidence.fieldProvenance.field0).not.toHaveProperty("rawPayload");
   expect(narrative!.payload.sonicDna.vocalFeatures).toMatchObject({status:"analyzed",voicePresence:"likely_present"});
+  expect(narrative!.payload.sonicDna).toMatchObject({
+   rmsEnergy:0.16,rmsLevelDbfs:-18.7,loudnessLufs:-14.9,dynamicRangeDb:11.2,
+   keyConfidence:0.82,keySegmentAgreement:0.91,spectralCentroidHz:1800,
+  });
+  expect(narrative!.payload.sonicDna.rhythmFeatures).toMatchObject({status:"measured",method:"beat-grid-v1",candidateBpms:[95,47]});
+  expect(narrative!.payload.sonicDna.harmonicFeatures).toMatchObject({status:"measured",method:"chroma-v1"});
+  expect(narrative!.payload.sonicDna.audioGenreInference).toMatchObject({primaryGenre:"Contemporary R&B",confidence:0.71});
+  expect(narrative!.payload.sonicDna.audioGenreInference).not.toHaveProperty("rawFrames");
+  expect(narrative!.payload.sonicDna.rhythmFeatures).not.toHaveProperty("onsetEnvelope");
+  expect(narrative!.payload.sonicDna.harmonicFeatures).not.toHaveProperty("segmentChroma");
+  expect(narrative!.payload.sonicDna.energyOverTime.length).toBeLessThanOrEqual(3);
   expect(narrative!.payload.catalogMetadata).toBeNull();
   for(const invariant of ["CONFIRMED","voting/window-consensus-stabilized","DETERMINED","PRE_RELEASE versus POST_RELEASE","PROPOSED","DSP/catalog links are not audio","No external stem, separation or render workers","OBSERVED","RECONCILED","industry_practice"]){
    expect(narrative!.system).toContain(invariant);
