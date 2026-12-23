@@ -1,6 +1,6 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe,expect,it,vi } from "vitest";
-import { buildArNotesDecisionContext,checkLayout,checkPageDensity,chartLayoutIssuesForReport,coverVerdictLabel,generateAuditReport,metadataFieldSource,normalizeReportText,paginateArNotesSummary,planAuditReportPages,sonicDashboardRowsForReport,chartsForSection,strengthRiskChartDisclosure,type AuditReportInput } from "../src/reports/generate-audit-report.js";
+import { buildArNotesDecisionContext,checkLayout,checkPageDensity,chartLayoutIssuesForReport,coverVerdictLabel,generateAuditReport,metadataFieldSource,normalizeReportText,paginateArNotesSummary,planAuditReportPages,sonicDashboardRowsForReport,chartsForSection,strengthRiskChartDisclosure,catalogPopularityEvidenceLine,type AuditReportInput } from "../src/reports/generate-audit-report.js";
 import { fullAudioFixture,partialAudioFixture,metadataOnlyFixture,longFormAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { buildMarketPlacementPlan } from "../src/strategy/market-placement.js";
 import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
@@ -12,6 +12,13 @@ const reportTiers=["sample","full"] as const;
 // Embedded typography makes multi-fixture PDF rendering slower than pure unit tests.
 vi.setConfig({ testTimeout: 30_000 });
 describe("A4 report layout and fixture coverage",()=>{
+ it("labels catalogue popularity as a provider-specific index rather than audience or demand evidence",()=>{
+  const line=catalogPopularityEvidenceLine({catalogPopularity:0.9234484065,catalogPopularityScale:"0_1",platform:"tidal"});
+  expect(line).toContain("TIDAL catalogue-popularity field: 0.923");
+  expect(line).toContain("0–1 provider scale");
+  expect(line).toMatch(/not streams, listeners, audience share, playlist reach, demand or campaign performance/i);
+  expect(catalogPopularityEvidenceLine({catalogPopularity:null})).toMatch(/unavailable.*No popularity, audience or demand estimate is inferred/i);
+ });
  it("clarifies that only distinct evidence-backed strength and risk inferences are counted",()=>{
   const disclosure=strengthRiskChartDisclosure().toLowerCase();
   expect(disclosure).toContain("generic fallback statements are not counted");
