@@ -2148,7 +2148,6 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  ].filter((value):value is string=>Boolean(value));
  const identityNeedsReview=identityRows.some(row=>["Artist","Track","Album","Recording code","Release code","Label"].includes(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status));
  const albumPending=Boolean(albumRow&&!albumSourceAvailable);
- const releasePending=release.verdict!=="DETERMINED";
  const identityDetailClause=albumPending?"Album details are pending independent source review.":"Some identity fields still need independent source review.";
  const identityClause=identityNeedsReview?" "+identityDetailClause+" Confirm the recording version and identifiers before approving metadata or campaign copy.":"";
  const tonal=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
