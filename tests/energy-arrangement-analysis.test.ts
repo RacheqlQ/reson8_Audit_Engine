@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeEnergyFirstArrangement, attachPerturbationDiagnostic, loadReferenceArrangementCorpus, matchReferenceArrangements, referenceBoundaryAffinity } from "../src/audio/energy-arrangement-analysis.js";
+import { analyzeEnergyFirstArrangement, attachPerturbationDiagnostic, hasIndependentChorusRoleEvidence, hasIndependentVerseRoleEvidence, loadReferenceArrangementCorpus, matchReferenceArrangements, referenceBoundaryAffinity } from "../src/audio/energy-arrangement-analysis.js";
 import type { AnalysisWindow } from "../src/audio/vocal-arrangement-analysis.js";
 import type { CanonicalSectionRole } from "../src/audio/energy-arrangement-analysis.js";
 
@@ -23,6 +23,20 @@ function windowsForTrack(durationSeconds: number, energyByBlock: number[], block
 }
 
 describe("energy-first arrangement analysis", () => {
+  it("does not call a repeated lower-energy passage a Verse without an independently supported Chorus", () => {
+    const repeatedVerseCandidate = {
+      repeated: true, vocalCoverage: 0.48, relativeEnergy: 0.42,
+      boundaryNovelty: 0.51, independentlySupportedChorusPresent: false,
+    };
+    expect(hasIndependentVerseRoleEvidence(repeatedVerseCandidate)).toBe(false);
+    expect(hasIndependentVerseRoleEvidence({
+      ...repeatedVerseCandidate, independentlySupportedChorusPresent: true,
+    })).toBe(true);
+    expect(hasIndependentChorusRoleEvidence({
+      repeated: true, vocalCoverage: 0.48, relativeEnergy: 0.81,
+      vocalCoverageLift: 0.16, boundaryNovelty: 0.52,
+    })).toBe(true);
+  });
   it("supports genre-neutral canonical and human-reviewed local song-form roles", () => {
     const roles: CanonicalSectionRole[] = [
       "Intro", "Verse", "Chorus", "Refrain", "Pre-Chorus", "Post-Chorus",
