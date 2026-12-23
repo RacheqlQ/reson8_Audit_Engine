@@ -69,11 +69,13 @@ function verifiedCommercialEvidence(evidence: UnknownRecord): boolean {
 }
 function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): ReleaseDateStatus {
   const provenance = record(evidence.fieldProvenance);
-  const releaseDateProvenance = record(provenance.releaseDate);
+  const reconciliationIdentity = record(record(evidence.reconciliation).identity);
+  const releaseDateProvenance = record(provenance.releaseDate ?? record(reconciliationIdentity.fieldProvenance).releaseDate);
   const rawSource = text(evidence.releaseDateSource)
     ?? text(provenance.releaseDate)
     ?? text(releaseDateProvenance.source)
     ?? text(releaseDateProvenance.provider)
+    ?? text(record(reconciliationIdentity.fieldProvenance).releaseDate)
     ?? "";
   const sourceRecords = [
     ...(Array.isArray(evidence.metadataSources) ? evidence.metadataSources : []),
@@ -102,8 +104,8 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
     .map(value => String(value ?? "").toLowerCase());
   const explicitSourceConflict = releaseDateConflictRows.length > 0
     || releaseDateStatuses.some(status => ["source_difference", "conflict", "conflicted"].includes(status));
-  const evidenceDate = text(evidence.releaseDate) && validCalendarDate(text(evidence.releaseDate)!)
-    ? text(evidence.releaseDate)! : "";
+  const rawEvidenceDate = text(evidence.releaseDate) ?? text(reconciliationIdentity.releaseDate);
+  const evidenceDate = rawEvidenceDate && validCalendarDate(rawEvidenceDate) ? rawEvidenceDate : "";
   const dateConflict = explicitSourceConflict || distinctDates.length > 1
     || (distinctDates.length === 1 && evidenceDate && distinctDates[0] !== evidenceDate);
   const source = dateClaims.length
