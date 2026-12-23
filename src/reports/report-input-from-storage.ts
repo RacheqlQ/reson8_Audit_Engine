@@ -317,6 +317,8 @@ export function buildStoredAuditReportInput(input: {
     fieldProvenance: identity.fieldProvenance,
     identity,
     reconciliation,
+    metadataSources,
+    catalogSources: metadataSources,
   });
   const releaseTimestamp = releaseDateDetermined ? Date.parse(releaseDate) : Number.NaN;
   const generatedTimestamp = Date.parse(generatedAt);
