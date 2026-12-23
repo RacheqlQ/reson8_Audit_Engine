@@ -645,7 +645,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   const mutableAssessment=result as Record<string,any>;
   // Remove unsupported conflicting genre labels from model-generated prose when
   // a catalogue provider has returned a different recording genre.
-  if (hasSourceReturnedGenre && sourceGenre && Array.isArray(sonicDna?.genreContext)) {
+  if (hasGenreEvidence && sourceGenre && Array.isArray(sonicDna?.genreContext)) {
     const conflictingTags = (sonicDna.genreContext as unknown[])
       .filter((value): value is string => typeof value === "string" && value.trim()
         && value.trim().toLowerCase() !== sourceGenre.toLowerCase())
