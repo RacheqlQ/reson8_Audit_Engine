@@ -643,9 +643,8 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   const genreProviderValue=genreProvider;
   const recognizedGenreSource=Boolean(genreProviderValue&&sourceRows.some(row=>String(row.provider??row.platform??"").trim().toLowerCase()===genreProviderValue.toLowerCase()&&["recognized","matched","cross_checked"].includes(String(row.status??"").trim().toLowerCase())));
   const mutableAssessment=result as Record<string,any>;
-  // If a source-returned catalogue genre conflicts with a free-form Sonic-DNA
-  // genre tag, do not let that unverified tag survive inside generated prose.
-  // Keep the original sentence while explicitly marking the supported descriptor.
+  // Remove unsupported conflicting genre labels from model-generated prose when
+  // a catalogue provider has returned a different recording genre.
   if (hasSourceReturnedGenre && sourceGenre && Array.isArray(sonicDna?.genreContext)) {
     const conflictingTags = (sonicDna.genreContext as unknown[])
       .filter((value): value is string => typeof value === "string" && value.trim()
@@ -654,7 +653,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     const replaceClaims = (value: unknown): unknown => {
       if (typeof value === "string") {
         return conflictingTags.reduce((current, tag) => {
-          const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\  const mutableAssessment=result as Record<string,any>;");
+          const escaped = tag.split("").map(char => "\\^$.*+?()[]{}|".includes(char) ? "\\" + char : char).join("");
           return current.replace(new RegExp("\\b" + escaped + "\\b", "gi"), sourceGenre + " (source-returned genre)");
         }, value);
       }
