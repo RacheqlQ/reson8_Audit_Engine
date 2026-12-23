@@ -75,6 +75,9 @@ assert_sql "3" "select count(*) from public.audit_events where audit_job_id='$JO
 # Failed ISRC lookups are event evidence, not replacement track-level catalogue records.
 rpc "$JOB_MAIN" "$TOKEN_MAIN" catalog_metadata '{"platform":"tidal","catalogId":"1781812","raw":{"title":"Human Nature"},"evidenceStatus":"recognized"}'
 assert_sql "tidal:1781812" "select catalog_platform || ':' || catalog_id from public.audit_jobs where id='$JOB_MAIN'"
+# A later partial provider match remains event evidence and cannot downgrade the recognized snapshot.
+rpc "$JOB_MAIN" "$TOKEN_MAIN" catalog_metadata '{"platform":"spotify","catalogId":"partial-track","raw":{"title":"Partial replacement"},"evidenceStatus":"partial"}'
+assert_sql "tidal:1781812" "select catalog_platform || ':' || catalog_id from public.audit_jobs where id='$JOB_MAIN'"
 rpc "$JOB_MAIN" "$TOKEN_MAIN" catalog_metadata '{"platform":"musicbrainz","catalogId":"USSM19902992","raw":{"lookupType":"isrc","providerStatus":"recognized"},"evidenceStatus":"recognized","eventPayload":{"platform":"musicbrainz","lookupType":"isrc","status":"recognized"}}'
 assert_sql "tidal:1781812" "select catalog_platform || ':' || catalog_id from public.audit_jobs where id='$JOB_MAIN'"
 rpc "$JOB_MAIN" "$TOKEN_MAIN" catalog_metadata '{"platform":"spotify","catalogId":"USSM19902992","raw":{"lookupType":"isrc","providerStatus":"unavailable"},"evidenceStatus":"unavailable","eventPayload":{"platform":"spotify","lookupType":"isrc","status":"unavailable"}}'
