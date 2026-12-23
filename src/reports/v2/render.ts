@@ -2390,7 +2390,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
   }
   if(index===4){
    const sourceAnswer=intelligence.answers[4]?.answer??answer;
-   const regionalFitMatches=[...sourceAnswer.matchAll(/Regional fit hypothesis[^.]*\./g)];
+   const regionalFitMatches=[...sourceAnswer.matchAll(/Regional (?:scene )?fit hypothesis[^.]*\./g)];
    const regionalFit=regionalFitMatches[regionalFitMatches.length-1]?.[0]
     ??sourceAnswer.match(/Regional fit cannot yet be assigned responsibly:[\s\S]*?\./)?.[0];
    if(regionalFit&&!/NOT GENERATED/i.test(regionalFit)){
