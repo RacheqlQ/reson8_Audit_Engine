@@ -3358,8 +3358,10 @@ export function mergedVocalArrangementSource(input:AuditReportInput):Record<stri
   input.auditId,str(evidence.artist,str(evidence.artistName,"")),str(evidence.title,str(evidence.trackTitle,"")),durationSeconds,
  );
  const review=eventReview??(suppliedReviewMatchesAudit?suppliedReview:legacyReview);
- return {...legacy,...persisted,...rec(persisted.vocalAndSectionPageData),...page,
-  ...(review?{humanArrangementReview:review}:{})};
+ const merged:Record<string,unknown>={...legacy,...persisted,...rec(persisted.vocalAndSectionPageData),...page};
+ delete merged.humanArrangementReview;
+ if(review)merged.humanArrangementReview=review;
+ return merged;
 }
 export function buildVocalActivityCoveragePct(input:AuditReportInput):number|null{
  const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis);
