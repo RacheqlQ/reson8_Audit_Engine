@@ -1325,10 +1325,9 @@ describe("Phillo signal and cover rendering regressions", () => {
     expect(input.vocalAndSectionPageData.inferredSections.every((section: any) =>
       section.label.startsWith("Section ") && section.status === "ABSTAINED" && section.confidence === 0.25
     )).toBe(true);
-    expect(reportV2Render.mergedVocalArrangementSource(input).humanArrangementReview)
-      .toMatchObject({ status: "CONFIRMED", scope: "terminal_sections" });
+    expect(reportV2Render.mergedVocalArrangementSource(input).humanArrangementReview).toBeUndefined();
     const positioning = reportV2Render.buildMandatoryArAnswerLines(input).join(" ");
-    expect(positioning).toMatch(/Final Chorus (?:→|->) Outro/);
+    expect(positioning).not.toMatch(/Final Chorus (?:→|->) Outro/);
     expect(positioning).toContain("20 blocks remain unclassified");
     expect(positioning).toMatch(/human listening review/i);
     expect(positioning).not.toMatch(/Intro 0:02|T1 0:02|0:03-0:03/);
@@ -4063,11 +4062,35 @@ describe("timestamped human section corrections", () => {
   });
 });
 
-describe("Phillo human-reviewed arrangement ending and Page 8 editorial contour", () => {
-  it("retains the stored user review when the inferred timeline ends slightly before the master tail", () => {
+describe("persisted human arrangement decisions and Page 8 editorial contour", () => {
+  it("applies persisted interval-scoped human decisions when the inferred timeline ends slightly before the master tail", () => {
     const input = structuredClone(philloAuditInput) as any;
+    const duration = Number(input.sonicDna.durationSeconds ?? input.sonicDna.vocalArrangementAnalysis.durationSeconds);
+    const firstReviewedStart = duration - 33;
+    const secondReviewedStart = duration - 13;
+    input.auditId = "review-test-audit";
+    input.vocalAndSectionPageData = {
+      ...input.vocalAndSectionPageData,
+      inferredSections: [
+        { label: "Section 1", startSeconds: 0, endSeconds: firstReviewedStart, ...testSectionEvidence },
+        { label: "Section 2", startSeconds: firstReviewedStart, endSeconds: secondReviewedStart, ...testSectionEvidence },
+        { label: "Section 3", startSeconds: secondReviewedStart, endSeconds: duration - 0.2, ...testSectionEvidence },
+      ],
+    };
+    input.evidence.humanListeningReview = {
+      reviewer: "human_listener", submittedAt: "2026-12-23T12:00:00.000Z", revision: 1,
+      decisions: [
+        { id: "decision-1", category: "section", decision: "correct", automatedLabel: "Section 2", correctedLabel: "Final Chorus", startSeconds: firstReviewedStart, endSeconds: secondReviewedStart, note: "Human listener confirmed the final repeated section." },
+        { id: "decision-2", category: "section", decision: "correct", automatedLabel: "Section 3", correctedLabel: "Outro", startSeconds: secondReviewedStart, endSeconds: duration - 0.2, note: "Human listener confirmed the closing passage." },
+      ],
+    };
+    const source = reportV2Render.mergedVocalArrangementSource(input);
+    expect(source.humanArrangementReview).toMatchObject({
+      auditId: "review-test-audit", source: "USER_REVIEW", status: "CONFIRMED", scope: "section_intervals",
+      reviewer: "human_listener", revision: 1,
+    });
     const checks = reportV2Render.buildHumanListeningChecks(input).join(" ");
-    expect(checks).toMatch(/Final Chorus.*Outro.*user listening review/i);
+    expect(checks).toMatch(/Final Chorus.*Outro.*human listening review/i);
   });
   it("uses the supplied human listening review for Final Chorus -> Outro without changing the reviewed boundaries", () => {
     const input = structuredClone(philloAuditInput) as any;
