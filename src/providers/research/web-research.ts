@@ -18,7 +18,7 @@ export interface ExternalResearchItem {
 export interface ExternalResearchResult {
   status: "available" | "partial" | "unavailable" | "not_attempted";
   cacheStatus?: "hit" | "miss";
-  query: { artist: string | null; title: string | null };
+  query: { artist: string | null; title: string | null; genre?: string | null };
   items: ExternalResearchItem[];
   limitations: string[];
 }
@@ -26,6 +26,7 @@ export interface ExternalResearchResult {
 interface ResearchInput {
   artist: string | null;
   title: string | null;
+  genre?: string | null;
   fetcher?: typeof fetch;
   signal?: AbortSignal;
   now?: () => Date;
@@ -60,8 +61,8 @@ function validLastFmUrl(value: unknown): string | null {
       ? url.toString() : null;
   } catch { return null; }
 }
-function unavailable(artist: string | null, title: string | null, status: ExternalResearchResult["status"], reason: string): ExternalResearchResult {
-  return { status, query: { artist, title }, items: [], limitations: [reason] };
+function unavailable(artist: string | null, title: string | null, genre: string | null, status: ExternalResearchResult["status"], reason: string): ExternalResearchResult {
+  return { status, query: { artist, title, genre }, items: [], limitations: [reason] };
 }
 
 /**
@@ -74,7 +75,9 @@ function unavailable(artist: string | null, title: string | null, status: Extern
 export async function researchArtistAndRelease(input: ResearchInput): Promise<ExternalResearchResult> {
   const artist = clean(input.artist, 160) || null;
   const title = clean(input.title, 160) || null;
-  if (!artist) return unavailable(artist, title, "not_attempted", "No reconciled artist identity was available; external research was not attempted.");
+  const genre = clean(input.genre, 100) || null;
+  const genreResearchEligible = Boolean(genre && !/^(?:pop|popular music|music)$/i.test(genre));
+  if (!artist && !genreResearchEligible) return unavailable(artist, title, genre, "not_attempted", "No reconciled artist identity or sufficiently specific genre cue was available; external research was not attempted.");
 
   const fetcher = input.fetcher ?? fetch;
   const now = (input.now ?? (() => new Date()))().toISOString();
@@ -84,7 +87,7 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
   const headers = { Accept: "application/json", "User-Agent": "Reson8AuditEngine/1.0 (https://reson8-audit-engine.onrender.com)" };
 
   const lastFmApiKey = input.lastFmApiKey ?? process.env.LASTFM_API_KEY;
-  if (shouldResearch("lastfm") && lastFmApiKey && title && providerDecision("lastfm").enabled) {
+  if (shouldResearch("lastfm") && artist && lastFmApiKey && title && providerDecision("lastfm").enabled) {
     try {
       input.signal?.throwIfAborted();
       const lastFmUrl = new URL("https://ws.audioscrobbler.com/2.0/");
@@ -134,7 +137,7 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
       if (input.signal?.aborted) throw input.signal.reason;
       limitations.push("Last.fm track context unavailable: " + (error instanceof Error ? error.message.slice(0, 100) : "request failed"));
     }
-  } else if (shouldResearch("lastfm") && lastFmApiKey && title) {
+  } else if (shouldResearch("lastfm") && lastFmApiKey && title && artist) {
     limitations.push("Last.fm research is disabled by source policy.");
   }
 
@@ -144,7 +147,7 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
     const searchUrl = new URL(WIKIPEDIA_API);
     searchUrl.searchParams.set("action", "query");
     searchUrl.searchParams.set("list", "search");
-    searchUrl.searchParams.set("srsearch", [artist, title].filter(Boolean).join(" "));
+    searchUrl.searchParams.set("srsearch", artist ? [artist, title].filter(Boolean).join(" ") : genre + " music scene");
     searchUrl.searchParams.set("format", "json");
     searchUrl.searchParams.set("utf8", "1");
     searchUrl.searchParams.set("srlimit", String(MAX_WIKIPEDIA_PAGES));
@@ -156,9 +159,10 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
       const pageTitle = clean(page.title, 180);
       if (!pageTitle) continue;
       const pageKey = normalized(pageTitle);
-      const matchesArtist = pageKey.includes(normalized(artist));
+      const matchesArtist = Boolean(artist && pageKey.includes(normalized(artist)));
       const matchesTrack = Boolean(title && pageKey.includes(normalized(title)));
-      if (!matchesArtist && !matchesTrack) continue;
+      const matchesGenre = Boolean(genreResearchEligible && genre && pageKey.includes(normalized(genre)));
+      if (!matchesArtist && !matchesTrack && !matchesGenre) continue;
       input.signal?.throwIfAborted();
       try {
         const summaryResponse = await fetcher(WIKIPEDIA_SUMMARY + encodeURIComponent(pageTitle), {
@@ -193,7 +197,7 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
 
   return {
     status: items.length === 0 ? "unavailable" : limitations.length ? "partial" : "available",
-    query: { artist, title },
+    query: { artist, title, genre },
     items: items.slice(0, 2 + MAX_WIKIPEDIA_PAGES),
     limitations,
   };
