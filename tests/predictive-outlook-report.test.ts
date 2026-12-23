@@ -306,8 +306,8 @@ describe("Page 4 A&R recommendations and regional map", () => {
     });
     expect(blocks[0]?.marketVisuals?.some(item => item.kind === "RESEARCH_COVERAGE" && /Nigeria|West Africa/i.test(item.territory))).toBe(true);
     expect(blocks[0]?.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT" && /Nigeria|West Africa/i.test(item.territory))).toBe(false);
-    expect(blocks[0]?.value).toMatch(/Artist-origin markers are research anchors only/i);
-    expect(blocks[1]?.value).toMatch(/Nigeria \/ Artist-origin context; match basis: artist identity supplied: nigerian/i);
+    expect(blocks[0]?.value).toMatch(/Artist-context markers are research anchors only/i);
+    expect(blocks[1]?.value).toMatch(/Nigeria \/ Artist-context research anchor; match basis: artist identity supplied: nigerian/i);
   });
 
   it("uses supplied artist identity without inferring language from audio or overriding genre", () => {
@@ -330,9 +330,9 @@ describe("Page 4 A&R recommendations and regional map", () => {
     const originMarkers = blocks[0]?.marketVisuals?.filter(item => item.kind === "RESEARCH_COVERAGE") ?? [];
     expect(originMarkers.some(item => /Nigeria|West Africa/i.test(item.territory))).toBe(true);
     expect(blocks[0]?.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT" && /Nigeria|West Africa/i.test(item.territory))).toBe(false);
-    expect(blocks[1]?.value).toMatch(/REGIONAL RESEARCH LEADS: West Africa \/ Artist-origin context; match basis: artist identity supplied: nigerian/i);
+    expect(blocks[1]?.value).toMatch(/REGIONAL RESEARCH LEADS: West Africa \/ Artist-context research anchor; match basis: artist identity supplied: nigerian/i);
     expect(blocks[0]?.marketVisuals?.find(item => /Nigeria/i.test(item.territory))?.basis?.some(item => /artist identity supplied: nigerian/i.test(item))).toBe(true);
-    expect(blocks[0]?.value).toMatch(/Artist-origin markers are research anchors only/i);
+    expect(blocks[0]?.value).toMatch(/Artist-context markers are research anchors only/i);
   });
 
   it("uses a sourced artist profile as origin context without mislabelling it as regional fit or audience demand", () => {
@@ -365,11 +365,11 @@ describe("Page 4 A&R recommendations and regional map", () => {
 
     const originMarker = block.marketVisuals?.find(item => item.territory === "United States");
     expect(originMarker?.kind).toBe("RESEARCH_COVERAGE");
-    expect(originMarker?.basis?.join(" ")).toMatch(/Artist-origin context|artist identity supplied: american/i);
+    expect(originMarker?.basis?.join(" ")).toMatch(/Artist-context research anchor|artist identity supplied: american/i);
     expect(originMarker?.basis?.join(" ")).toContain("https://en.wikipedia.org/wiki/Michael_Jackson");
     expect(originMarker?.basis?.join(" ")).toMatch(/Artist-profile source quality: secondary/i);
     expect(block.marketVisuals?.some(item => item.territory === "United States" && item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
-    expect(block.value).toMatch(/Artist-origin markers are research anchors only/i);
+    expect(block.value).toMatch(/Artist-context markers are research anchors only/i);
     expect(block.value).toMatch(/audience reach, growth and territory performance are not inferred/i);
   });
 
