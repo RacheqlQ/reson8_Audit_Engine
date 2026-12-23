@@ -654,7 +654,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       if (typeof value === "string") {
         return conflictingTags.reduce((current, tag) => {
           const escaped = tag.split("").map(char => "\\^$.*+?()[]{}|".includes(char) ? "\\" + char : char).join("");
-          return current.replace(new RegExp("\\b" + escaped + "\\b", "gi"), sourceGenre + " (source-returned genre)");
+          return current.replace(new RegExp("\b" + escaped + "\b", "gi"), sourceGenre + " (source-returned genre)");
         }, value);
       }
       if (Array.isArray(value)) return value.map(replaceClaims);
@@ -670,7 +670,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   const artistProfileSupplied=[sourceEvidence.artistProfile,sourceEvidence.artistDevelopmentContext,sourceEvidence.artistMarketContext,sourceEvidence.artistMarketPositioning]
     .some(value=>value!==undefined&&value!==null&&((typeof value==="string"&&value.trim().length>0)||(typeof value==="object"&&Object.keys(value as Record<string,unknown>).length>0)));
   if(typeof mutableAssessment.creativeIdentity==="string"
-    &&/\\b(?:historically|historical|catalog(?:ue)? collaborations?|collaborat(?:ion|ions|ed)|artist legacy|career-defining|influential catalogue|in the tradition of|in the style of)\\b/i.test(mutableAssessment.creativeIdentity)
+    &&/\b(?:historically|historical|catalog(?:ue)? collaborations?|collaborat(?:ion|ions|ed)|artist legacy|career-defining|influential catalogue|in the tradition of|in the style of)\b/i.test(mutableAssessment.creativeIdentity)
     &&!artistProfileSupplied){
     // A recording audit cannot substantiate an artist-history or catalogue-collaboration claim.
     mutableAssessment.creativeIdentity="";
@@ -962,9 +962,9 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       const claim = typeof record.claim === "string" ? record.claim : "";
       if (record.label === "RECONCILED") {
         const fieldPatterns: Array<[string, RegExp]> = [
-          ["artist", /\\bartist\\b/i], ["title", /\\btitle\\b/i], ["album", /\\balbum\\b/i],
-          ["releaseDate", /\\brelease[ -]date\\b/i], ["isrc", /\\bisrc\\b/i],
-          ["upc", /\\b(?:upc|ean)\\b/i], ["label", /\\blabel\\b/i],
+          ["artist", /\bartist\b/i], ["title", /\btitle\b/i], ["album", /\balbum\b/i],
+          ["releaseDate", /\brelease[ -]date\b/i], ["isrc", /\bisrc\b/i],
+          ["upc", /\b(?:upc|ean)\b/i], ["label", /\blabel\b/i],
         ];
         const claimedFields = fieldPatterns.filter(([, pattern]) => pattern.test(claim)).map(([field]) => field);
         if (claimedFields.length
