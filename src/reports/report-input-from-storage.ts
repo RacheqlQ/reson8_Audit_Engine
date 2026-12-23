@@ -65,12 +65,13 @@ function bestCatalogMetadataFromSnapshotSources(sources: unknown[], events: Stor
     const matchingEvents = events.filter(candidate => {
       const payload = record(candidate.payload);
       return platform && catalogId && string(payload.platform) === platform && string(payload.catalogId) === catalogId;
-    }).sort((left, right) =>
-      (Date.parse(string(right.created_at)) || 0) - (Date.parse(string(left.created_at)) || 0)
-    );
-    const event = matchingEvents.find(candidate =>
-      ["recognized", "partial"].includes(string(candidate.status).toLowerCase())
-    ) ?? matchingEvents[0];
+    }).sort((left, right) => {
+      const rank = (status: string) => status === "recognized" ? 2 : status === "partial" ? 1 : 0;
+      const rankDifference = rank(string(right.status).toLowerCase()) - rank(string(left.status).toLowerCase());
+      return rankDifference ||
+        (Date.parse(string(right.created_at)) || 0) - (Date.parse(string(left.created_at)) || 0);
+    });
+    const event = matchingEvents[0];
     const lookupType = (string(source.lookupType) || string(raw.lookupType) || (event ? catalogEventLookupType(event) : "")).toLowerCase();
     const status = (event ? string(event.status) : string(source.evidenceStatus) || string(source.status)).toLowerCase();
     const evidenceClass = string(source.evidenceClass).toUpperCase();
@@ -289,11 +290,17 @@ export function buildStoredAuditReportInput(input: {
     .filter(event => string(event.status).toLowerCase() === "partial")
     .sort(newestFirst)[0];
   const hasSnapshotPointer = Boolean(string(job.catalog_platform) || string(job.catalog_id));
-  const snapshotCatalogEvent = hasSnapshotPointer ? trackLevelCatalogEvents.find(event => {
-    const payload = record(event.payload);
-    return (!string(job.catalog_platform) || string(payload.platform) === string(job.catalog_platform)) &&
-      (!string(job.catalog_id) || string(payload.catalogId) === string(job.catalog_id));
-  }) : undefined;
+  const snapshotCatalogEvent = hasSnapshotPointer ? trackLevelCatalogEvents
+    .filter(event => {
+      const payload = record(event.payload);
+      return (!string(job.catalog_platform) || string(payload.platform) === string(job.catalog_platform)) &&
+        (!string(job.catalog_id) || string(payload.catalogId) === string(job.catalog_id));
+    })
+    .sort((left, right) => {
+      const rank = (status: string) => status === "recognized" ? 2 : status === "partial" ? 1 : 0;
+      const rankDifference = rank(string(right.status).toLowerCase()) - rank(string(left.status).toLowerCase());
+      return rankDifference || newestFirst(left, right);
+    })[0] : undefined;
   const snapshotEventStatus = string(snapshotCatalogEvent?.status).toLowerCase();
   const selectedCatalogEvent = snapshotEventStatus === "recognized"
     ? snapshotCatalogEvent
