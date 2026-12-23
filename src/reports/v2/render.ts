@@ -201,17 +201,17 @@ function arrangementSectionsFrom(value:unknown):unknown[]{
  const normalized=canonical.length?canonical.map((value,index)=>{
   const section=rec(value),humanReviewed=String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
    section.humanReviewSource==="USER_REVIEW"&&!!str(section.humanReviewAuditId,"");
-  const abstained=!humanReviewed&&(section.abstained===true||String(section.status??"").toUpperCase()==="ABSTAINED");
+  const abstained=section.abstained===true||String(section.status??"").toUpperCase()==="ABSTAINED";
   return {...section,
    label:str(section.label,str(section.displayLabel,str(section.role,"Section "+(index+1)))),
    startSeconds:section.startSeconds??section.startSec,
    endSeconds:section.endSeconds??section.endSec,
-   provisional:!humanReviewed,
+   provisional:humanReviewed?section.provisional===true:true,
    ruleFired:str(section.ruleFired,humanReviewed?"USER_LISTENING_REVIEW":"ENERGY_FIRST_SECTION_ANALYSIS"),
    reason:str(section.reason,abstained?"Energy-first analyzer abstained on this section.":humanReviewed?"Section role supplied by human listening review.":"Energy, spectral novelty and recurrence support a provisional section boundary."),
-   confidence:finite(section.confidence)?section.confidence:humanReviewed?1:0.25,
-   status:abstained?"ABSTAINED":humanReviewed?"HUMAN_REVIEWED":"PROVISIONAL",
-   abstained:humanReviewed?false:abstained,
+   confidence:finite(section.confidence)?section.confidence:humanReviewed&&!abstained?1:0.25,
+   status:humanReviewed?"HUMAN_REVIEWED":abstained?"ABSTAINED":"PROVISIONAL",
+   abstained,
   };
  }):source.map(value=>{
   const section=rec(value);
