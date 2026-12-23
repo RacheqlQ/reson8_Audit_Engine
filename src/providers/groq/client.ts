@@ -236,6 +236,7 @@ export function buildEvidenceBasedTimelineFallback(evidence: Record<string, unkn
   });
  const hasDspLink = (typeof evidence.dspLink === "string" && evidence.dspLink.trim().length > 0)
   || evidence.sourceType === "dsp_link" || evidence.sourceType === "combined"
+  || evidence.sourceCombination === "master_and_dsp" || evidence.sourceCombination === "dsp_only"
   || evidence.executionMode === "dsp_link" || evidence.executionMode === "combined"
   || evidence.auditType === "POST_RELEASE" || hasRecognizedCatalogPresence;
  const conflicts = Array.isArray(identity.conflicts) ? identity.conflicts.length : 0;
