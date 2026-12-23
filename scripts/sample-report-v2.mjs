@@ -105,18 +105,18 @@ for(const [name,input,expected] of [
 const expectedSampleHeadings = [
  "Recording identity and release details",
  "Sonic identity and track snapshot",
- "Song structure and creative analysis",
+ "A&R positioning and regional market",
  "A&R positioning and artist development",
  "Production and release recommendations",
 ];
 const expectedFullHeadings = [
  "Recording identity and release details",
  "Sonic identity and track snapshot",
- "Song structure and creative analysis",
- "A&R positioning and artist development",
+ "A&R positioning and regional market",
  "Creative strengths, risks and SWOT",
  "Production and technical recommendations",
  "Comparable recordings and competitive positioning",
+ "Original master and proposed arrangement comparison",
  "Commercial opportunity and campaign strategy",
  "Release recommendation and evidence summary",
  "30 / 60 / 90-day execution plan",
@@ -163,6 +163,7 @@ for (const name of ["v2-phillo-stunixx-reference","v2-human-nature-reference"]) 
  assertNoDeadEnds(text,name);
  assertCoverBrief(pages[0]??"",name+" Sample");
  assertPageHeadings(pages,expectedSampleHeadings,name+" Sample");
+ if(!pages[3]?.includes("REGIONAL MARKET MAP"))throw new Error(name+" Sample page 4 is missing the rendered regional map panel.");
 }
 const philloFullBytes=await generateAuditReportV2({...phillo,generatedAt:"2026-11-29T00:00:00.000Z"},"full");
 const philloFullPdf=await PDFDocument.load(philloFullBytes);
@@ -185,6 +186,10 @@ for (const [label,file] of [["Phillo Full",philloFullFile],["Human Nature Full",
  assertNoDeadEnds(text,label);
  assertCoverBrief(pages[0]??"",label);
  assertPageHeadings(pages,expectedFullHeadings,label);
+ if(!pages[3]?.includes("REGIONAL MARKET MAP"))throw new Error(label+" page 4 is missing the rendered regional map panel.");
+ if(!pages[7]?.includes("ARRANGEMENT ENERGY PROPOSAL")||!pages[7]?.includes("ORIGINAL MASTER")||!pages[7]?.includes("PROPOSED ARRANGEMENT")){
+  throw new Error(label+" page 8 is missing the distinct original-master and proposed-arrangement 3D comparison.");
+ }
  for(let page=1;page<=11;page++){
   assertTextWithinPage(file.pathname,page);
   assertNoTextOverlaps(file.pathname,page);
