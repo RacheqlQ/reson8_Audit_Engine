@@ -976,7 +976,28 @@ function compactProviderPromptForBudget(
   // Read the minima from the ORIGINAL correction. The payload's correction has
   // already been shortened, so extracting from it can lose later violations.
   const minima = exactFieldMinima(options.rawCorrection ?? "");
-  if (before <= targetInputTokens) return { before, after: before, minima, deepCompactionPasses: 0 };
+  if (groupName === "narrative") {
+    // Apply the narrative-specific evidence projection even when the initial
+    // estimate is already under budget. Otherwise large percentile/window
+    // arrays can still consume the A&R completion allowance and crowd out the
+    // detailed assessment sections the report needs.
+    const narrativePayload = JSON.parse(messages[1].content) as Record<string, unknown>;
+    narrativePayload.evidence = compactNarrativeContext(narrativePayload.evidence);
+    if (narrativePayload.evidence && typeof narrativePayload.evidence === "object" && !Array.isArray(narrativePayload.evidence)) {
+      const evidence = narrativePayload.evidence as Record<string, unknown>;
+      if (Array.isArray(evidence.sourceProviders) && evidence.fieldProvenance && typeof evidence.fieldProvenance === "object") {
+        delete evidence.catalogSources;
+        delete evidence.metadataSourcesChecked;
+      }
+    }
+    narrativePayload.sonicDna = compactNarrativeSonicDna(narrativePayload.sonicDna);
+    narrativePayload.catalogMetadata = compactNarrativeContext(narrativePayload.catalogMetadata);
+    messages[1].content = JSON.stringify(narrativePayload);
+  }
+  const precompactedEstimate = estimatePromptInputTokens(messages, responseFormat);
+  if (precompactedEstimate <= targetInputTokens) {
+    return { before, after: precompactedEstimate, minima, deepCompactionPasses: 0 };
+  }
   const payload = JSON.parse(messages[1].content) as Record<string, unknown>;
   payload.correction = compactCorrectionInstruction(String(payload.correction ?? ""));
   payload.evidence = compactNarrativeContext(payload.evidence);
