@@ -163,6 +163,12 @@ describe("GET /v1/audits/:jobId", () => {
         return {
           jobId, status: "completed", currentStepIndex: 5,
           sample: { available: true, version: 2 }, full: { available: true, version: 2 },
+          listeningReview: {
+            revision: 1, submittedAt: "2026-12-23T10:00:00.000Z",
+            overallNotes: "The hook begins earlier than the automated label suggests.",
+            decisions: [{ timeSeconds: 42, category: "section", decision: "correct", correctedLabel: "Chorus" }],
+            contributeToEngineLearning: false,
+          },
         };
       },
       createJobDependencies: () => deps(),
@@ -173,6 +179,7 @@ describe("GET /v1/audits/:jobId", () => {
     expect(response.statusCode).toBe(200);
     expect(response.json()).toMatchObject({
       jobId: "job-123", sample: { available: true, version: 2 }, full: { available: true, version: 2 },
+      listeningReview: { revision: 1, overallNotes: "The hook begins earlier than the automated label suggests.", contributeToEngineLearning: false },
     });
     expect(calls).toEqual([{ jobId: "job-123", ownerId: OWNER_ID }]);
     await app.close();
