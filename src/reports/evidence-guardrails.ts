@@ -770,7 +770,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     const evidenceLimitations = mutable.risks.filter((risk: unknown): risk is string =>
       typeof risk === "string" && (
         /\b(?:tempo|key|vocal)\b.{0,90}\b(?:could not be extracted|not extracted|unavailable|unresolved|not determined)\b/i.test(risk)
-        || /\b(?:limited|no|missing|unavailable)\b.{0,70}\b(?:commercial|audience|streaming|sales|playlist|market)\\s+(?:telemetry|data|metrics|counts)\b/i.test(risk)
+        || /\b(?:limited|no|missing|unavailable)\b.{0,70}\b(?:commercial|audience|streaming|sales|playlist|market)\s+(?:telemetry|data|metrics|counts)\b/i.test(risk)
         || /\b(?:secondary research|lack of primary source verification|not independently verified)\b/i.test(risk)
       ));
     if (evidenceLimitations.length) {
