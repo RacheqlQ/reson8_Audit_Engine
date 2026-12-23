@@ -36,7 +36,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
       item.kind === "PREDICTED_CULTURAL_FIT" && item.territory === "West Africa" &&
       item.sourceUrl?.startsWith("https://")
     )).toBe(true);
-    expect(identityAndLanguageMatch.value).toMatch(/track-specific cultural-fit hypotheses are separately marked/i);
+    expect(identityAndLanguageMatch.value).toMatch(/track-specific scene-fit hypotheses are separately marked/i);
   });
 
   it("keeps specific sonic genre and subgenre cues when the supplied primary genre is broad Pop", () => {
@@ -224,7 +224,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(coverage.length).toBeGreaterThan(0);
     expect(coverage.every(item => item.kind === "RESEARCH_COVERAGE" && item.sourceUrl?.startsWith("https://"))).toBe(true);
     expect(coverage.some(item => ["North America", "United Kingdom", "South Africa", "Nigeria", "Jamaica"].includes(item.territory))).toBe(true);
-    expect(blocks[0]?.value).toMatch(/No track-specific cultural-fit hypothesis is assigned/i);
+    expect(blocks[0]?.value).toMatch(/No track-specific genre- or language-led scene-fit hypothesis is established/i);
     expect(blocks[0]?.value).not.toMatch(/predicted cultural fit|observed audience locations|demand ranking/i);
     expect(blocks[0]?.value).not.toMatch(/momentum|breakout|audience size|weak demand/i);
   });
@@ -239,7 +239,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     });
     expect(blocks[0]?.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
     expect(blocks[0]?.marketVisuals?.some(item => item.kind === "RESEARCH_COVERAGE" && item.sourceUrl?.startsWith("https://"))).toBe(true);
-    expect(blocks[0]?.value).toMatch(/No track-specific cultural-fit hypothesis is assigned|No attributable territory or audience-performance telemetry was supplied/);
+    expect(blocks[0]?.value).toMatch(/No track-specific genre- or language-led scene-fit hypothesis is established|No attributable territory or audience-performance telemetry was supplied/);
     expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed|ranked market/i);
   });
 
