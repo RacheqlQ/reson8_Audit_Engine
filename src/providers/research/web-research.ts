@@ -87,6 +87,45 @@ function validLastFmUrl(value: unknown): string | null {
       ? url.toString() : null;
   } catch { return null; }
 }
+
+/** Revalidate persisted research before it can re-enter a new audit report.
+ * Older cache rows may predate researchScope and relevance filtering. */
+export function isRelevantExternalResearchItem(
+  item: unknown,
+  input: { artist: string | null; title: string | null; genre: string | null },
+): boolean {
+  if (!item || typeof item !== "object" || Array.isArray(item)) return false;
+  const value = item as Record<string, unknown>;
+  const pageTitle = clean(value.title, 180);
+  const summary = clean(value.summary);
+  const searchable = pageTitle + " " + summary;
+  const scope = value.researchScope;
+  const source = value.source;
+  if (source === "wikipedia") {
+    if (!validHttpUrl(value.sourceUrl) || !pageTitle || !summary) return false;
+    if (scope === "recording_context") {
+      return isRelevantRecordingResult(pageTitle, summary, input.artist, input.title);
+    }
+    if (scope === "artist_context") {
+      return Boolean(input.artist && containsNormalizedPhrase(pageTitle, input.artist));
+    }
+    if (scope === "genre_scene") {
+      return Boolean(input.genre && containsNormalizedPhrase(searchable, input.genre));
+    }
+    if (isRelevantRecordingResult(pageTitle, summary, input.artist, input.title)) return true;
+    if (input.artist && containsNormalizedPhrase(pageTitle, input.artist)) return true;
+    return Boolean(input.genre && containsNormalizedPhrase(pageTitle, input.genre));
+  }
+  if (source === "lastfm") {
+    const url = validLastFmUrl(value.sourceUrl);
+    if (!url || !input.artist || !input.title) return false;
+    try {
+      const path = decodeURIComponent(new URL(url).pathname.replace(/\\+/g, " "));
+      return containsNormalizedPhrase(path, input.artist) && containsNormalizedPhrase(path, input.title);
+    } catch { return false; }
+  }
+  return false;
+}
 function unavailable(artist: string | null, title: string | null, genre: string | null, status: ExternalResearchResult["status"], reason: string): ExternalResearchResult {
   return { status, query: { artist, title, genre }, items: [], limitations: [reason] };
 }
