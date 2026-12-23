@@ -274,7 +274,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(blocks[1]?.value).toMatch(/REGIONAL RESEARCH LEADS: West Africa \/ Language-led context; match basis: language supplied: yoruba/i);
   });
 
-  it("uses supplied artist cultural background as an additional cultural-fit signal", () => {
+  it("uses supplied artist cultural background as an artist-origin research context", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
       evidence: {
@@ -290,8 +290,9 @@ describe("Page 4 A&R recommendations and regional map", () => {
       },
       marketObservations: [],
     });
-    expect(blocks[0]?.marketVisuals?.some(item => /Nigeria|West Africa/i.test(item.territory))).toBe(true);
-    expect(blocks[0]?.value).toMatch(/artist/i);
+    expect(blocks[0]?.marketVisuals?.some(item => item.kind === "RESEARCH_COVERAGE" && /Nigeria|West Africa/i.test(item.territory))).toBe(true);
+    expect(blocks[0]?.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT" && /Nigeria|West Africa/i.test(item.territory))).toBe(false);
+    expect(blocks[0]?.value).toMatch(/Artist-origin markers are research anchors only/i);
     expect(blocks[1]?.value).toMatch(/Nigeria \/ Artist-origin context; match basis: artist identity supplied: nigerian/i);
   });
 
