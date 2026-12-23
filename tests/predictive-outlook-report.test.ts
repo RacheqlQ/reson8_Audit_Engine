@@ -3,6 +3,7 @@ import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { buildPredictiveOutlookBlocks } from "../src/reports/v2/predictive-outlook.js";
 import { buildReportSectionTitles, generateAuditReportV2, PAGE4_REGIONAL_MAP_HEIGHT, projectAtlasCoordinate, regionalAtlasSubtitle } from "../src/reports/v2/render.js";
 import { PDFDocument } from "@cantoo/pdf-lib";
+import { CURATED_REGIONAL_CONTEXT_REFERENCES } from "../src/intelligence/regional-pocket-profiles.js";
 
 describe("Page 4 A&R recommendations and regional map", () => {
   it("uses genre-led scene hypotheses without presenting them as audience demand", () => {
@@ -584,6 +585,14 @@ describe("Page 4 A&R recommendations and regional map", () => {
   });
 });
 
+
+describe("regional research source attribution", () => {
+  it("uses a source specifically about Senegalese Mbalax rather than a Ghanaian highlife reference", () => {
+    const mbalax = CURATED_REGIONAL_CONTEXT_REFERENCES.find(reference => reference.id === "senegal-mbalax");
+    expect(mbalax?.sourceTitle).toMatch(/Mbalax.*Popular Music in Senegal/i);
+    expect(mbalax?.sourceUrl).toBe("https://revistas.usp.br/sankofa/en/article/view/119064");
+  });
+});
 
 describe("regional atlas evidence legend", () => {
   it("does not let broad research coverage hide source-backed hypotheses or observed activity", () => {
