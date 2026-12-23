@@ -2503,6 +2503,30 @@ it("rejects a pre-release 30/60/90 plan when the canonical lifecycle is POST_REL
   expect(attempts.some(attempt => attempt.group === "timeline" && attempt.failureKind === "schema_violation")).toBe(true);
 });
 
+it("accepts valid post-release phases that do not repeat lifecycle keywords", async () => {
+  let timelineCalls = 0;
+  const plan = {
+    days30: "Days 1–30 — Reconcile the existing catalogue entry against the uploaded master and document unresolved version and rights questions. Owner: A&R lead. Deliverables: comparison register. Evidence: source records and rights documents. Success measure: each discrepancy has a documented decision. Deadline: Day 30. Dependencies: catalogue access. Go / hold: hold external pitching until identity and permissions are clear.",
+    days60: "Days 31–60 — Review artist-approved content assets and select two measurable audience-development tests based on the available creative brief. Owner: Campaign lead. Deliverables: approved test brief. Evidence: artist approvals and dated research. Success measure: tests have owners and attributable measures. Deadline: Day 60. Dependencies: rights clearance. Go / hold: proceed only with approved assets.",
+    days90: "Days 61–90 — Review attributable engagement and documented partner responses, then decide which activities merit another cycle. Owner: A&R lead. Deliverables: outcome review and next-cycle decision. Evidence: authenticated analytics and outreach log. Success measure: every outcome is source-attributed. Deadline: Day 90. Dependencies: analytics access. Go / hold: scale only where evidence supports.",
+  };
+  const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body));
+    const payload = JSON.parse(body.messages[1].content);
+    const group = payload.sectionGroup as string;
+    const value = p(group) as any;
+    if (group === "timeline") {
+      timelineCalls += 1;
+      value.executionPlan = plan;
+    }
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(value) } }] }), { status: 200 });
+  });
+  const result = await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+    .assess({ evidence: { releaseLifecycle: "POST_RELEASE" }, sonicDna: null });
+  expect(timelineCalls).toBe(1);
+  expect(result.executionPlan.days90).toContain("Review attributable engagement");
+});
+
 it("repairs empty essential A&R fields with explicit evidence-bounded narratives", async () => {
   const attempts: Array<Record<string, unknown>> = [];
   const seen = new Map<string, number>();
