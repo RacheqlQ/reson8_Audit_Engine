@@ -574,7 +574,8 @@ describe("Page 4 A&R recommendations and regional map", () => {
   });
 
   it("preserves the six-page Sample and eleven-page Full report allocation", async () => {
-    expect(buildReportSectionTitles(fullAudioFixture as any, "full")).toContain("Song structure and creative analysis");
+    expect(buildReportSectionTitles(fullAudioFixture as any, "full")).toContain("A&R positioning and regional market");
+    expect(buildReportSectionTitles(fullAudioFixture as any, "full")).not.toContain("Song structure and creative analysis");
     expect(buildReportSectionTitles(fullAudioFixture as any, "full")).not.toContain("Predictive A&R & Regional Micro-Trend Outlook");
     const sample = await PDFDocument.load(await generateAuditReportV2(fullAudioFixture as any, "sample"));
     const full = await PDFDocument.load(await generateAuditReportV2(fullAudioFixture as any, "full"));
