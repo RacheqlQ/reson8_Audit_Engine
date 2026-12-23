@@ -284,6 +284,14 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
     ...record(assessmentRecord.artistMarketPositioning), ...record(assessmentRecord.artistMarketContext),
     ...record(evidenceRecord.artistMarketPositioning), ...record(evidenceRecord.artistMarketContext),
   };
+  const externalResearch = record(evidenceRecord.externalResearch);
+  const artistResearchItems = Array.isArray(externalResearch.items)
+    ? externalResearch.items.filter(item => record(item).researchScope === "artist_context") : [];
+  const artistResearchText = artistResearchItems.map(item => {
+    const value = record(item);
+    return clean(value.title) + " " + clean(value.summary);
+  });
+
   const languageTags = explicitTags(
     evidenceRecord.languages,
     evidenceRecord.languageTags,
@@ -305,6 +313,7 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
     artistMarket.artistIdentity,
     evidenceRecord.artistNationality, evidenceRecord.artistOrigin, evidenceRecord.artistCountry,
     evidenceRecord.artistCulturalBackground, evidenceRecord.artistHeritage, evidenceRecord.artistIdentity,
+    ...artistResearchText,
   );
   const matches = (terms: readonly string[], tags: string[]) => terms.some((term) => {
     const normalized = normalize(term);
@@ -331,6 +340,11 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
       ...(reference.languageMatchTerms ?? []).filter(term => matches([term], languageTags)),
       ...(reference.artistMatchTerms ?? []).filter(term => matches([term], artistIdentityTags)),
     ][0];
+    const matchedArtistResearch = artistResearchItems.find(item => {
+      const value = record(item);
+      return matches(reference.artistMatchTerms ?? [], [normalize(clean(value.title) + " " + clean(value.summary))]);
+    });
+    const matchedArtistResearchRecord = record(matchedArtistResearch);
     return [{
       ...reference,
       genreLane: genreMatched ? reference.genreLane
@@ -340,6 +354,11 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
       city: undefined,
       cityPoint: undefined,
       matchBasis: matchedBy.join(" + ") + " supplied: " + matchedTerm,
+      ...(matchedArtistResearch ? {
+        artistContextSourceTitle: clean(matchedArtistResearchRecord.title),
+        artistContextSourceUrl: clean(matchedArtistResearchRecord.sourceUrl),
+        artistContextSourceSummary: clean(matchedArtistResearchRecord.summary),
+      } : {}),
     }];
   });
 }
@@ -646,13 +665,22 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     existing.push(reference);
     referencesByTerritory.set(reference.territory, existing);
   }
-  const mapReferences = [...referencesByTerritory.entries()].map(([territory, references]) => ({
-    ...references[0],
-    territory,
-    genreLane: [...new Set(references.map(reference => reference.genreLane))].join(" / "),
-    matchBasis: [...new Set(references.map(reference => reference.matchBasis))].join("; "),
-    context: [...new Set(references.map(reference => reference.context))].join(" "),
-  }));
+  const mapReferences = [...referencesByTerritory.entries()].map(([territory, references]) => {
+    const artistSource = references.find(reference => "artistContextSourceUrl" in reference && Boolean(reference.artistContextSourceUrl));
+    const context = [...new Set(references.map(reference => reference.context))].join(" ");
+    const artistSummary = artistSource && "artistContextSourceSummary" in artistSource ? clean(artistSource.artistContextSourceSummary) : "";
+    return {
+      ...references[0],
+      territory,
+      genreLane: [...new Set(references.map(reference => reference.genreLane))].join(" / "),
+      matchBasis: [...new Set(references.map(reference => reference.matchBasis))].join("; "),
+      context: artistSummary ? context + " Artist-profile source context: " + artistSummary : context,
+      ...(artistSource && "artistContextSourceUrl" in artistSource ? {
+        sourceTitle: clean(artistSource.artistContextSourceTitle) || references[0].sourceTitle,
+        sourceUrl: clean(artistSource.artistContextSourceUrl) || references[0].sourceUrl,
+      } : {}),
+    };
+  });
   const multiRegionCoverageAliases: Record<string, string[]> = {
     "Europe, East Asia and South Africa": ["Europe", "East Asia", "South Africa"],
     "United Kingdom, North America and Africa": ["United Kingdom", "North America", "Africa"],
@@ -681,7 +709,11 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
   const prioritizedKeys = new Set(prioritizedCoverage.map(reference => reference.territory + "|" + (reference.city ?? "")));
   const researchCoverage = record(input.evidence).fixture === true ? [] : [...prioritizedCoverage, ...coverageReferences.filter(reference =>
     !prioritizedKeys.has(reference.territory + "|" + (reference.city ?? ""))
-  )].slice(0, 16);
+  )].filter(reference => !artistOriginTerritories.has(reference.territory)).slice(0, 16);
+  const sceneFitReferences = mapReferences.filter(reference => /(?:genre|language)/i.test(reference.matchBasis));
+  const artistOriginReferences = mapReferences.filter(reference =>
+    /artist identity/i.test(reference.matchBasis) && !/(?:genre|language)/i.test(reference.matchBasis));
+  const artistOriginTerritories = new Set(artistOriginReferences.map(reference => reference.territory));
   const visuals: RegionalMarketVisual[] = [
     ...result.marketMomentum.slice(0, 8).map(item => ({
       territory: item.territory,
@@ -694,19 +726,24 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
       concentrationShare: item.regionalConcentrationShare,
       observationCount: item.observationCount,
     })),
-    ...mapReferences.map(reference => ({
-      territory: reference.territory,
-      metric: "cultural_context",
-      status: "PREDICTED_CULTURAL_FIT",
-      kind: "PREDICTED_CULTURAL_FIT" as const,
-      growthRate: null,
-      acceleration: null,
-      concentrationShare: null,
-      observationCount: 0,
-      basis: [reference.genreLane, reference.matchBasis, reference.context],
-      sourceTitle: reference.sourceTitle,
-      sourceUrl: reference.sourceUrl,
-    })),
+    ...mapReferences.map(reference => {
+      const hasSceneFitEvidence = /(?:genre|language)/i.test(reference.matchBasis);
+      return {
+        territory: reference.territory,
+        metric: "cultural_context",
+        status: hasSceneFitEvidence ? "PREDICTED_CULTURAL_FIT" : "RESEARCH_COVERAGE",
+        kind: (hasSceneFitEvidence ? "PREDICTED_CULTURAL_FIT" : "RESEARCH_COVERAGE") as const,
+        growthRate: null,
+        acceleration: null,
+        concentrationShare: null,
+        observationCount: 0,
+        basis: [reference.genreLane, reference.matchBasis, reference.context,
+          hasSceneFitEvidence ? "Strategic scene-fit hypothesis only; not audience demand."
+            : "Artist-origin research context only; not a market-fit or audience-demand signal."],
+        sourceTitle: reference.sourceTitle,
+        sourceUrl: reference.sourceUrl,
+      };
+    }),
     ...researchCoverage.map(({ reference, territory, city }) => ({
       territory,
       ...(city ? { city } : {}),
@@ -722,16 +759,19 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
       sourceUrl: reference.sourceUrl,
     })),
   ];
-  const culturalBasis=[...new Set(mapReferences.map(reference=>reference.matchBasis))];
+  const culturalBasis=[...new Set(sceneFitReferences.map(reference=>reference.matchBasis))];
   const mapDisclosure=visuals.length ? [
     "The global atlas includes clickable, source-backed cultural research references; grey coverage markers show where documented context is available, not where this recording has proven audience fit.",
-    mapReferences.length
-      ? "Track-specific cultural-fit hypotheses are separately marked and use explicitly supplied "+culturalBasis.join("; ")+". "
-      : "No track-specific cultural-fit hypothesis is assigned because independent artist identity or language evidence did not qualify a source match. ",
+    sceneFitReferences.length
+      ? "Track-specific scene-fit hypotheses are separately marked and use explicitly supplied "+culturalBasis.join("; ")+". "
+      : "No track-specific genre- or language-led scene-fit hypothesis is established from the current evidence. ",
+    artistOriginReferences.length
+      ? "Artist-origin markers are research anchors only; they do not establish local scene fit, audience demand or commercial performance."
+      : "",
     result.marketMomentum.some(item=>item.status==="OBSERVED")
       ? "Observed market records are shown separately; they are not inferred from cultural references."
       : "No attributable territory or audience-performance telemetry was supplied; audience reach, growth and territory performance are not inferred.",
-  ].join(" ") : "No track-specific regional observations or qualified cultural-context matches are available. Request artist-approved origin, language and scene context, then collect current source-backed research; no audience reach or territory performance is inferred.";
+  ].filter(Boolean).join(" ") : "No track-specific regional observations or qualified cultural-context matches are available. Request artist-approved origin, language and scene context, then collect current source-backed research; no audience reach or territory performance is inferred.";
   return [
     {
       label: "REGIONAL MARKET MAP",
