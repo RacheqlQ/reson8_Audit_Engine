@@ -287,6 +287,8 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
   const externalResearch = record(evidenceRecord.externalResearch);
   const artistResearchItems = Array.isArray(externalResearch.items)
     ? externalResearch.items.filter(item => record(item).researchScope === "artist_context") : [];
+  const genreResearchItems = Array.isArray(externalResearch.items)
+    ? externalResearch.items.filter(item => record(item).researchScope === "genre_scene") : [];
   const artistResearchText = artistResearchItems.map(item => {
     const value = record(item);
     return clean(value.title) + " " + clean(value.summary);
@@ -345,6 +347,15 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
       return matches(reference.artistMatchTerms ?? [], [normalize(clean(value.title) + " " + clean(value.summary))]);
     });
     const matchedArtistResearchRecord = record(matchedArtistResearch);
+    const matchedGenreResearch = genreResearchItems.find(item => {
+      const value = record(item);
+      const researchText = normalize(clean(value.title) + " " + clean(value.summary));
+      const genreMatch = matches(reference.matchTerms ?? [], [researchText]);
+      const territoryTerms = [reference.territory, reference.market, reference.region]
+        .map(value => normalize(clean(value))).filter(Boolean);
+      return genreMatch && territoryTerms.some(term => researchText.includes(term));
+    });
+    const matchedGenreResearchRecord = record(matchedGenreResearch);
     return [{
       ...reference,
       genreLane: genreMatched ? reference.genreLane
@@ -358,6 +369,11 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
         artistContextSourceTitle: clean(matchedArtistResearchRecord.title),
         artistContextSourceUrl: clean(matchedArtistResearchRecord.sourceUrl),
         artistContextSourceSummary: clean(matchedArtistResearchRecord.summary),
+      } : {}),
+      ...(matchedGenreResearch ? {
+        genreSceneSourceTitle: clean(matchedGenreResearchRecord.title),
+        genreSceneSourceUrl: clean(matchedGenreResearchRecord.sourceUrl),
+        genreSceneSourceSummary: clean(matchedGenreResearchRecord.summary),
       } : {}),
     }];
   });
@@ -670,9 +686,15 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     const artistSummary = artistSource && "artistContextSourceSummary" in artistSource ? clean(artistSource.artistContextSourceSummary) : "";
     const artistSourceTitle = artistSource && "artistContextSourceTitle" in artistSource ? clean(artistSource.artistContextSourceTitle) : "";
     const artistSourceUrl = artistSource && "artistContextSourceUrl" in artistSource ? clean(artistSource.artistContextSourceUrl) : "";
+    const genreSource = references.find(reference => "genreSceneSourceUrl" in reference && Boolean(reference.genreSceneSourceUrl));
+    const genreSourceTitle = genreSource && "genreSceneSourceTitle" in genreSource ? clean(genreSource.genreSceneSourceTitle) : "";
+    const genreSourceUrl = genreSource && "genreSceneSourceUrl" in genreSource ? clean(genreSource.genreSceneSourceUrl) : "";
+    const genreSummary = genreSource && "genreSceneSourceSummary" in genreSource ? clean(genreSource.genreSceneSourceSummary) : "";
     const context = [...new Set(references.map(reference => reference.context))].join(" ")
       + (artistSummary ? " Artist-profile source context: " + artistSummary : "")
-      + (artistSourceTitle && artistSourceUrl ? " Artist-profile source: " + artistSourceTitle + " (" + artistSourceUrl + ")." : "");
+      + (artistSourceTitle && artistSourceUrl ? " Artist-profile source: " + artistSourceTitle + " (" + artistSourceUrl + ")." : "")
+      + (genreSummary ? " Genre-scene research source context: " + genreSummary : "")
+      + (genreSourceTitle && genreSourceUrl ? " Genre-scene research source: " + genreSourceTitle + " (" + genreSourceUrl + ")." : "");
     return {
       ...references[0],
       territory,
