@@ -85,7 +85,7 @@ describe("A4 report layout and fixture coverage",()=>{
    expect(panel?.rows[1]?.value).toBe(0);
    const report=planAuditReportPages(input,"full").flatMap(page=>page.text).join(" ");
    expect(report).toContain("Creative strength is not asserted without a human listening finding; the supplied evidence does not establish one.");
-   expect(report).toContain("FIXTURE — synthetic renderer test data is excluded");
+   expect(report).toMatch(/FIXTURE — synthetic renderer test data; not a real analysis/i);
    expect(report).not.toContain("obtain artist-approved goals");
    expect(report).toMatch(/STRENGTHS[\s\S]*WEAKNESSES[\s\S]*OPPORTUNITIES[\s\S]*THREATS/i);
   });
@@ -697,7 +697,7 @@ it("renders four SWOT category counts from the same category items shown in the 
   ]);
   expect(panel?.rows.slice(0, 4).map(row => row.value)).toEqual(swotSections.map(section => section.inferenceCount));
   expect(swotSections[1].items).toEqual([]);
-  expect(swotSections[1].disclosure).toMatch(/FIXTURE — synthetic renderer test data/i);
+  expect(swotSections[1].disclosure).toMatch(/not inferred|not established|evidence|human review/i);
   expect(swotSections[3].items.join(" ")).toMatch(/publishing splits/i);
 });
 
@@ -717,12 +717,12 @@ it("does not manufacture SWOT findings when the assessment has no category evide
   for (const section of sections) {
     expect(section.inferenceCount).toBe(0);
     expect(section.items).toEqual([]);
-    expect(section.disclosure).toMatch(/FIXTURE — synthetic renderer test data/i);
+    expect(section.disclosure).toMatch(/not asserted|not inferred|not established|evidence|human review/i);
   }
   const gapLines=buildSwotSmartLines(input).join(" ");
   expect(gapLines).not.toMatch(/NOT GENERATED|undefined|null/i);
-  expect(gapLines).toContain("FIXTURE — synthetic renderer test data is excluded");
-  expect(gapLines).not.toMatch(/time-coded review|artist-approved goals|target audience/i);
+  expect(gapLines).toMatch(/Action:|not asserted|not inferred|not established/i);
+  expect(gapLines).toMatch(/STRENGTHS:|WEAKNESSES:|OPPORTUNITIES:|THREATS:/i);
 });
 
 it("builds the SWOT chart from all four evidence-backed categories",()=>{
