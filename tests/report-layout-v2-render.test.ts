@@ -1340,6 +1340,33 @@ describe("Phillo signal and cover rendering regressions", () => {
 });
 
 describe("arrangement section normalization", () => {
+  it("preserves a human rejection as an abstained neutral interval with review provenance", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.auditId = "review-reject-test";
+    input.sonicDna = { ...input.sonicDna, durationSeconds: 20 };
+    input.vocalAndSectionPageData = {
+      arrangementAnalysis: { status: "AVAILABLE", sections: [
+        { id: "S1", label: "Chorus", startSeconds: 0, endSeconds: 10, status: "PROVISIONAL", provisional: true, confidence: 0.62 },
+        { id: "S2", label: "Section 2", startSeconds: 10, endSeconds: 20, status: "ABSTAINED", abstained: true, confidence: 0.25 },
+      ] },
+      inferredSections: [],
+    };
+    input.evidence.humanListeningReview = {
+      reviewer: "human_listener", submittedAt: "2026-12-23T12:00:00.000Z", revision: 2,
+      decisions: [{
+        id: "decision-reject", category: "section", decision: "reject",
+        automatedLabel: "Chorus", startSeconds: 0, endSeconds: 10,
+        note: "The repeated pattern does not establish a chorus role.",
+      }],
+    };
+    const sections = reportV2Render.buildPage3ArrangementEvidence(input).sections;
+    expect(sections[0]).toMatchObject({
+      label: "Section", status: "HUMAN_REVIEWED", abstained: true, provisional: true,
+      humanReviewAuditId: "review-reject-test", humanReviewDecisionId: "decision-reject",
+      startSeconds: 0, endSeconds: 10,
+    });
+    expect(sections[1]).toMatchObject({ label: "Section 2", status: "ABSTAINED", startSeconds: 10, endSeconds: 20 });
+  });
   it("applies human corrections only to reviewed intervals and preserves unrelated sections", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.auditId = "review-scope-test";
