@@ -538,7 +538,7 @@ export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContex
     matchTerms: [],
     artistMatchTerms: ["american", "united states", "u.s."],
     territory: "United States",
-    genreLane: "Artist-origin context",
+    genreLane: "Artist-context research anchor",
     context: "An artist profile that explicitly identifies a United States connection can anchor further local-scene research. The Library of Congress documents U.S. popular-song history and commercial distribution; neither source establishes this recording's audience, genre fit or demand.",
     sourceTitle: "Library of Congress — Popular Songs of the Day",
     sourceUrl: "https://www.loc.gov/collections/songs-of-america/articles-and-essays/musical-styles/popular-songs-of-the-day/"
