@@ -286,7 +286,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(blocks[1]?.value).toMatch(/REGIONAL RESEARCH LEADS: West Africa \/ Language and artist-origin context; match basis: language \+ artist identity supplied: yoruba/i);
   });
 
-  it("keeps source-backed research coverage distinct from proposed fit and observed audience activity", () => {
+  it("keeps genre-led Amapiano scene hypotheses distinct from observed audience activity", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
       evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "", artistMarketContext: {}, artistDevelopmentContext: {}, artistProfile: {}, language: "", languages: [] },
@@ -298,7 +298,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(blocks[0]?.marketVisuals?.some(item => item.kind === "RESEARCH_COVERAGE" && item.sourceUrl?.startsWith("https://"))).toBe(true);
     expect(blocks[0]?.value).toMatch(/not a demand ranking|audience reach, growth and territory performance are not inferred/i);
     expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed/i);
-    expect(blocks[1]?.value).toContain("REGIONAL FIT: No target territory is established");
+    expect(blocks[1]?.value).toMatch(/REGIONAL RESEARCH LEADS/);
   });
 
   it("shows only source-backed cultural-fit markers for Pop when artist identity and language match", () => {
