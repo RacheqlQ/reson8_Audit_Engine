@@ -21,6 +21,7 @@ import { normalizeIsrc } from "../providers/musicbrainz/client.js";
 import { providerDecision } from "../providers/provider-policy.js";
 import { getAuditSourceReadinessError } from "../audio/master-audio-evidence.js";
 import { buildMarketPlacementPlan, buildPlaylistMoodContext } from "../strategy/market-placement.js";
+import { resolveMarketingLifecycle } from "../strategy/release-lifecycle.js";
 import { sha256 } from "./content-hash.js";
 import { withAbortTimeout } from "./with-abort-timeout.js";
 
@@ -1198,6 +1199,18 @@ export async function processAuditJob(
       sourceCombination: evidence.sourceCombination,
       ...(hasMaster ? { masterAudio: { evidenceClass: "OBSERVED", provenance: "uploaded_audio_master" } } : {}),
     };
+    const assessmentLifecycle = resolveMarketingLifecycle({
+      evidence: assessmentEvidence,
+      executionMode: hasMaster ? (hasCatalog ? "combined" : "master") : "dsp_link",
+      generatedAt: new Date().toISOString(),
+    });
+    const assessmentEvidenceForProvider = {
+      ...assessmentEvidence,
+      releaseLifecycle: assessmentLifecycle.lifecycle,
+      releaseLifecycleReason: assessmentLifecycle.nextGate,
+      releaseDateDetermined: assessmentLifecycle.releaseDateDetermined,
+      identityConfidence: assessmentLifecycle.identityConfidence,
+    };
     const sonicDnaBase = masterDna
       ? dnaEvidence(masterDna)
       : assessmentMetadata
@@ -1243,7 +1256,7 @@ export async function processAuditJob(
       }
     })();
     const assessment = await awaitWithStage(deps, "ai_assessment", AI_ASSESSMENT_STAGE_TIMEOUT_MS, (signal) => deps.generateAssessment({
-      evidence: assessmentEvidence,
+      evidence: assessmentEvidenceForProvider,
       sonicDna,
       catalogMetadata: assessmentMetadata || externalResearch
         ? {
@@ -1252,6 +1265,8 @@ export async function processAuditJob(
             identity: identityEvidence(assessmentIdentity),
             reconciliation: assessmentReconciliationEvidence,
             catalogSources: assessmentEvidence.catalogSources,
+            releaseLifecycle: assessmentLifecycle.lifecycle,
+            releaseLifecycleReason: assessmentLifecycle.nextGate,
             ...(externalResearch ? { externalResearch } : {}),
           }
         : null,
@@ -1260,7 +1275,14 @@ export async function processAuditJob(
 
     const playlistDiscovery = await playlistDiscoveryPromise;
 
-    const reportSourceEvidence = playlistDiscovery ? { ...evidence, playlistDiscovery } : evidence;
+    const reportSourceEvidence = {
+      ...evidence,
+      releaseLifecycle: assessmentLifecycle.lifecycle,
+      releaseLifecycleReason: assessmentLifecycle.nextGate,
+      releaseDateDetermined: assessmentLifecycle.releaseDateDetermined,
+      identityConfidence: assessmentLifecycle.identityConfidence,
+      ...(playlistDiscovery ? { playlistDiscovery } : {}),
+    };
     // Persist one canonical evidence envelope with both report tiers. The AI
     // assessment and the PDFs now reference the exact same sanitized evidence
     // projection, while retaining the broader source record for auditability.
