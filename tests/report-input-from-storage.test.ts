@@ -321,6 +321,11 @@ it("replays immutable report inputs and refuses changed sonic DNA", () => {
       sourceType: "master_audio",
       artist: "Snapshot Artist",
       title: "Snapshot Track",
+      catalogMetadata: { lookupType: "isrc", providerStatus: "unavailable" },
+      metadataSources: [
+        { platform: "tidal", catalogId: "1781812", artist: "Snapshot Artist", title: "Snapshot Track", album: "Snapshot Album", evidenceStatus: "recognized" },
+        { platform: "apple_music", catalogId: "269573405", artist: "Snapshot Artist", title: "Snapshot Track", album: "Snapshot Album", evidenceStatus: "recognized" },
+      ],
       reconciliation: { evidenceStatus: "partial", fieldStatus: { isrc: "single_source" } },
       externalResearch: { status: "unavailable", limitations: ["No verified audience telemetry."] },
       playlistDiscovery: { status: "unavailable", candidates: [] },
@@ -345,6 +350,21 @@ it("replays immutable report inputs and refuses changed sonic DNA", () => {
   } as any;
   const snapshot = compactStoredReportReplayInput(reportInput);
   const events = [{
+    event_type: "catalog_ingestion",
+    status: "recognized",
+    created_at: "2026-12-20T14:10:00.000Z",
+    payload: { platform: "tidal", catalogId: "1781812", fields: { artist: "Snapshot Artist", title: "Snapshot Track" } },
+  }, {
+    event_type: "catalog_ingestion",
+    status: "recognized",
+    created_at: "2026-12-20T14:11:00.000Z",
+    payload: { platform: "apple_music", catalogId: "269573405", fields: { artist: "Snapshot Artist", title: "Snapshot Track" } },
+  }, {
+    event_type: "catalog_ingestion",
+    status: "unavailable",
+    created_at: "2026-12-20T14:11:30.000Z",
+    payload: { platform: "spotify", catalogId: "USSM19902992", lookupType: "isrc", raw: { lookupType: "isrc" } },
+  }, {
     event_type: "report_generated",
     status: "completed",
     created_at: "2026-12-20T14:12:27.000Z",
@@ -380,6 +400,11 @@ it("replays immutable report inputs and refuses changed sonic DNA", () => {
   expect(result?.evidence).toMatchObject({
     artist: "Snapshot Artist",
     reportInputRecovery: "PERSISTED_REPORT_INPUT_SNAPSHOT_WITH_NEW_REVIEWS",
+    catalogMetadata: {
+      platform: "apple_music", catalogId: "269573405",
+      artist: "Snapshot Artist", title: "Snapshot Track",
+      evidenceStatus: "recognized",
+    },
   });
   expect(result?.assessment.executiveSummary).toBe("Snapshot assessment, not the current mutable database value.");
   expect(result?.marketPlacement).toMatchObject({ version: "snapshot-market-plan" });
