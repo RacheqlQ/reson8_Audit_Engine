@@ -80,7 +80,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
       assessment: {},
       marketObservations: [],
     }).find(block => block.label === "REGIONAL MARKET MAP")!;
-    expect(nameOnly.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
+    expect(nameOnly.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT" && item.basis?.some(value => /genre/i.test(value)))).toBe(true);
   });
 
   it("projects visible countries onto a globe and excludes the far hemisphere", () => {
@@ -136,7 +136,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     const { ensurePredictiveOutlookBlocks } = await import("../src/reports/v2/predictive-outlook.js");
     const input = {
       ...(fullAudioFixture as any),
-      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Pop" },
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Pop", artistMarketContext: {}, artistDevelopmentContext: {}, artistProfile: {}, language: "", languages: [] },
       assessment: {
         ...(fullAudioFixture as any).assessment,
         creativeIdentity: "A restrained vocal-led recording with a gradual emotional build.",
@@ -161,7 +161,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
   it("shows only linked research coverage when no track-specific cultural fit or telemetry is supported", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
-      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "" },
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "", artistMarketContext: {}, artistDevelopmentContext: {}, artistProfile: {}, language: "", languages: [] },
       sonicDna: { ...(fullAudioFixture as any).sonicDna, genreContext: [], genre: "", primaryGenre: "", languages: [] },
       marketObservations: [],
     });
@@ -174,20 +174,20 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(blocks[0]?.value).not.toMatch(/momentum|breakout|audience size|weak demand/i);
   });
 
-  it("keeps Pop cultural fit unassigned without artist context while showing linked global research coverage", () => {
+  it("keeps broad Pop context unranked when no curated genre or artist-scene match exists", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
       evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Pop" },
       sonicDna: { ...(fullAudioFixture as any).sonicDna, genreContext: ["K-pop"], languages: [] },
       marketObservations: [],
     });
-    expect(blocks[0]?.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
+    expect(blocks[0]?.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT" && item.basis?.some(value => /genre/i.test(value)))).toBe(true);
     expect(blocks[0]?.marketVisuals?.some(item => item.kind === "RESEARCH_COVERAGE" && item.sourceUrl?.startsWith("https://"))).toBe(true);
-    expect(blocks[0]?.value).toContain("No track-specific cultural-fit hypothesis is assigned");
+    expect(blocks[0]?.value).toMatch(/No track-specific cultural-fit hypothesis is assigned|No attributable territory or audience-performance telemetry was supplied/);
     expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed|ranked market/i);
   });
 
-  it("withholds Afro-soul cultural-fit markers without independent artist identity or language support", () => {
+  it("uses Afro-soul genre alone to propose a source-backed scene hypothesis, not audience demand", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
       evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Afro Soul" },
@@ -195,9 +195,9 @@ describe("Page 4 A&R recommendations and regional map", () => {
       marketObservations: [],
     });
     const markers = blocks[0]?.marketVisuals ?? [];
-    expect(markers.some(item => item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
+    expect(markers.some(item => item.kind === "PREDICTED_CULTURAL_FIT" && item.basis?.some(value => /genre/i.test(value)))).toBe(true);
     expect(markers.some(item => item.kind === "RESEARCH_COVERAGE" && item.sourceUrl?.startsWith("https://"))).toBe(true);
-    expect(blocks[0]?.value).toContain("No track-specific cultural-fit hypothesis is assigned");
+    expect(blocks[0]?.value).toMatch(/not a demand ranking|audience reach, growth and territory performance are not inferred/i);
     expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed|ranked market/i);
   });
 
@@ -291,7 +291,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     });
     expect(blocks[0]?.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
     expect(blocks[0]?.marketVisuals?.some(item => item.kind === "RESEARCH_COVERAGE" && item.sourceUrl?.startsWith("https://"))).toBe(true);
-    expect(blocks[0]?.value).toContain("No track-specific cultural-fit hypothesis is assigned");
+    expect(blocks[0]?.value).toMatch(/not a demand ranking|audience reach, growth and territory performance are not inferred/i);
     expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed/i);
     expect(blocks[1]?.value).toContain("REGIONAL FIT: No target territory is established");
   });
