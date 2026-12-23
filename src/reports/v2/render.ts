@@ -2635,7 +2635,7 @@ export function buildSwotEvidenceGapAction(label:string,input:AuditReportInput):
 }
 
 function isBusinessDeliveryRiskLine(value:string):boolean{
- return /\b(?:rights?|credits?|ISRC|UPC|metadata|distributor|release[- ]date|release version|version identity|ownership|sample clearance|master approval|delivery|catalogue identity|recording identity|publishing splits)\b/i.test(value);
+ return /\b(?:rights?|credits?|distributor|release[- ]date|release version|version identity|ownership|sample clearance|master approval|delivery|catalogue identity|recording identity|publishing splits)\b/i.test(value);
 }
 
 export function buildSwotSmartSections(input: AuditReportInput, assessmentOverride?: Record<string,unknown>): SwotReviewerSection[] {
