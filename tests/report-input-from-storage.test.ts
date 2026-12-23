@@ -422,6 +422,17 @@ it("replays immutable report inputs and refuses changed sonic DNA", () => {
     events,
   });
   expect(changed).toBeNull();
+
+  const mismatchedEvents = events.map(event => event.event_type === "report_generated"
+    ? { ...event, payload: { ...record(event.payload), reportInput: { ...snapshot, auditId: "different-job" } } }
+    : event);
+  const mismatchedAudit = buildStoredAuditReportInput({
+    job: { id: "job-snapshot", source_type: "master_audio", completed_at: "2026-12-20T14:12:27.000Z" },
+    sonicDna: storedDna,
+    assessment: null,
+    events: mismatchedEvents,
+  });
+  expect(mismatchedAudit).toBeNull();
 });
 
 it("continues to replay legacy immutable report snapshot version 2.0.0", () => {
