@@ -2604,7 +2604,7 @@ function sanitizeSingleSourceGenreClaim(value:string,input:AuditReportInput):str
  }).join(" ").trim();
  return changed?safe:value;
 }
-export type SwotReviewerSection = { label: "STRENGTHS" | "WEAKNESSES" | "OPPORTUNITIES" | "THREATS"; items: string[]; inferenceCount: number };
+export type SwotReviewerSection = { label: "STRENGTHS" | "WEAKNESSES" | "OPPORTUNITIES" | "THREATS"; items: string[]; inferenceCount: number; disclosure: string };
  
 function uniqueFindingLines(items:string[]):string[]{
  const seen=new Set<string>();
@@ -2619,9 +2619,9 @@ export function buildSwotEvidenceGapAction(label:string,input:AuditReportInput):
  const identity=buildIdentityReconciliationRows(input);
  const unresolvedIdentity=identity.filter(row=>["Artist","Track","Album","Recording code","Release code","Label"].includes(row.field)&&!["Cross-checked","Matched","DETERMINED"].includes(row.status)).map(row=>row.field);
  const rightsCleared=evidence.rightsClearanceVerified===true&&evidence.masterApprovalVerified===true;
- if(label==="STRENGTHS")return "No creative strength is asserted without a human listening finding. Action: complete a time-coded review of the hook, performance, arrangement and production; record only audible features with timestamps.";
- if(label==="WEAKNESSES")return "No creative weakness is inferred from spectral measurements or catalogue discrepancies alone. Action: review vocal/instrument balance, mix translation, dynamics and the ending against approved references before documenting a specific issue.";
- if(label==="OPPORTUNITIES")return "Action: obtain artist-approved goals, audience and asset permissions; research relevant scenes from dated sources. Audience and cultural context are not established; do not infer demand.";
+ if(label==="STRENGTHS")return "Creative strength is not asserted without a human listening finding; the supplied evidence does not establish one. Action: complete a time-coded human review of the hook, performance, arrangement and production.";
+ if(label==="WEAKNESSES")return "Creative weakness is not inferred from spectral measurements or catalogue discrepancies alone; the supplied evidence does not establish one. Action: complete a time-coded review of mix translation, dynamics and transitions before documenting a specific issue.";
+ if(label==="OPPORTUNITIES")return "No track-specific opportunity is established from the supplied artist and market evidence. Action: obtain artist-approved goals, audience and asset permissions, then research relevant scenes from dated sources without inferring demand.";
  if(label==="THREATS"){
   const risks:string[]=[];
   if(unresolvedIdentity.length)risks.push("recording/release fields still need source checks ("+unresolvedIdentity.join(", ")+")");
@@ -2653,17 +2653,16 @@ export function buildSwotSmartSections(input: AuditReportInput, assessmentOverri
  const threats=uniqueFindingLines([...existingThreats,...businessRisks]);
  const readable=(items:string[])=>items.map(item=>readerFacingCopy(sanitizePublicReportLine(item))).filter(Boolean);
  const countNonProposed=(items:string[])=>items.filter(item=>!/^\s*\[PROPOSED\]/i.test(item)).length;
- const withGap=(label:string,items:string[])=>{
+ const section=(label:SwotReviewerSection["label"],items:string[],inferenceCount:number):SwotReviewerSection=>{
   const findings=readable(items);
-  if(findings.length)return findings;
-  const explanation=readerFacingCopy(sanitizePublicReportLine(buildSwotEvidenceGapAction(label,input)));
-  return explanation?[explanation]:[];
+  const disclosure=findings.length?"":readerFacingCopy(sanitizePublicReportLine(buildSwotEvidenceGapAction(label,input)));
+  return {label,items:findings,inferenceCount,disclosure};
  };
  return [
-  {label:"STRENGTHS",items:withGap("STRENGTHS",strengths),inferenceCount:strengths.length},
-  {label:"WEAKNESSES",items:withGap("WEAKNESSES",weaknesses),inferenceCount:weaknesses.length},
-  {label:"OPPORTUNITIES",items:withGap("OPPORTUNITIES",opportunities),inferenceCount:countNonProposed(existingOpportunities)},
-  {label:"THREATS",items:withGap("THREATS",threats),inferenceCount:countNonProposed(threats)}
+  section("STRENGTHS",strengths,strengths.length),
+  section("WEAKNESSES",weaknesses,weaknesses.length),
+  section("OPPORTUNITIES",opportunities,countNonProposed(existingOpportunities)),
+  section("THREATS",threats,countNonProposed(threats))
  ];
 }
 
@@ -3870,7 +3869,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
      const sections=buildSwotSmartSections(input);
      const blocks:Block[]=sections.map(section=>({
       label:section.label,
-      value:(section.items.length?section.items:[buildSwotEvidenceGapAction(section.label,input)]).join(" ||| ")
+      value:(section.items.length?section.items:[section.disclosure]).filter(Boolean).join(" ||| ")
      }));
      return {title:"Creative strengths, risks and SWOT",kind:undefined,blocks,
       lines:[buildSwotSmartLines(input).find(line=>line.startsWith("NEXT ACTIONS:"))??"NEXT ACTIONS: Complete the supported listening, rights and identity checks before external activation."]};
