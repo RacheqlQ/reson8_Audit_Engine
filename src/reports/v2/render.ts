@@ -3840,8 +3840,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    ...(data.energySeries?["ENERGY SERIES — "+(data.energySeriesPointCount??data.energySeries.length)+" timestamped source points; chart preserves extrema using "+data.energySeries.length+" plotted points."]:[]),
    ...(data.sonicAxes?["SONIC DNA AXES — "+Object.entries(data.sonicAxes).map(([name,axis])=>name+" "+axis.value+"/100"+(axis.note?" ("+axis.note+")":"")).join("; ")]:[])
   ]},
-  {title:"Song structure and creative analysis",kind:"narrative",blocks:buildStructureEditorialBlocks(input)},
-  {title:"A&R positioning and artist development",kind:"narrative",blocks:buildAandRPositioningBlocks(input)},
+  {title:"A&R positioning and regional market",kind:"predictive-outlook",blocks:buildPredictiveOutlookBlocks(input)},
   ...(tier==="full"
    ?[(()=>{
      const actual=buildSwotSmartSections(input).filter(section=>section.items.length>0);
@@ -3856,7 +3855,10 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
      return {title:"Creative strengths, risks and SWOT",kind:actual.length===4?undefined:"narrative",blocks,
       lines:[buildSwotSmartLines(input).find(line=>line.startsWith("NEXT ACTIONS:"))??"NEXT ACTIONS: Complete the supported listening, rights and identity checks before external activation."]};
     })()]
-   :[{title:"Production and release recommendations",kind:"narrative",blocks:buildSampleActionBlocks(input)}])
+   :[
+    {title:"A&R positioning and artist development",kind:"narrative",blocks:buildAandRPositioningBlocks(input)},
+    {title:"Production and release recommendations",kind:"narrative",blocks:buildSampleActionBlocks(input)}
+   ])
 
  ];
  if(tier==="full"){
@@ -3931,6 +3933,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     lines:(!comparableBlocks.length&&!data.sonicAxes&&!buildPage8EnergyContourModel(input).original.available)
     ?["No source-backed comparable lane is supplied. Action: select verified reference recordings after human listening and recording-identity review; compare audible arrangement, performance and production features without claiming similarity scores."]:[]
    ,kind:"narrative"},
+   {title:"Original master and proposed arrangement comparison",blocks:[],kind:"arrangement-comparison"},
 
    {title:"Commercial opportunity and campaign strategy",blocks:[
     paragraph("Campaign position",isPostRelease
@@ -4926,6 +4929,11 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    const recommendationHeight=recommendationTop-82;
    drawAandRRecommendationsPanel(page,recommendations,M,recommendationTop,W-2*M,recommendationHeight,fonts);
    chartCursor=74;
+  }else if(spec.kind==="arrangement-comparison"){
+   const top=H-92;
+   const graphHeight=drawProposedArrangementBar(page,top,fonts,input);
+   if(top-graphHeight<76)throw new Error("The original-master versus proposed-arrangement graph exceeds the safe Page 8 layout.");
+   chartCursor=74;
   }else if(spec.kind==="narrative"){
    let y=H-92;
    const compactNarrative=spec.title==="Commercial opportunity and campaign strategy";
@@ -4937,7 +4945,6 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
     :compactProduction
      ?spec.blocks.map(b=>({...b,value:boundedCardCopy(b.value,b.label==="Vocal evidence limits"?320:b.label==="Arrangement and vocal provenance"?260:b.label==="Production and arrangement guidance"?260:200)}))
      :spec.blocks;
-   let arrangementContourRendered=false;
    for(const b of narrativeBlocks){
     const h=card(page,M,y,W-2*M,b.label,[b.value],fonts,{
      accent:C.gold,provenance:b.provenance,compact:compactPage,
@@ -4949,12 +4956,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
     if(b.arrangementBar?.length){
      const barHeight=drawProposedArrangementBar(page,y,fonts,input);
      y-=barHeight+5;
-     arrangementContourRendered=true;
     }
-   }
-   if(spec.title==="Comparable recordings and competitive positioning"&&!arrangementContourRendered){
-    const barHeight=drawProposedArrangementBar(page,y,fonts,input);
-    y-=barHeight+5;
    }
    if(spec.title==="Comparable recordings and competitive positioning"&&data.sonicAxes){
     const axesHeight=drawCompactSonicAxes(page,data,fonts,y);
