@@ -333,15 +333,19 @@ function hasHumanReviewedFinalChorusOutro(sections:Array<Record<string,unknown>>
 }
 function hasUsableArrangementSequence(sections:Array<Record<string,unknown>>):boolean{
  // A reportable arrangement is first a measured timeline, not a set of
- // confident semantic role names. Preserve two or more valid measured
- // intervals even when the detector abstains on Verse/Chorus/Bridge labels.
- // normalizeArrangementSections has already rejected invalid boundaries and
- // unsupported labels, and converts low-confidence roles to neutral Section N.
- if(sections.length<2)return false;
+ // confident semantic role names. Preserve multiple measured intervals even
+ // when roles abstain. Also preserve the detector's explicit full-track
+ // abstention as one neutral interval so the report can state what was measured
+ // and why no internal section boundary was asserted.
  const measuredIntervals=sections.every(section=>
   finite(section.startSeconds)&&finite(section.endSeconds)&&Number(section.endSeconds)>Number(section.startSeconds)
  );
- return measuredIntervals;
+ if(!measuredIntervals)return false;
+ if(sections.length>=2)return true;
+ const only=sections[0];
+ return Boolean(only && Number(only.startSeconds)===0 && only.abstained===true
+  && only.status==="ABSTAINED"
+  && ["SECTION_BOUNDARY_EVIDENCE_INSUFFICIENT","ENERGY_CONTRAST_BELOW_MINIMUM"].includes(str(only.ruleFired,"")));
 }
 export function getReportableArrangementSequence(values:unknown[]):Array<Record<string,unknown>>{
  const normalized=normalizeArrangementSections(values);
@@ -3484,6 +3488,7 @@ export function buildArrangementReferenceLine(input:AuditReportInput):string{
  const neutralOnly=sections.length>0&&sections.every(section=>/^Section(?:\s+\d+)?$/i.test(String(section.label??"").trim()));
  const sectionCopy=sections.length
   ?reviewedEnding?"Section labels and the user-reviewed Final Chorus → Outro ending are shown on page 3"
+   :neutralOnly&&sections.length===1?"Only the full-track interval is measured on page 3; no internal boundary cleared the evidence threshold, and musical roles remain unclassified"
    :neutralOnly?"Measured section intervals are shown on page 3; musical roles remain unclassified"
    :"Provisional section labels are shown on page 3"
   :"No reportable section sequence cleared the evidence threshold on page 3";
