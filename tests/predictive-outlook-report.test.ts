@@ -319,6 +319,43 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(blocks[0]?.marketVisuals?.find(item => /Nigeria/i.test(item.territory))?.basis?.some(item => /artist identity supplied: nigerian/i.test(item))).toBe(true);
   });
 
+  it("uses a sourced artist profile as origin context without mislabelling it as regional fit or audience demand", () => {
+    const block = buildPredictiveOutlookBlocks({
+      generatedAt: "2026-12-23T12:00:00.000Z",
+      evidence: {
+        fixture: false,
+        artist: "Michael Jackson",
+        title: "Human Nature",
+        genre: "Pop",
+        externalResearch: {
+          status: "partial",
+          items: [{
+            source: "wikipedia",
+            sourceName: "Wikipedia",
+            sourceUrl: "https://en.wikipedia.org/wiki/Michael_Jackson",
+            title: "Michael Jackson",
+            summary: "Michael Jackson was an American singer, songwriter and dancer.",
+            sourceQuality: "secondary",
+            confidence: 0.62,
+            use: "context_only",
+            researchScope: "artist_context",
+          }],
+        },
+      },
+      sonicDna: { genreClassification: { primaryGenre: "Pop" } },
+      assessment: {},
+      marketObservations: [],
+    }).find(item => item.label === "REGIONAL MARKET MAP")!;
+
+    const originMarker = block.marketVisuals?.find(item => item.territory === "United States");
+    expect(originMarker?.kind).toBe("RESEARCH_COVERAGE");
+    expect(originMarker?.basis?.join(" ")).toMatch(/Artist-origin context|artist identity supplied: american/i);
+    expect(originMarker?.basis?.join(" ")).toContain("https://en.wikipedia.org/wiki/Michael_Jackson");
+    expect(block.marketVisuals?.some(item => item.territory === "United States" && item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
+    expect(block.value).toMatch(/Artist-origin markers are research anchors only/i);
+    expect(block.value).toMatch(/audience reach, growth and territory performance are not inferred/i);
+  });
+
   it("recognizes language and artist identity supplied through explicit profile fields", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
