@@ -603,6 +603,10 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     : null;
   const sourceEvidence = evidence && typeof evidence === "object" ? evidence : {};
   const campaignContextAvailable=hasTrackSpecificCampaignContext(sourceEvidence);
+  const lifecycleValue=String(sourceEvidence.releaseLifecycle??"").toUpperCase();
+  const sourceCombination=String(sourceEvidence.sourceCombination??"").toLowerCase();
+  const postReleaseContext=lifecycleValue==="POST_RELEASE"||sourceCombination==="master_and_dsp"||sourceCombination==="dsp_only"
+    ||sourceEvidence.sourceType==="dsp_link"||sourceEvidence.sourceType==="combined";
   const fieldProvenance = sourceEvidence.fieldProvenance && typeof sourceEvidence.fieldProvenance === "object"
     ? sourceEvidence.fieldProvenance as Record<string, unknown> : {};
   const genreCandidates = Array.isArray(genre?.genres)
@@ -707,11 +711,17 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     mutableAssessment.promotionPlan={
       ...promotion,
       preRelease:retainEvidenceBackedGapCopy(promotion.preRelease)
-        || "No artist-approved pre-release brief or release details were supplied; confirm whether a future release is planned and document the objective before proposing pre-release activity.",
+        || (postReleaseContext
+          ? "Not applicable: this recording is already released; do not schedule pre-release activity."
+          : "No artist-approved pre-release brief or release details were supplied; confirm whether a future release is planned and document the objective before proposing pre-release activity."),
       releaseWindow:retainEvidenceBackedGapCopy(promotion.releaseWindow)
-        || "Release date and edition details remain unresolved or were not supplied; reconcile the source records before scheduling any release-window activity.",
+        || (postReleaseContext
+          ? "Retrospective audit only: review actual delivery history and dated release-window records; do not schedule a new original-release campaign."
+          : "Release date and edition details remain unresolved or were not supplied; reconcile the source records before scheduling any release-window activity."),
       postRelease:retainEvidenceBackedGapCopy(promotion.postRelease)
-        || "No artist-approved post-release campaign brief or audience objective was supplied; obtain the objective, approved assets and platform-native performance data before recommending activation or scale.",
+        || (postReleaseContext
+          ? "No artist-approved post-release campaign brief or audience objective was supplied; obtain the current objective, approved assets and platform-native performance data before proposing a post-release content refresh or audience-development activity."
+          : "No artist-approved post-release campaign brief or audience objective was supplied; obtain the objective, approved assets and platform-native performance data before recommending activation or scale."),
       contentIdeas:[],pitchingAngles:[],playlistCategories:[],
       industryPractice:retainEvidenceBackedGapCopy(promotion.industryPractice)
         || "No source record for a named label or partner was supplied; verify its current published criteria before making partner-specific claims.",
@@ -1144,10 +1154,20 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       priorities: Array.isArray(mutable.releaseStrategy.priorities) ? mutable.releaseStrategy.priorities.filter(isEvidenceBackedGapText) : [],
     };
     if (mutable.promotionPlan) mutable.promotionPlan = {
-      ...mutable.promotionPlan, preRelease: retainEvidenceBackedGapCopy(mutable.promotionPlan.preRelease),
-      releaseWindow: retainEvidenceBackedGapCopy(mutable.promotionPlan.releaseWindow),
-      postRelease: retainEvidenceBackedGapCopy(mutable.promotionPlan.postRelease),
-      contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "",
+      ...mutable.promotionPlan,
+      preRelease: postReleaseContext
+        ? "Not applicable: this recording is already released; do not schedule pre-release activity."
+        : retainEvidenceBackedGapCopy(mutable.promotionPlan.preRelease),
+      releaseWindow: postReleaseContext
+        ? "Retrospective audit only: review actual delivery history and dated release-window records; do not schedule a new original-release campaign."
+        : retainEvidenceBackedGapCopy(mutable.promotionPlan.releaseWindow),
+      postRelease: retainEvidenceBackedGapCopy(mutable.promotionPlan.postRelease)
+        || (postReleaseContext
+          ? "No artist-approved post-release campaign brief or audience objective was supplied; obtain the current objective, approved assets and platform-native performance data before proposing a post-release content refresh or audience-development activity."
+          : ""),
+      contentIdeas: [], pitchingAngles: [], playlistCategories: [],
+      industryPractice: retainEvidenceBackedGapCopy(mutable.promotionPlan.industryPractice)
+        || "No source record for a named label or partner was supplied; verify its current published criteria before making partner-specific claims.",
     };
     const executionGenerationProvenance = mutable.generationProvenance && typeof mutable.generationProvenance === "object"
       ? mutable.generationProvenance as Record<string, unknown> : {};
