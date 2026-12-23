@@ -1291,11 +1291,25 @@ export function createSupabaseAuditStore(
 
       const { data: events, error: eventError } = await admin.from("audit_events")
         .select("event_type,status,created_at,payload").eq("audit_job_id", jobId)
-        .in("event_type", ["processing_claimed", "processing_started", "recognition", "catalog_ingestion", "sonic_dna", "evidence_reconciliation", "ar_assessment", "report_generated", "audit_completed", "catalog_links_submitted", "audit_failed", "provider_attempt", "assessment_section_completed"])
+        .in("event_type", ["processing_claimed", "processing_started", "recognition", "catalog_ingestion", "sonic_dna", "evidence_reconciliation", "ar_assessment", "report_generated", "audit_completed", "catalog_links_submitted", "audit_failed", "provider_attempt", "assessment_section_completed", "human_listening_review"])
         .order("created_at", { ascending: false });
       if (eventError) throw new Error("Unable to read audit events");
 
       const orderedEvents = events ?? [];
+      const listeningReviewEvent = orderedEvents.find(event => event.event_type === "human_listening_review");
+      const listeningReviewPayload = listeningReviewEvent?.payload && typeof listeningReviewEvent.payload === "object"
+        ? listeningReviewEvent.payload as Record<string, unknown> : null;
+      const listeningReviewData = listeningReviewPayload?.review && typeof listeningReviewPayload.review === "object"
+        ? listeningReviewPayload.review as Record<string, unknown> : null;
+      const listeningReview = listeningReviewPayload && listeningReviewData
+        ? {
+          revision: Math.max(1, Number(listeningReviewPayload.revision) || 1),
+          submittedAt: typeof listeningReviewPayload.submittedAt === "string" ? listeningReviewPayload.submittedAt : "",
+          overallNotes: typeof listeningReviewData.overallNotes === "string" ? listeningReviewData.overallNotes : "",
+          decisions: Array.isArray(listeningReviewData.decisions) ? listeningReviewData.decisions : [],
+          contributeToEngineLearning: listeningReviewData.contributeToEngineLearning === true,
+        }
+        : null;
       const submittedEvent = [...orderedEvents].reverse().find((event) => event.event_type === "catalog_links_submitted");
       const submittedPayload = submittedEvent?.payload as Record<string, unknown> | null;
       const catalogUrlsSubmitted = Array.isArray(submittedPayload?.submittedLinks)
@@ -1406,6 +1420,7 @@ export function createSupabaseAuditStore(
           : job.status === "failed" ? "Audit processing: a required stage could not be completed. Please retry the audit." : null,
         sample: sample ? { available: sample.access_status === "available", version: sample.version } : { available: false },
         full: full ? { available: full.access_status === "available", version: full.version } : { available: false },
+        listeningReview,
         catalogUrlsSubmitted, catalogSources, assessmentDiagnostics,
       };
       console.info(JSON.stringify({ event: "audit_status_read_completed", durationMs: Date.now() - statusStartedAt, queryCount: 3 }));
