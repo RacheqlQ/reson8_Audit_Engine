@@ -1383,7 +1383,7 @@ describe("evidence-first local A&R provider contract", () => {
       const request = mock.mock.calls.map(call => JSON.parse(String(call[1]?.body)))
         .find(body => JSON.parse(body.messages[1].content).sectionGroup === group);
       expect(request).toBeDefined();
-      expect(request.messages[0].content).toContain("Use empty strings and empty arrays when the supplied evidence cannot support a track-specific answer");
+      expect(request.messages[0].content).toContain("provide a concise explicit limitation, the missing evidence and a practical verification action");
       expect(request.messages[0].content).toContain("Never fabricate a section, arrangement role, instrument, mix fault, key, date, anniversary");
       expect(request.messages[0].content).toContain("Do not create a generic campaign template to fill report fields");
     },
