@@ -1012,10 +1012,20 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     });
   }
   const originalEvidenceLabels = Array.isArray(assessment.evidenceLabels) ? assessment.evidenceLabels : [];
+  const identityReconciliation = sourceEvidence.reconciliation && typeof sourceEvidence.reconciliation === "object"
+    ? sourceEvidence.reconciliation as Record<string, unknown> : {};
+  const supportedReconciledFields = Array.isArray(identityReconciliation.reconciledFields)
+    ? identityReconciliation.reconciledFields.filter((field): field is string => typeof field === "string") : [];
+  const identityConflictRecords = [
+    ...(Array.isArray(identityReconciliation.conflicts) ? identityReconciliation.conflicts : []),
+    ...(Array.isArray(identityReconciliation.releaseContextDifferences) ? identityReconciliation.releaseContextDifferences : []),
+  ].filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object" && !Array.isArray(item)));
+  const hasEvidenceFieldConflict = (field: string) => identityConflictRecords.some(item =>
+    String(item.field ?? "").replace(/[^a-z]/gi, "").toLowerCase() === field.toLowerCase());
   const fieldPatterns: Array<[string, RegExp]> = [
-    ["artist", /\\bartist\\b/i], ["title", /\\btitle\\b/i], ["album", /\\balbum\\b/i],
-    ["releaseDate", /\\brelease[ -]date\\b/i], ["isrc", /\\bisrc\\b/i],
-    ["upc", /\\b(?:upc|ean)\\b/i], ["label", /\\blabel\\b/i],
+    ["artist", /\bartist\b/i], ["title", /\btitle\b/i], ["album", /\balbum\b/i],
+    ["releaseDate", /\brelease[ -]date\b/i], ["isrc", /\bisrc\b/i],
+    ["upc", /\b(?:upc|ean)\b/i], ["label", /\blabel\b/i],
   ];
   const reconciledEvidenceLabels = originalEvidenceLabels.filter((entry: unknown) => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) return false;
@@ -1023,16 +1033,18 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     if (label.label !== "RECONCILED" || typeof label.claim !== "string" || typeof label.source !== "string") return false;
     const claimedFields = fieldPatterns.filter(([, pattern]) => pattern.test(label.claim as string)).map(([field]) => field);
     return claimedFields.length > 0 && claimedFields.every(field =>
-      reconciledFields.includes(field) && !hasIdentityConflict(field));
+      supportedReconciledFields.includes(field) && !hasEvidenceFieldConflict(field));
   });
   if (reconciledEvidenceLabels.length) {
     const current = Array.isArray(mutable.evidenceLabels) ? mutable.evidenceLabels : [];
     const existingKeys = new Set(current.map((entry: unknown) => {
-      const item = record(entry);
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) return "";
+      const item = entry as Record<string, unknown>;
       return String(item.claim ?? "") + "|" + String(item.source ?? "");
     }));
     mutable.evidenceLabels = [...current, ...reconciledEvidenceLabels.filter((entry: unknown) => {
-      const item = record(entry);
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) return false;
+      const item = entry as Record<string, unknown>;
       return !existingKeys.has(String(item.claim ?? "") + "|" + String(item.source ?? ""));
     })];
   }
