@@ -388,6 +388,20 @@ describe("Phillo evidence guardrails", () => {
     expect(risks).toContain("Competing key readings:");
   });
 
+  it("rejects the production-style spectral-balance claim as an unsupported creative strength", () => {
+    const sanitized = sanitizeAssessmentForEvidence({
+      ...baseAssessment,
+      strengths: [
+        "ACOUSTIC PROFILE shows a well-balanced spectral distribution (mid-band energy 0.38, low-band 0.51) suitable for diverse playback environments.",
+      ],
+    }, {
+      provenance: "uploaded_audio_master",
+      rmsEnvelopeSpreadDb: 11,
+    }, { catalogSources: [] });
+
+    expect(sanitized.strengths).toEqual([]);
+  });
+
   it("preserves tempo and lane claims when tempo confidence and provider genre evidence are adequate", () => {
     const result = sanitizeAssessmentForEvidence(baseAssessment, {
       provenance: "uploaded_audio_master",
