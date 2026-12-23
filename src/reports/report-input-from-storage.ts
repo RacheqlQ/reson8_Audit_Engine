@@ -308,9 +308,16 @@ export function buildStoredAuditReportInput(input: {
       .filter(event => event.event_type === type && Number.isFinite(Date.parse(string(event.created_at))) &&
         Date.parse(string(event.created_at)) > snapshotGeneratedAt)
       .sort((left, right) => Date.parse(string(right.created_at)) - Date.parse(string(left.created_at)))[0] ?? {};
-    const listeningReviewPayload = record(eventAfterSnapshot("human_listening_review").payload);
+    const listeningReviewEvent = eventAfterSnapshot("human_listening_review");
+    const listeningReviewPayload = record(listeningReviewEvent.payload);
     const humanListeningReview = record(listeningReviewPayload.review);
-    if (Object.keys(humanListeningReview).length) snapshotEvidence.humanListeningReview = humanListeningReview;
+    if (Object.keys(humanListeningReview).length) snapshotEvidence.humanListeningReview = {
+      ...humanListeningReview,
+      auditId: string(humanListeningReview.auditId) || string(job.id),
+      submittedAt: string(listeningReviewPayload.submittedAt) || string(listeningReviewEvent.created_at),
+      revision: typeof listeningReviewPayload.revision === "number"
+        ? listeningReviewPayload.revision : humanListeningReview.revision,
+    };
     const humanKeyReview = parseHumanKeyReview(eventAfterSnapshot("human_key_review").payload);
     const hasNewReviews = Object.keys(humanListeningReview).length > 0 || Boolean(humanKeyReview);
     const snapshotMode = string(storedReportInput.executionMode);
