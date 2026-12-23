@@ -2190,7 +2190,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
           return !negated;
         });
       const preReleaseMisaligned = !/not applicable|already (?:been )?released|no pre-release activity/i.test(preRelease)
-        || hasUnnegatedAction(preRelease, /\b(?:prepare|schedule|launch|announce|tease|pre[- ]release campaign)\b/gi);
+        || hasUnnegatedAction(preRelease, /\b(?:pre[- ]release (?:campaign|activity|teasers?|launch)|(?:prepare|schedule|launch|announce|tease)\b[^.;]{0,60}\b(?:pre[- ]release|release campaign|teasers? before release|before launch)\b)/gi);
       const releaseWindowMisaligned = !/historical|retrospective|audit|not applicable|already released/i.test(releaseWindow)
         || hasUnnegatedAction(releaseWindow, /\b(?:upcoming release|release[- ]day launch|launch campaign|release[- ]window rollout)\b/gi);
       const postReleaseMissing = !/post[- ]release|catalog(?:ue)?|content refresh|audience development|engagement|campaign|re[- ]pitch|partner|territor/i.test(postRelease);
