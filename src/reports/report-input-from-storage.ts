@@ -198,10 +198,14 @@ export function buildStoredAuditReportInput(input: {
   const submittedLinks = array(eventPayload("catalog_links_submitted").submittedLinks)
     .filter((value): value is string => typeof value === "string");
   const catalogEvents = events.filter((event) => event.event_type === "catalog_ingestion");
-  const metadataSources: JsonRecord[] = catalogEvents.map((event) => ({
-    ...record(event.payload),
-    status: string(event.status) || "recorded",
-  }));
+  const metadataSources: JsonRecord[] = catalogEvents.map((event) => {
+    const payload = record(event.payload);
+    return {
+      ...payload,
+      provider: string(payload.provider) || string(payload.platform),
+      status: string(event.status) || "recorded",
+    };
+  });
   const providers = unique(metadataSources.map((source) => string(source.provider)));
   const unavailableProviders = unique(metadataSources
     .filter((source) => ["unavailable", "failed", "error"].includes(string(source.status).toLowerCase()))
