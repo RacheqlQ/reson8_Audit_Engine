@@ -2439,6 +2439,11 @@ export function buildRegionalFitHypothesisLine(input:AuditReportInput):string{
  if(anchors.length){
   return "Regional fit hypothesis: test "+anchors.join(" / ")+" through local tastemakers and comparable releases; scene relevance, not evidence of demand.";
  }
+ const genreCue=sourceLine.match(/Regional scene fit hypothesis:\\s*the\\s+[^()]+\\(([^)]+)\\)/i)?.[1]?.trim();
+ if(genreCue){
+  const cue=genreCue.slice(0,48);
+  return "Regional scene-fit hypothesis: research "+cue+" scenes, local media, radio and live circuits; validate with dated independent sources and artist strategy. No audience demand is inferred.";
+ }
  if(sourceLine&&sourceLine.length<=200)return sourceLine;
  return "No target territory is proposed. Request artist-approved origin, language and scene context, then research local scenes and comparable releases; do not infer demand from genre alone.";
 }
