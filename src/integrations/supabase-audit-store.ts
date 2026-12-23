@@ -980,10 +980,23 @@ export function createSupabaseAuditStore(
     async saveAssessment(jobId, claimToken, assessment, signal) {
       const { provider, model, promptVersion } = assessment.generationProvenance;
       await fencedStep(jobId, claimToken, "assessment", {
-        model,
+        provider, model,
         promptVersion, assessment,
         eventPayload: { provider, model, promptVersion, confidence: assessment.confidence },
       }, signal);
+      // The existing persist_fenced_audit_step SQL function historically wrote
+      // provider='groq' for every assessment. Correct that legacy default using
+      // the actual final generator, while re-checking the active lease first.
+      const { data: activeJob, error: activeJobError } = await admin.from("audit_jobs")
+        .select("status,claim_token").eq("id", jobId).maybeSingle();
+      if (activeJobError || !activeJob || activeJob.status !== "processing" || activeJob.claim_token !== claimToken) {
+        throw new Error("AUDIT_LEASE_LOST");
+      }
+      const { data: savedAssessment, error: provenanceError } = await admin.from("audit_assessments")
+        .update({ provider }).eq("audit_job_id", jobId).select("audit_job_id").maybeSingle();
+      if (provenanceError || !savedAssessment) {
+        throw new Error("Unable to persist actual assessment provider provenance");
+      }
     },
     async saveReport(jobId, claimToken, tier, pdf, reportInput, signal) {
       signal?.throwIfAborted();
