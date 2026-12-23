@@ -430,6 +430,26 @@ export function buildStoredAuditReportInput(input: {
     ) return null;
     const snapshotEvidence = { ...record(storedReportInput.evidence) };
     const snapshotAssessment = record(storedReportInput.assessment);
+    const snapshotMetadataSources = array(snapshotEvidence.metadataSources).map(value => {
+      const source = record(value);
+      const platform = string(source.platform);
+      const catalogId = string(source.catalogId);
+      const matchingEvents = catalogEvents.filter(event => {
+        const payload = record(event.payload);
+        return platform && catalogId && string(payload.platform) === platform && string(payload.catalogId) === catalogId;
+      }).sort((left, right) =>
+        (Date.parse(string(right.created_at)) || 0) - (Date.parse(string(left.created_at)) || 0)
+      );
+      const matchingEvent = matchingEvents.find(event =>
+        ["recognized", "partial"].includes(string(event.status).toLowerCase())
+      ) ?? matchingEvents[0];
+      return {
+        ...source,
+        provider: string(source.provider) || platform,
+        ...(matchingEvent ? { evidenceStatus: string(matchingEvent.status) } : {}),
+      };
+    });
+    if (snapshotMetadataSources.length) snapshotEvidence.metadataSources = snapshotMetadataSources;
     const snapshotCatalogMetadata = record(snapshotEvidence.catalogMetadata);
     const snapshotCatalogLookupType = (
       string(snapshotCatalogMetadata.lookupType) || string(record(snapshotCatalogMetadata.raw).lookupType)
