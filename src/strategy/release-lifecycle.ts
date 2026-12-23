@@ -94,14 +94,25 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
 
   const explicitlyReconciled = reconciledFields.includes("releaseDate")
     || String(releaseDateEvidence.verificationStatus ?? "").toLowerCase() === "reconciled";
-  if (!explicitlyReconciled) return false;
   const provenance = record(evidence.fieldProvenance).releaseDate
     ?? record(identity.fieldProvenance).releaseDate
     ?? evidence.releaseDateSource;
   const source = typeof provenance === "string"
     ? text(provenance)
-    : text(record(provenance).source) ?? text(record(provenance).provider);
-  return Boolean(source && !/^(?:unknown|unavailable|unverified|not[_ -]?supplied|reconciled_tracks|catalogue|catalog|source_returned)$/i.test(source));
+    : text(record(provenance).source) ?? text(record(provenance).provider) ?? text(record(provenance).platform);
+  const normalizeProvider = (value: unknown) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const providerKey = normalizeProvider(source);
+  const hasSingleRecognizedSourceDate = Boolean(providerKey) && sourceRecords.some(item => {
+    const itemProvider = normalizeProvider(item.provider ?? item.platform ?? item.source);
+    const status = String(item.status ?? item.evidenceClass ?? item.evidence_status ?? "").toLowerCase();
+    const catalogId = String(item.catalogId ?? item.catalog_id ?? item.id ?? "").trim();
+    const itemDate = (text(item.releaseDate) ?? text(record(item.metadata).releaseDate)
+      ?? text(record(item.catalogMetadata).releaseDate) ?? text(record(evidence.catalogMetadata).releaseDate) ?? "").slice(0, 10);
+    return itemProvider === providerKey && Boolean(catalogId) && itemDate === date.slice(0, 10)
+      && ["recognized", "matched", "reconciled", "confirmed", "verified"].includes(status);
+  });
+  const usableProvenance = Boolean(source && !/^(?:unknown|unavailable|unverified|not[_ -]?supplied|reconciled_tracks|catalogue|catalog|source_returned)$/i.test(source));
+  return Boolean(usableProvenance && (explicitlyReconciled || hasSingleRecognizedSourceDate));
 }
 
 export function resolveMarketingLifecycle(input: {
