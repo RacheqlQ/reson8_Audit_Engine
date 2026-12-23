@@ -446,8 +446,8 @@ export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContex
     territory: "West Africa",
     genreLane: "Contemporary Afrobeats",
     context: "Afrobeats is a broad contemporary popular-music category with Nigerian and wider West African associations. Do not conflate it with the distinct historical genre Afrobeat; language, artist identity and local listening review must narrow any territory hypothesis.",
-    sourceTitle: "Yale University Library — African Music Research Guide: Popular & Contemporary Genres; De Gruyter — Meaning construction in Nigerian multilingual hip hop",
-    sourceUrl: "https://www.degruyterbrill.com/document/doi/10.1515/lass-2023-0021/html"
+    sourceTitle: "Emmanuel Adeniyi — Nigerian Afrobeats and Religious Stereotypes: Pushing the Boundaries of a Music Genre Beyond the Locus of Libertinism, Contemporary Music Review (2020)",
+    sourceUrl: "https://doi.org/10.1080/07494467.2020.1753475"
   },
   {
     id: "nigeria-juju-apala",
