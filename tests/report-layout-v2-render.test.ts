@@ -4056,7 +4056,7 @@ describe("timestamped human section corrections", () => {
   it("applies a ranged section correction to the matching arrangement interval without rewriting measured boundaries", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.auditId = "human-review-overlay-test";
-    input.evidence = { ...input.evidence, humanListeningReview: { decisions: [
+    input.evidence = { ...input.evidence, humanListeningReview: { auditId: input.auditId, decisions: [
       { timeSeconds: 77, startSeconds: 77, endSeconds: 104, category: "section", decision: "correct", automatedLabel: "Verse 2", correctedLabel: "Pre-Chorus", note: "Build and harmonic lift." },
     ] } };
     input.vocalAndSectionPageData = {
