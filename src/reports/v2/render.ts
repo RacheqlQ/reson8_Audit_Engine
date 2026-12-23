@@ -3848,15 +3848,11 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   {title:"A&R positioning and regional market",kind:"predictive-outlook",blocks:buildPredictiveOutlookBlocks(input)},
   ...(tier==="full"
    ?[(()=>{
-     const actual=buildSwotSmartSections(input).filter(section=>section.items.length>0);
-     const missing=buildSwotSmartSections(input).filter(section=>section.items.length===0);
-     const blocks:Block[]=[
-      ...actual.map(section=>({
-       label:section.label,
-       value:section.items.map((item,index)=>(section.label==="STRENGTHS"?"S":section.label==="WEAKNESSES"?"W":section.label==="OPPORTUNITIES"?"O":"T")+(index+1)+" — "+item).join(" ||| ")
-      })),
-      ...(missing.length?[{label:"EVIDENCE GAPS TO INVESTIGATE",value:missing.map(section=>section.label+": "+buildSwotEvidenceGapAction(section.label,input)).join("\n")}]:[])
-     ];
+     const sections=buildSwotSmartSections(input);
+     const blocks:Block[]=sections.map(section=>({
+      label:section.label,
+      value:(section.items.length?section.items:[buildSwotEvidenceGapAction(section.label,input)]).join(" ||| ")
+     }));
      return {title:"Creative strengths, risks and SWOT",kind:undefined,blocks,
       lines:[buildSwotSmartLines(input).find(line=>line.startsWith("NEXT ACTIONS:"))??"NEXT ACTIONS: Complete the supported listening, rights and identity checks before external activation."]};
     })()]
