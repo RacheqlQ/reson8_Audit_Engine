@@ -4192,6 +4192,16 @@ describe("persisted human arrangement decisions and Page 8 editorial contour", (
         endSeconds: 179.397,
       }],
     };
+    input.vocalAndSectionPageData = {
+      ...input.vocalAndSectionPageData,
+      humanArrangementReview: {
+        auditId: "different-audit", source: "USER_REVIEW", status: "CONFIRMED",
+        scope: "terminal_sections", sections: [
+          { label: "Final Chorus", startSeconds: 159.289, endSeconds: 179.397 },
+          { label: "Outro", startSeconds: 179.397, endSeconds: 192.037 },
+        ],
+      },
+    };
     expect(reportV2Render.mergedVocalArrangementSource(input).humanArrangementReview).toBeUndefined();
   });
 
