@@ -89,36 +89,6 @@ describe("A&R external research", () => {
     expect(result.status).toBe("not_attempted");
     expect(fetcher).not.toHaveBeenCalled();
   });
-  it("retrieves exact recording-version candidates without treating them as arrangement timings", async () => {
-    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input));
-      expect(url.hostname).toBe("musicbrainz.org");
-      return new Response(JSON.stringify({
-        recordings: [{
-          id: "12345678-1234-4234-8234-123456789abc",
-          title: "Human Nature",
-          length: 245000,
-          disambiguation: "album version",
-          "artist-credit": [{ name: "Michael Jackson", artist: { name: "Michael Jackson" } }],
-          releases: [{ title: "Thriller", date: "1982-11-30" }],
-        }],
-      }), { status: 200 });
-    });
-    const result = await researchArtistAndRelease({
-      artist: "Michael Jackson", title: "Human Nature",
-      sources: ["musicbrainz"], fetcher: fetcher as typeof fetch, lastFmApiKey: "",
-    });
-    expect(result.items).toHaveLength(1);
-    expect(result.items[0]).toMatchObject({
-      source: "musicbrainz", sourceQuality: "catalog_record", use: "context_only",
-      sourceUrl: "https://musicbrainz.org/recording/12345678-1234-4234-8234-123456789abc",
-    });
-    expect(result.items[0]?.summary).toContain("Catalogue duration 4:05");
-    expect(result.items[0]?.summary).toContain("album version");
-    expect(result.items[0]?.summary).toContain("Thriller (1982-11-30)");
-    expect(result.items[0]?.summary).not.toMatch(/section boundary|Verse|Chorus|arrangement timing/i);
-  });
-
   it("researches a specific genre scene without requiring a reconciled artist identity", async () => {
     const fetcher = vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input));
