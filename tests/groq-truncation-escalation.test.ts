@@ -420,7 +420,7 @@ describe("evidence-based timeline completion fallback", () => {
       expect(phase).toMatch(/Dependencies:/i);
       expect(phase).toMatch(/Go \/ hold:/i);
     }
-    expect(buildEvidenceBasedTimelineFallback({ sourceType: "combined" }).executionPlan.days60).toMatch(/post-release catalogue review/i);
+    expect(buildEvidenceBasedTimelineFallback({ sourceType: "combined" }).executionPlan.days60).toMatch(/post-release catalogue and campaign review pack/i);
     expect(JSON.stringify(fallback)).not.toMatch(/\b(?:streams|listeners|sales|revenue)\s*[:=]\s*\d+/i);
   });
 
@@ -432,7 +432,7 @@ describe("evidence-based timeline completion fallback", () => {
         identity: { artist: "Example Artist", title: "Released Track" },
       },
     }).executionPlan;
-    expect(fallback.days60).toMatch(/post-release catalogue review/i);
+    expect(fallback.days60).toMatch(/post-release catalogue and campaign review pack/i);
     expect(fallback.days90).toMatch(/post-release review/i);
     expect(fallback.days60).not.toMatch(/pre-release readiness review/i);
   });
@@ -448,7 +448,7 @@ describe("evidence-based timeline completion fallback", () => {
       },
     }).executionPlan;
 
-    expect(fallback.days60).toMatch(/post-release catalogue review/i);
+    expect(fallback.days60).toMatch(/post-release catalogue and campaign review pack/i);
     expect(fallback.days90).toMatch(/post-release review/i);
     expect(fallback.days60).not.toMatch(/pre-release readiness review/i);
   });
@@ -465,7 +465,7 @@ describe("evidence-based timeline completion fallback", () => {
       ],
     }).executionPlan;
 
-    expect(fallback.days60).toMatch(/post-release catalogue review/i);
+    expect(fallback.days60).toMatch(/post-release catalogue and campaign review pack/i);
     expect(fallback.days90).toMatch(/post-release review/i);
   });
 
