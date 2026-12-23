@@ -291,6 +291,34 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed|ranked market/i);
   });
 
+  it("does not turn model-generated artist identity into regional market evidence", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      ...(fullAudioFixture as any),
+      evidence: {
+        ...(fullAudioFixture as any).evidence,
+        fixture: false, genre: "Pop", language: "", languages: [],
+        artistProfile: {}, artistDevelopmentContext: {}, artistMarketContext: {}, artistMarketPositioning: {},
+        externalResearch: { status: "unavailable", items: [], limitations: [] },
+      },
+      assessment: {
+        ...(fullAudioFixture as any).assessment,
+        artistProfile: { nationality: "Nigerian", countryOfOrigin: "Nigeria" },
+        artistDevelopmentContext: { nationality: "Nigerian", language: "Yoruba", careerStage: "emerging" },
+        artistMarketPositioning: { country: "Nigeria", language: "Yoruba" },
+        artistMarketContext: { artistIdentity: "Nigerian", languages: ["Yoruba"] },
+      },
+      sonicDna: { ...(fullAudioFixture as any).sonicDna, genreContext: [], languages: [] },
+      marketObservations: [],
+    });
+    expect(blocks[0]?.marketVisuals?.some(item =>
+      item.kind === "PREDICTED_CULTURAL_FIT" && /Nigeria|West Africa/i.test(item.territory)
+    )).toBe(false);
+    expect(blocks[0]?.marketVisuals?.some(item =>
+      item.basis?.some(value => /artist identity supplied|language supplied/i.test(value))
+    )).toBe(false);
+    expect(blocks[1]?.value).not.toMatch(/Nigerian|Yoruba|career stage emerging/i);
+  });
+
   it("uses Afro-soul genre alone to propose a source-backed scene hypothesis, not audience demand", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
