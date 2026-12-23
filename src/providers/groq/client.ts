@@ -908,13 +908,37 @@ function compactNarrativeSonicDna(value: unknown): unknown {
   // consuming the entire provider budget.
   const topLevel = [
     "provenance", "evidenceClass", "analysisVersion", "sourceProviders",
-    "confidence", "warnings", "bpm", "tempoConfidence", "key", "mode",
-    "moodTags", "genreTags", "genreContext", "limitations", "keyCandidates",
-    "genreClassification", "tonalResolution", "acousticFeatureProfile", "vocalFeatures",
+    "confidence", "warnings", "bpm", "tempoConfidence", "tempoCandidateBpm", "alternateTempo",
+    "key", "mode", "keyConfidence", "keyTuningCents", "keySegmentAgreement",
+    "durationSeconds", "sampleRate", "channels", "rmsEnergy", "rmsLevelDbfs",
+    "loudnessLufs", "loudnessRangeLu", "dynamicRangeDb", "truePeakDbfs",
+    "spectralCentroidHz", "spectralBandwidthHz", "spectralRolloffHz", "zeroCrossingRate",
+    "energyOverTime", "moodTags", "genreTags", "genreContext", "limitations", "keyCandidates",
+    "genreClassification", "audioGenreInference", "rhythmFeatures", "harmonicFeatures",
+    "tonalResolution", "acousticFeatureProfile", "vocalFeatures",
   ];
   const compacted = Object.fromEntries(topLevel
     .filter(key => source[key] !== undefined)
     .map(key => [key, source[key]])) as Record<string, unknown>;
+  const projectRecord = (value: unknown, keys: string[]) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+    const item = value as Record<string, unknown>;
+    return Object.fromEntries(keys.filter(key => item[key] !== undefined).map(key => [key, item[key]]));
+  };
+  compacted.audioGenreInference = projectRecord(compacted.audioGenreInference, [
+    "status", "primaryGenre", "genre", "genres", "candidates", "confidence",
+    "method", "model", "evidenceClass", "limitations", "reason",
+  ]);
+  compacted.rhythmFeatures = projectRecord(compacted.rhythmFeatures, [
+    "status", "confidence", "method", "beatGridStatus", "tempoVerdict",
+    "candidateBpms", "candidateScores", "independentEstimator", "windowConsensus",
+    "confirmationStatus", "downbeatGridAssumption", "abstentionReason",
+  ]);
+  compacted.harmonicFeatures = projectRecord(compacted.harmonicFeatures, [
+    "status", "confidence", "method", "resolutionStatus", "topCandidates",
+    "independentEstimator", "relativeMajorMinorAmbiguity", "segmentAgreement",
+    "tuningCents", "windowConsensus", "limitation",
+  ]);
 
   const profile = compacted.acousticFeatureProfile;
   if (profile && typeof profile === "object" && !Array.isArray(profile)) {
