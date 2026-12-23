@@ -14,7 +14,7 @@ export interface AuditStore {
   createJobDependencies(): CreateAuditJobDependencies;
   claimAuditForOwner?(jobId: string, token: string, ownerId: string): Promise<boolean>;
   listAccountAudits?(ownerId: string): Promise<Array<{ jobId: string; status: string; sourceType: string | null; filename: string | null; submittedAt: string; lastActivityAt: string; completedAt: string | null; sample: { available: boolean; version?: number }; full: { available: boolean; version?: number }; displayName: string | null; artistName: string | null }>>;
-  getAuditStatus(jobId: string): Promise<{
+  getAuditStatus(jobId: string, ownerId?: string): Promise<{
     jobId: string;
     status: "queued" | "processing" | "completed" | "failed";
     currentStepIndex: number;
