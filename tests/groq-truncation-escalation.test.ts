@@ -470,5 +470,4 @@ describe("evidence-based timeline completion fallback", () => {
     expect(fallback.days60).toMatch(/pre-release readiness review/i);
     expect(fallback.days90).toMatch(/pre-release readiness review/i);
   });
-;
 });
