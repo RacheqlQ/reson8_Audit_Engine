@@ -622,7 +622,11 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     && /^(?:user|user_supplied|operator|intake|artist_supplied)$/i.test(String(fieldProvenance.genre ?? sourceEvidence.genreSource ?? "")));
   const artistContextText=JSON.stringify([sourceEvidence.artistProfile,sourceEvidence.artistDevelopmentContext,sourceEvidence.artistMarketContext,sourceEvidence.artistMarketPositioning]).toLowerCase();
   const hasArtistSuppliedGenre=GENRE_TAXONOMY.some(item=>item.label.length>=4&&artistContextText.includes(item.label.toLowerCase()));
-  const hasAudioGenreClassification=Boolean(genre&&typeof genre.primaryGenre==="string"&&genre.primaryGenre.trim()&&genre.abstained!==true&&typeof genre.confidence==="number"&&Number.isFinite(genre.confidence)&&genre.confidence>=0.38&&findGenre(genre.primaryGenre));
+  const genreModel = genre?.model && typeof genre.model === "object" ? genre.model as Record<string, unknown> : {};
+  const genreModelPredictions = Array.isArray(genreModel.predictions) ? genreModel.predictions : [];
+  const hasAudioGenreClassification=Boolean(genre&&genreModel.status!=="disabled"&&genreModelPredictions.length>0
+    &&typeof genre.primaryGenre==="string"&&genre.primaryGenre.trim()&&genre.abstained!==true
+    &&typeof genre.confidence==="number"&&Number.isFinite(genre.confidence)&&genre.confidence>=0.38&&findGenre(genre.primaryGenre));
   const hasGenreEvidence = hasSourceReturnedGenre||hasUserSuppliedGenre||hasArtistSuppliedGenre||hasAudioGenreClassification;
   let result = stripUnsupportedClaims(assessment, !reliableTempo, !hasGenreEvidence, !hasVerifiedCommercialMetrics(evidence), !hasVocalAnalysis(sonicDna), !isReliableKey(sonicDna)) as T;
   const measuredLoudness = sonicDna?.loudnessLufs;
@@ -960,6 +964,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       if (!hasUploadedAudioMaster && record.label === "OBSERVED") return false;
       if (record.source === "synthetic_audio_fixture") return false;
       const claim = typeof record.claim === "string" ? record.claim : "";
+      if (!hasAudioGenreClassification && record.label === "INFERRED" && /\\bgenre\\b/i.test(claim)) return false;
       if (record.label === "RECONCILED") {
         const fieldPatterns: Array<[string, RegExp]> = [
           ["artist", /\bartist\b/i], ["title", /\btitle\b/i], ["album", /\balbum\b/i],
