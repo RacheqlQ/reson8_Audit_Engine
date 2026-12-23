@@ -706,11 +706,15 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       ?mutableAssessment.promotionPlan as Record<string,unknown>:{};
     mutableAssessment.promotionPlan={
       ...promotion,
-      preRelease:retainEvidenceBackedGapCopy(promotion.preRelease),
-      releaseWindow:retainEvidenceBackedGapCopy(promotion.releaseWindow),
-      postRelease:retainEvidenceBackedGapCopy(promotion.postRelease),
+      preRelease:retainEvidenceBackedGapCopy(promotion.preRelease)
+        || "No artist-approved pre-release brief or release details were supplied; confirm whether a future release is planned and document the objective before proposing pre-release activity.",
+      releaseWindow:retainEvidenceBackedGapCopy(promotion.releaseWindow)
+        || "Release date and edition details remain unresolved or were not supplied; reconcile the source records before scheduling any release-window activity.",
+      postRelease:retainEvidenceBackedGapCopy(promotion.postRelease)
+        || "No artist-approved post-release campaign brief or audience objective was supplied; obtain the objective, approved assets and platform-native performance data before recommending activation or scale.",
       contentIdeas:[],pitchingAngles:[],playlistCategories:[],
-      industryPractice:retainEvidenceBackedGapCopy(promotion.industryPractice),
+      industryPractice:retainEvidenceBackedGapCopy(promotion.industryPractice)
+        || "No source record for a named label or partner was supplied; verify its current published criteria before making partner-specific claims.",
     };
     const execution=mutableAssessment.executionPlan&&typeof mutableAssessment.executionPlan==="object"&&!Array.isArray(mutableAssessment.executionPlan)
       ?mutableAssessment.executionPlan as Record<string,unknown>:{};
@@ -727,12 +731,22 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     const release=mutableAssessment.releaseStrategy&&typeof mutableAssessment.releaseStrategy==="object"&&!Array.isArray(mutableAssessment.releaseStrategy)
       ?mutableAssessment.releaseStrategy as Record<string,unknown>:{};
     mutableAssessment.releaseStrategy={
-      recommendation:retainEvidenceBackedGapCopy(release.recommendation),
+      recommendation:retainEvidenceBackedGapCopy(release.recommendation)
+        || "Do not approve external campaign activity until recording identity, release version, rights clearance and the artist-approved objective have been documented; keep each unresolved item visible as a decision gate.",
       priorities:Array.isArray(release.priorities)?release.priorities.filter(isEvidenceBackedGapText):[],
     };
     const labelFit=mutableAssessment.labelPartnerFit&&typeof mutableAssessment.labelPartnerFit==="object"&&!Array.isArray(mutableAssessment.labelPartnerFit)
       ?mutableAssessment.labelPartnerFit as Record<string,unknown>:{};
-    mutableAssessment.labelPartnerFit={...labelFit,partnerProfile:"",criteriaToDemonstrate:[],diligenceBeforeContact:"",industryPractice:""};
+    mutableAssessment.labelPartnerFit={
+      ...labelFit,
+      partnerProfile:retainEvidenceBackedGapCopy(labelFit.partnerProfile)
+        || "No label or partner fit is established from this recording alone; compare the artist-approved profile, repertoire and objectives against a named partner's current catalogue before recommending contact.",
+      criteriaToDemonstrate:Array.isArray(labelFit.criteriaToDemonstrate)?labelFit.criteriaToDemonstrate.filter(isEvidenceBackedGapText):[],
+      diligenceBeforeContact:retainEvidenceBackedGapCopy(labelFit.diligenceBeforeContact)
+        || "Before contact, verify the exact recording identity and release version, artist-approved objectives, master and composition rights, credits, and the named partner's current submission requirements.",
+      industryPractice:retainEvidenceBackedGapCopy(labelFit.industryPractice)
+        || "No source record for a named label or partner was supplied; verify its current published criteria before making partner-specific industry-practice claims.",
+    };
     if (typeof mutableAssessment.industryPractice !== "string") mutableAssessment.industryPractice="";
     const retainedLaneHypothesis=retainEvidenceBackedGapCopy(mutableAssessment.laneHypothesis);
     mutableAssessment.laneHypothesis=retainedLaneHypothesis || (hasSourceReturnedGenre
