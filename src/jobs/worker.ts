@@ -134,7 +134,7 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
           cacheStatus: "hit" as const,
         };
       }
-      const research = await researchArtistAndRelease({ artist, title, signal });
+      const research = await researchArtistAndRelease({ artist, title, genre, signal });
       if (research.items.length && artist) {
         try {
           await store.saveExternalResearchMemory(job.id, job.claimToken, artist, title, research, signal);
