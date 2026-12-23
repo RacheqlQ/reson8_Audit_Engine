@@ -346,9 +346,23 @@ function conditionalRegionalHypotheses(sonicDna: unknown, evidence: unknown, ass
 function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResult>, context: { evidence: unknown; generatedAt: string; sonicDna: unknown; assessment?: unknown }): string {
   const releaseLine = releaseMaturityLine(context.evidence, context.generatedAt);
   const hypotheses = conditionalRegionalHypotheses(context.sonicDna, context.evidence, context.assessment);
+  const externalResearch = record(record(context.evidence).externalResearch);
+  const externalItems = array(externalResearch.items).map(record).filter(item =>
+    typeof item.title === "string" && typeof item.sourceUrl === "string" && /^https:\/\//i.test(item.sourceUrl)
+  ).slice(0, 4);
+  const externalResearchLines = externalItems.length
+    ? ["EXTERNAL RESEARCH CONTEXT (CONTEXT ONLY; NOT AUDIENCE OR DEMAND EVIDENCE):",
+      ...externalItems.map(item => {
+        const summary = clean(item.summary);
+        const retrieved = clean(item.retrievedAt).slice(0, 10);
+        return clean(item.sourceName) + " — " + clean(item.title) + (summary ? ": " + summary : "")
+          + " Source: " + clean(item.sourceUrl) + (retrieved ? " (retrieved " + retrieved + ")" : "") + ".";
+      })]
+    : [];
   if (!result.marketMomentum.length) {
     const lines=[releaseLine,"MARKET MOMENTUM: No attributable territory or audience-performance telemetry was supplied; reach, growth and demand are not inferred. Action: establish a first-party baseline and review source-attributed performance by territory and reporting period."];
     if(hypotheses.length)lines.push("CONDITIONAL TERRITORY RESEARCH DIRECTIONS (PROPOSED; NOT A DEMAND RANKING):",...hypotheses);
+    lines.push(...externalResearchLines);
     return lines.join("\n");
   }
   const lines = result.marketMomentum.slice(0, 5).map((item) => {
@@ -387,6 +401,7 @@ function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResul
   });
   const contextLines = [releaseLine];
   if (hypotheses.length) contextLines.push("CONDITIONAL TERRITORY RESEARCH DIRECTIONS (PROPOSED; NOT A DEMAND RANKING):", ...hypotheses);
+  contextLines.push(...externalResearchLines);
   return contextLines.join("\n") + "\nEXTERNAL MARKET OBSERVATIONS. " + lines.join("\n") +
     (result.marketMomentum.length > 5 ? "\nAdditional observed groups are retained in the source telemetry record." : "");
 }
