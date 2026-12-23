@@ -852,8 +852,8 @@ describe("narrative prompt budget compaction",()=>{
   const sonicDna={
    provenance:"uploaded_audio_master",evidenceClass:"OBSERVED",analysisVersion:"sonic-dna-v1",
    sourceProviders:["essentia"],confidence:0.82,warnings:[detail],limitations:[detail],
-   bpm:95,tempoConfidence:0.82,tempoCandidateBpm:95,alternateTempo:47,key:"A",mode:"minor",
-   keyConfidence:0.82,keyTuningCents:4.2,keySegmentAgreement:0.91,durationSeconds:210,sampleRate:48000,channels:2,
+   bpm:null,tempoConfidence:0.0601,tempoCandidateBpm:null,alternateTempo:47,key:null,mode:null,
+   keyConfidence:0.120995,keyTuningCents:12.486,keySegmentAgreement:0.3125,durationSeconds:210,sampleRate:48000,channels:2,
    rmsEnergy:0.16,rmsLevelDbfs:-18.7,loudnessLufs:-14.9,loudnessRangeLu:4.1,dynamicRangeDb:11.2,
    truePeakDbfs:-1.1,spectralCentroidHz:1800,spectralBandwidthHz:2400,spectralRolloffHz:7200,zeroCrossingRate:0.08,
    energyOverTime:Array.from({length:40},(_,i)=>({timeSeconds:i*5,energy:0.2+i/100})),
@@ -910,7 +910,8 @@ describe("narrative prompt budget compaction",()=>{
   expect(narrative!.payload.sonicDna.vocalFeatures).toMatchObject({status:"analyzed",voicePresence:"likely_present"});
   expect(narrative!.payload.sonicDna).toMatchObject({
    rmsEnergy:0.16,rmsLevelDbfs:-18.7,loudnessLufs:-14.9,dynamicRangeDb:11.2,
-   keyConfidence:0.82,keySegmentAgreement:0.91,spectralCentroidHz:1800,
+   bpm:null,tempoConfidence:0.0601,alternateTempo:47,key:null,keyConfidence:0.120995,
+   keyTuningCents:12.486,keySegmentAgreement:0.3125,spectralCentroidHz:1800,
   });
   expect(narrative!.payload.sonicDna.rhythmFeatures).toMatchObject({status:"measured",method:"beat-grid-v1",candidateBpms:[95,47]});
   expect(narrative!.payload.sonicDna.harmonicFeatures).toMatchObject({status:"measured",method:"chroma-v1"});
