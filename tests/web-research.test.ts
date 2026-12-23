@@ -149,6 +149,7 @@ describe("A&R external research", () => {
     expect(result.status).toBe("available");
     expect(result.query.genre).toBe("Amapiano");
     expect(result.items.some(item => item.sourceUrl === "https://en.wikipedia.org/wiki/Amapiano")).toBe(true);
+    expect(result.items.some(item => item.researchScope === "genre_scene")).toBe(true);
     expect(result.items.every(item => item.use === "context_only")).toBe(true);
   });
 
