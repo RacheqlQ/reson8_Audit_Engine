@@ -149,7 +149,7 @@ function applyHumanArrangementReview(record:Record<string,unknown>,sections:unkn
  const sectionEnd=Math.max(0,...sections.map(value=>Number(rec(value).endSeconds??rec(value).endSec)).filter(Number.isFinite));
  const lastReviewed=orderedReview[orderedReview.length-1];
  const priorReviewed=orderedReview[orderedReview.length-2];
- const isReviewedEnding=orderedReview.length>=2&&
+ const isReviewedEnding=review.scope==="terminal_sections"&&orderedReview.length>=2&&
   String(priorReviewed?.label??"").toLowerCase()==="final chorus"&&
   String(lastReviewed?.label??"").toLowerCase()==="outro"&&
   Number(lastReviewed?.endSeconds)>=sectionEnd-3;
