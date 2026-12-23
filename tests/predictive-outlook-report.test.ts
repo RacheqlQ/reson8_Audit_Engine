@@ -367,6 +367,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(originMarker?.kind).toBe("RESEARCH_COVERAGE");
     expect(originMarker?.basis?.join(" ")).toMatch(/Artist-origin context|artist identity supplied: american/i);
     expect(originMarker?.basis?.join(" ")).toContain("https://en.wikipedia.org/wiki/Michael_Jackson");
+    expect(originMarker?.basis?.join(" ")).toMatch(/Artist-profile source quality: secondary/i);
     expect(block.marketVisuals?.some(item => item.territory === "United States" && item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
     expect(block.value).toMatch(/Artist-origin markers are research anchors only/i);
     expect(block.value).toMatch(/audience reach, growth and territory performance are not inferred/i);
