@@ -14,7 +14,7 @@ import { AUDIO_DECODER_VERSION } from "../audio/decoder.js";
 import type { ExternalResearchResult } from "../providers/research/web-research.js";
 import { DEFAULT_GROQ_MODEL, GROQ_PROMPT_VERSION, type ArAssessment, type ProviderAttemptDiagnostic } from "../providers/groq/client.js";
 import type { AuditReportInput, AuditReportTier } from "../reports/generate-audit-report.js";
-import { buildStoredAuditReportInput, compactStoredReportReplayInput } from "../reports/report-input-from-storage.js";
+import { buildStoredAuditReportInput, compactReportData, compactStoredReportReplayInput } from "../reports/report-input-from-storage.js";
 import { ensurePdfReport, isPdf, REPORT_RENDERER_VERSION } from "../reports/pdf-output.js";
 import { sha256 } from "../jobs/content-hash.js";
 import { hashReportAccessKey, normalizeReportAccessKey } from "../jobs/report-access-token.js";
@@ -60,7 +60,7 @@ export interface SupabaseAuditStore {
   downloadMaster(path: string, signal?: AbortSignal): Promise<Uint8Array>;
   getMasterAudio(jobId: string): Promise<{ bytes: Uint8Array; mimeType: string; filename: string } | null>;
   getHumanKeyReview(jobId: string): Promise<HumanKeyReview | null>;
-  saveListeningReview(jobId: string, review: unknown): Promise<{ revision: number; sampleVersion: number; fullVersion: number }>;
+  saveListeningReview(jobId: string, review: unknown, ownerId?: string): Promise<{ revision: number; sampleVersion: number; fullVersion: number }>;
   loadListeningCalibrationProfile?(): Promise<ListeningCalibrationProfile>;
   saveRecognition(jobId: string, claimToken: string, recognition: AuditRecognition, signal?: AbortSignal): Promise<void>;
   saveEvidence(jobId: string, claimToken: string, recognition: AuditRecognition, reconciliation: MetadataReconciliation, metadata?: CatalogMetadata, signal?: AbortSignal, metadataSources?: readonly CatalogMetadata[]): Promise<void>;
@@ -335,160 +335,7 @@ export function createSupabaseAuditStore(
             report_access_token_hash: input.reportAccessTokenHash,
           }).select("id").single();
 
-          if (error?.code === "23505" && input.ownerId) {
-            const { data: existing, error: lookupError } = await admin.from("audit_jobs")
-              .select("id,status,source_type,catalog_url,catalog_metadata,source_audio_path")
-              .eq("owner_id", input.ownerId)
-              .eq("sha256", input.sha256)
-              .maybeSingle();
-            if (lookupError || !existing) {
-              throw new Error("Unable to resolve an existing audit for this master");
-            }
-            const existingMetadata = existing.catalog_metadata && typeof existing.catalog_metadata === "object"
-              ? existing.catalog_metadata as Record<string, unknown> : {};
-            const requestedLinks = input.catalogUrls?.length ? input.catalogUrls : input.catalogUrl ? [input.catalogUrl] : [];
-            if (existing.source_type === "dsp_link") throw new Error("AUDIT_DUPLICATE_SOURCE_CONFLICT");
-            const mergedSource = mergeDuplicateSourceContext({
-              sourceType: String(existing.source_type ?? "master"),
-              catalogUrl: typeof existing.catalog_url === "string" ? existing.catalog_url : null,
-              catalogMetadata: existingMetadata,
-              requestedLinks,
-            });
-
-            let existingStatus = String(existing.status);
-            if (mergedSource.changed) {
-              // Mark the row combined before writing its DSP context. The claim
-              // RPC deliberately holds combined jobs until both inputs exist.
-              const { error: sourceTypeError } = await admin.from("audit_jobs")
-                .update({ source_type: mergedSource.sourceType })
-                .eq("id", existing.id);
-              if (sourceTypeError) throw new Error("Unable to update the existing audit source type");
-              const { error: sourceContextError } = await admin.from("audit_jobs")
-                .update({
-                  catalog_url: mergedSource.catalogUrl,
-                  catalog_metadata: {
-                    ...mergedSource.catalogMetadata,
-                    sourceContextUpdatedAt: new Date().toISOString(),
-                  },
-                })
-                .eq("id", existing.id);
-              if (sourceContextError) throw new Error("Unable to attach DSP links to the existing master audit");
-              const { error: sourceEventError } = await admin.from("audit_events").insert({
-                audit_job_id: existing.id,
-                event_type: "catalog_links_submitted",
-                status: "submitted",
-                message: "Additional DSP links were attached to this existing master audit.",
-                payload: { submittedLinks: requestedLinks, mergedLinks: mergedSource.catalogMetadata.submittedLinks ?? [] },
-              });
-              if (sourceEventError) {
-                // The authoritative worker input is catalog_metadata; the event
-                // is supplementary history and must not strand a valid intake.
-                console.warn(JSON.stringify({
-                  event: "catalog_links_event_write_failed",
-                  jobId: existing.id,
-                  errorCode: sourceEventError.code ?? null,
-                }));
-              }
-
-              // A completed/failed audit can be safely queued again with the
-              // expanded source context. An in-flight worker will detect the
-              // post-claim source event at finalization and queue a second pass.
-              if (existingStatus === "completed") {
-                const { error: retryEventError } = await admin.from("audit_events").insert({
-                  audit_job_id: existing.id,
-                  event_type: "audit_retry_requested",
-                  status: "queued",
-                  message: "Additional DSP links expanded a completed master audit; a fresh source-context pass was requested.",
-                  payload: { reason: "source_context_expanded" },
-                });
-                if (retryEventError) throw new Error("Unable to record the expanded master audit retry");
-                const { data: queued, error: queueError } = await admin.from("audit_jobs")
-                  .update({
-                    status: "queued", completed_at: null, started_at: null,
-                    lease_expires_at: null, claim_token: null, worker_id: null,
-                    error_code: null, error_message: null,
-                  })
-                  .eq("id", existing.id).eq("status", "completed").select("id").maybeSingle();
-                if (queueError) throw new Error("Unable to queue the expanded audit source context");
-                if (queued) existingStatus = "queued";
-                else {
-                  const { data: current, error: currentError } = await admin.from("audit_jobs")
-                    .select("status").eq("id", existing.id).maybeSingle();
-                  if (currentError || !current) throw new Error("Unable to confirm the updated audit status");
-                  existingStatus = String(current.status);
-                }
-              } else if (existingStatus === "failed") {
-                // The normal failed-job retry block below will clear its failure state.
-              } else {
-                const { data: current, error: currentError } = await admin.from("audit_jobs")
-                  .select("status").eq("id", existing.id).maybeSingle();
-                if (currentError || !current) throw new Error("Unable to confirm the updated audit status");
-                existingStatus = String(current.status);
-                if (existingStatus === "completed") {
-                  const { error: retryEventError } = await admin.from("audit_events").insert({
-                    audit_job_id: existing.id,
-                    event_type: "audit_retry_requested",
-                    status: "queued",
-                    message: "DSP links were added while the master audit was processing; a fresh source-context pass was requested.",
-                    payload: { reason: "source_context_expanded" },
-                  });
-                  if (retryEventError) throw new Error("Unable to record the expanded master audit retry");
-                  const { error: requeueError } = await admin.from("audit_jobs")
-                    .update({
-                      status: "queued", completed_at: null, started_at: null,
-                      lease_expires_at: null, claim_token: null, worker_id: null,
-                      error_code: null, error_message: null,
-                    })
-                    .eq("id", existing.id).eq("status", "completed");
-                  if (requeueError) throw new Error("Unable to queue the expanded audit source context");
-                  existingStatus = "queued";
-                }
-              }
-            }
-            if (existingStatus === "failed") {
-              const { error: retryEventError } = await admin.from("audit_events").insert({
-                audit_job_id: existing.id,
-                event_type: "audit_retry_requested",
-                status: "queued",
-                message: "A new submission requested a retry of this previously failed master audit.",
-                payload: { reason: "duplicate_master_resubmission" },
-              });
-              if (retryEventError) throw new Error("Unable to record audit retry request");
-
-              const { data: retried, error: retryError } = await admin.from("audit_jobs")
-                .update({
-                  status: "queued",
-                  error_code: null,
-                  error_message: null,
-                  completed_at: null,
-                  started_at: null,
-                  lease_expires_at: null,
-                  claim_token: null,
-                  worker_id: null,
-                })
-                .eq("id", existing.id)
-                .eq("status", "failed")
-                .select("id")
-                .maybeSingle();
-              if (retryError) throw new Error("Unable to queue the failed audit for retry");
-              if (retried) existingStatus = "queued";
-              else {
-                const { data: current, error: currentError } = await admin.from("audit_jobs")
-                  .select("status").eq("id", existing.id).maybeSingle();
-                if (currentError || !current) throw new Error("Unable to confirm the existing audit status");
-                existingStatus = String(current.status);
-              }
-            }
-
-            const normalizedStatus = existingStatus === "processing" || existingStatus === "completed"
-              ? existingStatus : "queued";
-            return {
-              jobId: existing.id as string,
-              reusedExisting: true,
-              status: normalizedStatus,
-              sourceAudioPath: typeof existing.source_audio_path === "string" ? existing.source_audio_path : null,
-            };
-          }
+          
 
           if (error || !data) throw new Error(`Unable to create audit job: ${error?.message ?? "unknown error"}`);
           if (input.catalogUrls?.length) await recordSubmittedCatalogLinks(data.id as string, input.catalogUrls);
@@ -509,134 +356,14 @@ export function createSupabaseAuditStore(
             sha256: input.sha256, report_access_token_hash: input.reportAccessTokenHash,
           }).select("id").single();
 
-          if (error?.code === "23505" && input.ownerId) {
-            const { data: existing, error: lookupError } = await admin.from("audit_jobs")
-              .select("id,status,source_type,catalog_url,catalog_metadata")
-              .eq("owner_id", input.ownerId).eq("sha256", input.sha256).maybeSingle();
-            if (lookupError || !existing || existing.source_type !== "dsp_link") {
-              throw new Error("Unable to resolve an existing DSP-link audit");
-            }
-            const existingMetadata = existing.catalog_metadata && typeof existing.catalog_metadata === "object"
-              ? existing.catalog_metadata as Record<string, unknown> : {};
-            const mergedSource = mergeDuplicateSourceContext({
-              sourceType: "dsp_link",
-              catalogUrl: typeof existing.catalog_url === "string" ? existing.catalog_url : null,
-              catalogMetadata: existingMetadata,
-              requestedLinks: submittedLinks,
-            });
-            let existingStatus = String(existing.status);
-            if (mergedSource.changed) {
-              const { error: sourceContextError } = await admin.from("audit_jobs")
-                .update({
-                  catalog_url: mergedSource.catalogUrl,
-                  catalog_metadata: {
-                    ...mergedSource.catalogMetadata,
-                    sourceContextUpdatedAt: new Date().toISOString(),
-                  },
-                }).eq("id", existing.id);
-              if (sourceContextError) throw new Error("Unable to attach DSP links to the existing catalog audit");
-              const { error: sourceEventError } = await admin.from("audit_events").insert({
-                audit_job_id: existing.id,
-                event_type: "catalog_links_submitted",
-                status: "submitted",
-                message: "Additional DSP links were attached to this existing catalog audit.",
-                payload: { submittedLinks, mergedLinks: mergedSource.catalogMetadata.submittedLinks ?? [] },
-              });
-              if (sourceEventError) {
-                console.warn(JSON.stringify({
-                  event: "catalog_links_event_write_failed",
-                  jobId: existing.id,
-                  errorCode: sourceEventError.code ?? null,
-                }));
-              }
-              if (existingStatus === "completed") {
-                const { error: retryEventError } = await admin.from("audit_events").insert({
-                  audit_job_id: existing.id,
-                  event_type: "audit_retry_requested",
-                  status: "queued",
-                  message: "Additional DSP links expanded a completed catalog audit; a fresh source-context pass was requested.",
-                  payload: { reason: "source_context_expanded" },
-                });
-                if (retryEventError) throw new Error("Unable to record the expanded DSP audit retry");
-                const { data: queued, error: queueError } = await admin.from("audit_jobs")
-                  .update({
-                    status: "queued", completed_at: null, started_at: null,
-                    lease_expires_at: null, claim_token: null, worker_id: null,
-                    error_code: null, error_message: null,
-                  })
-                  .eq("id", existing.id).eq("status", "completed").select("id").maybeSingle();
-                if (queueError) throw new Error("Unable to queue the expanded DSP audit");
-                if (queued) existingStatus = "queued";
-                else {
-                  const { data: current, error: currentError } = await admin.from("audit_jobs")
-                    .select("status").eq("id", existing.id).maybeSingle();
-                  if (currentError || !current) throw new Error("Unable to confirm the updated DSP audit status");
-                  existingStatus = String(current.status);
-                }
-              } else if (existingStatus !== "failed") {
-                const { data: current, error: currentError } = await admin.from("audit_jobs")
-                  .select("status").eq("id", existing.id).maybeSingle();
-                if (currentError || !current) throw new Error("Unable to confirm the updated DSP audit status");
-                existingStatus = String(current.status);
-                if (existingStatus === "completed") {
-                  const { error: retryEventError } = await admin.from("audit_events").insert({
-                    audit_job_id: existing.id,
-                    event_type: "audit_retry_requested",
-                    status: "queued",
-                    message: "DSP links were added while the catalog audit was processing; a fresh source-context pass was requested.",
-                    payload: { reason: "source_context_expanded" },
-                  });
-                  if (retryEventError) throw new Error("Unable to record the expanded DSP audit retry");
-                  const { error: requeueError } = await admin.from("audit_jobs")
-                    .update({
-                      status: "queued", completed_at: null, started_at: null,
-                      lease_expires_at: null, claim_token: null, worker_id: null,
-                      error_code: null, error_message: null,
-                    })
-                    .eq("id", existing.id).eq("status", "completed");
-                  if (requeueError) throw new Error("Unable to queue the expanded DSP audit");
-                  existingStatus = "queued";
-                }
-              }
-            }
-            if (existingStatus === "failed") {
-              const { error: retryEventError } = await admin.from("audit_events").insert({
-                audit_job_id: existing.id,
-                event_type: "audit_retry_requested",
-                status: "queued",
-                message: "A new DSP-link submission requested a retry of this previously failed catalog audit.",
-                payload: { reason: "duplicate_catalog_resubmission" },
-              });
-              if (retryEventError) throw new Error("Unable to record DSP audit retry request");
-              const { data: retried, error: retryError } = await admin.from("audit_jobs")
-                .update({
-                  status: "queued", error_code: null, error_message: null,
-                  completed_at: null, started_at: null, lease_expires_at: null,
-                  claim_token: null, worker_id: null,
-                })
-                .eq("id", existing.id).eq("status", "failed").select("id").maybeSingle();
-              if (retryError) throw new Error("Unable to queue the failed DSP audit for retry");
-              if (!retried) {
-                const { data: current, error: currentError } = await admin.from("audit_jobs")
-                  .select("status").eq("id", existing.id).maybeSingle();
-                if (currentError || !current) throw new Error("Unable to confirm DSP audit retry status");
-                existingStatus = String(current.status);
-              } else existingStatus = "queued";
-            }
-
-            const { error: tokenError } = await admin.from("audit_jobs")
-              .update({ report_access_token_hash: input.reportAccessTokenHash })
-              .eq("id", existing.id);
-            if (tokenError) throw new Error("Unable to refresh existing DSP audit access");
-            return existing.id as string;
-          }
+          
 
           if (error || !data) throw new Error(`Unable to create catalog audit job: ${error?.message ?? "unknown error"}`);
           await recordSubmittedCatalogLinks(data.id as string, submittedLinks);
           return data.id as string;
         },
         uploadMaster: async (path, bytes, mimeType) => {
-          const { error } = await admin.storage.from("audit-audio").upload(path, bytes, { contentType: mimeType, upsert: true });
+          const { error } = await admin.storage.from("audit-audio").upload(path, bytes, { contentType: mimeType, upsert: false });
           if (error) throw new Error(`Unable to store audio master: ${error.message}`);
         },
         setSourcePath: async (jobId, path) => {
@@ -799,17 +526,17 @@ export function createSupabaseAuditStore(
       if (error) throw new Error("Unable to read the operator-reviewed song key");
       return parseHumanKeyReview(data?.payload);
     },
-    async saveListeningReview(jobId, reviewInput) {
+    async saveListeningReview(jobId, reviewInput, ownerId) {
       const { data: job, error: jobError } = await admin.from("audit_jobs")
-        .select("status,source_audio_path,duration_seconds")
+        .select("owner_id,status,source_audio_path,duration_seconds")
         .eq("id", jobId).maybeSingle();
       if (jobError) throw new Error("Unable to read audit job for listening review");
-      if (!job || job.status !== "completed") throw new Error("Listening review can be saved after the audit has completed");
+      if (!job || (ownerId && job.owner_id !== ownerId)) throw new Error("Audit job not found");
+      if (job.status !== "completed") throw new Error("Listening review can be saved after the audit has completed");
       if (typeof job.source_audio_path !== "string" || !job.source_audio_path) {
         throw new Error("A DSP-link-only audit has no uploaded master to review");
       }
-      const durationSeconds = Number(job.duration_seconds);
-      const review = validateHumanListeningReview(reviewInput, durationSeconds);
+      const review = validateHumanListeningReview(reviewInput, Number(job.duration_seconds));
       const { data: previous, error: previousError } = await admin.from("audit_events")
         .select("payload").eq("audit_job_id", jobId).eq("event_type", "human_listening_review")
         .order("created_at", { ascending: false }).limit(1).maybeSingle();
@@ -817,76 +544,107 @@ export function createSupabaseAuditStore(
       const previousPayload = previous?.payload as Record<string, unknown> | null;
       const revision = Math.max(0, Number(previousPayload?.revision) || 0) + 1;
       const submittedAt = new Date().toISOString();
-      const { error: reviewError } = await admin.from("audit_events").insert({
-        audit_job_id: jobId,
-        event_type: "human_listening_review",
-        status: "saved",
-        payload: { revision, submittedAt, review },
-      });
-      if (reviewError) throw new Error("Unable to save the human listening review");
-      const reportInput = await readAuditReportPayload(jobId) as Record<string, unknown> | null;
-      if (!reportInput) throw new Error("The completed audit report input is unavailable; review was saved but cannot be rendered yet");
-      const versions: { sampleVersion: number; fullVersion: number } = { sampleVersion: 0, fullVersion: 0 };
-      for (const tier of ["sample", "full"] as const) {
-        const pdf = await ensurePdfReport(reportInput, tier);
-        const digest = await sha256(pdf);
-        const storagePath = `${jobId}/listening-review-${revision}-${randomUUID()}/${tier}.pdf`;
-        const { error: uploadError } = await admin.storage.from("audit-reports").upload(
-          storagePath,
-          new Blob([new Uint8Array(pdf)], { type: "application/pdf" }),
-          { contentType: "application/pdf", upsert: false },
-        );
-        if (uploadError) throw new Error(`Unable to upload regenerated ${tier} report: ${uploadError.message}`);
-        const { data: latestReport, error: latestError } = await admin.from("audit_reports")
-          .select("version").eq("audit_job_id", jobId).eq("tier", tier)
-          .order("version", { ascending: false }).limit(1).maybeSingle();
-        if (latestError) {
-          await admin.storage.from("audit-reports").remove([storagePath]);
-          throw new Error(`Unable to allocate regenerated ${tier} report version`);
-        }
-        const version = (Number(latestReport?.version) || 0) + 1;
-        const { error: insertError } = await admin.from("audit_reports").insert({
-          audit_job_id: jobId, tier, version, access_status: "available",
-          storage_path: storagePath, sha256: digest, content_type: "application/pdf",
-        });
-        if (insertError) {
-          await admin.storage.from("audit-reports").remove([storagePath]);
-          throw new Error(`Unable to persist regenerated ${tier} report version`);
-        }
-        const { error: eventError } = await admin.from("audit_events").insert({
-          audit_job_id: jobId, event_type: "report_generated", status: "completed",
-          payload: {
-            tier, accessStatus: "available", sha256: digest, revision, rendererVersion: REPORT_RENDERER_VERSION,
-            ...(tier === "full" ? {
-              reportInput,
-              isrcCoverage: (reportInput.marketPlacement as Record<string, unknown> | undefined)?.isrcCoverage ?? null,
-              commercialStrategy: (reportInput.marketPlacement as Record<string, unknown> | undefined)?.commercialStrategy ?? null,
-            } : {}),
-          },
-        });
-        if (eventError) throw new Error(`Unable to record regenerated ${tier} report version`);
-        if (tier === "sample") versions.sampleVersion = version;
-        else versions.fullVersion = version;
-      }
-      // A review enters the learning stream only after BOTH report tiers have
-      // been generated, uploaded, and versioned successfully. This is a separate
-      // append-only event so partially regenerated reviews never affect future audits.
-      const { error: learningEventError } = await admin.from("audit_events").insert({
-        audit_job_id: jobId,
-        event_type: "human_listening_review_regenerated",
-        status: "completed",
-        payload: {
-          revision,
-          submittedAt,
-          sampleVersion: versions.sampleVersion,
-          fullVersion: versions.fullVersion,
-          review,
+
+      // Build the reviewed report input in memory first. Do not append the review
+      // event until both regenerated report tiers are durably stored; otherwise
+      // a failed PDF render looked like a failed save even though the annotation
+      // had already been persisted.
+      const storedInput = await readAuditReportPayload(jobId) as Record<string, unknown> | null;
+      if (!storedInput) throw new Error("The completed audit report input is unavailable; no review was saved");
+      const previousEvidence = storedInput.evidence && typeof storedInput.evidence === "object" && !Array.isArray(storedInput.evidence)
+        ? storedInput.evidence as Record<string, unknown> : {};
+      const reportInput = {
+        ...storedInput,
+        evidence: {
+          ...previousEvidence,
+          humanListeningReview: { ...review, revision, submittedAt },
         },
-      });
-      if (learningEventError) {
-        throw new Error("Both reports were regenerated, but the confirmed review could not be added to the learning history");
+      } as unknown as AuditReportInput;
+
+      const versions: { sampleVersion: number; fullVersion: number } = { sampleVersion: 0, fullVersion: 0 };
+      const createdRows: Array<{ tier: AuditReportTier; version: number }> = [];
+      const createdPaths: string[] = [];
+      const createdEventIds: string[] = [];
+      const rollback = async () => {
+        if (createdEventIds.length) {
+          const { error } = await admin.from("audit_events").delete().in("id", createdEventIds);
+          if (error) console.error(JSON.stringify({ event: "listening_review_rollback_event_failed", jobId, count: createdEventIds.length }));
+        }
+        for (const row of createdRows) {
+          const { error } = await admin.from("audit_reports").delete()
+            .eq("audit_job_id", jobId).eq("tier", row.tier).eq("version", row.version);
+          if (error) console.error(JSON.stringify({ event: "listening_review_rollback_report_failed", jobId, tier: row.tier, version: row.version }));
+        }
+        if (createdPaths.length) {
+          const { error } = await admin.storage.from("audit-reports").remove(createdPaths);
+          if (error) console.error(JSON.stringify({ event: "listening_review_rollback_storage_failed", jobId, count: createdPaths.length }));
+        }
+      };
+
+      try {
+        for (const tier of ["sample", "full"] as const) {
+          const pdf = await ensurePdfReport(reportInput, tier);
+          const digest = await sha256(pdf);
+          const storagePath = `${jobId}/listening-review-${revision}-${randomUUID()}/${tier}.pdf`;
+          const { error: uploadError } = await admin.storage.from("audit-reports").upload(
+            storagePath,
+            new Blob([new Uint8Array(pdf)], { type: "application/pdf" }),
+            { contentType: "application/pdf", upsert: false },
+          );
+          if (uploadError) throw new Error(`Unable to upload regenerated ${tier} report: ${uploadError.message}`);
+          createdPaths.push(storagePath);
+
+          const { data: latestReport, error: latestError } = await admin.from("audit_reports")
+            .select("version").eq("audit_job_id", jobId).eq("tier", tier)
+            .order("version", { ascending: false }).limit(1).maybeSingle();
+          if (latestError) throw new Error(`Unable to allocate regenerated ${tier} report version`);
+          const version = (Number(latestReport?.version) || 0) + 1;
+          const { error: insertError } = await admin.from("audit_reports").insert({
+            audit_job_id: jobId, tier, version, access_status: "available",
+            storage_path: storagePath, sha256: digest, content_type: "application/pdf",
+          });
+          if (insertError) throw new Error(`Unable to persist regenerated ${tier} report version: ${insertError.message}`);
+          createdRows.push({ tier, version });
+
+          const { data: reportEvent, error: eventError } = await admin.from("audit_events").insert({
+            audit_job_id: jobId, event_type: "report_generated", status: "completed",
+            payload: {
+              tier, accessStatus: "available", sha256: digest, revision, rendererVersion: REPORT_RENDERER_VERSION,
+              ...(tier === "full" ? {
+                reportInput: compactStoredReportReplayInput(reportInput),
+                isrcCoverage: reportInput.marketPlacement?.isrcCoverage ?? null,
+                commercialStrategy: reportInput.marketPlacement?.commercialStrategy ?? null,
+              } : {}),
+            },
+          }).select("id").single();
+          if (eventError || !reportEvent) throw new Error(`Unable to record regenerated ${tier} report version`);
+          createdEventIds.push(String(reportEvent.id));
+          if (tier === "sample") versions.sampleVersion = version;
+          else versions.fullVersion = version;
+        }
+
+        const { data: reviewEvent, error: reviewError } = await admin.from("audit_events").insert({
+          audit_job_id: jobId, event_type: "human_listening_review", status: "saved",
+          payload: { revision, submittedAt, review },
+        }).select("id").single();
+        if (reviewError || !reviewEvent) throw new Error("Unable to persist the human listening review");
+        createdEventIds.push(String(reviewEvent.id));
+
+        const { data: learningEvent, error: learningEventError } = await admin.from("audit_events").insert({
+          audit_job_id: jobId,
+          event_type: "human_listening_review_regenerated",
+          status: "completed",
+          payload: { revision, submittedAt, sampleVersion: versions.sampleVersion, fullVersion: versions.fullVersion, review },
+        }).select("id").single();
+        if (learningEventError || !learningEvent) {
+          throw new Error("Both reports were regenerated, but the confirmed review could not be added to the learning history");
+        }
+        createdEventIds.push(String(learningEvent.id));
+        return { revision, ...versions };
+      } catch (error) {
+        await rollback();
+        throw error;
       }
-      return { revision, ...versions };
     },
     async loadListeningCalibrationProfile() {
       // Only fully regenerated reviews are eligible. Keep the newest revision
@@ -1080,6 +838,14 @@ export function createSupabaseAuditStore(
             tempoContributionCap: dna.genreClassification.evidence.tempoContributionCap,
           }
         : undefined;
+      // Feature groups have canonical columns; duplicating them inside raw_features
+      // inflated the RPC body several-fold. Keep arrangement/profile evidence in
+      // raw_features, but remove repeated feature groups and transient window traces.
+      const rawFeatureValues = Object.fromEntries(Object.entries(dna).filter(([key]) =>
+        !["rhythmFeatures", "harmonicFeatures", "vocalFeatures"].includes(key)));
+      const arrangementKeys = new Set(Object.keys(dna.vocalArrangementAnalysis ?? {}));
+      const compactVocalFeatures = Object.fromEntries(Object.entries(dna.vocalFeatures)
+        .filter(([key]) => !arrangementKeys.has(key)));
       await fencedStep(jobId, claimToken, "sonic_dna", {
         analysisVersion: SONIC_DNA_ANALYSIS_VERSION,
         decoderVersion: AUDIO_DECODER_VERSION,
@@ -1088,10 +854,18 @@ export function createSupabaseAuditStore(
         rmsEnergy: dna.rmsEnergy, dynamicRangeDb: dna.dynamicRangeDb,
         spectralCentroidHz: dna.spectralCentroidHz, spectralBandwidthHz: dna.spectralBandwidthHz,
         spectralRolloffHz: dna.spectralRolloffHz, zeroCrossingRate: dna.zeroCrossingRate,
-        rhythmFeatures: dna.rhythmFeatures, harmonicFeatures: dna.harmonicFeatures, vocalFeatures: dna.vocalFeatures,
+        rhythmFeatures: compactReportData(dna.rhythmFeatures),
+        harmonicFeatures: compactReportData(dna.harmonicFeatures),
+        vocalFeatures: compactReportData(compactVocalFeatures),
         moodTags: dna.moodTags, genreContext: dna.genreContext,
-        rawFeatures: { ...dna, analysisVersion: SONIC_DNA_ANALYSIS_VERSION, decoderVersion: AUDIO_DECODER_VERSION, provenance: "uploaded_audio_master", evidenceClass: "OBSERVED" },
-        eventPayload: {
+        rawFeatures: compactReportData({
+          ...rawFeatureValues,
+          analysisVersion: SONIC_DNA_ANALYSIS_VERSION,
+          decoderVersion: AUDIO_DECODER_VERSION,
+          provenance: "uploaded_audio_master",
+          evidenceClass: "OBSERVED",
+        }),
+        eventPayload: compactReportData({
           analysisVersion: SONIC_DNA_ANALYSIS_VERSION,
           decoderVersion: AUDIO_DECODER_VERSION,
           evidenceClass: "OBSERVED",
@@ -1119,7 +893,7 @@ export function createSupabaseAuditStore(
           },
           ...(genreEvidenceAudit ? { genreEvidenceAudit } : {}),
           ...(genreFeatureCapture ? { genreFeatureCapture } : {}),
-        },
+        }),
       }, signal);
     },
     async loadExternalResearchMemory(artist, title) {

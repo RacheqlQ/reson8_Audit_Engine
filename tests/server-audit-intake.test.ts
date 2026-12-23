@@ -170,35 +170,38 @@ describe("POST /v1/audits", () => {
     await app.close();
   });
 
-  it("reconnects to an existing active master instead of rejecting the resubmission", async () => {
-    vi.stubEnv("SUPABASE_URL", "https://reson8-test.supabase.co");
-    vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test_key");
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ id: "11111111-1111-4111-8111-111111111111" }), {
-      status: 200, headers: { "content-type": "application/json" },
-    })));
+  it("creates a fresh queued audit for every repeated master submission", async () => {
+    const accountHeaders = stubAccountSession();
+    let sequence = 0;
+    const uploadedPaths: string[] = [];
     const app = buildServer({
       createJobDependencies: () => ({
         ...deps(),
-        createJob: async () => ({
-          jobId: "existing-job",
-          reusedExisting: true,
-          status: "processing",
-          sourceAudioPath: "owner/existing-job/master.wav",
-        }),
+        createJob: async () => "fresh-job-" + (++sequence),
+        uploadMaster: async (path: string) => { uploadedPaths.push(path); },
       }),
     } as any);
-    const response = await app.inject({
+    const submit = () => app.inject({
       method: "POST", url: "/v1/audits", payload: validWavFixture(),
-      headers: { "content-type": "audio/wav", "x-audio-filename": "master.wav", authorization: "Bearer valid-session" },
+      headers: { "content-type": "audio/wav", "x-audio-filename": "master.wav", ...accountHeaders },
     });
-    expect(response.statusCode).toBe(201);
-    expect(response.json()).toMatchObject({
-      jobId: "existing-job",
-      status: "processing",
-      reusedExisting: true,
-      sourceType: "master",
+    const first = await submit();
+    const second = await submit();
+    expect(first.statusCode).toBe(201);
+    expect(second.statusCode).toBe(201);
+    expect(first.json()).toMatchObject({
+      jobId: "fresh-job-1", status: "queued", reusedExisting: false, sourceType: "master",
       reportAccessToken: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
+    expect(second.json()).toMatchObject({
+      jobId: "fresh-job-2", status: "queued", reusedExisting: false, sourceType: "master",
+      reportAccessToken: expect.stringMatching(/^[0-9a-f]{64}$/),
+    });
+    expect(first.json().reportAccessToken).not.toBe(second.json().reportAccessToken);
+    expect(uploadedPaths).toEqual([
+      OWNER_ID + "/fresh-job-1/master.wav",
+      OWNER_ID + "/fresh-job-2/master.wav",
+    ]);
     await app.close();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();

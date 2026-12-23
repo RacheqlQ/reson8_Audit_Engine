@@ -149,7 +149,7 @@ describe("executive cover decision brief",()=>{
   input.assessment.creativeIdentity="Unsupported synthetic creative claim.";
   input.assessment.strengths=["Unsupported synthetic strength claim that must not be promoted."];
   const brief=reportV2Render.buildExecutiveCoverBrief(input,adaptReportV2(input));
-  expect(brief).toContain("track-specific conclusions withheld");
+  expect(brief).toContain("track-specific conclusions are withheld");
   expect(brief).not.toContain("Unsupported synthetic");
   expect(brief).toContain("Assessment status: evidence-limited");
  });
@@ -2523,6 +2523,16 @@ describe("SWOT narrative readability", () => {
     expect(layout.bodyFontSize).toBeGreaterThan(5.8);
     expect(layout.bodyLineHeight).toBeGreaterThan(6.8);
     expect(layout.chartGap).toBe(0);
+  });
+});
+
+describe("dense comparable-page typography", () => {
+  it("uses compact copy spacing when the energy contour and supplied sonic axes share the page", () => {
+    const layout = reportV2Render.reportNarrativeLayout("Comparable recordings and competitive positioning");
+    const standard = reportV2Render.reportNarrativeLayout("A&R positioning and artist development");
+    expect(layout.bodyFontSize).toBeLessThan(standard.bodyFontSize);
+    expect(layout.bodyLineHeight).toBeLessThan(standard.bodyLineHeight);
+    expect(layout.bodyGap).toBeLessThan(standard.bodyGap);
   });
 });
 

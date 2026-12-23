@@ -34,8 +34,13 @@ function sonicDnaSnapshotHash(value: unknown): string | null {
  * are intentionally excluded; otherwise a valid replay would mismatch simply
  * because the in-memory object contains fields not persisted in report storage.
  */
-function sonicDnaReportProjection(value: unknown): JsonRecord {
+function sonicDnaReportProjection(value: unknown, compact = false): JsonRecord {
   const source = record(value);
+  const arrangement = record(source.vocalArrangementAnalysis);
+  const originalVocalFeatures = record(source.vocalFeatures);
+  const vocalFeatures = compact
+    ? Object.fromEntries(Object.entries(originalVocalFeatures).filter(([key]) => !(key in arrangement)))
+    : source.vocalFeatures;
   const keys = [
     "provenance", "evidenceClass", "analysisVersion", "decoderVersion",
     "sampleRate", "channels", "durationSeconds", "bpm", "tempoCandidateBpm",
@@ -48,15 +53,19 @@ function sonicDnaReportProjection(value: unknown): JsonRecord {
     "vocalFeatures", "vocalArrangementAnalysis", "acousticFeatureProfile",
     "audioGenreInference", "moodTags", "genreContext", "genreClassification",
   ];
-  return Object.fromEntries(keys.filter(key => source[key] !== undefined).map(key => [key, source[key]]));
+  const projection = Object.fromEntries(keys.filter(key => source[key] !== undefined).map(key => [
+    key, key === "vocalFeatures" ? vocalFeatures : source[key],
+  ]));
+  return compact ? compactReportData(projection) as JsonRecord : projection;
 }
 
 const HEAVY_REPORT_REPLAY_KEYS = new Set([
   "windowStages", "window_stages", "windows", "frames", "rawWindows", "debugWindows",
   "windowDiagnostics", "window_diagnostics", "cueTraces", "featureWindows", "feature_windows", "scoredWindows", "scored_windows",
+  "frameCueContributions", "frame_cue_contributions",
 ]);
 
-function compactReportData(value: unknown): unknown {
+export function compactReportData(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(compactReportData);
   if (!value || typeof value !== "object") return value;
   const entries = Object.entries(value as Record<string, unknown>)
@@ -78,7 +87,7 @@ export function compactStoredReportReplayInput(input: AuditReportInput): JsonRec
   const storedVocalAndSectionPageData = Object.keys(record(compactVocalAndSectionPageData)).length
     ? compactVocalAndSectionPageData : null;
   return {
-    schemaVersion: "2.0.0",
+    schemaVersion: "2.1.0",
     auditId: input.auditId,
     generatedAt: input.generatedAt,
     executionMode: input.executionMode ?? null,
@@ -89,7 +98,7 @@ export function compactStoredReportReplayInput(input: AuditReportInput): JsonRec
     marketObservations: input.marketObservations ?? [],
     tonalResolution: input.tonalResolution ?? null,
     vocalAndSectionPageData: storedVocalAndSectionPageData,
-    sonicDnaHash: sonicDnaSnapshotHash({ sonicDna: sonicDnaReportProjection(input.sonicDna), vocalAndSectionPageData: storedVocalAndSectionPageData }),
+    sonicDnaHash: sonicDnaSnapshotHash({ sonicDna: sonicDnaReportProjection(input.sonicDna, true), vocalAndSectionPageData: storedVocalAndSectionPageData }),
     sonicDnaAnalysisVersion: string(sonicDna.analysisVersion) || null,
     sonicDnaArrangementVersion: string(record(sonicDna.vocalArrangementAnalysis).analysisVersion) ||
       string(record(sonicDna.vocalArrangementAnalysis).version) ||
@@ -174,7 +183,9 @@ export function buildStoredAuditReportInput(input: {
   const harmonicFeatures = record(dna?.harmonic_features ?? rawFeatures.harmonicFeatures);
   const vocalFeatures = record(dna?.vocal_features ?? rawFeatures.vocalFeatures);
   const rhythmFeatures = record(dna?.rhythm_features ?? rawFeatures.rhythmFeatures);
-  const isImmutableSnapshot = string(storedReportInput.schemaVersion) === "2.0.0";
+  const snapshotSchemaVersion = string(storedReportInput.schemaVersion);
+  const isCompactSnapshot = snapshotSchemaVersion === "2.1.0";
+  const isImmutableSnapshot = isCompactSnapshot || snapshotSchemaVersion === "2.0.0";
   const sonicDna = dna ? (isImmutableSnapshot ? {
     provenance: "uploaded_audio_master",
     evidenceClass: "OBSERVED",
@@ -234,14 +245,51 @@ export function buildStoredAuditReportInput(input: {
   // New report snapshots are authoritative for report-ready evidence and
   // assessment inputs. The large sonic_dna payload remains in its canonical
   // row and must match the immutable hash recorded with the PDF.
-  if (string(storedReportInput.schemaVersion) === "2.0.0") {
+  if (isImmutableSnapshot) {
     const expectedSonicDnaHash = string(storedReportInput.sonicDnaHash) || null;
     const snapshotVocalData = record(storedReportInput.vocalAndSectionPageData);
+    const snapshotArrangementData = Object.keys(snapshotVocalData).length ? snapshotVocalData : null;
     const actualSonicDnaHash = sonicDnaSnapshotHash({
-      sonicDna: sonicDnaReportProjection(sonicDna),
-      vocalAndSectionPageData: Object.keys(snapshotVocalData).length ? snapshotVocalData : null,
+      sonicDna: sonicDnaReportProjection(sonicDna, isCompactSnapshot),
+      vocalAndSectionPageData: snapshotArrangementData,
     });
-    if (expectedSonicDnaHash !== actualSonicDnaHash) return null;
+    // Schema 2.0 snapshots predate compact feature-group storage. Accept both
+    // the original full projection and the compact projection emitted by early
+    // 2.1 migration builds that were incorrectly labelled 2.0.
+    const legacyProjection = sonicDnaReportProjection(sonicDna, true);
+    // Early compact snapshots serialized absent optional genre fields as [] / null
+    // in the sidecar metadata. The original report hash omitted those undefined
+    // fields, so reconstruct that exact legacy shape as a final compatibility
+    // candidate. This remains hash-checked against the persisted DNA row.
+    const legacyDefaultElidedProjection = { ...legacyProjection };
+    if (Array.isArray(legacyDefaultElidedProjection.genreContext) && legacyDefaultElidedProjection.genreContext.length === 0) {
+      delete legacyDefaultElidedProjection.genreContext;
+    }
+    // The 2.0 reader also introduced null defaults for optional scalar
+    // fields (for example loudnessRangeLu / truePeakDbfs) that were absent
+    // from some original snapshots. Try the exact pre-default object shape;
+    // this candidate is accepted only when its full SHA-256 equals the
+    // immutable hash stored with the original report.
+    for (const [key, value] of Object.entries(legacyDefaultElidedProjection)) {
+      if (value === null) delete legacyDefaultElidedProjection[key];
+    }
+    const legacySonicDnaHash = !isCompactSnapshot
+      ? sonicDnaSnapshotHash({
+          sonicDna: legacyProjection,
+          vocalAndSectionPageData: snapshotArrangementData,
+        })
+      : null;
+    const legacyDefaultElidedHash = !isCompactSnapshot
+      ? sonicDnaSnapshotHash({
+          sonicDna: legacyDefaultElidedProjection,
+          vocalAndSectionPageData: snapshotArrangementData,
+        })
+      : null;
+    if (
+      expectedSonicDnaHash !== actualSonicDnaHash
+      && expectedSonicDnaHash !== legacySonicDnaHash
+      && expectedSonicDnaHash !== legacyDefaultElidedHash
+    ) return null;
     const snapshotEvidence = { ...record(storedReportInput.evidence) };
     const snapshotAssessment = record(storedReportInput.assessment);
     if (!Object.keys(snapshotEvidence).length || !Object.keys(snapshotAssessment).length) return null;

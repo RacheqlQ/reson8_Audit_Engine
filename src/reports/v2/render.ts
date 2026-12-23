@@ -2153,7 +2153,7 @@ export function buildExecutiveCoverBrief(input:AuditReportInput,data:ReportV2Dat
    "Priority creative or delivery risk: No specific risk is evidenced; check rights and identity.",
    "Release readiness: "+(readiness?.status??"NOT ASSESSED")+".",
    "Assessment status: evidence-limited.",
-   "Evidence: supplied records only; track-specific conclusions withheld and no audience or commercial outcomes inferred."
+   "Evidence: The supplied evidence is insufficient; track-specific conclusions are withheld. Supplied records only; no audience or commercial outcomes inferred."
   ];
   return completeSummaryCopy(fields.join(" "),760);
  }
@@ -4525,6 +4525,7 @@ export function snapshotPage3LayoutContract():{
 }
 export function reportNarrativeLayout(title:string):{bodyFontSize:number;bodyLineHeight:number;bodyGap:number;chartGap:number}{
  if(title==="Creative strengths, risks and SWOT")return {bodyFontSize:7,bodyLineHeight:8.2,bodyGap:1.5,chartGap:0};
+ if(title==="Comparable recordings and competitive positioning")return {bodyFontSize:5.7,bodyLineHeight:6.5,bodyGap:.8,chartGap:14};
  return {bodyFontSize:6.7,bodyLineHeight:7.9,bodyGap:1.5,chartGap:14};
 }
 export function reportChartStartTop(pageNumber:number):number{
@@ -4863,7 +4864,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    drawMoments(page,data,fonts);
   }else if(spec.kind==="cover"){
    const e=rec(input.evidence),a=rec(input.assessment);
-   if(tier==="sample")drawPublicText(page,"TRACK AUDIT",{x:M,y:H-112,size:8,font:fonts.bold,color:C.gold});
+   drawPublicText(page,tier==="sample"?"TRACK AUDIT":"EXECUTIVE A&R ASSESSMENT",{x:M,y:H-112,size:8,font:fonts.bold,color:C.gold});
    drawWrapped(page,str(e.artist,"Artist not supplied"),M,H-155,W-2*M,fonts.bold,22,C.ink,27);   drawWrapped(page,str(e.title,"Track not supplied"),M,H-186,W-2*M,fonts.regular,14,C.muted,18);
    const releaseDateStatus=buildReleaseDateStatus(input);
    const releaseDateLabel=releaseDateStatus.verdict==="DETERMINED"?dateText(releaseDateStatus.date):"Release date pending";
@@ -4924,6 +4925,8 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    let y=H-92;
    const compactNarrative=spec.title==="Commercial opportunity and campaign strategy";
    const compactProduction=spec.title==="Production and technical recommendations";
+   const compactComparables=spec.title==="Comparable recordings and competitive positioning";
+   const compactPage=compactNarrative||compactProduction||compactComparables;
    const narrativeBlocks=compactNarrative
     ?spec.blocks.map(b=>({...b,value:completeCardCopy(b.value,200)}))
     :compactProduction
@@ -4932,12 +4935,12 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    let arrangementContourRendered=false;
    for(const b of narrativeBlocks){
     const h=card(page,M,y,W-2*M,b.label,[b.value],fonts,{
-     accent:C.gold,provenance:b.provenance,compact:compactNarrative||compactProduction,
-     bodyFontSize:compactProduction?6.0:undefined,
-     bodyLineHeight:compactProduction?7.0:undefined,
-     bodyGap:compactProduction?1.0:undefined
+     accent:C.gold,provenance:b.provenance,compact:compactPage,
+     bodyFontSize:compactComparables?5.7:compactProduction?6.0:undefined,
+     bodyLineHeight:compactComparables?6.5:compactProduction?7.0:undefined,
+     bodyGap:compactComparables?0.8:compactProduction?1.0:undefined
     });
-    y-=h+(compactNarrative?3:6);
+    y-=h+(compactNarrative||compactComparables?3:6);
     if(b.arrangementBar?.length){
      const barHeight=drawProposedArrangementBar(page,y,fonts,input);
      y-=barHeight+5;

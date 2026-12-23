@@ -414,8 +414,11 @@ describe("Sonic DNA diagnostic event persistence", () => {
       provenance: { featureVersion: "acoustic-profile-v1", windowCount: 128 },
       predictions: { mood: { labels: ["driving", "tense"] }, energy: { label: "high", score: 81 } },
     });
-    expect(requestBody.p_payload.rawFeatures.rhythmFeatures.candidateScores).toEqual([{ bpm: 100, score: 0.91 }]);
-    expect(requestBody.p_payload.rawFeatures.harmonicFeatures.windowConsensus).toMatchObject({ winner: "C:major", windowCount: 8 });
+    expect(requestBody.p_payload.rhythmFeatures.candidateScores).toEqual([{ bpm: 100, score: 0.91 }]);
+    expect(requestBody.p_payload.harmonicFeatures.windowConsensus).toMatchObject({ winner: "C:major", windowCount: 8 });
+    expect(requestBody.p_payload.rawFeatures).not.toHaveProperty("rhythmFeatures");
+    expect(requestBody.p_payload.rawFeatures).not.toHaveProperty("harmonicFeatures");
+    expect(requestBody.p_payload.rawFeatures).not.toHaveProperty("vocalFeatures");
     expect(requestBody.p_payload.eventPayload.diagnostics).toMatchObject({
       version: 1,
       tempo: {
@@ -434,6 +437,56 @@ describe("Sonic DNA diagnostic event persistence", () => {
     });
     expect(JSON.stringify(requestBody.p_payload.eventPayload)).not.toContain("samples");
     expect(JSON.stringify(requestBody.p_payload.eventPayload)).not.toContain("audioBytes");
+  });
+
+  it("bounds the Sonic DNA persistence payload while preserving report-facing arrangement evidence", async () => {
+    const { store, fetchMock } = makeStore({});
+    const arrangement = {
+      analysisVersion: "arrangement-v2",
+      sections: [{ label: "Verse 1", startSeconds: 0, endSeconds: 8 }],
+      frameCueContributions: Array.from({ length: 3000 }, (_, index) => ({
+        startSeconds: index * 0.5, endSeconds: (index + 1) * 0.5, verdict: "vocal_like",
+        activeFamilies: ["f0", "formant", "syllabic"],
+        cues: { stem: 0, f0: 0.82, formant: 0.79, syllabic: 0.68, consonant: 0.3, stereo: 0.7, instrumentCounterEvidence: 0.12 },
+        vibratoHz: null,
+      })),
+      windowStages: Array.from({ length: 3000 }, () => ({
+        windowDiagnostics: Array.from({ length: 8 }, () => ({ confidence: 0.87, reason: "window-level diagnostic" })),
+      })),
+    };
+    const dna = {
+      durationSeconds: 242, sampleRate: 44100, channels: 2,
+      rhythmFeatures: { method: "high_frequency_transient_autocorrelation", candidateScores: [{ bpm: 100, score: 0.91 }] },
+      harmonicFeatures: { method: "fft_harmonic_chroma_ensemble", key: "E", mode: "minor", segmentChroma: [] },
+      vocalFeatures: { analysisMode: "MIXED_MASTER_ONLY", ...arrangement },
+      vocalArrangementAnalysis: arrangement,
+      bpm: 100, alternateTempo: 50, tempoConfidence: 0.91,
+      key: "E", mode: "minor", keyConfidence: 0.8, keyTuningCents: 7.5,
+      keySegmentAgreement: 0.9, keyAnalysisFftButterflyCount: 100,
+      limitations: [], loudnessLufs: null, rmsLevelDbfs: -12, rmsEnergy: 0.2,
+      dynamicRangeDb: 8, spectralCentroidHz: 1000, spectralBandwidthHz: 200,
+      spectralRolloffHz: 3000, zeroCrossingRate: 0.1, moodTags: [], genreContext: [],
+      acousticFeatureProfile: {
+        status: "measured",
+        windowStages: arrangement.windowStages,
+        predictions: { mood: { status: "provisional", labels: ["driving"] } },
+      },
+      audioGenreInference: { primaryGenre: "R&B", confidence: 0.7 },
+    } as import("../src/audio/sonic-dna.js").SonicDnaFeatures;
+
+    await store.saveSonicDna("job-large-dna", "claim-token", dna);
+    const requestBody = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    const payload = requestBody.p_payload;
+    expect(payload.rawFeatures).not.toHaveProperty("rhythmFeatures");
+    expect(payload.rawFeatures).not.toHaveProperty("harmonicFeatures");
+    expect(payload.rawFeatures).not.toHaveProperty("vocalFeatures");
+    expect(payload.rawFeatures.vocalArrangementAnalysis.sections).toEqual(arrangement.sections);
+    expect(payload.rawFeatures.vocalArrangementAnalysis).not.toHaveProperty("windowStages");
+    expect(payload.rawFeatures.vocalArrangementAnalysis).not.toHaveProperty("frameCueContributions");
+    expect(payload.vocalFeatures).not.toHaveProperty("windowStages");
+    expect(payload.vocalFeatures).not.toHaveProperty("frameCueContributions");
+    expect(payload.rhythmFeatures.candidateScores).toEqual([{ bpm: 100, score: 0.91 }]);
+    expect(Buffer.byteLength(JSON.stringify(payload), "utf8")).toBeLessThan(500_000);
   });
 });
 
@@ -486,19 +539,13 @@ describe("report retrieval diagnostics", () => {
   });
 });
 
-describe("duplicate master DSP source merge persistence", () => {
-  it("upgrades a queued master audit to combined and persists newly submitted DSP links", async () => {
+
+describe("independent audit submission persistence", () => {
+  it("inserts a new master/combined job for every identical content hash", async () => {
     process.env.SUPABASE_URL = "https://reson8-test.supabase.co";
     process.env.SUPABASE_SECRET_KEY = "test-service-role-key";
-    const existing = {
-      id: "existing-master-job",
-      status: "queued",
-      source_type: "master",
-      catalog_url: null,
-      catalog_metadata: {},
-      source_audio_path: "owner/existing-master-job/master.wav",
-    };
     const writes: Array<{ method: string; path: string; body: any }> = [];
+    let sequence = 0;
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = input instanceof Request ? input : new Request(input, init);
       const url = new URL(request.url);
@@ -506,136 +553,79 @@ describe("duplicate master DSP source merge persistence", () => {
       const bodyText = method === "GET" ? "" : await request.clone().text();
       const body = bodyText ? JSON.parse(bodyText) : null;
       writes.push({ method, path: url.pathname, body });
-
       if (url.pathname.endsWith("/audit_jobs") && method === "POST") {
-        return new Response(JSON.stringify({ code: "23505", message: "duplicate master" }), {
-          status: 409, headers: { "content-type": "application/json" },
-        });
-      }
-      if (url.pathname.endsWith("/audit_jobs") && method === "GET" && url.searchParams.get("select")?.includes("source_type")) {
-        return new Response(JSON.stringify(existing), {
-          status: 200, headers: { "content-type": "application/json" },
-        });
-      }
-      if (url.pathname.endsWith("/audit_jobs") && method === "GET") {
-        return new Response(JSON.stringify({ status: "queued" }), {
-          status: 200, headers: { "content-type": "application/json" },
-        });
-      }
-      if (url.pathname.endsWith("/audit_events") && method === "POST") {
-        return new Response(JSON.stringify([]), {
+        sequence++;
+        return new Response(JSON.stringify({ id: "fresh-master-" + sequence }), {
           status: 201, headers: { "content-type": "application/json" },
         });
       }
-      if (url.pathname.endsWith("/audit_jobs") && method === "PATCH") {
-        return new Response(null, { status: 204 });
+      if (url.pathname.endsWith("/audit_events") && method === "POST") {
+        return new Response(JSON.stringify([]), { status: 201, headers: { "content-type": "application/json" } });
       }
       throw new Error("Unexpected Supabase request: " + method + " " + url.pathname);
     });
     vi.stubGlobal("fetch", fetchMock);
-
     const store = createSupabaseAuditStore();
-    const created = await store.createJobDependencies().createJob({
+    const create = store.createJobDependencies().createJob;
+    const input = {
+      ownerId: "11111111-1111-1111-1111-111111111111", filename: "master.wav",
+      mimeType: "audio/wav", sizeBytes: 46, sha256: "a".repeat(64),
+      sourceType: "combined" as const, catalogUrl: "https://open.spotify.com/track/new-track",
+      catalogUrls: ["https://open.spotify.com/track/new-track"], reportAccessTokenHash: "b".repeat(64),
+    };
+    const first = await create(input);
+    const second = await create(input);
+    expect(first).toBe("fresh-master-1");
+    expect(second).toBe("fresh-master-2");
+    expect(writes.filter(write => write.method === "POST" && write.path.endsWith("/audit_jobs"))).toHaveLength(2);
+    expect(writes.some(write => write.method === "GET" && write.path.endsWith("/audit_jobs"))).toBe(false);
+  });
+
+  it("inserts a new DSP-link job for every identical set of submitted URLs", async () => {
+    process.env.SUPABASE_URL = "https://reson8-test.supabase.co";
+    process.env.SUPABASE_SECRET_KEY = "test-service-role-key";
+    const writes: Array<{ method: string; path: string; body: any }> = [];
+    let sequence = 0;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = input instanceof Request ? input : new Request(input, init);
+      const url = new URL(request.url);
+      const method = request.method;
+      const bodyText = method === "GET" ? "" : await request.clone().text();
+      const body = bodyText ? JSON.parse(bodyText) : null;
+      writes.push({ method, path: url.pathname, body });
+      if (url.pathname.endsWith("/audit_jobs") && method === "POST") {
+        sequence++;
+        return new Response(JSON.stringify({ id: "fresh-catalog-" + sequence }), {
+          status: 201, headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.pathname.endsWith("/audit_events") && method === "POST") {
+        return new Response(JSON.stringify([]), { status: 201, headers: { "content-type": "application/json" } });
+      }
+      throw new Error("Unexpected Supabase request: " + method + " " + url.pathname);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const create = createSupabaseAuditStore().createJobDependencies().createCatalogJob;
+    const input = {
       ownerId: "11111111-1111-1111-1111-111111111111",
-      filename: "master.wav",
-      mimeType: "audio/wav",
-      sizeBytes: 46,
-      sha256: "a".repeat(64),
-      sourceType: "combined",
       catalogUrl: "https://open.spotify.com/track/new-track",
       catalogUrls: ["https://open.spotify.com/track/new-track"],
-      reportAccessTokenHash: "b".repeat(64),
-    });
-
-    expect(created).toMatchObject({
-      jobId: "existing-master-job",
-      reusedExisting: true,
-      status: "queued",
-      sourceAudioPath: "owner/existing-master-job/master.wav",
-    });
-    const updates = writes.filter(write => write.method === "PATCH" && write.path.endsWith("/audit_jobs"));
-    expect(updates).toHaveLength(2);
-    expect(updates[0]?.body).toMatchObject({ source_type: "combined" });
-    expect(updates[1]?.body).toMatchObject({
-      catalog_url: "https://open.spotify.com/track/new-track",
-      catalog_metadata: {
-        submittedLinks: ["https://open.spotify.com/track/new-track"],
-      },
-    });
-    expect(writes.some(write => write.method === "POST" && write.path.endsWith("/audit_events")
-      && write.body?.event_type === "catalog_links_submitted")).toBe(true);
+      sha256: "c".repeat(64), reportAccessTokenHash: "d".repeat(64),
+    };
+    const first = await create(input);
+    const second = await create(input);
+    expect(first).toBe("fresh-catalog-1");
+    expect(second).toBe("fresh-catalog-2");
+    expect(writes.filter(write => write.method === "POST" && write.path.endsWith("/audit_jobs"))).toHaveLength(2);
+    expect(writes.some(write => write.method === "GET" && write.path.endsWith("/audit_jobs"))).toBe(false);
   });
 });
 
-describe("duplicate DSP-only source merge persistence", () => {
-  it("reuses an existing DSP-only audit and merges additional links instead of failing the intake", async () => {
-    process.env.SUPABASE_URL = "https://reson8-test.supabase.co";
-    process.env.SUPABASE_SECRET_KEY = "test-service-role-key";
-    const existing = {
-      id: "existing-dsp-job",
-      status: "queued",
-      source_type: "dsp_link",
-      catalog_url: "https://open.spotify.com/track/old-track",
-      catalog_metadata: { submittedLinks: ["https://open.spotify.com/track/old-track"] },
-    };
-    const writes: Array<{ method: string; path: string; body: any }> = [];
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const request = input instanceof Request ? input : new Request(input, init);
-      const url = new URL(request.url);
-      const method = request.method;
-      const bodyText = method === "GET" ? "" : await request.clone().text();
-      const body = bodyText ? JSON.parse(bodyText) : null;
-      writes.push({ method, path: url.pathname, body });
-
-      if (url.pathname.endsWith("/audit_jobs") && method === "POST") {
-        return new Response(JSON.stringify({ code: "23505", message: "duplicate DSP links" }), {
-          status: 409, headers: { "content-type": "application/json" },
-        });
-      }
-      if (url.pathname.endsWith("/audit_jobs") && method === "GET" && url.searchParams.get("select")?.includes("source_type")) {
-        return new Response(JSON.stringify(existing), {
-          status: 200, headers: { "content-type": "application/json" },
-        });
-      }
-      if (url.pathname.endsWith("/audit_jobs") && method === "GET") {
-        return new Response(JSON.stringify({ status: "queued" }), {
-          status: 200, headers: { "content-type": "application/json" },
-        });
-      }
-      if (url.pathname.endsWith("/audit_events") && method === "POST") {
-        return new Response(JSON.stringify([]), {
-          status: 201, headers: { "content-type": "application/json" },
-        });
-      }
-      if (url.pathname.endsWith("/audit_jobs") && method === "PATCH") {
-        return new Response(null, { status: 204 });
-      }
-      throw new Error("Unexpected Supabase request: " + method + " " + url.pathname);
-    });
-    vi.stubGlobal("fetch", fetchMock);
-
-    const store = createSupabaseAuditStore();
-    const jobId = await store.createJobDependencies().createCatalogJob({
-      ownerId: "11111111-1111-1111-1111-111111111111",
-      catalogUrl: "https://open.spotify.com/track/new-track",
-      catalogUrls: ["https://open.spotify.com/track/new-track"],
-      sha256: "c".repeat(64),
-      reportAccessTokenHash: "d".repeat(64),
-    });
-
-    expect(jobId).toBe("existing-dsp-job");
-    const sourceUpdate = writes.find(write => write.method === "PATCH" && write.body?.catalog_metadata);
-    expect(sourceUpdate?.body).toMatchObject({
-      catalog_url: "https://open.spotify.com/track/old-track",
-      catalog_metadata: {
-        submittedLinks: [
-          "https://open.spotify.com/track/old-track",
-          "https://open.spotify.com/track/new-track",
-        ],
-      },
-    });
-    expect(writes.some(write => write.method === "POST" && write.path.endsWith("/audit_events")
-      && write.body?.event_type === "catalog_links_submitted")).toBe(true);
-    expect(writes.some(write => write.method === "PATCH" && write.body?.report_access_token_hash === "d".repeat(64))).toBe(true);
+describe("independent audit identity migration", () => {
+  it("keeps content hashes non-unique so repeated submissions can create separate jobs", () => {
+    const migration = readFileSync(new URL("../supabase/migrations/20261222230808_independent_audit_submissions.sql", import.meta.url), "utf8");
+    expect(migration).toContain("drop index if exists public.audit_jobs_owner_sha256_uidx");
+    expect(migration).toContain("create index if not exists audit_jobs_owner_sha256_idx");
+    expect(migration).not.toMatch(/create\s+unique\s+index[^;]*audit_jobs[^;]*sha256/i);
   });
 });

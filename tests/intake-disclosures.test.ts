@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
 
 describe("intake result disclosures", () => {
   it("keeps the audio player visible while review labels and decisions are collapsed by default", () => {
@@ -18,6 +19,19 @@ describe("intake result disclosures", () => {
     const start = html.indexOf('<section class="listening-review');
     const review = html.slice(start, html.indexOf("</section>", start) + "</section>".length);
     for (const id of ["reviewZoom","reviewLaneFilter","reviewImpactPreview","reviewReviewSummary","reviewBackLarge","reviewBack","reviewForward","reviewForwardLarge","reviewPreviousMarker","reviewNextMarker","reviewPlaybackRate","reviewLoopToggle","reviewRangeStart","reviewRangeEnd","setRangeStart","setRangeEnd","reviewUndo","reviewRedo","reviewClearRange"]) expect(review).toContain(`id="${id}"`);
+  });
+
+  it("clears listening annotations and consent when a new audit is accepted", () => {
+    const resetStart = app.indexOf("function resetListeningReviewDraft()");
+    const resetEnd = app.indexOf("\nfunction seekReview", resetStart);
+    const reset = app.slice(resetStart, resetEnd);
+    expect(reset).toContain("listeningDecisions=[]");
+    expect(reset).toMatch(/reviewOverallNotes\.value=""/);
+    expect(reset).toMatch(/lastSavedReviewSignature=""/);
+    expect(reset).toContain("learningConsent.checked=false");
+    const submitStart = app.indexOf("async function submitAudit()");
+    const submitEnd = app.indexOf("\nfunction renderAccessToken", submitStart);
+    expect(app.slice(submitStart, submitEnd)).toContain("resetListeningReviewDraft();");
   });
 
   it("keeps technical diagnostics inside a closed disclosure without changing its render target", () => {
