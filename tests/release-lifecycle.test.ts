@@ -177,6 +177,26 @@ describe("shared marketing lifecycle resolver", () => {
     expect(result.lifecycle).toBe("PRE_RELEASE");
   });
 
+  it("does not infer a released lifecycle from conflicting source-attributed release dates", () => {
+    const result = resolveMarketingLifecycle({
+      evidence: {
+        releaseDate: "1982-11-30",
+        fieldProvenance: { releaseDate: "tidal" },
+        metadataSources: [
+          { provider: "tidal", releaseDate: "1982-11-30" },
+          { provider: "apple_music", releaseDate: "1982-11-29" },
+        ],
+        reconciliation: {
+          reconciledFields: ["artist", "title"],
+          releaseContextDifferences: [{ field: "releaseDate", values: ["1982-11-30", "1982-11-29"] }],
+        },
+      },
+      generatedAt: "2026-12-15T05:00:00.000Z",
+      executionMode: "master",
+    });
+    expect(result.lifecycle).toBe("PRE_RELEASE");
+  });
+
   it("keeps a reconciled future release date in PRE_RELEASE", () => {
     const result = resolveMarketingLifecycle({
       evidence: {
