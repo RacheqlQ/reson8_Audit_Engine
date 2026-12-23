@@ -198,7 +198,9 @@ export function buildEvidenceBasedTimelineFallback(evidence: Record<string, unkn
   ? evidence.reconciliation as Record<string, unknown> : {};
  const reconciledIdentity = identity.identity && typeof identity.identity === "object" && !Array.isArray(identity.identity)
   ? identity.identity as Record<string, unknown> : {};
- const hasMatchedRecordingIdentity = typeof reconciledIdentity.artist === "string" && reconciledIdentity.artist.trim().length > 0
+ const reconciledFields = Array.isArray(identity.reconciledFields) ? identity.reconciledFields : [];
+ const hasMatchedRecordingIdentity = reconciledFields.includes("artist") && reconciledFields.includes("title")
+  && typeof reconciledIdentity.artist === "string" && reconciledIdentity.artist.trim().length > 0
   && typeof reconciledIdentity.title === "string" && reconciledIdentity.title.trim().length > 0;
  const catalogSourceValues = [
   ...(Array.isArray(identity.sources) ? identity.sources : []),
@@ -213,16 +215,18 @@ export function buildEvidenceBasedTimelineFallback(evidence: Record<string, unkn
    const sourceUrl = typeof source.sourceUrl === "string" ? source.sourceUrl.trim()
     : typeof source.canonicalUrl === "string" ? source.canonicalUrl.trim()
     : typeof source.url === "string" ? source.url.trim() : "";
+   const catalogId = typeof source.catalogId === "string" ? source.catalogId.trim()
+    : typeof source.catalog_id === "string" ? source.catalog_id.trim() : "";
    const evidenceClass = typeof source.evidenceClass === "string" ? source.evidenceClass.toUpperCase() : "";
    const status = typeof source.status === "string" ? source.status.toLowerCase() : "";
-   const providerKey = provider.toLowerCase().replace(/[\\s-]+/g, "_");
+   const providerKey = provider.toLowerCase().replace(/[^a-z0-9]/g, "");
    const expectedHosts: Record<string, string[]> = {
     spotify: ["open.spotify.com", "spotify.com"],
-    apple_music: ["music.apple.com"],
+    applemusic: ["music.apple.com"],
     tidal: ["tidal.com"],
     deezer: ["deezer.com"],
-    amazon_music: ["amazon.com", "amazon.co.uk", "amazon.de", "amazon.co.jp"],
-    youtube_music: ["music.youtube.com", "youtube.com"],
+    amazonmusic: ["amazon.com", "amazon.co.uk", "amazon.de", "amazon.co.jp"],
+    youtubemusic: ["music.youtube.com", "youtube.com"],
     musicbrainz: ["musicbrainz.org"],
     discogs: ["discogs.com"],
    };
@@ -231,7 +235,7 @@ export function buildEvidenceBasedTimelineFallback(evidence: Record<string, unkn
     const hostname = new URL(sourceUrl).hostname.toLowerCase();
     hostMatches = (expectedHosts[providerKey] ?? []).some(host => hostname === host || hostname.endsWith("." + host));
    } catch { /* invalid URLs are not catalogue evidence */ }
-   return hostMatches && /^https:\/\//i.test(sourceUrl)
+   return Boolean(catalogId) && hostMatches && /^https:\/\//i.test(sourceUrl)
     && (evidenceClass === "RECOGNIZED" || status === "recognized" || status === "partial");
   });
  const hasDspLink = (typeof evidence.dspLink === "string" && evidence.dspLink.trim().length > 0)
