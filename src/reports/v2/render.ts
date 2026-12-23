@@ -2650,7 +2650,9 @@ export function buildSwotSmartSections(input: AuditReportInput, assessmentOverri
  const existingThreats=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="threats")?.items??[])
   .filter(isReportableSwotItem)
   .filter(item=>!/(audience|territory|marketability|commercial performance|telemetry|demand forecast)/i.test(item)));
- const threats=uniqueFindingLines([...existingThreats,...businessRisks]);
+ const explicitlyDocumentedBusinessRisks=uniqueFindingLines(arr(canonicalAssessment.risks)
+  .map(value=>str(value,"").trim()).filter(value=>value&&isBusinessDeliveryRiskLine(value)));
+ const threats=uniqueFindingLines([...existingThreats,...explicitlyDocumentedBusinessRisks]);
  const readable=(items:string[])=>items.map(item=>readerFacingCopy(sanitizePublicReportLine(item))).filter(Boolean);
  const countNonProposed=(items:string[])=>items.filter(item=>!/^\s*\[PROPOSED\]/i.test(item)).length;
  const section=(label:SwotReviewerSection["label"],items:string[],inferenceCount:number):SwotReviewerSection=>{
