@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { analyzeEnergyFirstArrangement, attachPerturbationDiagnostic, loadReferenceArrangementCorpus, matchReferenceArrangements, referenceBoundaryAffinity } from "../src/audio/energy-arrangement-analysis.js";
 import type { AnalysisWindow } from "../src/audio/vocal-arrangement-analysis.js";
+import type { CanonicalSectionRole } from "../src/audio/energy-arrangement-analysis.js";
 
 function windowsForTrack(durationSeconds: number, energyByBlock: number[], blockSeconds = 12): AnalysisWindow[] {
   const output: AnalysisWindow[] = [];
@@ -22,6 +23,16 @@ function windowsForTrack(durationSeconds: number, energyByBlock: number[], block
 }
 
 describe("energy-first arrangement analysis", () => {
+  it("supports genre-neutral canonical and human-reviewed local song-form roles", () => {
+    const roles: CanonicalSectionRole[] = [
+      "Intro", "Verse", "Chorus", "Refrain", "Pre-Chorus", "Post-Chorus",
+      "Hook", "Instrumental", "Breakdown", "Build-up", "Drop", "Interlude",
+      "Solo", "Bridge", "Outro", "Repeated Motif", "Evolving Passage",
+      "Through-composed", "Unclassified", "Section",
+    ];
+    expect(roles).toHaveLength(20);
+  });
+
   it("loads and validates all ten source-documented JSON reference manifests", () => {
     const corpus = loadReferenceArrangementCorpus();
     expect(corpus).toHaveLength(10);
