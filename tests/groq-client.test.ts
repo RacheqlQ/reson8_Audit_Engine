@@ -2503,6 +2503,37 @@ it("rejects a pre-release 30/60/90 plan when the canonical lifecycle is POST_REL
   expect(attempts.some(attempt => attempt.group === "timeline" && attempt.failureKind === "schema_violation")).toBe(true);
 });
 
+it("does not let an earlier negated sentence hide later pre-release or release-window actions", async () => {
+  let promotionCalls = 0;
+  const validPostRelease = {
+    preRelease: "Not applicable: the release already exists; do not schedule pre-release activity.",
+    releaseWindow: "Retrospective audit only: review delivery history; no new release-window rollout is proposed.",
+    postRelease: "Post-release catalogue and content refresh, qualified partner research and attributable audience-development tests.",
+    contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "",
+  };
+  const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body));
+    const payload = JSON.parse(body.messages[1].content);
+    const group = payload.sectionGroup as string;
+    const value = p(group) as any;
+    if (group === "promotion") {
+      promotionCalls += 1;
+      value.promotionPlan = promotionCalls === 1 ? {
+        preRelease: "Not applicable. Prepare a pre-release campaign for the upcoming launch.",
+        releaseWindow: "Retrospective audit only. Schedule the upcoming release window and launch activity.",
+        postRelease: "Post-release catalogue refresh and audience development.",
+        contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "",
+      } : validPostRelease;
+    }
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(value) } }] }), { status: 200 });
+  });
+  const result = await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+    .assess({ evidence: { releaseLifecycle: "POST_RELEASE" }, sonicDna: null });
+  expect(promotionCalls).toBeGreaterThan(1);
+  expect(result.promotionPlan.preRelease).toMatch(/Not applicable/i);
+  expect(result.promotionPlan.releaseWindow).toMatch(/Retrospective audit only/i);
+});
+
 it("accepts valid post-release phases that do not repeat lifecycle keywords", async () => {
   let timelineCalls = 0;
   const plan = {
