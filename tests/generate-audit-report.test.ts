@@ -689,7 +689,7 @@ it("renders four SWOT category counts from the same category items shown in the 
       threats: ["A documented competing release window creates an external timing threat."],
     },
   };
-  const panel = chartsForSection(input, "Strengths and creative leverage")[0];
+  const panel = chartsForSection(input, "SWOT analysis")[0];
   expect(panel?.kind).toBe("swot");
   const swotSections=buildSwotSmartSections(input);
   expect(panel?.rows.slice(0, 4).map(row => [row.label, row.value])).toEqual([
