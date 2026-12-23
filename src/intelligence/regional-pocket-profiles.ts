@@ -406,8 +406,8 @@ export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContex
     territory: "Senegal",
     genreLane: "Mbalax",
     context: "Mbalax is documented as a Senegalese popular music form. Confirm language, rhythmic lineage and artist identity with a knowledgeable local listener before campaign positioning.",
-    sourceTitle: "Cambridge University Press — The early history of West African highlife music",
-    sourceUrl: "https://www.cambridge.org/core/journals/popular-music/article/abs/early-history-of-west-african-highlife-music/7F7BCD547E98493360371B805687D34D"
+    sourceTitle: "Katharina Döring (2016) — Mbalax: Popular Music in Senegal, Sankofa (São Paulo)",
+    sourceUrl: "https://revistas.usp.br/sankofa/en/article/view/119064"
   },
   {
     id: "cote-divoire-zouglou-coupe-decale",

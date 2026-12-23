@@ -105,18 +105,18 @@ for(const [name,input,expected] of [
 const expectedSampleHeadings = [
  "Recording identity and release details",
  "Sonic identity and track snapshot",
- "Song structure and creative analysis",
+ "A&R positioning and regional market",
  "A&R positioning and artist development",
  "Production and release recommendations",
 ];
 const expectedFullHeadings = [
  "Recording identity and release details",
  "Sonic identity and track snapshot",
- "Song structure and creative analysis",
- "A&R positioning and artist development",
+ "A&R positioning and regional market",
  "Creative strengths, risks and SWOT",
  "Production and technical recommendations",
  "Comparable recordings and competitive positioning",
+ "Original master and proposed arrangement comparison",
  "Commercial opportunity and campaign strategy",
  "Release recommendation and evidence summary",
  "30 / 60 / 90-day execution plan",
@@ -163,6 +163,8 @@ for (const name of ["v2-phillo-stunixx-reference","v2-human-nature-reference"]) 
  assertNoDeadEnds(text,name);
  assertCoverBrief(pages[0]??"",name+" Sample");
  assertPageHeadings(pages,expectedSampleHeadings,name+" Sample");
+ if(!pages[3]?.includes("GLOBAL CULTURAL & REGIONAL ATLAS"))throw new Error(name+" Sample page 4 is missing the rendered regional map panel.");
+  if(!pages[3]?.includes("North America")||!pages[3]?.includes("United Kingdom"))throw new Error(name+" Sample"+" page 4 must expose North American and UK research coverage.");
 }
 const philloFullBytes=await generateAuditReportV2({...phillo,generatedAt:"2026-11-29T00:00:00.000Z"},"full");
 const philloFullPdf=await PDFDocument.load(philloFullBytes);
@@ -185,6 +187,22 @@ for (const [label,file] of [["Phillo Full",philloFullFile],["Human Nature Full",
  assertNoDeadEnds(text,label);
  assertCoverBrief(pages[0]??"",label);
  assertPageHeadings(pages,expectedFullHeadings,label);
+ if(!pages[3]?.includes("GLOBAL CULTURAL & REGIONAL ATLAS"))throw new Error(label+" page 4 is missing the rendered regional map panel.");
+  if(label!=="Complete synthetic Full"&&(!pages[3]?.includes("North America")||!pages[3]?.includes("United Kingdom")))throw new Error(label+" page 4 must expose North American and UK research coverage.");
+ const swotPage=pages[4]??"";
+ if(swotPage.includes("EVIDENCE GAPS TO INVESTIGATE")||!["STRENGTHS","WEAKNESSES","OPPORTUNITIES","THREATS"].every(section=>swotPage.includes(section))){
+  throw new Error(label+" page 5 must render four distinct SWOT quadrants, not a single generic evidence-gap paragraph.");
+ }
+ const pageEight=pages[7]??"";
+ const hasMeasuredComparison=pageEight.includes("ARRANGEMENT ENERGY PROPOSAL")
+  && pageEight.includes("ORIGINAL MASTER") && pageEight.includes("PROPOSED ARRANGEMENT");
+ const hasEvidenceBasedAbstention=pageEight.toLowerCase().includes("proposed contour is unavailable")
+  || (pageEight.includes("ENERGY CONTOUR") && pageEight.includes("NOT PLOTTED")
+   && pageEight.includes("No timestamped whole-master energy series is available"));
+ if(!pageEight.includes("ORIGINAL MASTER AND PROPOSED ARRANGEMENT COMPARISON")
+  || (!hasMeasuredComparison && !hasEvidenceBasedAbstention)){
+  throw new Error(label+" page 8 must show the measured original/proposed comparison or explicitly abstain when timestamped master measurements are unavailable.");
+ }
  for(let page=1;page<=11;page++){
   assertTextWithinPage(file.pathname,page);
   assertNoTextOverlaps(file.pathname,page);

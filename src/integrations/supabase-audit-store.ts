@@ -58,7 +58,7 @@ export interface SupabaseAuditStore {
   renewLease(jobId: string, claimToken: string, signal?: AbortSignal): Promise<void>;
   markProcessing(jobId: string, claimToken: string, signal?: AbortSignal): Promise<void>;
   downloadMaster(path: string, signal?: AbortSignal): Promise<Uint8Array>;
-  getMasterAudio(jobId: string): Promise<{ bytes: Uint8Array; mimeType: string; filename: string } | null>;
+  getMasterAudio(jobId: string, ownerId?: string): Promise<{ bytes: Uint8Array; mimeType: string; filename: string } | null>;
   getHumanKeyReview(jobId: string): Promise<HumanKeyReview | null>;
   saveListeningReview(jobId: string, review: unknown, ownerId?: string): Promise<{ revision: number; sampleVersion: number; fullVersion: number }>;
   loadListeningCalibrationProfile?(): Promise<ListeningCalibrationProfile>;
@@ -85,7 +85,7 @@ export interface SupabaseAuditStore {
   recordProviderAttempt(jobId: string, attempt: ProviderAttemptDiagnostic): Promise<void>;
   claimAuditForOwner(jobId: string, token: string, ownerId: string): Promise<boolean>;
   listAccountAudits(ownerId: string): Promise<Array<{ jobId: string; status: string; sourceType: string | null; filename: string | null; submittedAt: string; lastActivityAt: string; completedAt: string | null; sample: { available: boolean; version?: number }; full: { available: boolean; version?: number }; displayName: string | null; artistName: string | null }>>;
-  getAuditStatus(jobId: string): Promise<{
+  getAuditStatus(jobId: string, ownerId?: string): Promise<{
     jobId: string;
     status: "queued" | "processing" | "completed" | "failed";
     currentStepIndex: number;
@@ -94,6 +94,7 @@ export interface SupabaseAuditStore {
     errorCode?: string | null;
     sample: { available: boolean; version?: number };
     full: { available: boolean; version?: number };
+    listeningReview: { revision: number; submittedAt: string; overallNotes: string; decisions: unknown[]; contributeToEngineLearning: boolean } | null;
     catalogUrlsSubmitted?: string[];
     catalogSources?: Array<{ platform: string; canonicalUrl: string; status: string; reason: string }>;
     assessmentDiagnostics: {
@@ -500,12 +501,13 @@ export function createSupabaseAuditStore(
       }
       return new Uint8Array(await response.arrayBuffer());
     },
-    async getMasterAudio(jobId) {
+    async getMasterAudio(jobId, ownerId) {
       const { data: job, error } = await admin.from("audit_jobs")
-        .select("source_audio_path,mime_type,original_filename")
+        .select("owner_id,source_audio_path,mime_type,original_filename")
         .eq("id", jobId).maybeSingle();
       if (error) throw new Error("Unable to read uploaded master details");
-      if (!job || typeof job.source_audio_path !== "string" || !job.source_audio_path) return null;
+      if (!job || (ownerId && job.owner_id !== ownerId)
+        || typeof job.source_audio_path !== "string" || !job.source_audio_path) return null;
       const { data: object, error: downloadError } = await admin.storage.from("audit-audio").download(job.source_audio_path);
       if (downloadError || !object) throw new Error("Unable to retrieve uploaded master for playback");
       const bytes = new Uint8Array(await object.arrayBuffer());
@@ -980,10 +982,23 @@ export function createSupabaseAuditStore(
     async saveAssessment(jobId, claimToken, assessment, signal) {
       const { provider, model, promptVersion } = assessment.generationProvenance;
       await fencedStep(jobId, claimToken, "assessment", {
-        model,
+        provider, model,
         promptVersion, assessment,
         eventPayload: { provider, model, promptVersion, confidence: assessment.confidence },
       }, signal);
+      // The existing persist_fenced_audit_step SQL function historically wrote
+      // provider='groq' for every assessment. Correct that legacy default using
+      // the actual final generator, while re-checking the active lease first.
+      const { data: activeJob, error: activeJobError } = await admin.from("audit_jobs")
+        .select("status,claim_token").eq("id", jobId).maybeSingle();
+      if (activeJobError || !activeJob || activeJob.status !== "processing" || activeJob.claim_token !== claimToken) {
+        throw new Error("AUDIT_LEASE_LOST");
+      }
+      const { data: savedAssessment, error: provenanceError } = await admin.from("audit_assessments")
+        .update({ provider }).eq("audit_job_id", jobId).eq("model", model).eq("prompt_version", promptVersion).select("audit_job_id").maybeSingle();
+      if (provenanceError || !savedAssessment) {
+        throw new Error("Unable to persist actual assessment provider provenance");
+      }
     },
     async saveReport(jobId, claimToken, tier, pdf, reportInput, signal) {
       signal?.throwIfAborted();
@@ -1282,20 +1297,34 @@ export function createSupabaseAuditStore(
         };
       }).sort((a, b) => new Date(b.lastActivityAt).getTime() - new Date(a.lastActivityAt).getTime());
     },
-    async getAuditStatus(jobId) {
+    async getAuditStatus(jobId, ownerId) {
       const statusStartedAt = Date.now();
       const { data: job, error: jobError } = await admin.from("audit_jobs")
-        .select("id,status,source_type,error_code,error_message,catalog_metadata").eq("id", jobId).maybeSingle();
+        .select("id,owner_id,status,source_type,error_code,error_message,catalog_metadata").eq("id", jobId).maybeSingle();
       if (jobError) throw new Error("Unable to read audit status");
-      if (!job) throw new Error("Audit job not found");
+      if (!job || (ownerId && job.owner_id !== ownerId)) throw new Error("Audit job not found");
 
       const { data: events, error: eventError } = await admin.from("audit_events")
         .select("event_type,status,created_at,payload").eq("audit_job_id", jobId)
-        .in("event_type", ["processing_claimed", "processing_started", "recognition", "catalog_ingestion", "sonic_dna", "evidence_reconciliation", "ar_assessment", "report_generated", "audit_completed", "catalog_links_submitted", "audit_failed", "provider_attempt", "assessment_section_completed"])
+        .in("event_type", ["processing_claimed", "processing_started", "recognition", "catalog_ingestion", "sonic_dna", "evidence_reconciliation", "ar_assessment", "report_generated", "audit_completed", "catalog_links_submitted", "audit_failed", "provider_attempt", "assessment_section_completed", "human_listening_review"])
         .order("created_at", { ascending: false });
       if (eventError) throw new Error("Unable to read audit events");
 
       const orderedEvents = events ?? [];
+      const listeningReviewEvent = orderedEvents.find(event => event.event_type === "human_listening_review");
+      const listeningReviewPayload = listeningReviewEvent?.payload && typeof listeningReviewEvent.payload === "object"
+        ? listeningReviewEvent.payload as Record<string, unknown> : null;
+      const listeningReviewData = listeningReviewPayload?.review && typeof listeningReviewPayload.review === "object"
+        ? listeningReviewPayload.review as Record<string, unknown> : null;
+      const listeningReview = listeningReviewPayload && listeningReviewData
+        ? {
+          revision: Math.max(1, Number(listeningReviewPayload.revision) || 1),
+          submittedAt: typeof listeningReviewPayload.submittedAt === "string" ? listeningReviewPayload.submittedAt : "",
+          overallNotes: typeof listeningReviewData.overallNotes === "string" ? listeningReviewData.overallNotes : "",
+          decisions: Array.isArray(listeningReviewData.decisions) ? listeningReviewData.decisions : [],
+          contributeToEngineLearning: listeningReviewData.contributeToEngineLearning === true,
+        }
+        : null;
       const submittedEvent = [...orderedEvents].reverse().find((event) => event.event_type === "catalog_links_submitted");
       const submittedPayload = submittedEvent?.payload as Record<string, unknown> | null;
       const catalogUrlsSubmitted = Array.isArray(submittedPayload?.submittedLinks)
@@ -1406,6 +1435,7 @@ export function createSupabaseAuditStore(
           : job.status === "failed" ? "Audit processing: a required stage could not be completed. Please retry the audit." : null,
         sample: sample ? { available: sample.access_status === "available", version: sample.version } : { available: false },
         full: full ? { available: full.access_status === "available", version: full.version } : { available: false },
+        listeningReview,
         catalogUrlsSubmitted, catalogSources, assessmentDiagnostics,
       };
       console.info(JSON.stringify({ event: "audit_status_read_completed", durationMs: Date.now() - statusStartedAt, queryCount: 3 }));

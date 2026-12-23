@@ -175,6 +175,35 @@ describe("anonymous capability API surface", () => {
     await app.close();
   });
 
+  it("streams an uploaded master to its authenticated account owner without requiring the private job key", async () => {
+    vi.stubEnv("SUPABASE_URL", "https://example.supabase.co");
+    vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_public-example");
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({
+      id: "11111111-1111-4111-8111-111111111111",
+      email: "artist@example.com",
+    }), { status: 200 })) as typeof fetch;
+    const getMasterAudio = vi.fn(async (_jobId: string, ownerId?: string) => {
+      if (ownerId !== "11111111-1111-4111-8111-111111111111") return null;
+      return { bytes: new Uint8Array([1, 2, 3]), mimeType: "audio/wav", filename: "master.wav" };
+    });
+    const app = buildServer({ ...store, getMasterAudio } as any);
+    try {
+      const response = await app.inject({
+        method: "GET",
+        url: "/v1/audits/job-1/master",
+        headers: { authorization: "Bearer valid-account-session", range: "bytes=1-2" },
+      });
+      expect(response.statusCode).toBe(206);
+      expect(response.headers["content-range"]).toBe("bytes 1-2/3");
+      expect([...response.rawPayload]).toEqual([2, 3]);
+      expect(getMasterAudio).toHaveBeenCalledWith("job-1", "11111111-1111-4111-8111-111111111111");
+    } finally {
+      await app.close();
+      globalThis.fetch = originalFetch;
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("saves timestamped listening review only with the matching audit capability", async () => {
     let saved: unknown = null;
     const app = buildServer({

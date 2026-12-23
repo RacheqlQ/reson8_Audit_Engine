@@ -394,13 +394,14 @@ describe("audio-led A&R interpretation without commercial telemetry", () => {
     expect(answer).not.toMatch(/market leader|high demand|strong streaming audience/i);
   });
 
-  it("does not infer regional fit from an Afro Soul genre cue alone", () => {
+  it("proposes genre-relevant regional scenes as hypotheses without inferring audience demand", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.artistMarketContext = {};
     input.evidence.genre = "Afro Soul";
     const answer = buildReconciledArIntelligence(input).answers[4].answer;
-    expect(answer).toMatch(/No target territory is proposed/i);
-    expect(answer).toMatch(/do not infer demand from genre alone/i);
-    expect(answer).not.toMatch(/West African soul scenes|established audience|confirmed audience segment/i);
+    expect(answer).toMatch(/regional fit|scene fit/i);
+    expect(answer).toMatch(/hypothesis|proposed|research direction/i);
+    expect(answer).toMatch(/not evidence of demand|do not infer demand/i);
+    expect(answer).not.toMatch(/established audience|confirmed audience segment|market leader/i);
   });
 });

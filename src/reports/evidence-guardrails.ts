@@ -643,6 +643,30 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   const genreProviderValue=genreProvider;
   const recognizedGenreSource=Boolean(genreProviderValue&&sourceRows.some(row=>String(row.provider??row.platform??"").trim().toLowerCase()===genreProviderValue.toLowerCase()&&["recognized","matched","cross_checked"].includes(String(row.status??"").trim().toLowerCase())));
   const mutableAssessment=result as Record<string,any>;
+  // Remove unsupported conflicting genre labels from model-generated prose when
+  // a catalogue provider has returned a different recording genre.
+  if (hasGenreEvidence && sourceGenre && Array.isArray(sonicDna?.genreContext)) {
+    const conflictingTags = (sonicDna.genreContext as unknown[])
+      .filter((value): value is string => typeof value === "string" && value.trim().length > 0
+        && value.trim().toLowerCase() !== sourceGenre.toLowerCase())
+      .sort((left, right) => right.length - left.length);
+    const replaceClaims = (value: unknown): unknown => {
+      if (typeof value === "string") {
+        return conflictingTags.reduce((current, tag) => {
+          const escaped = tag.split("").map(char => "\\^$.*+?()[]{}|".includes(char) ? "\\" + char : char).join("");
+          return current.replace(new RegExp("\\b" + escaped + "\\b", "gi"), sourceGenre + " (source-returned genre)");
+        }, value);
+      }
+      if (Array.isArray(value)) return value.map(replaceClaims);
+      if (value && typeof value === "object") {
+        for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+          (value as Record<string, unknown>)[key] = replaceClaims(child);
+        }
+      }
+      return value;
+    };
+    replaceClaims(mutableAssessment);
+  }
   const artistProfileSupplied=[sourceEvidence.artistProfile,sourceEvidence.artistDevelopmentContext,sourceEvidence.artistMarketContext,sourceEvidence.artistMarketPositioning]
     .some(value=>value!==undefined&&value!==null&&((typeof value==="string"&&value.trim().length>0)||(typeof value==="object"&&Object.keys(value as Record<string,unknown>).length>0)));
   if(typeof mutableAssessment.creativeIdentity==="string"

@@ -1703,7 +1703,7 @@ describe("Human Nature tonal-key report consistency", () => {
     expect(summary).not.toContain("Provisional song key: E minor");
   });
 
-  it("keeps the Page 4 A&R narrative on the human-reviewed key, not stale signal candidates", () => {
+  it("keeps the Page 4 regional A&R recommendations on the human-reviewed key, not stale signal candidates", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.tonalResolution = {
       status: "PROVISIONAL", tonic: "E", mode: "minor", windowAgreement: 0.31,
@@ -1752,7 +1752,7 @@ describe("Human Nature tonal-key report consistency", () => {
     expect(reportV2Render.buildKeyDiagnosticLines(input).join(" ")).toContain("Human-reviewed song key: D major.");
   });
 
-  it("removes superseded plural key-reading claims from Page 4 while preserving the operator-reviewed reference", () => {
+  it("removes superseded plural key-reading claims from Page 4 regional recommendations while preserving the operator-reviewed reference", () => {
     const input = structuredClone(fullAudioFixture) as any;
     const reviewed = {
       tonic: "D", mode: "major", relativeMinor: "B", source: "operator_review",
@@ -1864,6 +1864,20 @@ describe("v2 zero-confidence cover decision context", () => {
   });
 });
 
+
+describe("executive report page allocation", () => {
+  it("places the regional atlas on page 4, SWOT on page 5 and the 3D arrangement comparison on page 8 without changing tier lengths", () => {
+    const fullTitles = buildReportSectionTitles(philloAuditInput, "full");
+    expect(fullTitles).toHaveLength(11);
+    expect(fullTitles[3]).toBe("A&R positioning and regional market");
+    expect(fullTitles[4]).toBe("Creative strengths, risks and SWOT");
+    expect(fullTitles[7]).toBe("Original master and proposed arrangement comparison");
+
+    const sampleTitles = buildReportSectionTitles(philloAuditInput, "sample");
+    expect(sampleTitles).toHaveLength(6);
+    expect(sampleTitles[3]).toBe("A&R positioning and regional market");
+  });
+});
 
 describe("v2 production page chart clearance", () => {
   it("keeps the complete evidence chart visible when production guidance and listening checks are verbose", async () => {
@@ -2390,7 +2404,7 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     expect(geometry.overviewHeight).toBe(58);
     expect(geometry.overviewBottom).toBeGreaterThan(42);
     expect(titles[2]).toBe("Sonic identity and track snapshot");
-    expect(titles[3]).toBe("Song structure and creative analysis");
+    expect(titles[3]).toBe("A&R positioning and regional market");
     expect(reportV2Render.buildExecutiveSummary(input)).toContain("0:18–0:47");
     expect(reportV2Render.buildVocalCadenceSummaryLine(input)).toContain("0:18–0:47");
     const swotSmart = reportV2Render.buildSwotSmartLines(input).join(" ");
@@ -3888,7 +3902,7 @@ describe("actionable A&R positioning copy", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.evidence.fixture = false;
     const lines = buildMarketStrategyAnswerLines(input).join(" ");
-    expect(lines).toMatch(/No audience groups or target territory are assigned/i);
+    expect(lines).toMatch(/Audience hypotheses, not analytics.*Regional scene fit working direction.*not audience-demand evidence/i);
     expect(lines).not.toMatch(/one-page EPK|press images|content pillars|visual treatment/i);
     expect(lines).not.toMatch(/guaranteed streams|confirmed audience demand/i);
   });
@@ -4196,15 +4210,32 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
   it("states positioning and audience groups as hypotheses rather than analytics", () => {
     const lines = reportV2Render.buildMandatoryArAnswerLines(philloAuditInput).join(" ");
     const marketLines = buildMarketStrategyAnswerLines(philloAuditInput).join(" ");
-    expect(marketLines).toMatch(/No audience segment|No target territory|No audience groups/i);
-    expect(lines).toMatch(/5\. Audience\/territory:.*No audience groups or target territory are assigned/i);
-    expect(lines).not.toMatch(/audience hypotheses|established audience|confirmed audience segment/i);
+    expect(marketLines).toMatch(/Audience hypotheses, not analytics/i);
+    expect(marketLines).toMatch(/Regional scene fit working direction/i);
+    expect(marketLines).toMatch(/not audience-demand evidence/i);
+    expect(lines).toMatch(/5\. Audience\/territory:.*Audience hypotheses, not analytics.*Regional scene fit hypothesis.*not audience-demand evidence/i);
+    expect(lines).not.toMatch(/established audience|confirmed audience segment|observed listener groups are established/i);
   });
 
   it("exposes a compact, source-grounded regional-fit hypothesis for the campaign page", () => {
     const line = buildRegionalFitHypothesisLine(philloAuditInput);
-    expect(line).toContain("No target territory is proposed");
-    expect(line).not.toMatch(/West African soul scenes|not audience-demand evidence/i);
+    expect(line).toMatch(/Regional scene-fit hypothesis/i);
+    expect(line).toContain("Afro Soul");
+    expect(line).toMatch(/No audience demand is inferred/i);
+    expect(line).not.toMatch(/confirmed audience demand|observed audience performance/i);
+    expect(line.length).toBeLessThanOrEqual(200);
+  });
+
+  it("retains a compact genre-led regional research hypothesis when artist context is absent", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence = { ...input.evidence, genre: null, providerGenre: null };
+    input.sonicDna = { ...input.sonicDna, genreClassification: { primaryGenre: "Pop" } };
+    const line = buildRegionalFitHypothesisLine(input);
+    expect(line).toMatch(/regional scene-fit hypothesis/i);
+    expect(line).toContain("Pop");
+    expect(line).toMatch(/dated sources|independent sources/i);
+    expect(line).toMatch(/demand is not inferred|no audience demand/i);
+    expect(line).not.toContain("No target territory is proposed");
     expect(line.length).toBeLessThanOrEqual(200);
   });
 
@@ -4417,9 +4448,9 @@ it("does not apply the Phillo listening override to a same-ID fixture with a dif
 it("keeps Phillo positioning strategic, evidence-bounded and deliverable-led", () => {
   const lines = reportV2Render.buildMandatoryArAnswerLines(philloAuditInput).join(" ");
   expect(lines).toMatch(/starting point for track discovery/i);
-  expect(lines).toMatch(/5\. Audience\/territory:.*No audience groups or target territory are assigned/i);
+    expect(lines).toMatch(/5\. Audience\/territory:.*Audience hypotheses, not analytics.*Regional scene fit hypothesis.*not audience-demand evidence/i);
   expect(lines).not.toMatch(/West and Southern African|contemporary West African soul scenes|global Afro-fusion/i);
-  expect(lines).not.toMatch(/Audience hypotheses, not analytics|one-page EPK|short-form edits/i);
+   expect(lines).not.toMatch(/established audience|confirmed audience segment|one-page EPK|short-form edits/i);
   expect(lines).toMatch(/recording identity|rights|master/i);
   expect(lines).not.toMatch(/\b\d+[,.]?\d*\s*(?:streams|listeners|playlist placements)\b/i);
 });
@@ -4436,14 +4467,14 @@ describe("executive A&R report page architecture", () => {
     marketPlacement: {},
   } as any;
 
-  it("builds a coherent six-page Sample report without a regional telemetry page", () => {
+  it("builds a coherent six-page Sample report with a source-backed regional atlas", () => {
     const titles = buildReportSectionTitles(editorialInput, "sample");
     expect(titles).toHaveLength(6);
     expect(titles).toEqual([
       "Executive A&R assessment",
       "Recording identity and release details",
       "Sonic identity and track snapshot",
-      "Song structure and creative analysis",
+      "A&R positioning and regional market",
       "A&R positioning and artist development",
       "Production and release recommendations",
     ]);
@@ -4457,11 +4488,11 @@ describe("executive A&R report page architecture", () => {
       "Executive A&R assessment",
       "Recording identity and release details",
       "Sonic identity and track snapshot",
-      "Song structure and creative analysis",
-      "A&R positioning and artist development",
+      "A&R positioning and regional market",
       "Creative strengths, risks and SWOT",
       "Production and technical recommendations",
       "Comparable recordings and competitive positioning",
+      "Original master and proposed arrangement comparison",
       "Commercial opportunity and campaign strategy",
       "Release recommendation and evidence summary",
       "30 / 60 / 90-day execution plan",

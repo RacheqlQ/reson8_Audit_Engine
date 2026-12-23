@@ -183,8 +183,17 @@ function artistPositioningBlock(input: { evidence?: unknown; assessment?: unknow
   const sourceGenre = clean(evidence.genre) || clean(genreClassification.primaryGenre);
   const proposition = clean(artist.positioningStatement ?? artistMarket.positioningStatement ?? artistMarket.statement ?? assessment.creativeIdentity);
   const rationale = clean(positioning.rationale);
-  const proposedLane = clean(positioning.primaryLane);
-  const adjacent = array(positioning.adjacentLanes).map(clean).filter(Boolean).filter(value => value.toLowerCase() !== proposedLane.toLowerCase()).slice(0, 2);
+  const proposedLaneRaw = clean(positioning.primaryLane);
+  // A model-proposed repertoire lane cannot overrule a source-returned recording
+  // genre. Keep adjacent comparisons, but suppress any that merely repeat an
+  // unverified conflicting Sonic-DNA genre tag.
+  const proposedLane = sourceGenre && proposedLaneRaw.toLowerCase() !== sourceGenre.toLowerCase() ? "" : proposedLaneRaw;
+  const unverifiedAudioGenres = array(audio.genreContext).map(clean).filter(Boolean);
+  const adjacent = array(positioning.adjacentLanes).map(clean).filter(Boolean)
+    .filter(value => value.toLowerCase() !== proposedLane.toLowerCase())
+    .filter(value => !(sourceGenre && value.toLowerCase() !== sourceGenre.toLowerCase()
+      && unverifiedAudioGenres.some(tag => tag.toLowerCase() === value.toLowerCase())))
+    .slice(0, 2);
   const goals = array(artist.artistGoals ?? artist.goals ?? evidence.artistGoals).map(clean).filter(Boolean).slice(0, 3);
   const repertoire = array(artist.repertoire ?? evidence.repertoire).map(value => typeof value === "string" ? value.trim() : clean(record(value).title ?? record(value).description)).filter(Boolean).slice(0, 3);
   const careerStage = clean(artist.careerStage ?? evidence.careerStage);
@@ -246,13 +255,24 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
   const explicitTags = (...values: unknown[]) => values.flatMap((value) =>
     Array.isArray(value) ? value : typeof value === "string" ? [value] : []
   ).map(normalize).filter(Boolean);
-  const evidenceGenre = clean(evidenceRecord.genre);
-  const classifiedGenre = clean(record(dna.genreClassification).primaryGenre);
-  const genreTags = evidenceGenre
-    ? explicitTags(evidenceGenre)
-    : classifiedGenre
-      ? explicitTags(classifiedGenre)
-      : explicitTags(dna.genreContext, dna.genre, dna.primaryGenre, dna.genreTags, dna.subgenres);
+  const classifiedPrimaryGenre = clean(record(dna.genreClassification).primaryGenre);
+  const hasAuthoritativeGenre = Boolean(clean(evidenceRecord.genre) || classifiedPrimaryGenre);
+  // The free-form genreContext field can contain conflicting model suggestions
+  // (for example K-pop on a source-returned Pop recording). It is useful only
+  // when no source-returned or primary classified genre exists. Explicit
+  // genreTags/subgenres remain eligible alongside a broad Pop primary genre.
+  const contextualGenreTags = hasAuthoritativeGenre
+    ? []
+    : [dna.genreContext, dna.genre, dna.primaryGenre];
+  const genreTags = explicitTags(
+    evidenceRecord.genre,
+    classifiedPrimaryGenre,
+    ...contextualGenreTags,
+    dna.genreTags,
+    dna.subgenres,
+  )
+    // Broad Pop is descriptive context, not a sufficiently specific scene cue.
+    .filter(tag => !["pop", "popular music", "mainstream pop"].includes(tag));
   // Language is accepted only from explicit artist/evidence profile fields.
   // Sonic-DNA language and lyricLanguage fields are deliberately excluded:
   // inferred lyric content is not a valid market-positioning or report input.
@@ -300,9 +320,11 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
     if (matches(reference.matchTerms, genreTags)) matchedBy.push("genre");
     if (reference.languageMatchTerms?.length && matches(reference.languageMatchTerms, languageTags)) matchedBy.push("language");
     if (reference.artistMatchTerms?.length && matches(reference.artistMatchTerms, artistIdentityTags)) matchedBy.push("artist identity");
-    // A genre label alone identifies a listening lineage, not a track-specific
-    // cultural fit. Require explicit language or artist-identity context as well.
-    if (!matchedBy.includes("language") && !matchedBy.includes("artist identity")) return [];
+    // Genre is valid evidence for a *scene opportunity hypothesis*, not for
+    // audience demand or artist-origin claims. A curated source match may therefore
+    // qualify on genre alone; keep the match basis explicit and the map marker
+    // distinct from observed performance.
+    if (!matchedBy.length) return [];
     const genreMatched=matchedBy.includes("genre");
     const matchedTerm = [
       ...reference.matchTerms.filter(term => matches([term], genreTags)),
@@ -332,9 +354,23 @@ function conditionalRegionalHypotheses(sonicDna: unknown, evidence: unknown, ass
 function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResult>, context: { evidence: unknown; generatedAt: string; sonicDna: unknown; assessment?: unknown }): string {
   const releaseLine = releaseMaturityLine(context.evidence, context.generatedAt);
   const hypotheses = conditionalRegionalHypotheses(context.sonicDna, context.evidence, context.assessment);
+  const externalResearch = record(record(context.evidence).externalResearch);
+  const externalItems = array(externalResearch.items).map(record).filter(item =>
+    typeof item.title === "string" && typeof item.sourceUrl === "string" && /^https:\/\//i.test(item.sourceUrl)
+  ).slice(0, 4);
+  const externalResearchLines = externalItems.length
+    ? ["EXTERNAL RESEARCH CONTEXT (CONTEXT ONLY; NOT AUDIENCE OR DEMAND EVIDENCE):",
+      ...externalItems.map(item => {
+        const summary = clean(item.summary);
+        const retrieved = clean(item.retrievedAt).slice(0, 10);
+        return clean(item.sourceName) + " — " + clean(item.title) + (summary ? ": " + summary : "")
+          + " Source: " + clean(item.sourceUrl) + (retrieved ? " (retrieved " + retrieved + ")" : "") + ".";
+      })]
+    : [];
   if (!result.marketMomentum.length) {
     const lines=[releaseLine,"MARKET MOMENTUM: No attributable territory or audience-performance telemetry was supplied; reach, growth and demand are not inferred. Action: establish a first-party baseline and review source-attributed performance by territory and reporting period."];
     if(hypotheses.length)lines.push("CONDITIONAL TERRITORY RESEARCH DIRECTIONS (PROPOSED; NOT A DEMAND RANKING):",...hypotheses);
+    lines.push(...externalResearchLines);
     return lines.join("\n");
   }
   const lines = result.marketMomentum.slice(0, 5).map((item) => {
@@ -373,6 +409,7 @@ function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResul
   });
   const contextLines = [releaseLine];
   if (hypotheses.length) contextLines.push("CONDITIONAL TERRITORY RESEARCH DIRECTIONS (PROPOSED; NOT A DEMAND RANKING):", ...hypotheses);
+  contextLines.push(...externalResearchLines);
   return contextLines.join("\n") + "\nEXTERNAL MARKET OBSERVATIONS. " + lines.join("\n") +
     (result.marketMomentum.length > 5 ? "\nAdditional observed groups are retained in the source telemetry record." : "");
 }
@@ -480,6 +517,10 @@ function recommendationsBlock(
   const promotion=fixture?{}:record(assessment.promotionPlan??assessment.releaseStrategy);
   const suppliedGenre=clean(evidence.genre);
   const audioGenre=clean(record(audio.genreClassification).primaryGenre);
+  const externalResearch=record(evidence.externalResearch);
+  const externalResearchItems=array(externalResearch.items).map(record).filter(item =>
+    typeof item.title==="string"&&typeof item.sourceUrl==="string"&&/^https:\/\//i.test(item.sourceUrl)
+  ).slice(0,4);
   const creativeIdentity=fixture?"":canonicalizeCreativeIdentityTonalClaims(clean(assessment.creativeIdentity),input);
   const recordingOpportunity=recordingLedCreativeOpportunity(input);
   const normalizeCopy=(value:string)=>value.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
@@ -529,6 +570,7 @@ function recommendationsBlock(
     creativeIdentity,recordingOpportunity,marketEvidenceAvailable? "market evidence":"",strengths.join(" "),
     risks.join(" "),playlistCategories.join(" "),pitchingAngles.join(" "),contentIdeas.join(" "),
     careerStage,artistGoals.join(" "),repertoire.join(" "),culturalReferences.length?"regional context":"",
+    suppliedGenre,audioGenre,externalResearchItems.length?"external research":"",
     rightsGates.join(" "),partnerCriteria.join(" ")
   ].filter(Boolean).length;
   if(!specificCount){
@@ -563,8 +605,10 @@ function recommendationsBlock(
   }else{
     lines.push("SCOPE LIMIT: This review covers a single recording; artist story, career stage, live capability and deal readiness are not established without an approved artist profile and wider repertoire.");
   }
-  if(culturalReferences.length)lines.push("REGIONAL RESEARCH LEADS: "+culturalReferences.slice(0,3).map(reference=>reference.territory+" / "+reference.genreLane+"; match basis: "+reference.matchBasis+"; source: "+reference.sourceTitle).join(" | ")+". These are proposed research leads, not demand rankings.");
-  else lines.push("REGIONAL FIT: No target territory is established. Obtain artist-approved language, origin and community context before selecting regional research leads; do not infer demand from genre alone.");
+  if(culturalReferences.length)lines.push("REGIONAL RESEARCH LEADS: "+culturalReferences.slice(0,5).map(reference=>reference.territory+" / "+reference.genreLane+"; match basis: "+reference.matchBasis+"; source: "+reference.sourceTitle).join(" | ")+". These are proposed genre/scene research leads, not demand rankings or claims about the artist's existing audience.");
+  else if(suppliedGenre||audioGenre)lines.push("REGIONAL SCENE RESEARCH: Use the recording's "+(suppliedGenre?"supplied genre cue "+suppliedGenre:"provisional audio genre cue "+audioGenre)+" and measured musical characteristics to investigate relevant local scenes, media, radio, live circuits and genre communities. No territory is ranked from genre alone; language, artist origin and existing fanbase are not hard gates, and audience demand is not inferred.");
+  else lines.push("REGIONAL RESEARCH: No sufficiently specific genre cue or approved artist-market context is available to identify a defensible regional scene lead. No audience demand or territory priority is inferred."); 
+  if(externalResearchItems.length)lines.push("EXTERNAL RESEARCH CONTEXT (DATED SOURCES; CONTEXT ONLY, NOT AUDIENCE EVIDENCE): "+externalResearchItems.map(item=>clean(item.sourceName)+" — "+clean(item.title)+(clean(item.summary)?": "+clean(item.summary):"")+" Source: "+clean(item.sourceUrl)+(clean(item.retrievedAt)?" (retrieved "+clean(item.retrievedAt).slice(0,10)+")":"")).join(" | ")+".");
   if(rightsGates.length)lines.push("RIGHTS / DELIVERY FINDINGS: "+rightsGates.join(" "));
   else lines.push("RIGHTS / DELIVERY: Confirm master and composition ownership, splits, sample clearance and delivery permissions before external pitching or distribution.");
   if(!hasApprovedVisualContext)lines.push("VISUAL DIRECTION: Request an artist-approved visual identity, references and asset permissions before artwork or campaign production.");

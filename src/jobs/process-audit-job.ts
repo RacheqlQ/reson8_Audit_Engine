@@ -47,7 +47,7 @@ export interface AuditProcessorDependencies {
   collectIsrcCatalogMetadata?(isrc: string, signal?: AbortSignal): Promise<IsrcCatalogLookup>;
   saveIsrcLookupOutcome?(jobId: string, claimToken: string, isrc: string, outcome: IsrcProviderOutcome, signal?: AbortSignal): Promise<void>;
   discoverPlaylists?(input: PlaylistDiscoveryInput, signal?: AbortSignal): Promise<PlaylistDiscoveryResult>;
-  researchExternalContext?(artist: string | null, title: string | null, signal?: AbortSignal): Promise<ExternalResearchResult>;
+  researchExternalContext?(artist: string | null, title: string | null, signal?: AbortSignal, genre?: string | null): Promise<ExternalResearchResult>;
   recognizeUrl(url: string, signal?: AbortSignal): Promise<AuditRecognition>;
   recognitionProviderStatus?: "available" | "disabled" | "not_configured";
   downloadMaster(path: string, signal?: AbortSignal): Promise<Uint8Array>;
@@ -87,6 +87,65 @@ function leaseLostError(signal?: AbortSignal): Error {
 
 function assertLeaseActive(deps: AuditProcessorDependencies): void {
   if (deps.signal?.aborted) throw leaseLostError(deps.signal);
+}
+
+/** Choose a useful research cue without allowing a generic Pop tag to mask a
+ * more informative source tag or a clearly provisional audio-derived family. */
+export function selectExternalResearchGenreCue(input: {
+  catalogGenres: readonly (string | null | undefined)[];
+  fusedGenres: readonly (string | null | undefined)[];
+  audioGenre?: { status?: string; primaryGenre?: string | null } | null;
+}): string | null {
+  const isSpecific = (value: string): boolean => Boolean(value.trim())
+    && !/^(?:pop|popular music|music|unknown|other)$/i.test(value.trim());
+  const candidates = [...input.catalogGenres, ...input.fusedGenres]
+    .flatMap(value => typeof value === "string" ? [value.trim()] : [])
+    .filter(isSpecific);
+  if (candidates.length) return candidates[0]!;
+  const audioGenre = input.audioGenre;
+  return audioGenre?.status === "PROVISIONAL" && typeof audioGenre.primaryGenre === "string"
+    && isSpecific(audioGenre.primaryGenre) ? audioGenre.primaryGenre : null;
+}
+
+/**
+ * A master-audio audit must execute the in-process arrangement/vocal analysis.
+ * An explicitly disabled or omitted analysis is not a successful abstention:
+ * it is a missing required stage and must not produce a completed report.
+ * INS UFFICIENT_SIGNAL remains a valid measured/abstained outcome.
+ */
+export function assertMasterArrangementAnalysisExecuted(
+  dna: Pick<SonicDnaFeatures, "vocalArrangementAnalysis">,
+): void {
+  const analysis = dna.vocalArrangementAnalysis;
+  const arrangement = analysis?.arrangementAnalysis;
+  const hasArrangementTimeline = Boolean(
+    arrangement
+    && arrangement.status === "INFERRED_PROVISIONAL"
+    && Number.isFinite(arrangement.durationSec)
+    && arrangement.durationSec > 0
+    && Array.isArray(arrangement.sections)
+    && arrangement.sections.length > 0
+    && Array.isArray(arrangement.transitions),
+  );
+  // A genuine short/invalid PCM abstention is still a completed analysis
+  // attempt. Accept it only when the mixed-master path ran, emitted the
+  // canonical observation-only diagnostics record, and explicitly recorded
+  // the short-signal reason. Disabled, memory-budget-rejected, and NOT_RUN
+  // paths must not be mistaken for a successful arrangement assessment.
+  const explicitShortSignalAbstention = Boolean(
+    analysis
+    && analysis.provenance === "SIGNAL_DERIVED_NO_STEM_WORKER"
+    && analysis.analysisStatus === "INSUFFICIENT_SIGNAL"
+    && analysis.analysisMode === "MIXED_MASTER_ONLY"
+    && analysis.analysisWindowCount === 0
+    && analysis.diagnostics?.observationOnly === true
+    && typeof analysis.analysisReason === "string"
+    && /Insufficient PCM duration or sample rate for windowed vocal-band analysis\./.test(analysis.analysisReason),
+  );
+  if (!analysis || analysis.analysisStatus === "NOT_ANALYSED" || analysis.analysisMode === "NOT_RUN"
+    || (!hasArrangementTimeline && !explicitShortSignalAbstention)) {
+    throw new Error("ARRANGEMENT_ANALYSIS_NOT_EXECUTED");
+  }
 }
 
 export const AI_ASSESSMENT_STAGE_TIMEOUT_MS = 15 * 60_000;
@@ -729,6 +788,7 @@ export async function processAuditJob(
         signal?.throwIfAborted();
         const dspArrangementGenre = fuseGenreEvidence({ providerTags: genreProviderTags(metadataSources, null) }).primaryGenre ?? undefined;
         const result = analyzePcm(decoded.samples, decoded.sampleRate, decoded.channels, dspArrangementGenre);
+        assertMasterArrangementAnalysisExecuted(result);
         signal?.throwIfAborted();
         return result;
       });
@@ -987,23 +1047,33 @@ export async function processAuditJob(
         && !conflictedFields.has("artist")
         && assessmentReconciliation.reconciledRecordingFields.includes("artist"),
       );
-      if (!artistIdentityReconciled) {
+      const genreCue = selectExternalResearchGenreCue({
+        catalogGenres: metadataSources.map(source => source.genre),
+        fusedGenres: genreClassification.genres.map(genre => genre.label),
+        audioGenre: masterDna?.audioGenreInference ?? null,
+      });
+      if (!artistIdentityReconciled && !genreCue) {
         externalResearch = {
           status: "not_attempted",
-          query: { artist: assessmentIdentity.artist, title: assessmentIdentity.title },
+          query: { artist: null, title: null, genre: null },
           items: [],
-          limitations: ["External research was not attempted because artist identity was not independently reconciled across at least two agreeing sources."],
+          limitations: ["External research was not attempted because neither a reconciled artist identity nor a sufficiently specific genre cue was available."],
         };
       } else {
         try {
           externalResearch = await awaitWithStage(deps, "external_research", 25_000, (signal) =>
-            deps.researchExternalContext!(assessmentIdentity.artist, assessmentIdentity.title, signal),
+            deps.researchExternalContext!(
+              artistIdentityReconciled ? assessmentIdentity.artist : null,
+              artistIdentityReconciled ? assessmentIdentity.title : null,
+              signal,
+              genreCue,
+            ),
           );
         } catch (error) {
           if (deps.signal?.aborted) throw leaseLostError(deps.signal);
           externalResearch = {
             status: "unavailable",
-            query: { artist: assessmentIdentity.artist, title: assessmentIdentity.title },
+            query: { artist: artistIdentityReconciled ? assessmentIdentity.artist : null, title: artistIdentityReconciled ? assessmentIdentity.title : null, genre: genreCue },
             items: [],
             limitations: ["External context research was unavailable; the audio and reconciled catalogue evidence remain authoritative."],
           };

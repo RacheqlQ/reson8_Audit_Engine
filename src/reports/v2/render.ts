@@ -333,15 +333,19 @@ function hasHumanReviewedFinalChorusOutro(sections:Array<Record<string,unknown>>
 }
 function hasUsableArrangementSequence(sections:Array<Record<string,unknown>>):boolean{
  // A reportable arrangement is first a measured timeline, not a set of
- // confident semantic role names. Preserve two or more valid measured
- // intervals even when the detector abstains on Verse/Chorus/Bridge labels.
- // normalizeArrangementSections has already rejected invalid boundaries and
- // unsupported labels, and converts low-confidence roles to neutral Section N.
- if(sections.length<2)return false;
+ // confident semantic role names. Preserve multiple measured intervals even
+ // when roles abstain. Also preserve the detector's explicit full-track
+ // abstention as one neutral interval so the report can state what was measured
+ // and why no internal section boundary was asserted.
  const measuredIntervals=sections.every(section=>
   finite(section.startSeconds)&&finite(section.endSeconds)&&Number(section.endSeconds)>Number(section.startSeconds)
  );
- return measuredIntervals;
+ if(!measuredIntervals)return false;
+ if(sections.length>=2)return true;
+ const only=sections[0];
+ return Boolean(only && Number(only.startSeconds)===0 && only.abstained===true
+  && only.status==="ABSTAINED"
+  && ["SECTION_BOUNDARY_EVIDENCE_INSUFFICIENT","ENERGY_CONTRAST_BELOW_MINIMUM"].includes(str(only.ruleFired,"")));
 }
 export function getReportableArrangementSequence(values:unknown[]):Array<Record<string,unknown>>{
  const normalized=normalizeArrangementSections(values);
@@ -1474,13 +1478,13 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const originalTag={x:originX+scaleX-82,y:originY+scaleY*.30+depthY*PAGE8_SURFACE_LAYOUT.measuredLabelDepth};
  page.drawRectangle({x:originalTag.x-4,y:originalTag.y-2,width:82,height:10,color:C.white,opacity:.96,borderColor:C.page8Measured,borderWidth:.55});
  page.drawRectangle({x:originalTag.x,y:originalTag.y+1,width:3.5,height:3.5,color:C.page8Measured});
- drawPublicText(page,"01 MEASURED MASTER ENERGY",{x:originalTag.x+7,y:originalTag.y,size:5.9,font:fonts.bold,color:C.page8Measured});
+ drawPublicText(page,"01 ORIGINAL MASTER ENERGY",{x:originalTag.x+7,y:originalTag.y,size:5.9,font:fonts.bold,color:C.page8Measured});
  page.drawLine({start:{x:originalTag.x+54,y:originalTag.y-1},end:project(.88,model.original.points.find(point=>point.progress>=.88)?.energy??1,PAGE8_SURFACE_LAYOUT.measuredLabelDepth),color:C.muted,thickness:.55,opacity:.78});
  if(hasProposed){
   const suggestedTag={x:originX+scaleX-82,y:originY+scaleY*.72+depthY*PAGE8_SURFACE_LAYOUT.proposedLabelDepth};
   page.drawRectangle({x:suggestedTag.x-4,y:suggestedTag.y-2,width:82,height:10,color:C.white,opacity:.97,borderColor:C.page8Proposed,borderWidth:.55});
   page.drawRectangle({x:suggestedTag.x,y:suggestedTag.y+1,width:3.5,height:3.5,color:C.page8Proposed});
-  drawPublicText(page,"02 EDITORIAL TARGET",{x:suggestedTag.x+7,y:suggestedTag.y,size:6.2,font:fonts.bold,color:C.page8Proposed});
+  drawPublicText(page,"02 PROPOSED ARRANGEMENT",{x:suggestedTag.x+7,y:suggestedTag.y,size:6.2,font:fonts.bold,color:C.page8Proposed});
   page.drawLine({start:{x:suggestedTag.x+54,y:suggestedTag.y-1},end:project(.88,model.suggested.points.find(point=>point.progress>=.88)?.energy??2,PAGE8_SURFACE_LAYOUT.proposedLabelDepth),color:C.page8Proposed,thickness:.65,opacity:.9});
  }
  // Winning transitions are marked on the measured time axis and connected as one retained-energy path.
@@ -1691,12 +1695,12 @@ function drawCulturalArc(page:PDFPage, from:[number,number], to:[number,number],
   previous=next;
  }
 }
-/** Orthographic globe projection, centred on the Atlantic/Africa so the main world regions remain legible. */
+/** Orthographic globe projection, centred on the North Atlantic so North America, the UK, West Africa and Latin America can be seen together. */
 export function projectAtlasCoordinate(longitude: number, latitude: number): [number, number] {
  if (!Number.isFinite(longitude) || !Number.isFinite(latitude) || longitude < -180 || longitude > 180 || latitude < -90 || latitude > 90) {
   throw new RangeError("Atlas coordinates must be valid longitude and latitude values");
  }
- const radians=Math.PI/180,lat=latitude*radians,delta=(longitude-10)*radians;
+ const radians=Math.PI/180,lat=latitude*radians,delta=(longitude+30)*radians;
  const x=Math.cos(lat)*Math.sin(delta),y=Math.sin(lat),visible=Math.cos(lat)*Math.cos(delta);
  if(visible < -0.015)return [Number.NaN,Number.NaN];
  // The x scale compensates for the wide PDF panel so the rendered globe remains circular.
@@ -1889,7 +1893,21 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
    page.drawCircle({x:x+330,y:bottom+17,size:3.1,color:rgb(143/255,160/255,174/255)});
    drawPublicText(page,"Research coverage only",{x:x+337,y:bottom+15,size:5.2,font:fonts.regular,color:rgb(190/255,202/255,211/255)});
   }
-  drawPublicText(page,String(predicted.length)+" proposed  ·  "+String(observed.filter(v=>v.status==="OBSERVED").length)+" observed  ·  "+String(coverage.length)+" coverage-only  ·  Natural Earth country boundaries",{x:x+12,y:bottom+5,size:4.4,font:fonts.italic,color:rgb(.72,.81,.84)});
+  const coverageTerritories=new Set(coverage.map(item=>item.territory));
+  const coverageGroups:Array<{label:string;territories:string[]}>= [
+   {label:"North America",territories:["North America","United States"]},
+   {label:"United Kingdom",territories:["United Kingdom","UK"]},
+   {label:"West Africa",territories:["Nigeria","Ghana","Senegal","Côte d’Ivoire","Côte d'Ivoire","West Africa","Ghana and neighbouring West African markets","Nigeria and relevant West African / diaspora contexts","Côte d’Ivoire and relevant Ivorian diaspora contexts"]},
+   {label:"Southern / East Africa",territories:["South Africa","Kenya","Tanzania","Uganda","East Africa","DR Congo","Democratic Republic of the Congo and Central African diaspora contexts","Cameroon","Zimbabwe"]},
+   {label:"Latin America / Caribbean",territories:["Latin America","Latin America and the Spanish-speaking Caribbean","Caribbean","Jamaica"]},
+   {label:"East Asia",territories:["East Asia","South Korea","South Korea, with wider East Asian and global K-pop discovery contexts"]},
+   {label:"South Asia",territories:["South Asia"]},
+   {label:"Australia / Pacific",territories:["Australia & Pacific","Australia"]}
+  ];
+  const coverageRegions=coverageGroups.filter(group=>group.territories.some(territory=>coverageTerritories.has(territory))).map(group=>group.label);
+  const footer=String(predicted.length)+" proposed  ·  "+String(observed.filter(v=>v.status==="OBSERVED").length)+" observed  ·  "+String(coverage.length)+" coverage-only  ·  Coverage: "+coverageRegions.join(" / ");
+  const footerSize=Math.min(4.4,(width-24)/Math.max(1,fonts.italic.widthOfTextAtSize(footer,4.4))*4.4);
+  drawPublicText(page,footer,{x:x+12,y:bottom+5,size:footerSize,font:fonts.italic,color:rgb(.72,.81,.84)});
  }else{
   page.drawCircle({x:x+18,y:bottom+17,size:3.0,color:rgb(232/255,196/255,119/255)});
   drawPublicText(page,"No territory markers could be mapped from the supplied location labels.",{x:x+27,y:bottom+15,size:5.1,font:fonts.bold,color:rgb(242/255,215/255,158/255)});
@@ -2386,7 +2404,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
   }
   if(index===4){
    const sourceAnswer=intelligence.answers[4]?.answer??answer;
-   const regionalFitMatches=[...sourceAnswer.matchAll(/Regional fit hypothesis[^.]*\./g)];
+   const regionalFitMatches=[...sourceAnswer.matchAll(/Regional (?:scene )?fit hypothesis[^.]*\./g)];
    const regionalFit=regionalFitMatches[regionalFitMatches.length-1]?.[0]
     ??sourceAnswer.match(/Regional fit cannot yet be assigned responsibly:[\s\S]*?\./)?.[0];
    if(regionalFit&&!/NOT GENERATED/i.test(regionalFit)){
@@ -2422,7 +2440,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
 
 export function buildRegionalFitHypothesisLine(input:AuditReportInput):string{
  const sourceAnswer=buildArIntelligence(input).answers[4]?.answer??"";
- const matches=[...sourceAnswer.matchAll(/Regional fit hypothesis[^.]*\./g)];
+ const matches=[...sourceAnswer.matchAll(/Regional (?:scene )?fit hypothesis[^.]*\./g)];
  const sourceLine=matches[matches.length-1]?.[0]??"";
  const evidence=rec(input.evidence);
  const context=rec(evidence.artistMarketContext);
@@ -2434,6 +2452,11 @@ export function buildRegionalFitHypothesisLine(input:AuditReportInput):string{
  const anchors=[...origins,...scenes,...languages,...cultures].filter(Boolean).slice(0,2).map(value=>value.slice(0,36));
  if(anchors.length){
   return "Regional fit hypothesis: test "+anchors.join(" / ")+" through local tastemakers and comparable releases; scene relevance, not evidence of demand.";
+ }
+ const genreCue=sourceLine.match(/Regional scene fit hypothesis:\s*the\s+[^()]+\(([^)]+)\)/i)?.[1]?.trim();
+ if(genreCue){
+  const cue=genreCue.slice(0,48);
+  return "Regional scene-fit hypothesis: research "+cue+" scenes, local media, radio and live circuits; validate with dated independent sources and artist strategy. No audience demand is inferred.";
  }
  if(sourceLine&&sourceLine.length<=200)return sourceLine;
  return "No target territory is proposed. Request artist-approved origin, language and scene context, then research local scenes and comparable releases; do not infer demand from genre alone.";
@@ -3484,6 +3507,7 @@ export function buildArrangementReferenceLine(input:AuditReportInput):string{
  const neutralOnly=sections.length>0&&sections.every(section=>/^Section(?:\s+\d+)?$/i.test(String(section.label??"").trim()));
  const sectionCopy=sections.length
   ?reviewedEnding?"Section labels and the user-reviewed Final Chorus → Outro ending are shown on page 3"
+   :neutralOnly&&sections.length===1?"Only the full-track interval is measured on page 3; no internal boundary cleared the evidence threshold, and musical roles remain unclassified"
    :neutralOnly?"Measured section intervals are shown on page 3; musical roles remain unclassified"
    :"Provisional section labels are shown on page 3"
   :"No reportable section sequence cleared the evidence threshold on page 3";
@@ -3835,23 +3859,21 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    ...(data.energySeries?["ENERGY SERIES — "+(data.energySeriesPointCount??data.energySeries.length)+" timestamped source points; chart preserves extrema using "+data.energySeries.length+" plotted points."]:[]),
    ...(data.sonicAxes?["SONIC DNA AXES — "+Object.entries(data.sonicAxes).map(([name,axis])=>name+" "+axis.value+"/100"+(axis.note?" ("+axis.note+")":"")).join("; ")]:[])
   ]},
-  {title:"Song structure and creative analysis",kind:"narrative",blocks:buildStructureEditorialBlocks(input)},
-  {title:"A&R positioning and artist development",kind:"narrative",blocks:buildAandRPositioningBlocks(input)},
+  {title:"A&R positioning and regional market",kind:"predictive-outlook",blocks:buildPredictiveOutlookBlocks(input)},
   ...(tier==="full"
    ?[(()=>{
-     const actual=buildSwotSmartSections(input).filter(section=>section.items.length>0);
-     const missing=buildSwotSmartSections(input).filter(section=>section.items.length===0);
-     const blocks:Block[]=[
-      ...actual.map(section=>({
-       label:section.label,
-       value:section.items.map((item,index)=>(section.label==="STRENGTHS"?"S":section.label==="WEAKNESSES"?"W":section.label==="OPPORTUNITIES"?"O":"T")+(index+1)+" — "+item).join(" ||| ")
-      })),
-      ...(missing.length?[{label:"EVIDENCE GAPS TO INVESTIGATE",value:missing.map(section=>section.label+": "+buildSwotEvidenceGapAction(section.label,input)).join("\n")}]:[])
-     ];
-     return {title:"Creative strengths, risks and SWOT",kind:actual.length===4?undefined:"narrative",blocks,
+     const sections=buildSwotSmartSections(input);
+     const blocks:Block[]=sections.map(section=>({
+      label:section.label,
+      value:(section.items.length?section.items:[buildSwotEvidenceGapAction(section.label,input)]).join(" ||| ")
+     }));
+     return {title:"Creative strengths, risks and SWOT",kind:undefined,blocks,
       lines:[buildSwotSmartLines(input).find(line=>line.startsWith("NEXT ACTIONS:"))??"NEXT ACTIONS: Complete the supported listening, rights and identity checks before external activation."]};
     })()]
-   :[{title:"Production and release recommendations",kind:"narrative",blocks:buildSampleActionBlocks(input)}])
+   :[
+    {title:"A&R positioning and artist development",kind:"narrative",blocks:buildAandRPositioningBlocks(input)},
+    {title:"Production and release recommendations",kind:"narrative",blocks:buildSampleActionBlocks(input)}
+   ])
 
  ];
  if(tier==="full"){
@@ -3926,6 +3948,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     lines:(!comparableBlocks.length&&!data.sonicAxes&&!buildPage8EnergyContourModel(input).original.available)
     ?["No source-backed comparable lane is supplied. Action: select verified reference recordings after human listening and recording-identity review; compare audible arrangement, performance and production features without claiming similarity scores."]:[]
    ,kind:"narrative"},
+   {title:"Original master and proposed arrangement comparison",blocks:[],kind:"arrangement-comparison"},
 
    {title:"Commercial opportunity and campaign strategy",blocks:[
     paragraph("Campaign position",isPostRelease
@@ -4765,7 +4788,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
   lines:(spec.lines??[]).map(sanitizePublicReportLine).filter(line=>!!line&&reportCopySet.has(line)),
   blocks:spec.blocks.map(block=>({...block,value:sanitizePublicReportLine(block.value),provenance:sanitizePublicReportLine(block.provenance??"")||(spec.kind==="narrative"?"":"From uploaded recording"),confidence:block.confidence}))
    .filter(block=>reportCopySet.has(block.value)&&(!!block.value.trim()||!!block.arrangementBar?.length))
- })).filter(spec=>spec.kind==="cover"||spec.kind==="identity"||spec.kind==="snapshot"||spec.blocks.length>0||!!spec.lines?.some(line=>line.trim())||
+ })).filter(spec=>spec.kind==="cover"||spec.kind==="identity"||spec.kind==="snapshot"||spec.kind==="arrangement-comparison"||spec.blocks.length>0||!!spec.lines?.some(line=>line.trim())||
   (spec.title==="Comparable recordings and competitive positioning"&&(!!data.sonicAxes||buildPage8EnergyContourModel(input).original.available))),total=pages.length;
  // input.assessment is already the canonical evidence-sanitized assessment at this boundary.
  // Reuse that exact object for source counts and chart rows; re-sanitizing a sanitized
@@ -4921,6 +4944,11 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    const recommendationHeight=recommendationTop-82;
    drawAandRRecommendationsPanel(page,recommendations,M,recommendationTop,W-2*M,recommendationHeight,fonts);
    chartCursor=74;
+  }else if(spec.kind==="arrangement-comparison"){
+   const top=H-92;
+   const graphHeight=drawProposedArrangementBar(page,top,fonts,input);
+   if(top-graphHeight<76)throw new Error("The original-master versus proposed-arrangement graph exceeds the safe Page 8 layout.");
+   chartCursor=74;
   }else if(spec.kind==="narrative"){
    let y=H-92;
    const compactNarrative=spec.title==="Commercial opportunity and campaign strategy";
@@ -4932,7 +4960,6 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
     :compactProduction
      ?spec.blocks.map(b=>({...b,value:boundedCardCopy(b.value,b.label==="Vocal evidence limits"?320:b.label==="Arrangement and vocal provenance"?260:b.label==="Production and arrangement guidance"?260:200)}))
      :spec.blocks;
-   let arrangementContourRendered=false;
    for(const b of narrativeBlocks){
     const h=card(page,M,y,W-2*M,b.label,[b.value],fonts,{
      accent:C.gold,provenance:b.provenance,compact:compactPage,
@@ -4944,12 +4971,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
     if(b.arrangementBar?.length){
      const barHeight=drawProposedArrangementBar(page,y,fonts,input);
      y-=barHeight+5;
-     arrangementContourRendered=true;
     }
-   }
-   if(spec.title==="Comparable recordings and competitive positioning"&&!arrangementContourRendered){
-    const barHeight=drawProposedArrangementBar(page,y,fonts,input);
-    y-=barHeight+5;
    }
    if(spec.title==="Comparable recordings and competitive positioning"&&data.sonicAxes){
     const axesHeight=drawCompactSonicAxes(page,data,fonts,y);

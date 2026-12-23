@@ -198,6 +198,20 @@ describe("A&R report decision quality", () => {
   });
 
 
+  it("retains an explicit full-track arrangement abstention instead of hiding the arrangement section", async () => {
+    const { getReportableArrangementSequence } = await import("../src/reports/v2/render.js");
+    const fullTrackAbstention = [{
+      label: "Section 1", displayLabel: "Section 1", startSeconds: 0, endSeconds: 245,
+      provisional: true, abstained: true, confidence: 0.25, status: "ABSTAINED",
+      ruleFired: "SECTION_BOUNDARY_EVIDENCE_INSUFFICIENT",
+      reason: "No independent transition evidence supported an internal section boundary; the measured full-track interval is retained with its musical role withheld.",
+    }];
+    expect(getReportableArrangementSequence(fullTrackAbstention)).toHaveLength(1);
+    expect(getReportableArrangementSequence([{
+      label: "Verse", startSeconds: 0, endSeconds: 42, provisional: true,
+    }])).toHaveLength(0);
+  });
+
   it("shows measured arrangement intervals with neutral labels when role classification abstains", () => {
     const input = structuredClone(fullAudioFixture) as any;
     const sections = [

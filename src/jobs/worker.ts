@@ -21,6 +21,12 @@ const HEARTBEAT_INTERVAL_MS = 45_000;
 const HEARTBEAT_TIMEOUT_MS = 10_000;
 const SHUTDOWN_JOB_ABORT_TIMEOUT_MS = 18_000;
 
+export function externalResearchCacheMatchesGenre(cachedGenre: unknown, currentGenre: unknown): boolean {
+  const normalize = (value: unknown): string => typeof value === "string"
+    ? value.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+    : "";
+  return normalize(cachedGenre) === normalize(currentGenre);
+}
 
 export function safeFailureCategory(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
@@ -113,15 +119,16 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
     recognizeUrl: (url, signal) => audd ? audd.recognizeUrl(url, signal) : Promise.resolve({ matched: false }),
     collectCatalogMetadata: (url, signal) => collectCatalogMetadata(url, signal),
     discoverPlaylists: (input, signal) => discoverPlaylistCandidates(input, {}, signal),
-    researchExternalContext: async (artist, title, signal) => {
-      const cached = await store.loadExternalResearchMemory(artist ?? "", title);
+    researchExternalContext: async (artist, title, signal, genre) => {
+      const cached = artist ? await store.loadExternalResearchMemory(artist, title) : null;
       if (cached) {
-        // Refresh public context on each audit so the system does not learn
-        // indefinitely from stale summaries. Fall back to the still-fresh cache
-        // only when the current source request yields no usable items.
-        const freshResearch = await researchArtistAndRelease({ artist, title, signal });
+        // Refresh public context on each audit. A prior genre-specific cache is
+        // never merged into a new audit whose research cue has changed.
+        const cacheGenreMatches = externalResearchCacheMatchesGenre(cached.query.genre, genre);
+        const freshResearch = await researchArtistAndRelease({ artist, title, genre, signal, sources: ["wikipedia", "lastfm"] });
+        const cachedItems = cacheGenreMatches ? cached.items : [];
         const bySourceUrl = new Map<string, (typeof freshResearch.items)[number]>();
-        for (const item of [...freshResearch.items, ...cached.items]) {
+        for (const item of [...freshResearch.items, ...cachedItems]) {
           if (!bySourceUrl.has(item.sourceUrl)) bySourceUrl.set(item.sourceUrl, item);
         }
         const items = [...bySourceUrl.values()].slice(0, 4);
@@ -131,10 +138,10 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
           status: items.length === 0 ? "unavailable" as const : limitations.length ? "partial" as const : "available" as const,
           items,
           limitations,
-          cacheStatus: "hit" as const,
+          cacheStatus: cacheGenreMatches ? "hit" as const : "miss" as const,
         };
       }
-      const research = await researchArtistAndRelease({ artist, title, signal });
+      const research = await researchArtistAndRelease({ artist, title, genre, signal });
       if (research.items.length && artist) {
         try {
           await store.saveExternalResearchMemory(job.id, job.claimToken, artist, title, research, signal);

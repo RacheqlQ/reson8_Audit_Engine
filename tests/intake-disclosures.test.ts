@@ -34,6 +34,14 @@ describe("intake result disclosures", () => {
     expect(app.slice(submitStart, submitEnd)).toContain("resetListeningReviewDraft();");
   });
 
+  it("only marks a listening review saved after report-version readback succeeds", () => {
+    const start = app.indexOf("async function saveListeningReview()");
+    const end = app.indexOf("\nfunction ", start);
+    const save = app.slice(start, end);
+    expect(save).toContain("if(!statusResponse.ok)throw new Error");
+    expect(save.indexOf("applyAuditPayload(statusPayload)")).toBeLessThan(save.indexOf("lastSavedReviewSignature=listeningReviewSignature()"));
+  });
+
   it("keeps technical diagnostics inside a closed disclosure without changing its render target", () => {
     expect(html).toMatch(/<details[^>]*class="[^"]*diagnostics-disclosure[^"]*"[^>]*>[\s\S]*?<summary[^>]*>[\s\S]*?<\/summary>[\s\S]*?<div class="assessment-diagnostics hidden" id="assessmentDiagnostics"/);
     expect(html).not.toMatch(/<details[^>]*class="[^"]*diagnostics-disclosure[^"]*"[^>]*open/);

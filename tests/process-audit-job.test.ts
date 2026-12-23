@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { assertMasterArrangementAnalysisExecuted, selectExternalResearchGenreCue } from "../src/jobs/process-audit-job.js";
 import { AI_ASSESSMENT_STAGE_TIMEOUT_MS, AUDIT_JOB_DEADLINE_MS, buildAuditStageFailureDiagnostic, classifyAuditFailure, identityEvidence, processAuditJob, userSafeFailureMessage } from "../src/jobs/process-audit-job.js";
 
 const assessment = {} as import("../src/providers/groq/client.js").ArAssessment;
@@ -663,5 +664,77 @@ describe("report failure diagnostics", () => {
 
     expect(classifyAuditFailure(aggregate)).toBe("timeout");
     expect(userSafeFailureMessage(aggregate)).toBe("Full report: the PDF could not be saved in time. Please retry.");
+  });
+});
+
+
+describe("genre cue selection for public scene research", () => {
+  it("does not let a generic Pop tag hide a more specific catalogue or audio-derived genre", () => {
+    expect(selectExternalResearchGenreCue({
+      catalogGenres: ["Pop", "Contemporary R&B"],
+      fusedGenres: ["Pop"],
+      audioGenre: { status: "PROVISIONAL", primaryGenre: "Hip-Hop/R&B" },
+    })).toBe("Contemporary R&B");
+    expect(selectExternalResearchGenreCue({
+      catalogGenres: ["Pop"],
+      fusedGenres: ["Pop"],
+      audioGenre: { status: "PROVISIONAL", primaryGenre: "Hip-Hop/R&B" },
+    })).toBe("Hip-Hop/R&B");
+  });
+
+  it("does not manufacture a research cue when all genre evidence is broad or abstained", () => {
+    expect(selectExternalResearchGenreCue({
+      catalogGenres: ["Pop", "Popular Music"],
+      fusedGenres: ["Pop"],
+      audioGenre: { status: "ABSTAINED", primaryGenre: null },
+    })).toBeNull();
+  });
+});
+
+describe("required master arrangement analysis gate", () => {
+  it("accepts measured timelines and explicit short-signal abstentions, but never an unproven skip", () => {
+    const measuredTimeline = {
+      status: "INFERRED_PROVISIONAL", durationSec: 245,
+      sections: [{ id: "S1", label: "Verse 1", startSeconds: 0, endSeconds: 80 }],
+      transitions: [],
+    };
+    expect(() => assertMasterArrangementAnalysisExecuted({
+      vocalArrangementAnalysis: { analysisStatus: "MEASURED_SIGNAL", analysisMode: "MIXED_MASTER_ONLY", arrangementAnalysis: measuredTimeline } as any,
+    })).not.toThrow();
+
+    const shortSignalAbstention = {
+      provenance: "SIGNAL_DERIVED_NO_STEM_WORKER",
+      analysisStatus: "INSUFFICIENT_SIGNAL",
+      analysisMode: "MIXED_MASTER_ONLY",
+      analysisWindowCount: 0,
+      analysisReason: "Insufficient PCM duration or sample rate for windowed vocal-band analysis.",
+      diagnostics: { observationOnly: true },
+    };
+    expect(() => assertMasterArrangementAnalysisExecuted({
+      vocalArrangementAnalysis: shortSignalAbstention as any,
+    })).not.toThrow();
+
+    expect(() => assertMasterArrangementAnalysisExecuted({
+      vocalArrangementAnalysis: {
+        ...shortSignalAbstention,
+        analysisReason: "Pre-flight memory estimate exceeds the fixed 256 MiB vocal-analysis budget; analysis was not run.",
+      } as any,
+    })).toThrow("ARRANGEMENT_ANALYSIS_NOT_EXECUTED");
+    expect(() => assertMasterArrangementAnalysisExecuted({
+      vocalArrangementAnalysis: {
+        ...shortSignalAbstention,
+        analysisMode: "NOT_RUN",
+      } as any,
+    })).toThrow("ARRANGEMENT_ANALYSIS_NOT_EXECUTED");
+    expect(() => assertMasterArrangementAnalysisExecuted({
+      vocalArrangementAnalysis: { analysisStatus: "INSUFFICIENT_SIGNAL", analysisMode: "MIXED_MASTER_ONLY" } as any,
+    })).toThrow("ARRANGEMENT_ANALYSIS_NOT_EXECUTED");
+  });
+
+  it("rejects disabled, not-run or missing arrangement analysis before report generation", () => {
+    expect(() => assertMasterArrangementAnalysisExecuted({
+      vocalArrangementAnalysis: { analysisStatus: "NOT_ANALYSED", analysisMode: "NOT_RUN" } as any,
+    })).toThrow("ARRANGEMENT_ANALYSIS_NOT_EXECUTED");
+    expect(() => assertMasterArrangementAnalysisExecuted({})).toThrow("ARRANGEMENT_ANALYSIS_NOT_EXECUTED");
   });
 });

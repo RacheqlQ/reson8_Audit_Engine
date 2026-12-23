@@ -3,9 +3,11 @@ import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { buildPredictiveOutlookBlocks } from "../src/reports/v2/predictive-outlook.js";
 import { buildReportSectionTitles, generateAuditReportV2, PAGE4_REGIONAL_MAP_HEIGHT, projectAtlasCoordinate, regionalAtlasSubtitle } from "../src/reports/v2/render.js";
 import { PDFDocument } from "@cantoo/pdf-lib";
+import { CURATED_REGIONAL_CONTEXT_REFERENCES } from "../src/intelligence/regional-pocket-profiles.js";
+import { externalResearchCacheMatchesGenre } from "../src/jobs/worker.js";
 
 describe("Page 4 A&R recommendations and regional map", () => {
-  it("shows linked global research coverage while withholding unqualified cultural-fit markers", () => {
+  it("uses genre-led scene hypotheses without presenting them as audience demand", () => {
     const genreOnly = buildPredictiveOutlookBlocks({
       generatedAt: "2026-12-15T06:00:00.000Z",
       evidence: { fixture: false, genre: "Afrobeats" },
@@ -13,10 +15,11 @@ describe("Page 4 A&R recommendations and regional map", () => {
       assessment: {},
       marketObservations: [],
     }).find(block => block.label === "REGIONAL MARKET MAP")!;
-    expect(genreOnly.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
-    expect(genreOnly.marketVisuals?.length).toBeGreaterThan(0);
-    expect(genreOnly.marketVisuals?.every(item => item.kind === "RESEARCH_COVERAGE" && item.sourceUrl?.startsWith("https://"))).toBe(true);
-    expect(genreOnly.value).toContain("No track-specific cultural-fit hypothesis is assigned");
+    const genreHypotheses = genreOnly.marketVisuals?.filter(item => item.kind === "PREDICTED_CULTURAL_FIT") ?? [];
+    expect(genreHypotheses.length).toBeGreaterThan(0);
+    expect(genreHypotheses.every(item => item.basis?.some(value => /genre/i.test(value)) && item.sourceUrl?.startsWith("https://"))).toBe(true);
+    expect(genreOnly.value).toMatch(/not a demand ranking|audience reach, growth and territory performance are not inferred/i);
+    expect(genreOnly.marketVisuals?.some(item => item.kind === "OBSERVED")).toBe(false);
 
     const identityAndLanguageMatch = buildPredictiveOutlookBlocks({
       generatedAt: "2026-12-15T06:00:00.000Z",
@@ -34,6 +37,26 @@ describe("Page 4 A&R recommendations and regional map", () => {
       item.sourceUrl?.startsWith("https://")
     )).toBe(true);
     expect(identityAndLanguageMatch.value).toMatch(/track-specific cultural-fit hypotheses are separately marked/i);
+  });
+
+  it("keeps specific sonic genre and subgenre cues when the supplied primary genre is broad Pop", () => {
+    const block = buildPredictiveOutlookBlocks({
+      generatedAt: "2026-12-23T10:00:00.000Z",
+      evidence: { fixture: false, genre: "Pop" },
+      sonicDna: {
+        genreClassification: { primaryGenre: "Pop" },
+        genreTags: ["Afrobeats"],
+        subgenres: ["Afrobeats"],
+      },
+      assessment: {},
+      marketObservations: [],
+    }).find(item => item.label === "REGIONAL MARKET MAP")!;
+    expect(block.marketVisuals?.some(item =>
+      item.kind === "PREDICTED_CULTURAL_FIT" &&
+      item.territory === "Nigeria" &&
+      item.basis?.some(value => /genre/i.test(value))
+    )).toBe(true);
+    expect(block.marketVisuals?.some(item => item.kind === "OBSERVED")).toBe(false);
   });
 
   it("replaces stale creative-identity key claims with the canonical human-reviewed key", () => {
@@ -79,18 +102,51 @@ describe("Page 4 A&R recommendations and regional map", () => {
       assessment: {},
       marketObservations: [],
     }).find(block => block.label === "REGIONAL MARKET MAP")!;
-    expect(nameOnly.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
+    expect(nameOnly.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT" && item.basis?.some(value => /genre/i.test(value)))).toBe(true);
+  });
+
+  it("prints dated source-attributed external research without presenting it as audience evidence", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      ...(fullAudioFixture as any),
+      evidence: {
+        ...(fullAudioFixture as any).evidence,
+        fixture: false,
+        genre: "Afrobeats",
+        externalResearch: {
+          status: "available",
+          query: { artist: null, title: null, genre: "Afrobeats" },
+          items: [{
+            source: "wikipedia", sourceName: "Wikipedia", sourceUrl: "https://en.wikipedia.org/wiki/Afrobeats",
+            title: "Afrobeats", summary: "A source-attributed genre context excerpt.",
+            sourceQuality: "secondary", confidence: 0.62, retrievedAt: "2026-12-23T10:00:00.000Z",
+            use: "context_only",
+          }],
+          limitations: [],
+        },
+      },
+      marketObservations: [],
+    });
+    expect(blocks[1]?.value).toContain("EXTERNAL RESEARCH CONTEXT");
+    expect(blocks[1]?.value).toContain("A source-attributed genre context excerpt.");
+    expect(blocks[1]?.value).toContain("https://en.wikipedia.org/wiki/Afrobeats");
+    expect(blocks[1]?.value).toContain("NOT AUDIENCE EVIDENCE");
   });
 
   it("projects visible countries onto a globe and excludes the far hemisphere", () => {
     const lagos = projectAtlasCoordinate(3.3792, 6.5244);
     const london = projectAtlasCoordinate(-0.1276, 51.5072);
+    const northAmerica = projectAtlasCoordinate(-100, 40);
     const tokyo = projectAtlasCoordinate(139.6917, 35.6895);
     expect(lagos.every(Number.isFinite)).toBe(true);
     expect(london.every(Number.isFinite)).toBe(true);
+    expect(northAmerica.every(Number.isFinite)).toBe(true);
+    expect(northAmerica[0]).toBeGreaterThan(0.1);
+    expect(northAmerica[0]).toBeLessThan(0.35);
+    expect(london[0]).toBeGreaterThan(0.6);
+    expect(london[0]).toBeLessThan(0.95);
     expect(tokyo.every(Number.isFinite)).toBe(false);
     expect(lagos[0]).toBeGreaterThan(0.35);
-    expect(lagos[0]).toBeLessThan(0.65);
+    expect(lagos[0]).toBeLessThan(0.85);
   });
 
   it("rejects out-of-range atlas coordinates instead of fabricating a location", () => {
@@ -135,7 +191,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     const { ensurePredictiveOutlookBlocks } = await import("../src/reports/v2/predictive-outlook.js");
     const input = {
       ...(fullAudioFixture as any),
-      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Pop" },
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Pop", artistMarketContext: {}, artistDevelopmentContext: {}, artistProfile: {}, language: "", languages: [] },
       assessment: {
         ...(fullAudioFixture as any).assessment,
         creativeIdentity: "A restrained vocal-led recording with a gradual emotional build.",
@@ -160,7 +216,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
   it("shows only linked research coverage when no track-specific cultural fit or telemetry is supported", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
-      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "" },
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "", artistMarketContext: {}, artistDevelopmentContext: {}, artistProfile: {}, language: "", languages: [] },
       sonicDna: { ...(fullAudioFixture as any).sonicDna, genreContext: [], genre: "", primaryGenre: "", languages: [] },
       marketObservations: [],
     });
@@ -173,30 +229,32 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(blocks[0]?.value).not.toMatch(/momentum|breakout|audience size|weak demand/i);
   });
 
-  it("keeps Pop cultural fit unassigned without artist context while showing linked global research coverage", () => {
+  it("keeps broad Pop context unranked when no curated genre or artist-scene match exists", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
-      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Pop" },
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Pop", artistMarketContext: {}, artistDevelopmentContext: {}, artistProfile: {}, language: "", languages: [] },
+      assessment: { ...(fullAudioFixture as any).assessment, artistMarketContext: {}, artistDevelopmentContext: {}, artistProfile: {} },
       sonicDna: { ...(fullAudioFixture as any).sonicDna, genreContext: ["K-pop"], languages: [] },
       marketObservations: [],
     });
     expect(blocks[0]?.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
     expect(blocks[0]?.marketVisuals?.some(item => item.kind === "RESEARCH_COVERAGE" && item.sourceUrl?.startsWith("https://"))).toBe(true);
-    expect(blocks[0]?.value).toContain("No track-specific cultural-fit hypothesis is assigned");
+    expect(blocks[0]?.value).toMatch(/No track-specific cultural-fit hypothesis is assigned|No attributable territory or audience-performance telemetry was supplied/);
     expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed|ranked market/i);
   });
 
-  it("withholds Afro-soul cultural-fit markers without independent artist identity or language support", () => {
+  it("uses Afro-soul genre alone to propose a source-backed scene hypothesis, not audience demand", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
-      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Afro Soul" },
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Afro Soul", artistMarketContext: {}, artistDevelopmentContext: {}, artistProfile: {}, language: "", languages: [] },
+      assessment: { ...(fullAudioFixture as any).assessment, artistMarketContext: {}, artistDevelopmentContext: {}, artistProfile: {} },
       sonicDna: { ...(fullAudioFixture as any).sonicDna, genreContext: [], languages: [] },
       marketObservations: [],
     });
     const markers = blocks[0]?.marketVisuals ?? [];
-    expect(markers.some(item => item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
+    expect(markers.some(item => item.kind === "PREDICTED_CULTURAL_FIT" && item.basis?.some(value => /genre/i.test(value)))).toBe(true);
     expect(markers.some(item => item.kind === "RESEARCH_COVERAGE" && item.sourceUrl?.startsWith("https://"))).toBe(true);
-    expect(blocks[0]?.value).toContain("No track-specific cultural-fit hypothesis is assigned");
+    expect(blocks[0]?.value).toMatch(/not a demand ranking|audience reach, growth and territory performance are not inferred/i);
     expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed|ranked market/i);
   });
 
@@ -245,7 +303,9 @@ describe("Page 4 A&R recommendations and regional map", () => {
         fixture: false,
         genre: "Pop",
         artistDevelopmentContext: { nationality: "Nigerian" },
+        artistMarketContext: {}, artistProfile: {}, language: "", languages: [],
       },
+      assessment: { ...(fullAudioFixture as any).assessment, artistMarketContext: {}, artistProfile: {}, artistDevelopmentContext: {} },
       sonicDna: {
         ...(fullAudioFixture as any).sonicDna,
         genreContext: ["K-pop"], languages: [], lyricLanguage: "",
@@ -281,18 +341,19 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(blocks[1]?.value).toMatch(/REGIONAL RESEARCH LEADS: West Africa \/ Language and artist-origin context; match basis: language \+ artist identity supplied: yoruba/i);
   });
 
-  it("keeps source-backed research coverage distinct from proposed fit and observed audience activity", () => {
+  it("keeps genre-led Amapiano scene hypotheses distinct from observed audience activity", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
-      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "" },
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "", artistMarketContext: {}, artistDevelopmentContext: {}, artistProfile: {}, language: "", languages: [] },
+      assessment: { ...(fullAudioFixture as any).assessment, artistMarketContext: {}, artistDevelopmentContext: {}, artistProfile: {} },
       sonicDna: { ...(fullAudioFixture as any).sonicDna, genreContext: ["Amapiano"] },
       marketObservations: [],
     });
-    expect(blocks[0]?.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
+    expect(blocks[0]?.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT" && item.basis?.some(value => /genre/i.test(value)))).toBe(true);
     expect(blocks[0]?.marketVisuals?.some(item => item.kind === "RESEARCH_COVERAGE" && item.sourceUrl?.startsWith("https://"))).toBe(true);
-    expect(blocks[0]?.value).toContain("No track-specific cultural-fit hypothesis is assigned");
+    expect(blocks[0]?.value).toMatch(/not a demand ranking|audience reach, growth and territory performance are not inferred/i);
     expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed/i);
-    expect(blocks[1]?.value).toContain("REGIONAL FIT: No target territory is established");
+    expect(blocks[1]?.value).toMatch(/REGIONAL RESEARCH LEADS/);
   });
 
   it("shows only source-backed cultural-fit markers for Pop when artist identity and language match", () => {
@@ -309,7 +370,8 @@ describe("Page 4 A&R recommendations and regional map", () => {
 
   it("uses reconciled Pop rather than conflicting K-pop free-form context", () => {
     const input = structuredClone(fullAudioFixture) as any;
-    input.evidence = { ...input.evidence, fixture: false, artist: "Michael Jackson", title: "Human Nature", genre: "Pop" };
+    input.evidence = { ...input.evidence, fixture: false, artist: "Michael Jackson", title: "Human Nature", genre: "Pop", artistMarketContext: {}, artistDevelopmentContext: {}, artistProfile: {}, language: "", languages: [] };
+    input.assessment = { ...input.assessment, artistMarketContext: {}, artistDevelopmentContext: {}, artistProfile: {} };
     input.sonicDna = { ...input.sonicDna, genreContext: ["K-pop"], languages: ["English"] };
     const blocks = buildPredictiveOutlookBlocks(input);
     expect(blocks[0]?.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT" && /South Korea/i.test(item.territory))).toBe(false);
@@ -540,7 +602,8 @@ describe("Page 4 A&R recommendations and regional map", () => {
   });
 
   it("preserves the six-page Sample and eleven-page Full report allocation", async () => {
-    expect(buildReportSectionTitles(fullAudioFixture as any, "full")).toContain("Song structure and creative analysis");
+    expect(buildReportSectionTitles(fullAudioFixture as any, "full")).toContain("A&R positioning and regional market");
+    expect(buildReportSectionTitles(fullAudioFixture as any, "full")).not.toContain("Song structure and creative analysis");
     expect(buildReportSectionTitles(fullAudioFixture as any, "full")).not.toContain("Predictive A&R & Regional Micro-Trend Outlook");
     const sample = await PDFDocument.load(await generateAuditReportV2(fullAudioFixture as any, "sample"));
     const full = await PDFDocument.load(await generateAuditReportV2(fullAudioFixture as any, "full"));
@@ -549,6 +612,23 @@ describe("Page 4 A&R recommendations and regional map", () => {
   });
 });
 
+
+describe("per-audit external research cache isolation", () => {
+  it("reuses artist context only when the cached genre cue matches the current audit", () => {
+    expect(externalResearchCacheMatchesGenre("Afrobeats", "Afrobeats")).toBe(true);
+    expect(externalResearchCacheMatchesGenre("Afrobeats", "Amapiano")).toBe(false);
+    expect(externalResearchCacheMatchesGenre(undefined, "Amapiano")).toBe(false);
+    expect(externalResearchCacheMatchesGenre(undefined, undefined)).toBe(true);
+  });
+});
+
+describe("regional research source attribution", () => {
+  it("uses a source specifically about Senegalese Mbalax rather than a Ghanaian highlife reference", () => {
+    const mbalax = CURATED_REGIONAL_CONTEXT_REFERENCES.find(reference => reference.id === "senegal-mbalax");
+    expect(mbalax?.sourceTitle).toMatch(/Mbalax.*Popular Music in Senegal/i);
+    expect(mbalax?.sourceUrl).toBe("https://revistas.usp.br/sankofa/en/article/view/119064");
+  });
+});
 
 describe("regional atlas evidence legend", () => {
   it("does not let broad research coverage hide source-backed hypotheses or observed activity", () => {
@@ -565,10 +645,11 @@ describe("regional atlas evidence legend", () => {
 
 describe("orthographic globe atlas projection", () => {
   it("centres the shaded globe and clips markets on the far hemisphere", () => {
-    expect(projectAtlasCoordinate(10, 0)).toEqual([0.5, 0.5]);
+    expect(projectAtlasCoordinate(-30, 0)).toEqual([0.5, 0.5]);
     const [lagosX, lagosY] = projectAtlasCoordinate(3.3792, 6.5244);
     expect(lagosX).toBeGreaterThan(0.35);
-    expect(lagosX).toBeLessThan(0.5);
+    expect(lagosX).toBeGreaterThan(0.5);
+    expect(lagosX).toBeLessThan(0.85);
     expect(lagosY).toBeGreaterThan(0.35);
     expect(lagosY).toBeLessThan(0.5);
     const london = projectAtlasCoordinate(-0.1276, 51.5072);

@@ -108,6 +108,40 @@ describe("persisted full-report recovery", () => {
   });
 });
 
+describe("assessment provider provenance persistence", () => {
+  it("corrects the legacy Groq SQL default to the actual final Gemini provider", async () => {
+    process.env.SUPABASE_URL = "https://reson8-test.supabase.co";
+    process.env.SUPABASE_SECRET_KEY = "test-service-role-key";
+    const calls: Array<{ url: string; method: string; body: string }> = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      const body = typeof init?.body === "string" ? init.body : "";
+      calls.push({ url, method, body });
+      if (url.includes("/rpc/persist_fenced_audit_step")) {
+        return new Response(JSON.stringify({ status: "completed" }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      if (url.includes("/rest/v1/audit_jobs?")) {
+        return new Response(JSON.stringify({ status: "processing", claim_token: TOKEN_A }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      if (url.includes("/rest/v1/audit_assessments?") && method === "PATCH") {
+        return new Response(JSON.stringify({ audit_job_id: "job-gemini" }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      return new Response(JSON.stringify([]), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const store = createSupabaseAuditStore();
+    await store.saveAssessment("job-gemini", TOKEN_A, {
+      confidence: 0.4,
+      generationProvenance: { provider: "gemini", model: "gemini-3.5-flash-lite", promptVersion: "reson8-ar-v2" },
+    } as any);
+    const providerUpdate = calls.find(call => call.url.includes("/rest/v1/audit_assessments?") && call.method === "PATCH");
+    expect(providerUpdate).toBeDefined();
+    expect(JSON.parse(providerUpdate!.body)).toEqual({ provider: "gemini" });
+    expect(calls.some(call => call.url.includes("/rest/v1/audit_jobs?") && call.method === "GET")).toBe(true);
+  });
+});
+
 describe("audit status query efficiency", () => {
   it("keeps progress at reconciliation when a later Sonic DNA event is persisted", async () => {
     process.env.SUPABASE_URL = "https://reson8-test.supabase.co";

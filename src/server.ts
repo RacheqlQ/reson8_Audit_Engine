@@ -14,7 +14,7 @@ export interface AuditStore {
   createJobDependencies(): CreateAuditJobDependencies;
   claimAuditForOwner?(jobId: string, token: string, ownerId: string): Promise<boolean>;
   listAccountAudits?(ownerId: string): Promise<Array<{ jobId: string; status: string; sourceType: string | null; filename: string | null; submittedAt: string; lastActivityAt: string; completedAt: string | null; sample: { available: boolean; version?: number }; full: { available: boolean; version?: number }; displayName: string | null; artistName: string | null }>>;
-  getAuditStatus(jobId: string): Promise<{
+  getAuditStatus(jobId: string, ownerId?: string): Promise<{
     jobId: string;
     status: "queued" | "processing" | "completed" | "failed";
     currentStepIndex: number;
@@ -24,6 +24,7 @@ export interface AuditStore {
     errorRetryable?: boolean;
     sample: { available: boolean; version?: number };
     full: { available: boolean; version?: number };
+    listeningReview?: { revision: number; submittedAt: string; overallNotes: string; decisions: unknown[]; contributeToEngineLearning: boolean } | null;
     assessmentDiagnostics?: {
       providerAttempts: unknown[];
       completedSections: Array<{ group: string; provider: string; model: string; createdAt: string }>;
@@ -36,7 +37,7 @@ export interface AuditStore {
   }>;
   getAuditReportPayload?(jobId: string, tier: "sample" | "full", ownerId?: string): Promise<unknown | null>;
   verifyAuditAccessToken?(jobId: string, token: string): Promise<boolean>;
-  getMasterAudio?(jobId: string): Promise<{ bytes: Uint8Array; mimeType: string; filename: string } | null>;
+  getMasterAudio?(jobId: string, ownerId?: string): Promise<{ bytes: Uint8Array; mimeType: string; filename: string } | null>;
   saveListeningReview?(jobId: string, review: unknown, ownerId?: string): Promise<{ revision: number; sampleVersion: number; fullVersion: number }>;
   diagnoseAuditReportAccess?(jobId: string, tier: "sample" | "full", token: string | undefined): Promise<{ reason: string | null; normalized: { suppliedLength: number; whitespaceRemoved: number; nonHexRemoved: number } | null }>;
   checkDatabaseReadiness?(): Promise<void>;
@@ -381,26 +382,20 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
   }));
   app.get<{
     Params: { jobId: string };
-    Headers: { "x-reson8-report-token"?: string };
+    Headers: { authorization?: string; "x-reson8-report-token"?: string };
   }>("/v1/audits/:jobId", async (request, reply) => {
     const accessToken = request.headers["x-reson8-report-token"];
-    if (!accessToken || !store.verifyAuditAccessToken) {
-      return reply.code(404).send({ error: "AUDIT_NOT_FOUND", message: "Audit job not found" });
-    }
     try {
-      const authorized = await store.verifyAuditAccessToken(request.params.jobId, accessToken);
-      if (!authorized) return reply.code(404).send({ error: "AUDIT_NOT_FOUND", message: "Audit job not found" });
-    } catch (error) {
-      request.log.error({ err: error }, "audit access token verification failed");
-      return reply.code(500).send({ error: "AUDIT_ACCESS_VERIFICATION_FAILED", message: "Unable to verify audit access" });
-    }
-    try {
-      return reply.send(await store.getAuditStatus(request.params.jobId));
+      const ownerId = await accountOwnerFromAuthorization(request.headers.authorization);
+      const tokenAuthorized = Boolean(accessToken && store.verifyAuditAccessToken
+        && await store.verifyAuditAccessToken(request.params.jobId, accessToken));
+      if (!tokenAuthorized && !ownerId) {
+        return reply.code(404).send({ error: "AUDIT_NOT_FOUND", message: "Audit job not found" });
+      }
+      return reply.send(await store.getAuditStatus(request.params.jobId, ownerId ?? undefined));
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to read audit status";
-      if (message === "Audit job not found") {
-        return reply.code(404).send({ error: "AUDIT_NOT_FOUND", message });
-      }
+      if (message === "Audit job not found") return reply.code(404).send({ error: "AUDIT_NOT_FOUND", message });
       request.log.error({ err: error }, "audit status lookup failed");
       return reply.code(500).send({ error: "AUDIT_STATUS_FAILED", message: "Unable to read audit status" });
     }
@@ -408,17 +403,20 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
 
   app.get<{
     Params: { jobId: string };
-    Headers: { "x-reson8-report-token"?: string; range?: string };
+    Headers: { authorization?: string; "x-reson8-report-token"?: string; range?: string };
   }>("/v1/audits/:jobId/master", async (request, reply) => {
     const token = request.headers["x-reson8-report-token"];
-    if (!token || !store.verifyAuditAccessToken || !store.getMasterAudio) {
+    if (!store.getMasterAudio) {
       return reply.code(404).send({ error: "MASTER_NOT_FOUND", message: "Uploaded master not found" });
     }
     try {
-      if (!await store.verifyAuditAccessToken(request.params.jobId, token)) {
+      const ownerId = (await accountOwnerFromAuthorization(request.headers.authorization)) ?? null;
+      const tokenAuthorized = Boolean(token && store.verifyAuditAccessToken
+        && await store.verifyAuditAccessToken(request.params.jobId, token));
+      if (!tokenAuthorized && !ownerId) {
         return reply.code(404).send({ error: "MASTER_NOT_FOUND", message: "Uploaded master not found" });
       }
-      const master = await store.getMasterAudio(request.params.jobId);
+      const master = await store.getMasterAudio(request.params.jobId, tokenAuthorized ? undefined : ownerId ?? undefined);
       if (!master) return reply.code(404).send({ error: "MASTER_NOT_FOUND", message: "Uploaded master not found" });
       const bytes = Buffer.from(master.bytes);
       const range = request.headers.range;
