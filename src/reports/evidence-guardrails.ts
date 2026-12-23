@@ -451,7 +451,16 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
     }
     return item;
   };
-  return rewrite(value) as T;
+  const sanitized = rewrite(value) as T;
+  if (hasConflict("releaseDate") && Array.isArray((sanitized as Record<string, any>).evidenceLabels)) {
+    (sanitized as Record<string, any>).evidenceLabels = (sanitized as Record<string, any>).evidenceLabels
+      .filter((entry: unknown) => {
+        if (!entry || typeof entry !== "object" || Array.isArray(entry)) return false;
+        const claim = (entry as Record<string, unknown>).claim;
+        return typeof claim !== "string" || !/\\brelease date\\b/i.test(claim);
+      });
+  }
+  return sanitized;
 }
 
 function provisionalTonalResolution(
