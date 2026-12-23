@@ -1076,6 +1076,35 @@ describe("production evidence claim reconciliation", () => {
     expect(sanitized.evidenceLabels).toHaveLength(1);
     expect(sanitized.evidenceLabels[0].claim).toMatch(/Artist, title and album match/i);
   });
+
+  it("does not describe a single-provider genre tag as an inferred audio-model confidence", () => {
+    const assessment = {
+      ...structuredClone(baseAssessment),
+      evidenceLabels: [{
+        label: "INFERRED",
+        claim: "Primary genre Pop with confidence 1 derived from Apple Music provider weight.",
+        source: "genre classification model (disabled)",
+      }],
+    };
+    const sanitized = sanitizeAssessmentForEvidence(assessment, {
+      provenance: "uploaded_audio_master",
+      durationSeconds: 245,
+      genreClassification: {
+        primaryGenre: "Pop",
+        confidence: 1,
+        abstained: false,
+        genres: [{ label: "Pop", confidence: 1, sources: ["apple_music"] }],
+        model: { status: "disabled", predictions: [] },
+      },
+    }, {
+      genre: "Pop",
+      fieldProvenance: { genre: "apple_music" },
+      sources: [{ provider: "apple_music", status: "recognized", evidenceClass: "RECOGNIZED" }],
+    });
+
+    expect(sanitized.evidenceLabels).toEqual([]);
+    expect(sanitized.laneHypothesis).not.toBe("");
+  });
 });
 
 describe("creative SWOT evidence scope", () => {
