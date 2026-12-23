@@ -58,7 +58,7 @@ export interface SupabaseAuditStore {
   renewLease(jobId: string, claimToken: string, signal?: AbortSignal): Promise<void>;
   markProcessing(jobId: string, claimToken: string, signal?: AbortSignal): Promise<void>;
   downloadMaster(path: string, signal?: AbortSignal): Promise<Uint8Array>;
-  getMasterAudio(jobId: string): Promise<{ bytes: Uint8Array; mimeType: string; filename: string } | null>;
+  getMasterAudio(jobId: string, ownerId?: string): Promise<{ bytes: Uint8Array; mimeType: string; filename: string } | null>;
   getHumanKeyReview(jobId: string): Promise<HumanKeyReview | null>;
   saveListeningReview(jobId: string, review: unknown, ownerId?: string): Promise<{ revision: number; sampleVersion: number; fullVersion: number }>;
   loadListeningCalibrationProfile?(): Promise<ListeningCalibrationProfile>;
@@ -85,7 +85,7 @@ export interface SupabaseAuditStore {
   recordProviderAttempt(jobId: string, attempt: ProviderAttemptDiagnostic): Promise<void>;
   claimAuditForOwner(jobId: string, token: string, ownerId: string): Promise<boolean>;
   listAccountAudits(ownerId: string): Promise<Array<{ jobId: string; status: string; sourceType: string | null; filename: string | null; submittedAt: string; lastActivityAt: string; completedAt: string | null; sample: { available: boolean; version?: number }; full: { available: boolean; version?: number }; displayName: string | null; artistName: string | null }>>;
-  getAuditStatus(jobId: string): Promise<{
+  getAuditStatus(jobId: string, ownerId?: string): Promise<{
     jobId: string;
     status: "queued" | "processing" | "completed" | "failed";
     currentStepIndex: number;
@@ -94,6 +94,7 @@ export interface SupabaseAuditStore {
     errorCode?: string | null;
     sample: { available: boolean; version?: number };
     full: { available: boolean; version?: number };
+    listeningReview: { revision: number; submittedAt: string; overallNotes: string; decisions: unknown[]; contributeToEngineLearning: boolean } | null;
     catalogUrlsSubmitted?: string[];
     catalogSources?: Array<{ platform: string; canonicalUrl: string; status: string; reason: string }>;
     assessmentDiagnostics: {
