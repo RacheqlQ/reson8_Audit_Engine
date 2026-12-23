@@ -381,26 +381,20 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
   }));
   app.get<{
     Params: { jobId: string };
-    Headers: { "x-reson8-report-token"?: string };
+    Headers: { authorization?: string; "x-reson8-report-token"?: string };
   }>("/v1/audits/:jobId", async (request, reply) => {
     const accessToken = request.headers["x-reson8-report-token"];
-    if (!accessToken || !store.verifyAuditAccessToken) {
-      return reply.code(404).send({ error: "AUDIT_NOT_FOUND", message: "Audit job not found" });
-    }
     try {
-      const authorized = await store.verifyAuditAccessToken(request.params.jobId, accessToken);
-      if (!authorized) return reply.code(404).send({ error: "AUDIT_NOT_FOUND", message: "Audit job not found" });
-    } catch (error) {
-      request.log.error({ err: error }, "audit access token verification failed");
-      return reply.code(500).send({ error: "AUDIT_ACCESS_VERIFICATION_FAILED", message: "Unable to verify audit access" });
-    }
-    try {
-      return reply.send(await store.getAuditStatus(request.params.jobId));
+      const ownerId = await accountOwnerFromAuthorization(request.headers.authorization);
+      const tokenAuthorized = Boolean(accessToken && store.verifyAuditAccessToken
+        && await store.verifyAuditAccessToken(request.params.jobId, accessToken));
+      if (!tokenAuthorized && !ownerId) {
+        return reply.code(404).send({ error: "AUDIT_NOT_FOUND", message: "Audit job not found" });
+      }
+      return reply.send(await store.getAuditStatus(request.params.jobId, ownerId ?? undefined));
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to read audit status";
-      if (message === "Audit job not found") {
-        return reply.code(404).send({ error: "AUDIT_NOT_FOUND", message });
-      }
+      if (message === "Audit job not found") return reply.code(404).send({ error: "AUDIT_NOT_FOUND", message });
       request.log.error({ err: error }, "audit status lookup failed");
       return reply.code(500).send({ error: "AUDIT_STATUS_FAILED", message: "Unable to read audit status" });
     }
