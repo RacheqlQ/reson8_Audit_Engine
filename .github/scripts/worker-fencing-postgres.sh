@@ -19,6 +19,7 @@ JOB_STALE="cccccccc-cccc-4ccc-8ccc-cccccccccccc"
 JOB_EXPIRED="dddddddd-dddd-4ddd-8ddd-dddddddddddd"
 JOB_ROLLBACK="eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
 JOB_RACE="ffffffff-ffff-4fff-8fff-ffffffffffff"
+JOB_ISRC_ONLY="12121212-1212-4121-8121-121212121212"
 
 seed_job() {
   local id="$1" source_type="${2:-master}"
@@ -83,6 +84,13 @@ assert_sql "tidal:1781812" "select catalog_platform || ':' || catalog_id from pu
 rpc "$JOB_MAIN" "$TOKEN_MAIN" catalog_metadata '{"platform":"spotify","catalogId":"USSM19902992","raw":{"lookupType":"isrc","providerStatus":"unavailable"},"evidenceStatus":"unavailable","eventPayload":{"platform":"spotify","lookupType":"isrc","status":"unavailable"}}'
 assert_sql "tidal:1781812" "select catalog_platform || ':' || catalog_id from public.audit_jobs where id='$JOB_MAIN'"
 assert_sql "Human Nature" "select catalog_metadata->>'title' from public.audit_jobs where id='$JOB_MAIN'"
+# An ISRC-only recognized event must not prevent a later partial track-level result from becoming the first snapshot.
+seed_job "$JOB_ISRC_ONLY"
+TOKEN_ISRC_ONLY="$(claim_job "$JOB_ISRC_ONLY" ci-isrc-only-worker)"
+rpc "$JOB_ISRC_ONLY" "$TOKEN_ISRC_ONLY" catalog_metadata '{"platform":"musicbrainz","catalogId":"USSM19902992","raw":{"lookupType":"isrc","providerStatus":"recognized"},"evidenceStatus":"recognized","eventPayload":{"platform":"musicbrainz","catalogId":"USSM19902992","lookupType":"isrc","status":"recognized"}}'
+assert_sql "null" "select catalog_platform from public.audit_jobs where id='$JOB_ISRC_ONLY'"
+rpc "$JOB_ISRC_ONLY" "$TOKEN_ISRC_ONLY" catalog_metadata '{"platform":"spotify","catalogId":"partial-track","raw":{"title":"Partial track result"},"evidenceStatus":"partial"}'
+assert_sql "spotify:partial-track" "select catalog_platform || ':' || catalog_id from public.audit_jobs where id='$JOB_ISRC_ONLY'"
 
 echo "Regression 3/12: recognition upsert, evidence reconciliation, and Sonic DNA persistence"
 rpc "$JOB_MAIN" "$TOKEN_MAIN" recognition '{"matched":true,"artist":"Fixture Artist","title":"Fixture Track","releaseDate":"2025-01-02","isrc":"NGABC2500001","rawResponse":{"provider":"audd"}}'
