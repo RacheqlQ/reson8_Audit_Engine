@@ -2183,8 +2183,9 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         [...value.matchAll(pattern)].some(match => {
           const index = match.index ?? 0;
           const preceding = value.slice(Math.max(0, index - 64), index);
+          const clauseBefore = preceding.split(/[;.!?]/).pop() ?? preceding;
           const following = value.slice(index + match[0].length, index + match[0].length + 40);
-          const negated = /\b(?:no|not|never|without|closed|retrospective|historical|already)\b/i.test(preceding)
+          const negated = /\b(?:no|not|never|without|closed|already)\b/i.test(clauseBefore)
             || /^\s*(?:not applicable|closed|not scheduled|not proposed)\b/i.test(following);
           return !negated;
         });
