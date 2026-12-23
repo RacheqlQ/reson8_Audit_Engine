@@ -187,8 +187,14 @@ for (const [label,file] of [["Phillo Full",philloFullFile],["Human Nature Full",
  assertCoverBrief(pages[0]??"",label);
  assertPageHeadings(pages,expectedFullHeadings,label);
  if(!pages[3]?.includes("GLOBAL CULTURAL & REGIONAL ATLAS"))throw new Error(label+" page 4 is missing the rendered regional map panel.");
- if(!pages[7]?.includes("ARRANGEMENT ENERGY PROPOSAL")||!pages[7]?.includes("ORIGINAL MASTER")||!pages[7]?.includes("PROPOSED ARRANGEMENT")){
-  throw new Error(label+" page 8 is missing the distinct original-master and proposed-arrangement 3D comparison.");
+ const pageEight=pages[7]??"";
+ const hasMeasuredComparison=pageEight.includes("ARRANGEMENT ENERGY PROPOSAL")
+  && pageEight.includes("ORIGINAL MASTER") && pageEight.includes("PROPOSED ARRANGEMENT");
+ const hasEvidenceBasedAbstention=pageEight.includes("ENERGY CONTOUR") && pageEight.includes("NOT PLOTTED")
+  && pageEight.includes("No timestamped whole-master energy series is available");
+ if(!pageEight.includes("ORIGINAL MASTER AND PROPOSED ARRANGEMENT COMPARISON")
+  || (!hasMeasuredComparison && !hasEvidenceBasedAbstention)){
+  throw new Error(label+" page 8 must show the measured original/proposed comparison or explicitly abstain when timestamped master measurements are unavailable.");
  }
  for(let page=1;page<=11;page++){
   assertTextWithinPage(file.pathname,page);
