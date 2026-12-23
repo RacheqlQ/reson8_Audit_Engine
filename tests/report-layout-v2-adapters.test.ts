@@ -274,6 +274,7 @@ describe("v2 read-only evidence adapters", () => {
 
   it("prints each DSP release date beside its originating platform", () => {
     const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.fixture = false;
     input.evidence.releaseDate = "1982-11-30";
     input.evidence.releaseDateSource = "Apple Music";
     input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), releaseDate: "Apple Music" };
