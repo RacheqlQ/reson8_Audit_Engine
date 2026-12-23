@@ -669,13 +669,25 @@ describe("report failure diagnostics", () => {
 
 
 describe("required master arrangement analysis gate", () => {
-  it("accepts measured and insufficient-signal outcomes", () => {
+  it("accepts measured and insufficient-signal outcomes only when a timeline was actually produced", () => {
+    const measuredTimeline = {
+      status: "INFERRED_PROVISIONAL", durationSec: 245,
+      sections: [{ id: "S1", label: "Verse 1", startSeconds: 0, endSeconds: 80 }],
+      transitions: [],
+    };
     expect(() => assertMasterArrangementAnalysisExecuted({
-      vocalArrangementAnalysis: { analysisStatus: "MEASURED_SIGNAL", analysisMode: "MIXED_MASTER_ONLY" } as any,
+      vocalArrangementAnalysis: { analysisStatus: "MEASURED_SIGNAL", analysisMode: "MIXED_MASTER_ONLY", arrangementAnalysis: measuredTimeline } as any,
+    })).not.toThrow();
+    expect(() => assertMasterArrangementAnalysisExecuted({
+      vocalArrangementAnalysis: { analysisStatus: "INSUFFICIENT_SIGNAL", analysisMode: "MIXED_MASTER_ONLY", arrangementAnalysis: {
+        status: "INFERRED_PROVISIONAL", durationSec: 9,
+        sections: [{ id: "S1", label: "Section 1", startSeconds: 0, endSeconds: 9, abstained: true }],
+        transitions: [],
+      } } as any,
     })).not.toThrow();
     expect(() => assertMasterArrangementAnalysisExecuted({
       vocalArrangementAnalysis: { analysisStatus: "INSUFFICIENT_SIGNAL", analysisMode: "MIXED_MASTER_ONLY" } as any,
-    })).not.toThrow();
+    })).toThrow("ARRANGEMENT_ANALYSIS_NOT_EXECUTED");
   });
 
   it("rejects disabled, not-run or missing arrangement analysis before report generation", () => {
