@@ -164,6 +164,7 @@ for (const name of ["v2-phillo-stunixx-reference","v2-human-nature-reference"]) 
  assertCoverBrief(pages[0]??"",name+" Sample");
  assertPageHeadings(pages,expectedSampleHeadings,name+" Sample");
  if(!pages[3]?.includes("GLOBAL CULTURAL & REGIONAL ATLAS"))throw new Error(name+" Sample page 4 is missing the rendered regional map panel.");
+  if(!pages[3]?.includes("North America")||!pages[3]?.includes("United Kingdom"))throw new Error(name+" Sample"+" page 4 must expose North American and UK research coverage.");
 }
 const philloFullBytes=await generateAuditReportV2({...phillo,generatedAt:"2026-11-29T00:00:00.000Z"},"full");
 const philloFullPdf=await PDFDocument.load(philloFullBytes);
@@ -187,6 +188,7 @@ for (const [label,file] of [["Phillo Full",philloFullFile],["Human Nature Full",
  assertCoverBrief(pages[0]??"",label);
  assertPageHeadings(pages,expectedFullHeadings,label);
  if(!pages[3]?.includes("GLOBAL CULTURAL & REGIONAL ATLAS"))throw new Error(label+" page 4 is missing the rendered regional map panel.");
+  if(!pages[3]?.includes("North America")||!pages[3]?.includes("United Kingdom"))throw new Error(label+" page 4 must expose North American and UK research coverage.");
  const swotPage=pages[4]??"";
  if(swotPage.includes("EVIDENCE GAPS TO INVESTIGATE")||!["STRENGTHS","WEAKNESSES","OPPORTUNITIES","THREATS"].every(section=>swotPage.includes(section))){
   throw new Error(label+" page 5 must render four distinct SWOT quadrants, not a single generic evidence-gap paragraph.");
