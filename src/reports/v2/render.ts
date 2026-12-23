@@ -2630,21 +2630,21 @@ export function buildSwotEvidenceGapAction(label:string,input:AuditReportInput):
  const rightsCleared=evidence.rightsClearanceVerified===true&&evidence.masterApprovalVerified===true;
  if(label==="STRENGTHS")return "Creative strength is not asserted without a human listening finding; the supplied evidence does not establish one. Action: complete a time-coded human review of the hook, performance, arrangement and production.";
  if(label==="WEAKNESSES")return "Creative weakness is not inferred from spectral measurements or catalogue discrepancies alone; the supplied evidence does not establish one. Action: complete a time-coded review of mix translation, dynamics and transitions before documenting a specific issue.";
- if(label==="OPPORTUNITIES")return "No track-specific opportunity is established from the supplied artist and market evidence. Action: obtain artist-approved goals, audience and asset permissions, then research relevant scenes from dated sources without inferring demand.";
+ if(label==="OPPORTUNITIES")return "Opportunity is not inferred from an evidence gap; no track-specific opportunity is established from the supplied artist and market evidence. Action: obtain artist-approved goals, audience and asset permissions, then research relevant scenes from dated sources without inferring demand.";
  if(label==="THREATS"){
   const risks:string[]=[];
   if(unresolvedIdentity.length)risks.push("recording/release fields still need source checks ("+unresolvedIdentity.join(", ")+")");
   if(!rightsCleared)risks.push("master/composition ownership, splits, sample clearance or master approval need documentary confirmation");
   if(!hasVerifiedCommercialMetrics(evidence))risks.push("no attributable audience or campaign-performance baseline was supplied");
   return risks.length
-   ?"No track-specific threat is established; outstanding business/delivery diligence: "+risks.join("; ")+". Action: assign a responsible role, retain source documents and hold external activation until applicable gates are cleared."
+   ?"Threats are not asserted from missing metadata or telemetry alone; no track-specific threat is established. Outstanding business/delivery diligence: "+risks.join("; ")+". Action: assign a responsible role, retain source documents and hold external activation until applicable gates are cleared."
    :"No additional business threat is established by the supplied record. Maintain a dated rights, delivery and first-party measurement register before expanding activity.";
  }
  return "No track-specific finding is supported by the current evidence. Complete a time-coded human review and retain source references before making a decision.";
 }
 
 function isBusinessDeliveryRiskLine(value:string):boolean{
- return /\b(?:rights?|credits?|distributor|release[- ]date|release version|version identity|ownership|sample clearance|master approval|delivery|catalogue identity|recording identity|publishing splits)\b/i.test(value);
+ return /\b(?:rights?|credits?|distributor|release[- ]date|release version|version identity|ownership|sample clearance|master approval|delivery|catalogue identity|recording identity|publishing splits|business\/delivery risks|source metadata|metadata gaps|identifier gaps?|ISRC|UPC)\b/i.test(value);
 }
 
 export function buildSwotSmartSections(input: AuditReportInput, assessmentOverride?: Record<string,unknown>): SwotReviewerSection[] {
