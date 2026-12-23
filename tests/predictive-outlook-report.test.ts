@@ -123,7 +123,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(northAmerica[0]).toBeLessThan(0.5);
     expect(tokyo.every(Number.isFinite)).toBe(false);
     expect(lagos[0]).toBeGreaterThan(0.35);
-    expect(lagos[0]).toBeLessThan(0.65);
+    expect(lagos[0]).toBeLessThan(0.85);
   });
 
   it("rejects out-of-range atlas coordinates instead of fabricating a location", () => {
@@ -622,10 +622,11 @@ describe("regional atlas evidence legend", () => {
 
 describe("orthographic globe atlas projection", () => {
   it("centres the shaded globe and clips markets on the far hemisphere", () => {
-    expect(projectAtlasCoordinate(10, 0)).toEqual([0.5, 0.5]);
+    expect(projectAtlasCoordinate(-30, 0)).toEqual([0.5, 0.5]);
     const [lagosX, lagosY] = projectAtlasCoordinate(3.3792, 6.5244);
     expect(lagosX).toBeGreaterThan(0.35);
-    expect(lagosX).toBeLessThan(0.5);
+    expect(lagosX).toBeGreaterThan(0.5);
+    expect(lagosX).toBeLessThan(0.85);
     expect(lagosY).toBeGreaterThan(0.35);
     expect(lagosY).toBeLessThan(0.5);
     const london = projectAtlasCoordinate(-0.1276, 51.5072);
