@@ -424,6 +424,19 @@ describe("evidence-based timeline completion fallback", () => {
     expect(JSON.stringify(fallback)).not.toMatch(/\b(?:streams|listeners|sales|revenue)\s*[:=]\s*\d+/i);
   });
 
+  it("uses the persisted master-and-DSP source combination for the post-release timeline", () => {
+    const fallback = buildEvidenceBasedTimelineFallback({
+      sourceCombination: "master_and_dsp",
+      auditType: "COMBINED MASTER + DSP AUDIT",
+      reconciliation: {
+        identity: { artist: "Example Artist", title: "Released Track" },
+      },
+    }).executionPlan;
+    expect(fallback.days60).toMatch(/post-release catalogue review/i);
+    expect(fallback.days90).toMatch(/post-release review/i);
+    expect(fallback.days60).not.toMatch(/pre-release readiness review/i);
+  });
+
   it("recognizes independently ingested catalogue records as post-release evidence when intake mode is absent", () => {
     const fallback = buildEvidenceBasedTimelineFallback({
       reconciliation: {
