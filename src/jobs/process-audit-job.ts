@@ -109,8 +109,23 @@ export function assertMasterArrangementAnalysisExecuted(
     && arrangement.sections.length > 0
     && Array.isArray(arrangement.transitions),
   );
+  // A genuine short/invalid PCM abstention is still a completed analysis
+  // attempt. Accept it only when the mixed-master path ran, emitted the
+  // canonical observation-only diagnostics record, and explicitly recorded
+  // the short-signal reason. Disabled, memory-budget-rejected, and NOT_RUN
+  // paths must not be mistaken for a successful arrangement assessment.
+  const explicitShortSignalAbstention = Boolean(
+    analysis
+    && analysis.provenance === "SIGNAL_DERIVED_NO_STEM_WORKER"
+    && analysis.analysisStatus === "INSUFFICIENT_SIGNAL"
+    && analysis.analysisMode === "MIXED_MASTER_ONLY"
+    && analysis.analysisWindowCount === 0
+    && analysis.diagnostics?.observationOnly === true
+    && typeof analysis.analysisReason === "string"
+    && /Insufficient PCM duration or sample rate for windowed vocal-band analysis\\./.test(analysis.analysisReason),
+  );
   if (!analysis || analysis.analysisStatus === "NOT_ANALYSED" || analysis.analysisMode === "NOT_RUN"
-    || !hasArrangementTimeline) {
+    || (!hasArrangementTimeline && !explicitShortSignalAbstention)) {
     throw new Error("ARRANGEMENT_ANALYSIS_NOT_EXECUTED");
   }
 }
