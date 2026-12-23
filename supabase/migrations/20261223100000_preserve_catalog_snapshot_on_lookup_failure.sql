@@ -43,7 +43,7 @@ begin
       -- unavailable after a successful DSP-link match; never let that failure
       -- overwrite the matched platform, track ID or metadata snapshot.
       if coalesce(p_payload->>'evidenceStatus', 'recognized') in ('recognized', 'partial')
-         and nullif(p_payload->>'lookupType', '') is null then
+         and nullif(coalesce(p_payload->>'lookupType', p_payload->'raw'->>'lookupType'), '') is null then
         update public.audit_jobs
         set catalog_platform = p_payload->>'platform',
             catalog_id = p_payload->>'catalogId',
