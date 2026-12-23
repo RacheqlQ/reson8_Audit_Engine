@@ -757,6 +757,22 @@ describe("regional research source attribution", () => {
     expect(mbalax?.sourceTitle).toMatch(/Mbalax.*Popular Music in Senegal/i);
     expect(mbalax?.sourceUrl).toBe("https://revistas.usp.br/sankofa/en/article/view/119064");
   });
+
+  it("does not reuse unrelated regional sources or turn broad Pop into a North American market hypothesis", () => {
+    const reference = (id: string) => CURATED_REGIONAL_CONTEXT_REFERENCES.find(item => item.id === id);
+    expect(reference("central-africa-soukous-rumba")).toMatchObject({
+      matchTerms: ["congolese rumba", "rumba congolaise"],
+      genreLane: "Congolese Rumba",
+      sourceUrl: "https://ich.unesco.org/en/RL/congolese-rumba-01711",
+    });
+    expect(reference("nigeria-juju-apala")?.sourceUrl).toBe("https://doi.org/10.1080/18125980.2018.1554980");
+    expect(reference("cameroon-makossa-bikutsi")?.sourceUrl).toBe("https://doi.org/10.1093/afraf/adi007");
+    expect(reference("north-africa-rai")?.sourceUrl).toBe("https://ich.unesco.org/en/RL/rai-popular-folk-song-of-algeria-01894");
+    expect(reference("north-africa-rai")?.context).toMatch(/Algeria-specific/i);
+    expect(reference("zimbabwe-chimurenga")?.sourceUrl).toBe("https://iupress.org/9780253018038/african-music-power-and-being-in-colonial-zimbabwe/");
+    expect(reference("cote-divoire-zouglou-coupe-decale")?.sourceUrl).toContain("journals.codesria.org");
+    expect(reference("north-america-mainstream-pop-lineage")).toBeUndefined();
+  });
 });
 
 describe("regional atlas evidence legend", () => {
