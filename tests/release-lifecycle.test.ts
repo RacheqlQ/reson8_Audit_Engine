@@ -71,6 +71,57 @@ describe("shared marketing lifecycle resolver", () => {
     expect(result.releaseDateDetermined).toBe(true);
   });
 
+  it("uses independently traceable catalogue presence for post-release context without claiming a supplied DSP link", () => {
+    const result = resolveMarketingLifecycle({
+      evidence: {
+        reconciliation: {
+          identity: { artist: "Example Artist", title: "Released Track" },
+          reconciledFields: ["artist", "title"],
+        },
+        catalogSources: [{
+          platform: "apple_music",
+          catalogId: "1834560222",
+          canonicalUrl: "https://music.apple.com/us/album/released-track/1834560222",
+          status: "recognized",
+        }],
+      },
+      executionMode: "master",
+    });
+    expect(result.lifecycle).toBe("POST_RELEASE");
+    expect(result.dspLinkSupplied).toBe(false);
+    expect(result.nextGate).toMatch(/recognized, source-linked catalogue record/i);
+    expect(result.nextGate).toMatch(/exact uploaded recording version/i);
+  });
+
+  it("does not infer catalogue presence from a generic search source or a mismatched provider domain", () => {
+    const genericSearch = resolveMarketingLifecycle({
+      evidence: {
+        reconciliation: { identity: { artist: "Example Artist", title: "Unreleased Track" } },
+        catalogSources: [{
+          platform: "search",
+          catalogId: "123",
+          canonicalUrl: "https://example.com/track/123",
+          status: "recognized",
+        }],
+      },
+      executionMode: "master",
+    });
+    const mismatchedProvider = resolveMarketingLifecycle({
+      evidence: {
+        reconciliation: { identity: { artist: "Example Artist", title: "Unreleased Track" } },
+        catalogSources: [{
+          platform: "spotify",
+          catalogId: "123",
+          canonicalUrl: "https://example.com/track/123",
+          status: "recognized",
+        }],
+      },
+      executionMode: "master",
+    });
+    expect(genericSearch.lifecycle).toBe("PRE_RELEASE");
+    expect(mismatchedProvider.lifecycle).toBe("PRE_RELEASE");
+  });
+
   it("rejects impossible calendar dates even when source-attributed and marked reconciled", () => {
     const result = resolveMarketingLifecycle({
       evidence: {
