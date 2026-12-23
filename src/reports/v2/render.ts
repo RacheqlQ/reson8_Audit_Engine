@@ -2695,7 +2695,7 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution)));
  const strengths=uniqueFindingLines(creative.strengths.filter(value=>!isEvidenceGapOnlySwotLine(value)).map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input)));
  const weaknesses=supportedCreativeWeaknesses(creative.risks);
- const businessRisks=uniqueFindingLines(creative.businessRisks);
+ const businessRisks=uniqueFindingLines(creative.businessRisks.filter(value=>!isIdentifierAvailabilityGap(value)));
  const existingOpportunities=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items??[]).filter(isReportableSwotItem).filter(item=>!/(?:artist-approved|target audience|no target territory|no audience segment|not established|not supplied)/i.test(item)));
  const opportunities=existingOpportunities;
  const existingThreats=uniqueFindingLines((intelligence.swot.find(group=>group.category.toLowerCase()==="threats")?.items??[])
