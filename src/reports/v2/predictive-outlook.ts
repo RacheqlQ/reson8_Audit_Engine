@@ -740,8 +740,10 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
         basis: [reference.genreLane, reference.matchBasis, reference.context,
           hasSceneFitEvidence ? "Strategic scene-fit hypothesis only; not audience demand."
             : "Artist-origin research context only; not a market-fit or audience-demand signal."],
-        sourceTitle: reference.sourceTitle,
-        sourceUrl: reference.sourceUrl,
+        sourceTitle: !hasSceneFitEvidence && "artistContextSourceTitle" in reference
+          ? clean(reference.artistContextSourceTitle) || reference.sourceTitle : reference.sourceTitle,
+        sourceUrl: !hasSceneFitEvidence && "artistContextSourceUrl" in reference
+          ? clean(reference.artistContextSourceUrl) || reference.sourceUrl : reference.sourceUrl,
       };
     }),
     ...researchCoverage.map(({ reference, territory, city }) => ({
