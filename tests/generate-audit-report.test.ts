@@ -85,8 +85,8 @@ describe("A4 report layout and fixture coverage",()=>{
    expect(panel?.rows[1]?.value).toBe(0);
    const report=planAuditReportPages(input,"full").flatMap(page=>page.text).join(" ");
    expect(report).toContain("Creative strength is not asserted without a human listening finding; the supplied evidence does not establish one.");
-   expect(report).toContain("obtain artist-approved goals");
-   expect(report).toContain("hold external activation until applicable gates are cleared");
+   expect(report).toContain("FIXTURE — synthetic renderer test data is excluded");
+   expect(report).not.toContain("obtain artist-approved goals");
    expect(report).toMatch(/STRENGTHS[\s\S]*WEAKNESSES[\s\S]*OPPORTUNITIES[\s\S]*THREATS/i);
   });
  it("counts only the same in-scope SWOT items that the written report can display",()=>{
@@ -696,7 +696,8 @@ it("renders four SWOT category counts from the same category items shown in the 
     ["Strengths", 1], ["Weaknesses", 0], ["Opportunities", 1], ["Threats", 2],
   ]);
   expect(panel?.rows.slice(0, 4).map(row => row.value)).toEqual(swotSections.map(section => section.inferenceCount));
-  expect(swotSections[1].items.join(" ")).toMatch(/Creative weakness is not inferred/i);
+  expect(swotSections[1].items).toEqual([]);
+  expect(swotSections[1].disclosure).toMatch(/FIXTURE — synthetic renderer test data/i);
   expect(swotSections[3].items.join(" ")).toMatch(/publishing splits/i);
 });
 
@@ -715,9 +716,8 @@ it("does not manufacture SWOT findings when the assessment has no category evide
   expect(sections.map(section => section.label)).toEqual(["STRENGTHS", "WEAKNESSES", "OPPORTUNITIES", "THREATS"]);
   for (const section of sections) {
     expect(section.inferenceCount).toBe(0);
-    expect(section.items).toHaveLength(1);
-    expect(section.items.join(" ")).toMatch(/Action:/i);
-    expect(section.disclosure).toMatch(/not asserted|not inferred|not established|human review|human listening|obtain artist-approved goals/i);
+    expect(section.items).toEqual([]);
+    expect(section.disclosure).toMatch(/FIXTURE — synthetic renderer test data/i);
   }
   const gapLines=buildSwotSmartLines(input).join(" ");
   expect(gapLines).not.toMatch(/NOT GENERATED|undefined|null/i);
