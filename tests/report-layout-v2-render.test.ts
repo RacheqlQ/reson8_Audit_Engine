@@ -2526,6 +2526,16 @@ describe("SWOT narrative readability", () => {
   });
 });
 
+describe("dense comparable-page typography", () => {
+  it("uses compact copy spacing when the energy contour and supplied sonic axes share the page", () => {
+    const layout = reportV2Render.reportNarrativeLayout("Comparable recordings and competitive positioning");
+    const standard = reportV2Render.reportNarrativeLayout("A&R positioning and artist development");
+    expect(layout.bodyFontSize).toBeLessThan(standard.bodyFontSize);
+    expect(layout.bodyLineHeight).toBeLessThan(standard.bodyLineHeight);
+    expect(layout.bodyGap).toBeLessThan(standard.bodyGap);
+  });
+});
+
 describe("SWOT narrative typography", () => {
   it("uses more readable body typography than the standard narrative layout", () => {
     const swot = reportV2Render.reportNarrativeLayout("Creative strengths, risks and SWOT");
