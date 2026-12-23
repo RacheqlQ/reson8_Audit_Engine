@@ -68,10 +68,12 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
   const reconciledFields = Array.isArray(reconciliation.reconciledFields) ? reconciliation.reconciledFields : [];
   const fieldEvidence = record(reconciliation.fieldEvidence ?? evidence.fieldEvidence);
   const releaseDateEvidence = record(fieldEvidence.releaseDate);
-  const conflictRows = [
-    ...(Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : []),
-    ...(Array.isArray(reconciliation.releaseContextDifferences) ? reconciliation.releaseContextDifferences : []),
-  ].map(record);
+  // releaseContextDifferences may describe platform availability/territory
+  // dates rather than a canonical release-date conflict. Treat only explicit
+  // reconciliation conflicts as hard conflicts here; independently returned
+  // metadata/catalogue releaseDate values are compared below and still block
+  // determination when their actual dates disagree.
+  const conflictRows = (Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : []).map(record);
   const hasDateConflict = conflictRows.some(item =>
     String(item.field ?? "").replace(/[^a-z]/gi, "").toLowerCase() === "releasedate");
   const sourceRecords = [
