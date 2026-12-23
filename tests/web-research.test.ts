@@ -89,4 +89,37 @@ describe("A&R external research", () => {
     expect(result.status).toBe("not_attempted");
     expect(fetcher).not.toHaveBeenCalled();
   });
+  it("researches a specific genre scene without requiring a reconciled artist identity", async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.hostname === "en.wikipedia.org" && url.pathname === "/w/api.php") {
+        return new Response(JSON.stringify({ query: { search: [{ title: "Amapiano" }] } }), { status: 200 });
+      }
+      return new Response(JSON.stringify({
+        title: "Amapiano",
+        extract: "Amapiano is a style of house music that emerged in South Africa.",
+        content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Amapiano" } },
+        type: "standard",
+      }), { status: 200 });
+    });
+    const result = await researchArtistAndRelease({
+      artist: null, title: null, genre: "Amapiano",
+      fetcher: fetcher as typeof fetch, lastFmApiKey: "",
+    });
+    expect(result.status).toBe("available");
+    expect(result.query.genre).toBe("Amapiano");
+    expect(result.items.some(item => item.sourceUrl === "https://en.wikipedia.org/wiki/Amapiano")).toBe(true);
+    expect(result.items.every(item => item.use === "context_only")).toBe(true);
+  });
+
+  it("does not launch genre-only research from an uninformative broad Pop tag", async () => {
+    const fetcher = vi.fn();
+    const result = await researchArtistAndRelease({
+      artist: null, title: null, genre: "Pop",
+      fetcher: fetcher as typeof fetch, lastFmApiKey: "",
+    });
+    expect(result.status).toBe("not_attempted");
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
 });
