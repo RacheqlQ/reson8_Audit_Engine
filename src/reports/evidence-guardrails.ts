@@ -1002,8 +1002,37 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       return true;
     });
   }
+  const originalEvidenceLabels = Array.isArray(assessment.evidenceLabels) ? assessment.evidenceLabels : [];
+  const fieldPatterns: Array<[string, RegExp]> = [
+    ["artist", /\\bartist\\b/i], ["title", /\\btitle\\b/i], ["album", /\\balbum\\b/i],
+    ["releaseDate", /\\brelease[ -]date\\b/i], ["isrc", /\\bisrc\\b/i],
+    ["upc", /\\b(?:upc|ean)\\b/i], ["label", /\\blabel\\b/i],
+  ];
+  const reconciledEvidenceLabels = originalEvidenceLabels.filter((entry: unknown) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return false;
+    const label = entry as Record<string, unknown>;
+    if (label.label !== "RECONCILED" || typeof label.claim !== "string" || typeof label.source !== "string") return false;
+    const claimedFields = fieldPatterns.filter(([, pattern]) => pattern.test(label.claim as string)).map(([field]) => field);
+    return claimedFields.length > 0 && claimedFields.every(field =>
+      reconciledFields.includes(field) && !hasIdentityConflict(field));
+  });
+  if (reconciledEvidenceLabels.length) {
+    const current = Array.isArray(mutable.evidenceLabels) ? mutable.evidenceLabels : [];
+    const existingKeys = new Set(current.map((entry: unknown) => {
+      const item = record(entry);
+      return String(item.claim ?? "") + "|" + String(item.source ?? "");
+    }));
+    mutable.evidenceLabels = [...current, ...reconciledEvidenceLabels.filter((entry: unknown) => {
+      const item = record(entry);
+      return !existingKeys.has(String(item.claim ?? "") + "|" + String(item.source ?? ""));
+    })];
+  }
   if (!hasGenreEvidence && typeof mutable.laneHypothesis === "string") {
     mutable.laneHypothesis = "";
+  }
+  else if (hasSourceReturnedGenre && typeof mutable.laneHypothesis === "string" && !mutable.laneHypothesis.trim()) {
+    mutable.laneHypothesis = "Source-returned genre cue: " + sourceGenre
+      + ". This is a catalogue descriptor from one provider, not an audio-model confidence or cross-platform consensus.";
   }
   if (!hasVerifiedCommercialMetrics(evidence) && mutable.commercialRead) {
     mutable.commercialRead = {
