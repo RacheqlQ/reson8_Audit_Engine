@@ -4222,6 +4222,18 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     expect(line.length).toBeLessThanOrEqual(200);
   });
 
+  it("retains a compact genre-led regional research hypothesis when artist context is absent", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.sonicDna = { ...input.sonicDna, genreClassification: { primaryGenre: "Pop" } };
+    const line = buildRegionalFitHypothesisLine(input);
+    expect(line).toMatch(/regional scene-fit hypothesis/i);
+    expect(line).toContain("Pop");
+    expect(line).toMatch(/dated sources|independent sources/i);
+    expect(line).toMatch(/demand is not inferred|no audience demand/i);
+    expect(line).not.toContain("No target territory is proposed");
+    expect(line.length).toBeLessThanOrEqual(200);
+  });
+
   it("keeps SWOT items evidence-linked and removes unsupported Apple Music/ID3 match claims", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.assessment.strengths = [
