@@ -91,11 +91,13 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
   const distinctDates = [...new Set(dateClaims.map(item => item.date))];
   const reconciliation = record(evidence.reconciliation);
   const releaseDateEvidence = record(record(reconciliation.fieldEvidence ?? evidence.fieldEvidence).releaseDate);
-  const releaseDateConflictRows = [
-    ...(Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : []),
-    ...(Array.isArray(reconciliation.releaseContextDifferences) ? reconciliation.releaseContextDifferences : []),
-  ].map(record).filter(item =>
-    String(item.field ?? "").replace(/[^a-z]/gi, "").toLowerCase() === "releasedate");
+  // Platform availability/territory differences are not automatically a
+  // canonical release-date conflict. Actual source-returned releaseDate claims
+  // are compared in dateClaims/distinctDates below; explicit reconciliation
+  // conflicts remain blocking.
+  const releaseDateConflictRows = (Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : [])
+    .map(record).filter(item =>
+      String(item.field ?? "").replace(/[^a-z]/gi, "").toLowerCase() === "releasedate");
   const releaseDateStatuses = [releaseDateEvidence.verificationStatus, releaseDateEvidence.conflictStatus]
     .map(value => String(value ?? "").toLowerCase());
   const explicitSourceConflict = releaseDateConflictRows.length > 0
