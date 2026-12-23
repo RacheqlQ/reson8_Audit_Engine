@@ -1695,12 +1695,12 @@ function drawCulturalArc(page:PDFPage, from:[number,number], to:[number,number],
   previous=next;
  }
 }
-/** Orthographic globe projection, centred on the Atlantic/Africa so the main world regions remain legible. */
+/** Orthographic globe projection, centred on the North Atlantic so North America, the UK, West Africa and Latin America can be seen together. */
 export function projectAtlasCoordinate(longitude: number, latitude: number): [number, number] {
  if (!Number.isFinite(longitude) || !Number.isFinite(latitude) || longitude < -180 || longitude > 180 || latitude < -90 || latitude > 90) {
   throw new RangeError("Atlas coordinates must be valid longitude and latitude values");
  }
- const radians=Math.PI/180,lat=latitude*radians,delta=(longitude-10)*radians;
+ const radians=Math.PI/180,lat=latitude*radians,delta=(longitude+30)*radians;
  const x=Math.cos(lat)*Math.sin(delta),y=Math.sin(lat),visible=Math.cos(lat)*Math.cos(delta);
  if(visible < -0.015)return [Number.NaN,Number.NaN];
  // The x scale compensates for the wide PDF panel so the rendered globe remains circular.
