@@ -4505,8 +4505,8 @@ describe("executive A&R report page architecture", () => {
     expect(sections).toHaveLength(4);
     for (const section of sections) {
       expect(section.inferenceCount).toBe(0);
-      expect(section.items.length).toBeGreaterThan(0);
-      expect(section.items.join(" ")).toMatch(/not established|not available|human review|evidence/i);
+      expect(section.items).toEqual([]);
+      expect(section.disclosure).toMatch(/not established|not available|human review|evidence/i);
     }
   });
 });
