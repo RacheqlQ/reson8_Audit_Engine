@@ -15,6 +15,7 @@ import { WORLD_COUNTRY_OUTLINES } from "./world-map-data.js";
 import { buildPredictiveOutlookBlocks, ensurePredictiveOutlookBlocks, type RegionalMarketVisual } from "./predictive-outlook.js";
 import { relativeMajorOfMinor, relativeMinorOfMajor } from "../../audio/tonal-resolution.js";
 import { loadReferenceArrangementCorpus } from "../../audio/energy-arrangement-analysis.js";
+import { legacyHumanArrangementReviewForAudit } from "./human-arrangement-reviews.js";
 
 const W=595.28,H=841.89,M=42;
 const SNAPSHOT_METRIC_CARD_HEIGHT=104,SNAPSHOT_KEY_MAP_HEIGHT=124,SNAPSHOT_VOCAL_MODULE_HEIGHT=435,SNAPSHOT_OVERVIEW_HEIGHT=58;
@@ -3329,7 +3330,8 @@ export function mergedVocalArrangementSource(input:AuditReportInput):Record<stri
  const evidence=rec(input.evidence);
  const legacy=rec(audio.vocalFeatures);
  const listeningReview=rec(evidence.humanListeningReview);
- const listeningSectionCorrections=arr(listeningReview.decisions).map(value=>rec(value))
+ const listeningReviewBelongsToAudit=Boolean(input.auditId&&str(listeningReview.auditId,"")===input.auditId);
+ const listeningSectionCorrections=(listeningReviewBelongsToAudit?arr(listeningReview.decisions):[]).map(value=>rec(value))
   .filter(item=>item.category==="section"&&["confirm","correct","reject"].includes(String(item.decision??"").toLowerCase())
    &&finite(item.startSeconds)&&finite(item.endSeconds)&&Number(item.endSeconds)>Number(item.startSeconds))
   .map(item=>({
@@ -3339,7 +3341,7 @@ export function mergedVocalArrangementSource(input:AuditReportInput):Record<stri
    decision:String(item.decision).toLowerCase(),decisionId:str(item.id,str(item.decisionId,str(item.markerId,""))),note:str(item.note,""),
    automatedLabel:str(item.automatedLabel,""),correctedLabel:str(item.correctedLabel,""),
   })).filter(section=>section.decision==="reject"||!!section.label);
- const review=listeningSectionCorrections.length?{
+ const eventReview=listeningSectionCorrections.length?{
   auditId:input.auditId,
   source:"USER_REVIEW" as const,status:"CONFIRMED" as const,scope:"section_intervals" as const,
   reviewer:str(listeningReview.reviewer,"human_listener"),
@@ -3347,7 +3349,15 @@ export function mergedVocalArrangementSource(input:AuditReportInput):Record<stri
   revision:finite(listeningReview.revision)?Number(listeningReview.revision):null,
   reason:"Human listening decisions apply only to their recorded time ranges; all other measured intervals remain unchanged.",
   sections:listeningSectionCorrections,
- }:Object.keys(suppliedReview).length?suppliedReview:null;
+ }:null;
+ const suppliedReviewMatchesAudit=Object.keys(suppliedReview).length>0
+  &&Boolean(input.auditId)&&str(suppliedReview.auditId,"")===input.auditId;
+ const durationValue=finite(audio.durationSeconds)?Number(audio.durationSeconds):rec(evidence.masterAudio).durationSeconds;
+ const durationSeconds=finite(durationValue)?Number(durationValue):null;
+ const legacyReview=eventReview||suppliedReviewMatchesAudit?null:legacyHumanArrangementReviewForAudit(
+  input.auditId,str(evidence.artist,str(evidence.artistName,"")),str(evidence.title,str(evidence.trackTitle,"")),durationSeconds,
+ );
+ const review=eventReview??(suppliedReviewMatchesAudit?suppliedReview:legacyReview);
  return {...legacy,...persisted,...rec(persisted.vocalAndSectionPageData),...page,
   ...(review?{humanArrangementReview:review}:{})};
 }
