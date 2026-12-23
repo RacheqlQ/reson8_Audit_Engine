@@ -655,7 +655,7 @@ function compactEvidenceForGroq(evidence: Record<string, unknown>, group: string
     "metadataSourcesChecked", "evidenceClass", "fixture",
   ];
   const groupFields: Record<string, string[]> = {
-    narrative: ["artistDevelopmentContext", "artistGoals", "repertoire", "creativePriorities", "careerStage", "teamContext", "rightsStatus", "externalResearch", "commercialEvidence", "commercialPerformance", "commercialMetrics", "audienceTelemetry", "catalogPopularity"],
+    narrative: ["artistDevelopmentContext", "artistGoals", "repertoire", "creativePriorities", "careerStage", "teamContext", "rightsStatus", "externalResearch", "commercialEvidence", "commercialPerformance", "commercialMetrics", "audienceTelemetry", "catalogPopularity", "catalogPopularityScale", "catalogPopularitySource", "platform"],
     positioning: ["externalResearch", "commercialEvidence", "commercialPerformance", "commercialMetrics", "audienceTelemetry", "catalogPopularity", "artistMarketContext", "artistMarketPositioning", "artistProfile", "campaignBrief", "artistStory", "positioningStatement", "marketResearch", "artistGoals", "repertoire", "creativePriorities", "careerStage", "teamContext", "resources"],
     release: ["artistDevelopmentContext", "artistGoals", "repertoire", "creativePriorities", "careerStage", "teamContext", "resources", "externalResearch", "rightsStatus", "deliveryStatus", "releaseStatus", "masterApproved"],
     "evidence-score": ["commercialEvidence", "commercialPerformance", "commercialMetrics", "audienceTelemetry", "rightsStatus", "deliveryStatus", "releaseStatus", "masterApproved"],
@@ -676,7 +676,7 @@ function compactEvidenceForGroq(evidence: Record<string, unknown>, group: string
       "careerStage", "teamContext", "resources", "rightsStatus", "deliveryStatus",
       "releaseStatus", "masterApproved", "artistMarketContext", "marketResearch",
       "audienceTelemetry", "commercialEvidence", "commercialPerformance",
-      "commercialMetrics", "catalogPopularity", "externalResearch", "evidenceClass", "fixture",
+      "commercialMetrics", "catalogPopularity", "catalogPopularityScale", "catalogPopularitySource", "platform", "externalResearch", "evidenceClass", "fixture",
     ];
     const selected = Object.fromEntries(releaseKeys.filter(key => evidence[key] !== undefined)
       .map(key => [key, evidence[key]]));
