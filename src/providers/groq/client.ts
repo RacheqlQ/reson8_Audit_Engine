@@ -194,9 +194,25 @@ function hasArtistDevelopmentContext(evidence: Record<string, unknown> | undefin
  * no named people, budgets, audience targets, placements or outcomes are added.
  */
 export function buildEvidenceBasedTimelineFallback(evidence: Record<string, unknown>) {
- const hasDspLink = (typeof evidence.dspLink === "string" && evidence.dspLink.trim().length > 0) || evidence.sourceType === "dsp_link" || evidence.sourceType === "combined" || evidence.executionMode === "dsp_link" || evidence.executionMode === "combined" || evidence.auditType === "POST_RELEASE";
  const identity = evidence.reconciliation && typeof evidence.reconciliation === "object"
   ? evidence.reconciliation as Record<string, unknown> : {};
+ const reconciledIdentity = identity.identity && typeof identity.identity === "object" && !Array.isArray(identity.identity)
+  ? identity.identity as Record<string, unknown> : {};
+ const hasMatchedRecordingIdentity = typeof reconciledIdentity.artist === "string" && reconciledIdentity.artist.trim().length > 0
+  && typeof reconciledIdentity.title === "string" && reconciledIdentity.title.trim().length > 0;
+ const hasRecognizedCatalogPresence = hasMatchedRecordingIdentity
+  && Array.isArray(identity.sources)
+  && identity.sources.some(value => {
+   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+   const source = value as Record<string, unknown>;
+   const provider = typeof source.provider === "string" ? source.provider.trim() : "";
+   const sourceUrl = typeof source.sourceUrl === "string" ? source.sourceUrl.trim() : typeof source.url === "string" ? source.url.trim() : "";
+   return provider.length > 0 && /^https:\/\//i.test(sourceUrl) && source.evidenceClass === "RECOGNIZED";
+  });
+ const hasDspLink = (typeof evidence.dspLink === "string" && evidence.dspLink.trim().length > 0)
+  || evidence.sourceType === "dsp_link" || evidence.sourceType === "combined"
+  || evidence.executionMode === "dsp_link" || evidence.executionMode === "combined"
+  || evidence.auditType === "POST_RELEASE" || hasRecognizedCatalogPresence;
  const conflicts = Array.isArray(identity.conflicts) ? identity.conflicts.length : 0;
  const identityAction = conflicts
   ? "Reconcile every reported artist, title, release-edition and identifier conflict against distributor and DSP source records; preserve unresolved fields with their source."
