@@ -56,6 +56,45 @@ function catalogMetadataFromEvent(event: StoredEvent): JsonRecord {
   };
 }
 
+function bestCatalogMetadataFromSnapshotSources(sources: unknown[], events: StoredEvent[]): JsonRecord | null {
+  const candidates = sources.map((value, index) => {
+    const source = record(value);
+    const raw = record(source.raw);
+    const platform = string(source.platform);
+    const catalogId = string(source.catalogId);
+    const event = events.find(candidate => {
+      const payload = record(candidate.payload);
+      return platform && catalogId && string(payload.platform) === platform && string(payload.catalogId) === catalogId;
+    });
+    const lookupType = (string(source.lookupType) || string(raw.lookupType) || (event ? catalogEventLookupType(event) : "")).toLowerCase();
+    const status = (event ? string(event.status) : string(source.evidenceStatus) || string(source.status)).toLowerCase();
+    const evidenceClass = string(source.evidenceClass).toUpperCase();
+    const recognized = status === "recognized" || evidenceClass === "RECOGNIZED";
+    const partial = status === "partial" || evidenceClass === "PARTIAL";
+    const hasTrackIdentity = Boolean(string(source.title) || string(source.artist) || string(source.trackName) || string(source.artistName));
+    return { source, event, index, lookupType, status: recognized ? "recognized" : partial ? "partial" : status, hasTrackIdentity };
+  }).filter(candidate =>
+    candidate.lookupType !== "isrc" && candidate.hasTrackIdentity &&
+    (candidate.status === "recognized" || candidate.status === "partial")
+  );
+  candidates.sort((left, right) => {
+    const rank = (value: string) => value === "recognized" ? 2 : value === "partial" ? 1 : 0;
+    const rankDifference = rank(right.status) - rank(left.status);
+    if (rankDifference) return rankDifference;
+    const leftTime = Date.parse(string(left.event?.created_at)) || 0;
+    const rightTime = Date.parse(string(right.event?.created_at)) || 0;
+    return rightTime - leftTime || left.index - right.index;
+  });
+  const selected = candidates[0];
+  if (!selected) return null;
+  return {
+    ...selected.source,
+    provider: string(selected.source.provider) || string(selected.source.platform),
+    evidenceStatus: selected.status,
+    raw: record(selected.source.raw),
+  };
+}
+
 function stableJson(value: unknown): string {
   if (value === null || value === undefined) return "null";
   if (typeof value === "number" && !Number.isFinite(value)) return "null";
@@ -384,6 +423,28 @@ export function buildStoredAuditReportInput(input: {
     ) return null;
     const snapshotEvidence = { ...record(storedReportInput.evidence) };
     const snapshotAssessment = record(storedReportInput.assessment);
+    const snapshotCatalogMetadata = record(snapshotEvidence.catalogMetadata);
+    const snapshotCatalogLookupType = (
+      string(snapshotCatalogMetadata.lookupType) || string(record(snapshotCatalogMetadata.raw).lookupType)
+    ).toLowerCase();
+    const snapshotCatalogHasTrackIdentity = Boolean(
+      string(snapshotCatalogMetadata.title) || string(snapshotCatalogMetadata.artist) ||
+      string(snapshotCatalogMetadata.trackName) || string(snapshotCatalogMetadata.artistName)
+    );
+    const snapshotCatalogStatus = string(snapshotCatalogMetadata.evidenceStatus).toLowerCase();
+    const snapshotCatalogRecoveryNeeded = snapshotCatalogLookupType === "isrc" ||
+      !snapshotCatalogHasTrackIdentity || snapshotCatalogStatus === "partial";
+    if (snapshotCatalogRecoveryNeeded) {
+      const recoveredCatalogMetadata = bestCatalogMetadataFromSnapshotSources(
+        array(snapshotEvidence.metadataSources), catalogEvents,
+      );
+      if (recoveredCatalogMetadata) {
+        snapshotEvidence.catalogMetadata = recoveredCatalogMetadata;
+        if (!string(snapshotEvidence.artist)) snapshotEvidence.artist = string(recoveredCatalogMetadata.artist);
+        if (!string(snapshotEvidence.title)) snapshotEvidence.title = string(recoveredCatalogMetadata.title);
+        if (!string(snapshotEvidence.album)) snapshotEvidence.album = string(recoveredCatalogMetadata.album);
+      }
+    }
     if (!Object.keys(snapshotEvidence).length || !Object.keys(snapshotAssessment).length) return null;
     // A review submitted after the stored report timestamp is a new input
     // for the next report version; never rewrite the original snapshot.
