@@ -627,6 +627,9 @@ function recommendationsBlock(
   const externalResearchItems=array(externalResearch.items).map(record).filter(item =>
     typeof item.title==="string"&&typeof item.sourceUrl==="string"&&/^https:\/\//i.test(item.sourceUrl)
   ).slice(0,4);
+  const sceneFitReferences = culturalReferences.filter(reference => /(?:genre|language)/i.test(reference.matchBasis));
+  const artistContextReferences = culturalReferences.filter(reference =>
+    /artist (?:identity|profile)/i.test(reference.matchBasis) && !/(?:genre|language)/i.test(reference.matchBasis));
   const creativeIdentity=fixture?"":canonicalizeCreativeIdentityTonalClaims(clean(assessment.creativeIdentity),input);
   const recordingOpportunity=recordingLedCreativeOpportunity(input);
   const normalizeCopy=(value:string)=>value.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
@@ -711,9 +714,10 @@ function recommendationsBlock(
   }else{
     lines.push("SCOPE LIMIT: This review covers a single recording; artist story, career stage, live capability and deal readiness are not established without an approved artist profile and wider repertoire.");
   }
-  if(culturalReferences.length)lines.push("REGIONAL RESEARCH LEADS: "+culturalReferences.slice(0,5).map(reference=>reference.territory+" / "+reference.genreLane+"; match basis: "+reference.matchBasis+"; source: "+reference.sourceTitle).join(" | ")+". These are proposed genre/scene research leads, not demand rankings or claims about the artist's existing audience.");
-  else if(suppliedGenre||audioGenre)lines.push("REGIONAL SCENE RESEARCH: Use the recording's "+(suppliedGenre?"supplied genre cue "+suppliedGenre:"provisional audio genre cue "+audioGenre)+" and measured musical characteristics to investigate relevant local scenes, media, radio, live circuits and genre communities. No territory is ranked from genre alone; language, artist origin and existing fanbase are not hard gates, and audience demand is not inferred.");
-  else lines.push("REGIONAL RESEARCH: No sufficiently specific genre cue or approved artist-market context is available to identify a defensible regional scene lead. No audience demand or territory priority is inferred."); 
+  if(sceneFitReferences.length)lines.push("REGIONAL SCENE-FIT HYPOTHESES: "+sceneFitReferences.slice(0,5).map(reference=>reference.territory+" / "+reference.genreLane+"; match basis: "+reference.matchBasis+"; source: "+reference.sourceTitle).join(" | ")+". These are proposed genre/scene research leads, not demand rankings or claims about the artist's existing audience.");
+  else if(suppliedGenre||audioGenre)lines.push("REGIONAL SCENE RESEARCH: Use the recording's "+(suppliedGenre?"supplied genre cue "+suppliedGenre:"provisional audio genre cue "+audioGenre)+" and measured musical characteristics to investigate relevant local scenes, media, radio, live circuits and genre communities. No territory is ranked from genre alone; language, artist context and existing fanbase are not hard gates, and audience demand is not inferred.");
+  else lines.push("REGIONAL RESEARCH: No sufficiently specific genre cue or approved artist-market context is available to identify a defensible regional scene lead. No audience demand or territory priority is inferred.");
+  if(artistContextReferences.length)lines.push("ARTIST-CONTEXT RESEARCH ANCHORS: "+artistContextReferences.slice(0,5).map(reference=>reference.territory+"; source: "+reference.sourceTitle+"; "+reference.matchBasis).join(" | ")+". These markers help scope further research only; they do not establish local scene fit, cultural affinity, audience demand or commercial performance."); 
   if(externalResearchItems.length)lines.push("EXTERNAL RESEARCH CONTEXT (DATED SOURCES; CONTEXT ONLY, NOT AUDIENCE EVIDENCE): "+externalResearchItems.map(item=>clean(item.sourceName)+" — "+clean(item.title)+(clean(item.summary)?": "+clean(item.summary):"")+" Source: "+clean(item.sourceUrl)+(clean(item.retrievedAt)?" (retrieved "+clean(item.retrievedAt).slice(0,10)+")":"")).join(" | ")+".");
   if(rightsGates.length)lines.push("RIGHTS / DELIVERY FINDINGS: "+rightsGates.join(" "));
   else lines.push("RIGHTS / DELIVERY: Confirm master and composition ownership, splits, sample clearance and delivery permissions before external pitching or distribution.");
