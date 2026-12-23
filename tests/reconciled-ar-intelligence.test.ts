@@ -153,7 +153,7 @@ describe("zero-cost reconciled A&R intelligence", () => {
     expect(actions.join(" ")).not.toContain("Specific:");
     const intelligence = buildReconciledArIntelligence(input);
     expect(intelligence.smartActions).toHaveLength(4);
-    expect(intelligence.smartActions[2].specific).toMatch(/hold.*pitches|pitches.*on hold/i);
+    expect(intelligence.smartActions[2].specific).toMatch(/keep pitches and cutdown approvals on hold/i);
     input.marketPlacement = { commercialStrategy: { marketVerdict: "PROPOSED", releaseLifecycle: "PRE_RELEASE" } };
     const businessPlan = buildCommercialStrategyLines(input).join(" ");
     expect(businessPlan).toContain("marketability and campaign performance are not scored");
