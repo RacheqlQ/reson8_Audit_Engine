@@ -275,7 +275,7 @@ function extractArtistOriginContexts(items: unknown[]): Array<{
   territory: string; demonym: string; title: string; url: string; summary: string; sourceQuality: string;
 }> {
   const results: Array<{ territory: string; demonym: string; title: string; url: string; summary: string; sourceQuality: string }> = [];
-  const normalizeText = (value: unknown) => clean(value).normalize("NFKD").replace(/\\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const normalizeText = (value: unknown) => clean(value).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   for (const item of items) {
     const value = record(item);
     const summary = clean(value.summary);
