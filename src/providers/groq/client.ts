@@ -1191,7 +1191,7 @@ function compactSonicDnaForGroq(sonicDna: Record<string, unknown> | null, group:
     "tonalResolution",
   ]);
   const featureFamilies: Record<string, string[]> = {
-    narrative: ["acousticFeatureProfile", "vocalFeatures", "rhythmFeatures", "harmonicFeatures", "dynamicRangeDb", "rmsLevelDbfs", "rmsEnergy", "loudnessLufs", "loudnessRangeLu", "truePeakDbfs", "spectralCentroidHz", "spectralBandwidthHz", "spectralRolloffHz", "zeroCrossingRate", "sampleRate", "channels", "durationSeconds", "alternateTempo", "keyConfidence", "keyTuningCents", "keySegmentAgreement"],
+    narrative: ["acousticFeatureProfile", "vocalFeatures", "dynamicRangeDb", "rmsLevelDbfs", "rmsEnergy", "loudnessLufs", "loudnessRangeLu", "truePeakDbfs", "spectralCentroidHz", "spectralBandwidthHz", "spectralRolloffHz", "zeroCrossingRate", "sampleRate", "channels", "durationSeconds", "alternateTempo", "keyConfidence", "keyTuningCents", "keySegmentAgreement"],
     positioning: ["acousticFeatureProfile", "vocalFeatures"],
     // Release operations and market strategy must not receive nested acoustic descriptors.\n    // Audio measurements remain in the canonical Sonic DNA/report, not market evidence.\n    release: [],
     // Evidence-score consumes canonical scalar measurements and compact rhythm/harmonic summaries.
