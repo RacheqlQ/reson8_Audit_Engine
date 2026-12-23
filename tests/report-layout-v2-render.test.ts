@@ -3902,7 +3902,7 @@ describe("actionable A&R positioning copy", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.evidence.fixture = false;
     const lines = buildMarketStrategyAnswerLines(input).join(" ");
-    expect(lines).toMatch(/No audience groups or target territory are assigned/i);
+    expect(lines).toMatch(/5\. Audience\/territory:.*Audience hypotheses, not analytics.*Regional scene fit hypothesis.*not audience-demand evidence/i);
     expect(lines).not.toMatch(/one-page EPK|press images|content pillars|visual treatment/i);
     expect(lines).not.toMatch(/guaranteed streams|confirmed audience demand/i);
   });
@@ -4210,20 +4210,25 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
   it("states positioning and audience groups as hypotheses rather than analytics", () => {
     const lines = reportV2Render.buildMandatoryArAnswerLines(philloAuditInput).join(" ");
     const marketLines = buildMarketStrategyAnswerLines(philloAuditInput).join(" ");
-    expect(marketLines).toMatch(/No audience segment|No target territory|No audience groups/i);
-    expect(lines).toMatch(/5\. Audience\/territory:.*No audience groups or target territory are assigned/i);
-    expect(lines).not.toMatch(/audience hypotheses|established audience|confirmed audience segment/i);
+    expect(marketLines).toMatch(/Audience hypotheses, not analytics/i);
+    expect(marketLines).toMatch(/Regional scene fit working direction/i);
+    expect(marketLines).toMatch(/not audience-demand evidence/i);
+    expect(lines).toMatch(/5\. Audience\/territory:.*Audience hypotheses, not analytics.*Regional scene fit hypothesis.*not audience-demand evidence/i);
+    expect(lines).not.toMatch(/established audience|confirmed audience segment|observed listener groups are established/i);
   });
 
   it("exposes a compact, source-grounded regional-fit hypothesis for the campaign page", () => {
     const line = buildRegionalFitHypothesisLine(philloAuditInput);
-    expect(line).toContain("No target territory is proposed");
+    expect(line).toMatch(/Regional scene-fit hypothesis/i);
+    expect(line).toContain("Afro Soul");
+    expect(line).toMatch(/No audience demand is inferred/i);
     expect(line).not.toMatch(/West African soul scenes|not audience-demand evidence/i);
     expect(line.length).toBeLessThanOrEqual(200);
   });
 
   it("retains a compact genre-led regional research hypothesis when artist context is absent", () => {
     const input = structuredClone(philloAuditInput) as any;
+    input.evidence = { ...input.evidence, genre: null, providerGenre: null };
     input.sonicDna = { ...input.sonicDna, genreClassification: { primaryGenre: "Pop" } };
     const line = buildRegionalFitHypothesisLine(input);
     expect(line).toMatch(/regional scene-fit hypothesis/i);
@@ -4443,9 +4448,9 @@ it("does not apply the Phillo listening override to a same-ID fixture with a dif
 it("keeps Phillo positioning strategic, evidence-bounded and deliverable-led", () => {
   const lines = reportV2Render.buildMandatoryArAnswerLines(philloAuditInput).join(" ");
   expect(lines).toMatch(/starting point for track discovery/i);
-  expect(lines).toMatch(/5\. Audience\/territory:.*No audience groups or target territory are assigned/i);
+    expect(lines).toMatch(/5\. Audience\/territory:.*Audience hypotheses, not analytics.*Regional scene fit hypothesis.*not audience-demand evidence/i);
   expect(lines).not.toMatch(/West and Southern African|contemporary West African soul scenes|global Afro-fusion/i);
-  expect(lines).not.toMatch(/Audience hypotheses, not analytics|one-page EPK|short-form edits/i);
+   expect(lines).not.toMatch(/established audience|confirmed audience segment|one-page EPK|short-form edits/i);
   expect(lines).toMatch(/recording identity|rights|master/i);
   expect(lines).not.toMatch(/\b\d+[,.]?\d*\s*(?:streams|listeners|playlist placements)\b/i);
 });
