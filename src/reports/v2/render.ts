@@ -225,7 +225,7 @@ function arrangementSectionsFrom(value:unknown):unknown[]{
  });
  // Keep signal-derived role hypotheses separate from canonical boundary
  // labels. Only a user review tied to this audit may publish a musical role.
- return separateUnreviewedArrangementRoles(applyHumanArrangementReview(record,normalized));
+ return separateUnreviewedArrangementRoles(applyHumanArrangementReview(record,normalized).filter((value): value is object => value !== null && typeof value === "object"));
 }
 function arrangementTransitionsFrom(value:unknown):unknown[]{
  const record=rec(value),canonical=arr(rec(record.arrangementAnalysis).transitions);
