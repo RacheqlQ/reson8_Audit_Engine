@@ -3004,13 +3004,13 @@ export function buildNextActionLine(input: AuditReportInput): string {
  const identityAction=!safeRecommendation&&unresolvedIdentity.length
   ?(postRelease
     ?"Confirm the recording identity and correct released track version and identifiers with the distributor before approving catalogue metadata, reactivation or external campaign copy."
-    :"Confirm the recording identity and correct master version and identifiers with the distributor before delivery or DSP pitch submission.")
+    :"Pre-release: confirm the recording identity and correct master version and identifiers with the distributor before delivery or DSP pitch submission.")
   :"";
  const rightsPending=evidence.rightsClearanceVerified!==true||evidence.masterApprovalVerified!==true;
  const rightsAction=!safeRecommendation&&!identityAction&&rightsPending
   ?(postRelease
     ?"Confirm master/composition ownership, composition rights and sample clearance, and document master approval before any catalogue reactivation or external pitch."
-    :"Confirm master/composition ownership, composition rights and sample clearance, and document master approval before distributor delivery or DSP pitch submission.")
+    :"Pre-release: confirm master/composition ownership, composition rights and sample clearance, and document master approval before distributor delivery or DSP pitch submission.")
   :"";
  const selected=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,lifecycle)?safeRecommendation:identityAction||rightsAction||gapAction;
  return selected
