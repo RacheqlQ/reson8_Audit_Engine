@@ -577,7 +577,11 @@ function recordingLedCreativeOpportunity(input: {
     : array(arrangement.inferredSections).length
       ? array(arrangement.inferredSections)
       : array(persisted.inferredSections);
-  const usable = sections.map(record).filter(section =>
+  const usable = sections.map(record).map(section=>({
+    ...section,
+    startSeconds:section.startSeconds??section.startSec,
+    endSeconds:section.endSeconds??section.endSec,
+  })).filter(section =>
     typeof (section.label ?? section.displayLabel ?? section.role) === "string" &&
     finite(section.startSeconds) && finite(section.endSeconds) &&
     section.startSeconds >= 0 && section.endSeconds > section.startSeconds &&
@@ -632,7 +636,7 @@ function recordingLedCreativeOpportunity(input: {
   const actionableReview=humanReviewedSections.length
     ?"Use only the reviewed role labels for section-specific edits; review the remaining neutral boundaries before selecting an excerpt."
     :"Do not infer Verse, Chorus, Bridge, Intro or Outro from section position; complete listening review before section-specific edits or excerpt selection.";
-  return "RECORDING-LED CREATIVE OPPORTUNITY: Use the canonical section-boundary map on page 3 as the single reference; role names appear only where user listening review confirms them. "+
+  return "RECORDING-LED CREATIVE OPPORTUNITY: Use the canonical section and transition map on page 3 as the single reference; role names appear only where user listening review confirms them. "+
     boundarySummary+" "+reviewSummary+" "+transitionNote+" "+actionableReview+
     " Select an excerpt only after listening review; this does not establish lyrical meaning, melody quality, hook memorability or audience response.";
 }
