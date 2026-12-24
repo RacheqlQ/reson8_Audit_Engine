@@ -27,8 +27,8 @@ bootstrap_ci_userland() {
 
   mapfile -t candidates < <(
     {
-      printf '%s\\n' "${packages[@]}"
-      printf '%s\\n' "$dependency_output" | awk '/^[[:space:]]*(PreDepends|Depends):/ { p=$2; if (p !~ /^</ && p !~ /^\\|/) print p }'
+      printf '%s\n' "${packages[@]}"
+      printf '%s\n' "$dependency_output" | awk '/^[[:space:]]*(PreDepends|Depends):/ { p=$2; if (p !~ /^</ && p !~ /^\|/) print p }'
     } | sed 's/:any$//; s/:amd64$//' | sort -u
   )
 
