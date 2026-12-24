@@ -683,6 +683,32 @@ describe("Phillo evidence guardrails", () => {
     expect(result.verificationMethod).toContain("Release details remain subject to independent source reconciliation.");
   });
 
+  it("removes unreviewed verse-chorus claims from comparison methodology", () => {
+    const assessment = {
+      ...baseAssessment,
+      verificationMethod: "First, verify the recording identity. Second, examine the audio file for pop-typical structural markers (verse-chorus form, length ~4 min, stereo field, moderate loudness) which are present in OBSERVED data. This multi-source triangulation establishes the Pop lane with high confidence.",
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, {
+      vocalArrangementAnalysis: {
+        arrangementAnalysis: {
+          sections: [
+            { label: "Verse 1", startSeconds: 10, endSeconds: 40, status: "PROVISIONAL", confidence: 0.81 },
+            { label: "Chorus 1", startSeconds: 40, endSeconds: 70, status: "PROVISIONAL", confidence: 0.79 },
+          ],
+        },
+      },
+    }, {
+      artist: "Michael Jackson",
+      title: "Human Nature",
+      genre: "Pop",
+      reconciliation: { reconciledFields: ["artist", "title", "genre"] },
+    });
+    expect(result.verificationMethod).not.toMatch(/pop-typical structural markers|verse-chorus form/i);
+    expect(result.verificationMethod).toContain("musical role labels remain unassigned pending human listening review");
+    expect(result.verificationMethod).toMatch(/provisional Pop lane hypothesis/i);
+    expect(result.verificationMethod).not.toMatch(/establishing the Pop lane with high confidence/i);
+  });
+
   it("removes whole-recording and release-date claims when only artist, title and album are reconciled", () => {
     const assessment = {
       ...baseAssessment,
