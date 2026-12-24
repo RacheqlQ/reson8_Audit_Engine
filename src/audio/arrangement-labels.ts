@@ -109,9 +109,13 @@ export function separateUnreviewedArrangementRoles<T extends object>(
       };
     }
 
-    // Boundary labels are re-indexed from the chronological interval order;
-    // source suffixes are not stable identities after sorting or merging.
-    const label = "Section " + (index + 1);
+    // Preserve canonical neutral indices already assigned by the measured
+    // source projection. Render normalization assigns sequential indices
+    // before this helper; adapters may carry sparse indices from a larger map.
+    const suppliedNeutral = [item.label, item.displayLabel].find(value =>
+      typeof value === "string" && /^section\s+\d+$/i.test(value.trim())
+    );
+    const label = typeof suppliedNeutral === "string" ? suppliedNeutral.trim() : "Section " + (index + 1);
     return {
       ...sectionWithoutCandidateRole,
       label,
