@@ -1348,12 +1348,11 @@ export async function processAuditJob(
     // but excludes provider-internal Spotify identifiers and raw submitted URLs.
     // Lifecycle remains recoverable from sourceCombination and the sanitized
     // catalogue inventory below.
-    const {
-      spotifyId: _spotifyId,
-      catalogUrl: _catalogUrl,
-      catalogUrls: _catalogUrls,
-      ...reportEvidenceBase
-    } = evidence;
+    const reportEvidenceBase = Object.fromEntries(
+      Object.entries(evidence).filter(([key]) =>
+        !["spotifyId", "catalogUrl", "catalogUrls"].includes(key),
+      ),
+    );
     const reportSourceEvidence = {
       ...reportEvidenceBase,
       catalogMetadata: assessmentMetadata
