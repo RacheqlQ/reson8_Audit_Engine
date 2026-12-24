@@ -225,7 +225,7 @@ function arrangementSectionsFrom(value:unknown):unknown[]{
  });
  // Keep signal-derived role hypotheses separate from canonical boundary
  // labels. Only a user review tied to this audit may publish a musical role.
- return separateUnreviewedArrangementRoles(applyHumanArrangementReview(record,normalized).filter((value): value is object => value !== null && typeof value === "object"));
+ return applyHumanArrangementReview(record,normalized).filter((value): value is object => value !== null && typeof value === "object");
 }
 function arrangementTransitionsFrom(value:unknown):unknown[]{
  const record=rec(value),canonical=arr(rec(record.arrangementAnalysis).transitions);
@@ -427,24 +427,29 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   const abstained=item.abstained===true||
    String(item.status??"").toUpperCase()==="ABSTAINED"||
    (finite(item.confidence)&&Number(item.confidence)<0.63);
-  const existingNeutralLabel=[str(item.label,""),str(item.displayLabel,"")]
-   .find(label=>/^section\\s+\\d+$/i.test(label.trim()));
-  const neutralLabel=existingNeutralLabel||"Section "+(index+1);
+  const neutralLabel="Section "+(index+1);
   const roleHypothesis=str(item.candidateRole,neutralSection?str(item.displayLabel,""):sourceLabel).trim();
-  if(roleHypothesis&&!/^section(?:\\s+\\d+)?$/i.test(roleHypothesis)){
-   return {
-    ...item,
-    label:neutralLabel,
-    displayLabel:neutralLabel,
-    candidateRole:roleHypothesis,
-    candidateRoleStatus:abstained?"ABSTAINED":"PROVISIONAL",
-    status:abstained?"ABSTAINED":"PROVISIONAL",
-    abstained,
-    provisional:!abstained,
-   };
-  }
-  if(abstained)return {...item,label:neutralLabel,displayLabel:neutralLabel,status:"ABSTAINED",abstained:true};
-  return item;
+  // Keep the role hypothesis available to sequence-level validation. The
+  // public boundary label is neutralized only after structural checks finish.
+  const workingRole=roleHypothesis&&!/^section(?:\\s+\\d+)?$/i.test(roleHypothesis)?roleHypothesis:sourceLabel;
+  if(abstained)return {
+   ...item,
+   label:workingRole||neutralLabel,
+   displayLabel:workingRole||neutralLabel,
+   ...(workingRole&&!/^section(?:\\s+\\d+)?$/i.test(workingRole)?{candidateRole:workingRole,candidateRoleStatus:"ABSTAINED"}:{}),
+   status:"ABSTAINED",
+   abstained:true,
+   provisional:true,
+  };
+  return {
+   ...item,
+   label:workingRole||neutralLabel,
+   displayLabel:workingRole||neutralLabel,
+   ...(workingRole&&!/^section(?:\\s+\\d+)?$/i.test(workingRole)?{candidateRole:workingRole,candidateRoleStatus:"PROVISIONAL"}:{}),
+   status:"PROVISIONAL",
+   abstained:false,
+   provisional:true,
+  };
  });
  const merged:Array<Record<string,unknown>>=[];
  for(const item of sorted){
@@ -486,6 +491,7 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
    const nextLabel=String(merged[index+1]?.label??"");
    if(!/^Chorus(?:\s+\d+)?$/i.test(nextLabel)&&!/^Final Chorus$/i.test(nextLabel)){
     const neutralLabel="Section "+(index+1);
+    item.candidateRole="Pre-Chorus";item.candidateRoleStatus="ABSTAINED";
     item.label=neutralLabel;
     item.displayLabel=neutralLabel;
     item.status="ABSTAINED";
@@ -510,8 +516,9 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  for(let index=0;index<merged.length;index++){
   const item=merged[index]!;
   const humanReviewedFinal=item.status==="HUMAN_REVIEWED"&&item.humanReviewSource==="USER_REVIEW"&&!!str(item.humanReviewAuditId,"");
-  if(item.label==="Final Chorus"&&!humanReviewedFinal&&!(index===finalChorusIndex&&finalCandidateIsTerminal&&hasEarlierChorus))
-   item.label="Chorus";
+  if(item.label==="Final Chorus"&&!humanReviewedFinal&&!(index===finalChorusIndex&&finalCandidateIsTerminal&&hasEarlierChorus)){
+   item.label="Chorus";item.displayLabel="Chorus";item.candidateRole="Chorus";item.candidateRoleStatus="PROVISIONAL";
+  }
  }
  // Enforce conservative role limits after the measured timeline has been normalized.
  // Human-reviewed labels retain authority; machine hypotheses must not multiply song-form roles.
@@ -519,8 +526,10 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  const maxTerminalRoleDuration=Math.min(45,totalDuration*.4),maxIntroRoleDuration=45;
  const isHumanReviewed=(item:Record<string,unknown>)=>item.status==="HUMAN_REVIEWED"&&item.humanReviewSource==="USER_REVIEW"&&!!str(item.humanReviewAuditId,"");
  const demoteRole=(item:Record<string,unknown>,index:number,ruleFired:string,reason:string)=>{
-  const neutralLabel="Section "+(index+1);
-  item.label=neutralLabel;item.displayLabel=neutralLabel;item.status="ABSTAINED";item.abstained=true;
+  const neutralLabel="Section "+(index+1),rejectedRole=str(item.candidateRole,str(item.label,"")).trim();
+  item.label=neutralLabel;item.displayLabel=neutralLabel;
+  if(rejectedRole&&!/^section(?:\\s+\\d+)?$/i.test(rejectedRole)){item.candidateRole=rejectedRole;item.candidateRoleStatus="ABSTAINED";}
+  item.status="ABSTAINED";item.abstained=true;
   item.provisional=true;item.confidence=0.25;item.ruleFired=ruleFired;item.reason=reason;
  };
  for(let index=0;index<merged.length;index++){
@@ -555,8 +564,9 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  }
  // Rebuild Verse and repeated Chorus occurrences from chronological order.
  const canonical=renumberArrangementSectionLabels(merged);
- // Preserve all measured structural intervals, including short fills and turnarounds.
- return canonical.map((item,index)=>({...item,index:index+1}));
+ // Apply the public boundary/role split only after role-sequence validation.
+ // This keeps Intro, Pre-Chorus, Final Chorus and Outro guardrails effective.
+ return separateUnreviewedArrangementRoles(canonical).map((item,index)=>({...item,index:index+1}));
 }
 export function buildArrangementSectionStatusLabel(value:unknown):string{
  const section=rec(value),status=String(section.status??"").toUpperCase();
