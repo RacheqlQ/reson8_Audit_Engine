@@ -3714,7 +3714,12 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
    const date=str(item.releaseDate??rec(item.fields).releaseDate??rec(item.metadata).releaseDate??rec(item.catalogMetadata).releaseDate,"").slice(0,10);
    return provider&&/^\d{4}-\d{2}-\d{2}$/.test(date)?[provider+": "+date]:[];
   });
-  const value=releaseDateClaims.length?releaseDateClaims.join("  ·  "):differingValues?arr(differingValues.values).map(v=>str(v,"")).filter(Boolean).join(" vs "):Array.isArray(raw)?raw.map(v=>str(v,"")).filter(Boolean).join(", "):str(raw,"Unavailable");
+  const distinctReleaseDateValues=[...new Set(releaseDateClaims.map(claim=>claim.slice(claim.lastIndexOf(": ")+2)))];
+  // When providers agree, show the canonical date in VALUE and keep provider
+  // attribution in SOURCE. Preserve platform dates in VALUE only when they differ.
+  const value=releaseDateClaims.length&&distinctReleaseDateValues.length===1
+   ?distinctReleaseDateValues[0]
+   :releaseDateClaims.length?releaseDateClaims.join("  ·  "):differingValues?arr(differingValues.values).map(v=>str(v,"")).filter(Boolean).join(" vs "):Array.isArray(raw)?raw.map(v=>str(v,"")).filter(Boolean).join(", "):str(raw,"Unavailable");
   const sourceLabel=metadataFieldSource(sourceEvidence,key);
   const checkedSources=arr(e.metadataSourcesChecked).map(value=>str(value,"")).filter(Boolean);
   const reconciledFields=arr(rec(e.reconciliation).reconciledFields).map(value=>str(value,"").toLowerCase());
