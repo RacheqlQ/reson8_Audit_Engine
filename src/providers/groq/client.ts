@@ -155,7 +155,7 @@ const MARKET_SYSTEM_PROMPT = [
   "Separate audio description from artist positioning, audience, territory, demand and campaign strategy. Those require artist-approved goals/repertoire, dated market research or attributable audience evidence; never derive them from audio measurements, genre alone or metadata conflicts.",
   "CROSS-GENRE / CROSS-CULTURAL ADAPTATION: no default Western-market bias; do not assume Western pop, 4/4, English or verse/chorus. Never infer ethnicity, nationality, religion, gender, heritage or cultural belonging from an artist name, appearance, sound or genre. Distinguish origin, influence, language, scene, diaspora and audience; use artist-approved context, credible local sources and local review or abstain.",
   "Release date is DETERMINED only from valid source-attributed evidence with no unresolved date conflict. Preserve PRE_RELEASE versus POST_RELEASE. For released tracks, pre-release is not applicable and release-window work is retrospective; do not invent dates, anniversaries or original-launch activity. No verified commercial telemetry means marketability=undetermined and verdict=PROPOSED.",
-  "Identifiers do not prove rights. Check master and composition ownership, splits, samples, performer/producer agreements, clearances and delivery separately. Do not invent a biography, credits, partner interest, targets, KPIs, owners, budgets, assets or outcomes. When evidence is missing, state the gap and a practical verification action; unsupported optional arrays stay empty.",
+  "Never fabricate a section, arrangement role, instrument, mix fault, key, date, anniversary, lyric, audience, campaign concept, partner, playlist, target, KPI or owner. When evidence cannot support a field, provide a concise explicit limitation, the missing evidence and a practical verification action. Check master/composition ownership, splits, samples, neighbouring rights, mechanical and publishing rights, performer/producer agreements, clearances and delivery separately; identifiers do not prove rights.",
   "PROMOTION FIELD CONTRACT: press and DSP pitch angles in pitchingAngles; playlist research directions in playlistCategories; supported visual direction in contentIdeas; lifecycle actions in preRelease, releaseWindow or postRelease; track-specific priorities in releaseStrategy.priorities; and objective-led 30/60/90 milestones in executionPlan. Keep fields distinct; do not pad with generic campaign copy.",
   "MARKET STRATEGY PLAYBOOK: propose playlist, press, visual and partner research only when grounded in artist goals, repertoire, attributable audience evidence or dated research; label every direction as proposed, never as a confirmed placement.",
   "Use the existing Promotion and campaign strategy page for visual direction, playlist research and lifecycle actions. Do not invent new report sections. Use existing schema fields only; no duplicate sections or pages. REPORT SPACE POLICY: six-page Sample, eleven-page Full Report and 8,000-token ceiling are fixed. Return JSON only, matching the supplied schema and mandatory local validation."
@@ -288,7 +288,7 @@ const EVIDENCE_SCORE_SYSTEM_PROMPT = [
   "HARD EVIDENCE-GAP CONTRACT: evidenceGaps>=1 items, each>=8 words. Every evidence gap must contain at least 8 words; seven-word items are invalid and must be repaired. Do not weaken this minimum during concise-output guidance.",
   "Scorecard rationale contract: scorecard.tempoLaneFit.rationale must explain the evidence for a tempo/genre fit or abstain; scorecard.rhythmicConsistency.rationale must not claim groove stability without a confirmed beat grid; scorecard.dynamicRangeLoudness.rationale must separate measured dynamics from mastering readiness; scorecard.metadataCompleteness.rationale must identify only supplied metadata gaps; scorecard.releaseReadiness.rationale must require verified rights and delivery evidence.",
   "RMS/dBFS do not prove mastering readiness; loudness changes require measured fault+destination target. Centroid<=2,000Hz is not bright; mono is risk, not incompatibility proof.",
-  "Do not score taste/hook/originality/production/replay/lane clarity; keep in the human-listening checklist. Always include the evidenceLabels array: each entry needs a label, claim and actual source. REPORT SPACE POLICY: existing fields only; no duplicate pages or sections; the six-page Sample, eleven-page Full Report and 8,000-token ceiling are fixed. CROSS-GENRE / CROSS-CULTURAL ADAPTATION: no default Western-market bias; assess form, rhythm, language and artist goals. Never infer ethnicity, nationality, religion, gender, heritage or cultural belonging from an artist name, appearance, sound or genre. Distinguish genre, origin, language, scene, diaspora and identity; use artist-approved context and credible local sources or abstain."
+  "Do not score taste, hook, originality, production, replay or lane clarity; keep these in the human-listening checklist. Always include evidenceLabels with a label, claim and actual source. Use existing fields only; no duplicate pages or sections."
 ].join(" ");
 
 function words(value: string): number { return value.trim().split(/\s+/).filter(Boolean).length; }
@@ -1085,7 +1085,7 @@ function compactProviderPromptForBudget(
   // field, null and measured scalar is retained, and exact field-level minima
   // are re-applied after every pass.
   if (after > targetInputTokens && options.allowDeepValueCompaction) {
-    for (const stringLimit of [32, 24, 16]) {
+    for (const stringLimit of [32, 24, 16, 12, 8, 4]) {
       const deep = JSON.parse(messages[1].content) as Record<string, unknown>;
       deep.evidence = compactEvidenceScoreValue(deep.evidence, 0, stringLimit, 2);
       deep.sonicDna = compactEvidenceScoreValue(deep.sonicDna, 0, stringLimit, 2);
@@ -1140,8 +1140,8 @@ function compactPromptValue(value: unknown, depth = 0, fieldName = ""): unknown 
 function compactEvidenceScoreValue(value: unknown, depth = 0, stringLimit = 112, arrayLimit = 4, fieldName = ""): unknown {
   const descriptiveField = /^(detail|rawPayload|description|reason|notes|commentary|warning|warnings)$/i.test(fieldName);
   const maxStringLength = /^(?:sourceUrl|url|canonicalUrl|retrievedAt|publishedAt|releaseDate)$/i.test(fieldName) ? Number.MAX_SAFE_INTEGER
-    : fieldName === "summary" ? Math.max(stringLimit, 220)
-    : fieldName === "limitations" ? 72 : descriptiveField ? Math.min(stringLimit, 32) : stringLimit;
+    : fieldName === "summary" ? Math.max(stringLimit, 96)
+    : fieldName === "limitations" ? 48 : descriptiveField ? Math.min(stringLimit, 24) : stringLimit;
   if (value === null || typeof value !== "object") {
     return typeof value === "string" && value.length > maxStringLength ? value.slice(0, maxStringLength) + "…" : value;
   }
@@ -1183,7 +1183,7 @@ function compactSonicDnaForGroq(sonicDna: Record<string, unknown> | null, group:
     "tonalResolution",
   ]);
   const featureFamilies: Record<string, string[]> = {
-    narrative: ["acousticFeatureProfile", "vocalFeatures", "audioGenreInference", "dynamicRangeDb", "rmsLevelDbfs", "rmsEnergy", "loudnessLufs", "loudnessRangeLu", "truePeakDbfs", "spectralCentroidHz", "spectralBandwidthHz", "spectralRolloffHz", "zeroCrossingRate", "sampleRate", "channels", "durationSeconds", "alternateTempo", "keyConfidence", "keyTuningCents", "keySegmentAgreement"],
+    narrative: ["acousticFeatureProfile", "vocalFeatures", "audioGenreInference", "energyOverTime", "dynamicRangeDb", "rmsLevelDbfs", "rmsEnergy", "loudnessLufs", "loudnessRangeLu", "truePeakDbfs", "spectralCentroidHz", "spectralBandwidthHz", "spectralRolloffHz", "zeroCrossingRate", "sampleRate", "channels", "durationSeconds", "alternateTempo", "keyConfidence", "keyTuningCents", "keySegmentAgreement"],
     positioning: ["acousticFeatureProfile", "vocalFeatures"],
     // Release operations and market strategy must not receive nested acoustic descriptors.\n    // Audio measurements remain in the canonical Sonic DNA/report, not market evidence.\n    release: [],
     // Evidence-score consumes canonical scalar measurements and compact rhythm/harmonic summaries.
@@ -2198,13 +2198,9 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
             || /^\s*(?:not applicable|closed|not scheduled|not proposed)\b/i.test(following);
           return !negated;
         });
-      const preReleaseClosed = /\bnot applicable\b|\balready (?:been )?(?:released|launched|out)\b|\bno (?:further )?(?:pre[- ]release|launch|teaser|announcement|release preparation)\b|\b(?:pre[- ]release|launch) (?:phase|window|work|preparation) (?:is )?(?:closed|complete|over|passed)\b/i.test(preRelease);
-      const releaseWindowHistorical = /\b(?:historical|retrospective|audit|not applicable|already (?:been )?(?:released|launched)|release (?:window|day) (?:has )?(?:passed|closed)|no (?:new )?release[- ]window (?:launch|rollout))\b/i.test(releaseWindow);
-      const preReleaseMisaligned = !preReleaseClosed
-        || hasUnnegatedAction(preRelease, /\b(?:pre[- ]release (?:campaign|activity|teasers?|launch)|(?:prepare|schedule|launch|announce|tease)\b[^.;]{0,60}\b(?:pre[- ]release|release campaign|teasers? before release|before launch)\b)/gi);
-      const releaseWindowMisaligned = !releaseWindowHistorical
-        || hasUnnegatedAction(releaseWindow, /\b(?:upcoming release|release[- ]day launch|launch campaign|release[- ]window rollout)\b/gi);
-      const postReleaseMissing = !/post[- ]release|catalog(?:ue)?|content refresh|audience development|engagement|campaign|re[- ]pitch|partner|territor/i.test(postRelease);
+      const preReleaseMisaligned = hasUnnegatedAction(preRelease, /\b(?:pre[- ]release (?:campaign|activity|teasers?|launch)|(?:prepare|schedule|launch|announce|tease)\b[^.;]{0,60}\b(?:pre[- ]release|release campaign|teasers? before release|before launch)\b)/gi);
+      const releaseWindowMisaligned = hasUnnegatedAction(releaseWindow, /\b(?:upcoming release|release[- ]day launch|launch campaign|release[- ]window rollout)\b/gi);
+      const postReleaseMissing = !postRelease.trim();
       if (preReleaseMisaligned || releaseWindowMisaligned || postReleaseMissing) {
         previousAttempt = result.data;
         const detail = "Lifecycle semantic validation failed: evidence.releaseLifecycle is POST_RELEASE. Mark pre-release work not applicable because the release already exists; treat release-window activity only as a retrospective delivery audit; make the post-release phase the actionable current campaign, catalogue and audience-development plan.";
