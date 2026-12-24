@@ -494,8 +494,10 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  for(let index=0;index<merged.length;index++){
   const item=merged[index]!;
   const humanReviewed=item.status==="HUMAN_REVIEWED"&&item.humanReviewSource==="USER_REVIEW"&&!!str(item.humanReviewAuditId,"");
-  if(/^pre[ -]?chorus$/i.test(String(item.label??""))&&!humanReviewed){
-   const nextLabel=String(merged[index+1]?.label??"");
+  const roleLabel=str(item.candidateRole,str(item.label,""));
+  if(/^pre[ -]?chorus$/i.test(roleLabel)&&!humanReviewed){
+   const nextItem=merged[index+1];
+   const nextLabel=nextItem?str(nextItem.candidateRole,str(nextItem.label,"")):"";
    if(!/^Chorus(?:\s+\d+)?$/i.test(nextLabel)&&!/^Final Chorus$/i.test(nextLabel)){
     const neutralLabel="Section "+(index+1);
     item.candidateRole="Pre-Chorus";item.candidateRoleStatus="ABSTAINED";
@@ -514,17 +516,17 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  // upstream classifiers can occasionally repeat it on earlier refrain-like
  // sections; preserve the last occurrence and demote earlier ones to numbered
  // Chorus sections so the timeline and A&R arrangement arc share one canonical role.
- const finalChorusIndexes=merged.map((item,index)=>item.label==="Final Chorus"?index:-1).filter(index=>index>=0);
+ const finalChorusIndexes=merged.map((item,index)=>str(item.candidateRole,str(item.label,""))==="Final Chorus"?index:-1).filter(index=>index>=0);
  const finalChorusIndex=finalChorusIndexes.at(-1)??-1;
  const finalCandidateIsTerminal=finalChorusIndex>=0&&finalChorusIndex>=merged.length-2&&
-  (finalChorusIndex===merged.length-1||/^(?:Outro|Ending|Coda)$/i.test(String(merged[finalChorusIndex+1]?.label??"")));
+  (finalChorusIndex===merged.length-1||/^(?:Outro|Ending|Coda)$/i.test(str(merged[finalChorusIndex+1]?.candidateRole,str(merged[finalChorusIndex+1]?.label,""))));
  const hasEarlierChorus=finalChorusIndex>=0&&merged.slice(0,finalChorusIndex)
-  .some(item=>/^Chorus(?:\s+\d+)?$/i.test(String(item.label??"")));
+  .some(item=>/^Chorus(?:\s+\d+)?$/i.test(str(item.candidateRole,str(item.label,""))));
  for(let index=0;index<merged.length;index++){
   const item=merged[index]!;
   const humanReviewedFinal=item.status==="HUMAN_REVIEWED"&&item.humanReviewSource==="USER_REVIEW"&&!!str(item.humanReviewAuditId,"");
-  if(item.label==="Final Chorus"&&!humanReviewedFinal&&!(index===finalChorusIndex&&finalCandidateIsTerminal&&hasEarlierChorus)){
-   item.label="Chorus";item.displayLabel="Chorus";item.candidateRole="Chorus";item.candidateRoleStatus="PROVISIONAL";
+  if(str(item.candidateRole,str(item.label,""))==="Final Chorus"&&!humanReviewedFinal&&!(index===finalChorusIndex&&finalCandidateIsTerminal&&hasEarlierChorus)){
+   item.candidateRole="Chorus";item.candidateRoleStatus="PROVISIONAL";
   }
  }
  // Enforce conservative role limits after the measured timeline has been normalized.
@@ -541,7 +543,7 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  };
  for(let index=0;index<merged.length;index++){
   const item=merged[index]!;
-  if(!/^(?:Intro|Opening)$/i.test(String(item.label??""))||isHumanReviewed(item))continue;
+  if(!/^(?:Intro|Opening)$/i.test(str(item.candidateRole,str(item.label,"")))||isHumanReviewed(item))continue;
   const introDuration=Number(item.endSeconds)-Number(item.startSeconds);
   if(index!==0||Number(item.startSeconds)>1.5||introDuration>maxIntroRoleDuration){
    demoteRole(item,index,"INTRO_ROLE_NOT_SUPPORTED","An Intro must be a supported opening interval within the conservative opening-duration limit; unsupported opening-role hypotheses remain measured neutral sections.");
@@ -550,7 +552,7 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  let verseOccurrences=0;
  for(let index=0;index<merged.length;index++){
   const item=merged[index]!;
-  if(/^Verse(?:\s+\d+)?$/i.test(String(item.label??""))){
+  if(/^Verse(?:\s+\d+)?$/i.test(str(item.candidateRole,str(item.label,"")))){
    verseOccurrences++;
    if(verseOccurrences>3&&!isHumanReviewed(item)){
     demoteRole(item,index,"VERSE_OCCURRENCE_CAP_REACHED","Additional verse-like intervals are retained as measured sections; a fourth or later Verse role requires independent listening confirmation.");
@@ -558,10 +560,10 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   }
  }
  for(let index=0;index<merged.length;index++){
-  const item=merged[index]!,label=String(item.label??"");
+  const item=merged[index]!,label=str(item.candidateRole,str(item.label,""));
   if(!/^(?:Outro|Ending|Closing|Coda)$/i.test(label)||isHumanReviewed(item))continue;
   const previous=merged[index-1];
-  const followsChorus=!!previous&&/^(?:Chorus(?:\s+\d+)?|Final Chorus)$/i.test(String(previous.label??""))
+  const followsChorus=!!previous&&/^(?:Chorus(?:\s+\d+)?|Final Chorus)$/i.test(str(previous.candidateRole,str(previous.label,"")))
    &&Math.abs(Number(item.startSeconds)-Number(previous.endSeconds))<=1.5;
   const terminal=index===merged.length-1;
   const duration=Number(item.endSeconds)-Number(item.startSeconds);
