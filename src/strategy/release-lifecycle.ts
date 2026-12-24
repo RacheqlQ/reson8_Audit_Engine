@@ -106,7 +106,7 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
   const providerKey = normalizeProvider(source);
   const hasSingleRecognizedSourceDate = Boolean(providerKey) && sourceRecords.some(item => {
     const itemProvider = normalizeProvider(item.provider ?? item.platform ?? item.source);
-    const status = String(item.status ?? item.evidenceClass ?? item.evidence_status ?? "").toLowerCase();
+    const status = String(item.status ?? item.evidenceStatus ?? item.evidence_status ?? item.evidenceClass ?? "").toLowerCase();
     const catalogId = String(item.catalogId ?? item.catalog_id ?? item.id ?? "").trim();
     const itemDate = (text(item.releaseDate) ?? text(record(item.metadata).releaseDate)
       ?? text(record(item.catalogMetadata).releaseDate) ?? text(record(evidence.catalogMetadata).releaseDate) ?? text(identity.releaseDate) ?? "").slice(0, 10);
@@ -122,7 +122,7 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
     ? sourceRecords.filter(item => normalizeProvider(item.provider ?? item.platform ?? item.source) === providerKey)
     : [];
   const providerHasUsableRecord = providerRows.some(item => {
-    const status = String(item.status ?? item.evidenceClass ?? item.evidence_status ?? "").toLowerCase();
+    const status = String(item.status ?? item.evidenceStatus ?? item.evidence_status ?? item.evidenceClass ?? "").toLowerCase();
     return ["recognized", "partial", "matched", "reconciled", "confirmed", "verified"].includes(status);
   });
   const provenanceProviderUnavailable = providerRows.length > 0 && !providerHasUsableRecord;
