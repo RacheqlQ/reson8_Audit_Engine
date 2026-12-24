@@ -608,7 +608,7 @@ function recordingLedCreativeOpportunity(input: {
   const transitions = array(analysis.transitions).map(record).filter(transition =>
     finite(transition.timestampSeconds??transition.timeSeconds??transition.timeSec)
   ).sort((left,right)=>Number(left.timestampSeconds??left.timeSeconds??left.timeSec)-Number(right.timestampSeconds??right.timeSeconds??right.timeSec));
-  const usable = sections.map(record).map(section=>({
+  const usable:RecordValue[] = sections.map(record).map((section):RecordValue=>({
     ...section,
     startSeconds:section.startSeconds??section.startSec,
     endSeconds:section.endSeconds??section.endSec,
