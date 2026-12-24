@@ -3621,7 +3621,7 @@ describe("Human Nature A&R report regressions", () => {
     expect(lines).toContain("Rights clearance");
   });
 
-  it("uses Human Nature reference energy priors without replacing uploaded section boundaries", () => {
+  it("keeps unreviewed Human Nature role hypotheses separate from measured boundaries and uses no reference-song priors", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.evidence = { ...input.evidence, artist: "Michael Jackson", title: "Human Nature", genre: "Pop", rightsClearanceVerified: false };
     input.sonicDna = { ...input.sonicDna, durationSeconds: 248 };
@@ -3637,19 +3637,23 @@ describe("Human Nature A&R report regressions", () => {
     };
     const model = reportV2Render.buildPage8EnergyContourModel(input);
     const expectedSections = [
-      ["Intro", 0, 37],
-      ["Chorus 1", 37, 53],
+      ["Section 1", 0, 37],
+      ["Section 2", 37, 53],
       ["Section 3", 53, 61],
-      ["Verse 1", 61, 84],
+      ["Section 4", 61, 84],
     ];
     expect(adaptReportV2(input).structure?.map(section => [section.label, section.startSeconds, section.endSeconds])).toEqual(expectedSections);
     expect(reportV2Render.buildPage3ArrangementEvidence(input).sections.map(section => [section.label, section.startSeconds, section.endSeconds])).toEqual(expectedSections);
     expect(model.suggested.sections.map(section => [section.label, section.startSeconds, section.endSeconds])).toEqual(expectedSections);
-    expect(model.summary).toContain("role-level energy priors from the exact artist/title match");
-    expect(model.summary).not.toMatch(/(?:reference|arrangement[- ]library).{0,32}(?:timestamps?|timecodes?|section boundaries)|(?:timestamps?|timecodes?|section boundaries).{0,32}(?:from|in|supplied by) (?:the )?(?:reference|arrangement[- ]library)/i);
+    expect(model.suggested.sections.map(section => section.candidateRole)).toEqual(["Intro", "Chorus 1", undefined, "Verse 1"]);
+    expect(model.suggested.sections.every(section => section.adjustment === 0)).toBe(true);
+    expect(model.summary).toMatch(/section-aware editorial energy target/i);
+    expect(model.summary).toMatch(/human listening review/i);
+    expect(model.summary).not.toMatch(/reference-song|role-level energy priors|exact artist\/title match/i);
+    expect(model.ruleFired).not.toContain("REFERENCE_ARRANGEMENT_ENERGY_PRIOR");
   });
 
-  it("does not scale the 4:08 reference timestamps onto a different master edit", () => {
+  it("does not import reference-song labels or timestamps into a different master edit", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.evidence = { ...input.evidence, artist: "Michael Jackson", title: "Human Nature" };
     input.vocalAndSectionPageData = {};
@@ -3658,7 +3662,7 @@ describe("Human Nature A&R report regressions", () => {
         { label: "Verse 1", startSeconds: 14, endSeconds: 48, ...testSectionEvidence },
         { label: "Chorus 1", startSeconds: 48, endSeconds: 68, ...testSectionEvidence }] };
     const adapted = adaptReportV2(input);
-    expect(adapted.structure?.map(section => section.label)).toEqual(["Intro", "Verse 1", "Chorus 1"]);
+    expect(adapted.structure?.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3"]);
     expect(adapted.structure?.map(section => [section.startSeconds, section.endSeconds])).toEqual([[0, 14], [14, 48], [48, 68]]);
   });
 });
