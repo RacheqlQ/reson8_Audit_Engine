@@ -40,20 +40,20 @@ export const humanNatureAuditInput = {
     "releaseDate": "1982-11-30",
     "catalogSources": [
       {
-        "url": "https://music.apple.com/us/album/human-nature/269572838?i=269573405&uo=4",
-        "status": "recognized",
-        "platform": "apple_music",
-        "catalogId": "269573405",
-        "releaseDate": "1982-11-29",
-        "canonicalUrl": "https://music.apple.com/us/song/human-nature/269573405"
-      },
-      {
         "url": "https://tidal.com/browse/track/1781812",
         "status": "recognized",
         "platform": "tidal",
         "catalogId": "1781812",
         "releaseDate": "1982-11-30",
         "canonicalUrl": "https://tidal.com/browse/track/1781812"
+      },
+      {
+        "url": "https://music.apple.com/us/album/human-nature/269572838?i=269573405&uo=4",
+        "status": "recognized",
+        "platform": "apple_music",
+        "catalogId": "269573405",
+        "releaseDate": "1982-11-29",
+        "canonicalUrl": "https://music.apple.com/us/song/human-nature/269573405"
       }
     ],
     "catalogMetadata": {
