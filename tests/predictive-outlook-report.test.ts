@@ -1,10 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { buildPredictiveOutlookBlocks } from "../src/reports/v2/predictive-outlook.js";
-import { buildReportSectionTitles, generateAuditReportV2, PAGE4_REGIONAL_MAP_HEIGHT, projectAtlasCoordinate, regionalAtlasSubtitle } from "../src/reports/v2/render.js";
+import { buildPage3GuideLabelContent, buildReportSectionTitles, generateAuditReportV2, PAGE4_REGIONAL_MAP_HEIGHT, projectAtlasCoordinate, regionalAtlasSubtitle } from "../src/reports/v2/render.js";
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { CURATED_REGIONAL_CONTEXT_REFERENCES } from "../src/intelligence/regional-pocket-profiles.js";
 import { externalResearchCacheMatchesGenre } from "../src/jobs/worker.js";
+
+describe("Page 3 arrangement guide layout", () => {
+  it("keeps provisional role hypotheses on a separate detail line from section timestamps", () => {
+    const guide = buildPage3GuideLabelContent({
+      label: "Section 1",
+      status: "PROVISIONAL",
+      candidateRole: "working",
+      candidateRoleStatus: "PROVISIONAL",
+      boundaryReviewRequired: true,
+    });
+    expect(guide.label).toBe("Section 1");
+    expect(guide.detail).toContain("working");
+    expect(guide.detail).toContain("BOUNDARY REVIEW");
+    expect(guide.label).not.toContain("working");
+  });
+});
 
 describe("Page 4 A&R recommendations and regional map", () => {
   it("filters unrelated cached same-title research from client-facing report context", () => {
