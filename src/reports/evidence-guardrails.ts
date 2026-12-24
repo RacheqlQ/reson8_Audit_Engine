@@ -711,6 +711,29 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   const genreProviderValue=genreProvider;
   const recognizedGenreSource=Boolean(genreProviderValue&&sourceRows.some(row=>String(row.provider??row.platform??"").trim().toLowerCase()===genreProviderValue.toLowerCase()&&["recognized","matched","cross_checked"].includes(String(row.status??"").trim().toLowerCase())));
   const mutableAssessment=result as Record<string,any>;
+  const arrangementRoot=sonicDna?.vocalArrangementAnalysis&&typeof sonicDna.vocalArrangementAnalysis==="object"
+    ?sonicDna.vocalArrangementAnalysis as Record<string,unknown>:{};
+  const arrangementAnalysis=arrangementRoot.arrangementAnalysis&&typeof arrangementRoot.arrangementAnalysis==="object"
+    ?arrangementRoot.arrangementAnalysis as Record<string,unknown>:{};
+  const arrangementSections=Array.isArray(arrangementAnalysis.sections)
+    ?arrangementAnalysis.sections.filter((section):section is Record<string,unknown>=>Boolean(section&&typeof section==="object"&&!Array.isArray(section))):[];
+  const hasUnreviewedPopFormLabels=arrangementSections.some(section=>{
+    const label=String(section.role??section.displayLabel??section.label??"");
+    if(!/\\b(?:verse|chorus)\\b/i.test(label))return false;
+    const status=String(section.status??"").toUpperCase();
+    const reviewSource=String(section.humanReviewSource??"").toUpperCase();
+    const reviewAuditId=String(section.humanReviewAuditId??"").trim();
+    return !(status==="HUMAN_REVIEWED"&&reviewSource==="USER_REVIEW"&&reviewAuditId);
+  });
+  if(hasUnreviewedPopFormLabels&&typeof mutableAssessment.verificationMethod==="string"){
+    mutableAssessment.verificationMethod=mutableAssessment.verificationMethod
+      .replace(/pop-typical structural markers\\s*\\([^)]*\\)/gi,"neutral section-boundary evidence")
+      .replace(/\\bverse[- ]chorus form\\b/gi,"unclassified section structure")
+      .replace(/This multi-source triangulation establishes the ([^.!?]+) lane with high confidence\\./gi,"This supports only a provisional $1 lane hypothesis pending independent listening review.");
+    if(!/musical role labels remain unassigned pending human listening review/i.test(mutableAssessment.verificationMethod)){
+      mutableAssessment.verificationMethod+=" Musical role labels remain unassigned pending human listening review.";
+    }
+  }
   // Remove unsupported conflicting genre labels from model-generated prose when
   // a catalogue provider has returned a different recording genre.
   if (hasGenreEvidence && sourceGenre && Array.isArray(sonicDna?.genreContext)) {
