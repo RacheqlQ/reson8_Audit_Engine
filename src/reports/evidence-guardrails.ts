@@ -562,6 +562,55 @@ function deduplicateAssessmentFindings(value:unknown):unknown{
  });
 }
 
+function validatedModelExecutionPlan(
+  assessment: Record<string, any>,
+  evidence?: Record<string, unknown> | null,
+): Record<string, string> | null {
+  const provenance = assessment.generationProvenance;
+  if (!provenance || typeof provenance !== "object" || provenance.executionPlanSource !== "model") return null;
+  const plan = assessment.executionPlan;
+  if (!plan || typeof plan !== "object" || Array.isArray(plan)) return null;
+  const phases = [
+    { key: "days30", prefix: /^Days 1[–-]30\s*[—:-]/i },
+    { key: "days60", prefix: /^Days 31[–-]60\s*[—:-]/i },
+    { key: "days90", prefix: /^Days 61[–-]90\s*[—:-]/i },
+  ] as const;
+  const normalized = new Set<string>();
+  const result: Record<string, string> = {};
+  const requiredGates = [
+    /\bowner:\s*\S/i,
+    /\bdeliverables?:\s*\S/i,
+    /\bevidence:\s*\S/i,
+    /\bsuccess measure:\s*\S/i,
+    /\bdeadline:\s*\S/i,
+    /\bdependencies:\s*\S/i,
+    /\bgo\s*\/\s*hold:\s*\S/i,
+  ];
+  const postRelease = String(evidence?.releaseLifecycle ?? "").toUpperCase() === "POST_RELEASE";
+  for (const phase of phases) {
+    const value = plan[phase.key];
+    if (typeof value !== "string" || value.trim().length < 24 || !phase.prefix.test(value.trim())
+      || requiredGates.some(pattern => !pattern.test(value))
+      || /\b(?:guaranteed streams|guaranteed placement|guaranteed audience|projected demand|will achieve commercial success)\b/i.test(value)) return null;
+    if (postRelease) {
+      const launchPhrases = [...value.matchAll(/\b(?:pre[- ]release readiness|pre[- ]release campaign|upcoming release|release[- ]window launch|release[- ]day rollout)\b/gi)];
+      const hasActiveLaunchWork = launchPhrases.some(match => {
+        const index = match.index ?? 0;
+        const precedingClause = value.slice(0, index).split(/[;.!?]/).pop() ?? "";
+        const following = value.slice(index + match[0].length, index + match[0].length + 48);
+        return !(/\b(?:no|not|never|without|closed|already|past|passed)\b/i.test(precedingClause)
+          || /^\s*(?:is\s+)?(?:not applicable|closed|not scheduled|not proposed|not required|not needed|already passed|has passed)\b/i.test(following));
+      });
+      if (hasActiveLaunchWork) return null;
+    }
+    const key = value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    if (normalized.has(key)) return null;
+    normalized.add(key);
+    result[phase.key] = value;
+  }
+  return result;
+}
+
 function validatedDeterministicFallbackPlan(assessment: Record<string, any>): Record<string, string> | null {
   const provenance = assessment.generationProvenance;
   if (!provenance || typeof provenance !== "object" || provenance.executionPlanSource !== "deterministic_fallback") return null;
@@ -596,6 +645,8 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   // can misread the final phase's explicit "do not estimate demand" disclaimer
   // as a positive commercial claim and remove an otherwise valid execution phase.
   const deterministicFallbackPlan = validatedDeterministicFallbackPlan(assessment);
+  const modelExecutionPlan = validatedModelExecutionPlan(assessment, evidence);
+  const validatedExecutionPlan = deterministicFallbackPlan ?? modelExecutionPlan;
   const reliableTempo = isReliableTempo(sonicDna as TempoEvidence);
   const classification = sonicDna?.genreClassification;
   const genre = classification && typeof classification === "object"
@@ -1137,7 +1188,9 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       ...mutable.labelPartnerFit, partnerProfile: "", criteriaToDemonstrate: [],
       diligenceBeforeContact: "", industryPractice: "",
     };
-    if (mutable.executionPlan) mutable.executionPlan = { days30: "", days60: "", days90: "" };
+    if (mutable.executionPlan) mutable.executionPlan = validatedExecutionPlan
+      ? { ...validatedExecutionPlan }
+      : { days30: "", days60: "", days90: "" };
     if (typeof mutable.productionArrangementGuidance === "string") mutable.productionArrangementGuidance = "";
     if (Array.isArray(mutable.listeningChecks)) mutable.listeningChecks = [];
   }
@@ -1175,7 +1228,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     // The deterministic timeline is already an evidence-gap plan, not an
     // unsupported model campaign. Preserve its three distinct phases even
     // when no uploaded master or campaign brief exists.
-    if (mutable.executionPlan && !hasDeterministicTimeline) mutable.executionPlan = {
+    if (mutable.executionPlan && !hasDeterministicTimeline && !modelExecutionPlan) mutable.executionPlan = {
       days30: retainEvidenceBackedGapCopy(mutable.executionPlan.days30),
       days60: retainEvidenceBackedGapCopy(mutable.executionPlan.days60),
       days90: retainEvidenceBackedGapCopy(mutable.executionPlan.days90),
@@ -1242,10 +1295,11 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     if(typeof reviewed.industryPractice==="string"&&keyConflict.test(reviewed.industryPractice))reviewed.industryPractice="";
     if(Array.isArray(reviewed.listeningChecks))reviewed.listeningChecks=reviewed.listeningChecks.filter(item=>typeof item!=="string"||!keyConflict.test(item));
   }
-  if (deterministicFallbackPlan) {
-    // Restore only the three distinct, phase-labelled and evidence-gated fallback
-    // actions. Model-authored timelines remain subject to narrative sanitization.
-    (result as Record<string, any>).executionPlan = { ...deterministicFallbackPlan };
+  if (validatedExecutionPlan) {
+    // Preserve only three distinct phases with all seven execution gates.
+    // Provider output has already passed local schema, word-count and lifecycle checks;
+    // this operational plan remains useful even when creative A&R confidence is low.
+    (result as Record<string, any>).executionPlan = { ...validatedExecutionPlan };
   }
   return result;
 }
