@@ -1012,6 +1012,24 @@ describe("deterministic timeline fallback preservation", () => {
     expect(result.executionPlan).toEqual(executionPlan);
   });
 
+  it("retains a complete, lifecycle-aligned model timeline as an evidence-gathering plan when A&R confidence is low", () => {
+    const executionPlan = {
+      days30: "Days 1–30 — Reconcile the existing catalogue entry against the submitted DSP link and document identity and rights gaps. Owner: A&R lead. Deliverables: source register. Evidence: provider records. Success measure: each gap has a next action. Deadline: Day 30. Dependencies: source access. Go / hold: hold external pitching until identity and rights are clear.",
+      days60: "Days 31–60 — Prepare a post-release catalogue review and rights-cleared content test brief using artist-approved objectives. Owner: Campaign lead. Deliverables: approved test brief. Evidence: artist approval and dated research. Success measure: actions have owners and source records. Deadline: Day 60. Dependencies: rights clearance. Go / hold: activate only approved assets.",
+      days90: "Days 61–90 — Review attributable engagement and documented partner responses; record missing analytics without estimating demand. Owner: A&R lead. Deliverables: outcome review. Evidence: authenticated analytics and outreach log. Success measure: every result is source-attributed. Deadline: Day 90. Dependencies: analytics access. Go / hold: scale only where evidence supports.",
+    };
+    const result = sanitizeAssessmentForEvidence({
+      ...structuredClone(baseAssessment),
+      confidence: 0.42,
+      executionPlan,
+      generationProvenance: { executionPlanSource: "model" },
+    }, { provenance: "provider_metadata" }, {
+      releaseLifecycle: "POST_RELEASE",
+      sourceCombination: "master_and_dsp",
+    });
+    expect(result.executionPlan).toEqual(executionPlan);
+  });
+
   it("does not preserve malformed deterministic phases or model-authored timelines", () => {
     const valid = {
       days30: "Days 1–30 — Reconcile recording identity and rights evidence, complete human listening review, and deliver a dated evidence register with unresolved fields clearly marked.",
