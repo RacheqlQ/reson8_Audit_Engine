@@ -1,6 +1,6 @@
 import { hasMultipleTuningWindows, hasReportableKeyCandidates, isReliableKey, isReliableTempo } from "../evidence-guardrails.js";
 import { hasSubmittedMasterAudio } from "../../audio/master-audio-evidence.js";
-import { separateUnreviewedArrangementRoles } from "../../audio/arrangement-labels.js";
+import { renumberArrangementSectionLabels, separateUnreviewedArrangementRoles } from "../../audio/arrangement-labels.js";
 import type { AuditReportInput } from "../generate-audit-report.js";
 import type { TonalResolution } from "../../audio/tonal-resolution.js";
 
@@ -101,9 +101,20 @@ function sectionsFrom(source: UnknownRecord | null, auditId?: string): TrackSect
     Number(left.startSeconds ?? left.start) - Number(right.startSeconds ?? right.start)
   );
   const normalized = separateUnreviewedArrangementRoles(chronological, auditId);
+  // Keep the adapter's role hypotheses in the same chronological occurrence
+  // order as Page 3/Page 7, while the public boundary labels remain neutral.
+  const canonicalRoleCandidates = renumberArrangementSectionLabels(normalized.map(item => {
+    const reviewed = item.roleStatus === "HUMAN_REVIEWED";
+    const candidate = reviewed ? "" : nonEmpty(item.candidateRole) ?? "";
+    return { label: candidate, displayLabel: candidate };
+  }));
+  const withCanonicalRoleCandidates = normalized.map((item, index) => {
+    if (item.roleStatus === "HUMAN_REVIEWED" || !nonEmpty(item.candidateRole)) return item;
+    return { ...item, candidateRole: canonicalRoleCandidates[index]?.label ?? item.candidateRole };
+  });
   const result: TrackSection[] = [];
   for (let i = 0; i < Math.min(normalized.length, MAX_REPORT_SECTIONS); i++) {
-    const item = normalized[i]!;
+    const item = withCanonicalRoleCandidates[i]!;
     const startSeconds = item.startSeconds ?? item.startSec ?? item.start;
     const endSeconds = item.endSeconds ?? item.endSec ?? item.end;
     const label = nonEmpty(item.label);
@@ -423,8 +434,10 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
   const measuredCandidates: UnknownRecord[] = [
     ...(pageCanonicalSections ? [{ sections: pageCanonicalSections }] : []),
     ...(persistedCanonicalSections ? [{ sections: persistedCanonicalSections }] : []),
-    ...(preferPageInferred ? inferredCandidate : masterCandidate),
-    ...(preferPageInferred ? masterCandidate : inferredCandidate),
+    // Match the Page 3 source contract: a page-level inferred interval map is
+    // authoritative when neither page nor persisted canonical sections exist.
+    ...inferredCandidate,
+    ...masterCandidate,
     ...(audio ? [audio] : []),
   ];
   const structure = measuredCandidates
