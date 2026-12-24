@@ -99,7 +99,12 @@ function measuredAudioFeatures(input: {
   const sonic = record(input.sonicDna);
   const rhythm = record(sonic.rhythmFeatures);
   const vocal = record(sonic.vocalFeatures);
-  const arrangement = record(sonic.vocalArrangementAnalysis ?? input.vocalAndSectionPageData);
+  const pageArrangement = record(input.vocalAndSectionPageData);
+  const persistedArrangement = record(sonic.vocalArrangementAnalysis);
+  // A page-level projection is authoritative when present: report pages must
+  // not independently resurrect stale nested role hypotheses after Page 3 has
+  // separated roles from measured boundaries.
+  const arrangement = Object.keys(pageArrangement).length ? pageArrangement : persistedArrangement;
   const arrangementAnalysis = record(arrangement.arrangementAnalysis);
   const sections = array(arrangementAnalysis.sections).length
     ? array(arrangementAnalysis.sections)
