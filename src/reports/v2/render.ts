@@ -1533,7 +1533,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  provenanceLines.forEach((line,index)=>drawPublicText(page,line,{x,y:provenanceY-index*provenanceLineGap,size:5.7,font:fonts.italic,color:C.muted}));
  const measuredPeak=model.original.points.reduce((best,point)=>point.energy>best.energy?point:best,model.original.points[0]!);
  const targetExplanation=model.suggested.available
-  ?"02 Violet terrain is a role-aware editorial energy target interpolated from measured section means and role-level priors; it is not measured audio or a new audio render."
+  ?"02 Violet terrain is a section-aware editorial energy target interpolated from measured section means; role-specific adjustments are used only when the corresponding roles are confirmed by human listening review. It is not measured audio or a new audio render."
   :"02 The proposed contour is unavailable because a valid arrangement and measured master-energy series are not both available.";
  const explainer="HOW TO READ THIS VIEW · 01 Blue terrain tracks the uploaded master’s measured relative RMS energy over time. "+targetExplanation+" 03 Gold markers show stronger measured energy carry-through between sections; this is not listener retention. Track peak: "+timeLabel(measuredPeak.timeSeconds??0)+". Unlabelled spans remain unclassified; energy is not an emotional or quality score.";
  const explainerLines=wrap(explainer,fonts.regular,6.2,width);
