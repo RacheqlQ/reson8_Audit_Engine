@@ -643,7 +643,7 @@ describe("Page 3 canonical arrangement evidence", () => {
       "Section 1", "Section 2", "Section 3", "Section 4", "Section 5", "Section 6",
     ]);
     expect(sections.map(section => section.candidateRole)).toEqual([
-      "Verse", "Chorus", "Chorus", "Bridge", "Final Chorus", "Outro",
+      "Verse 1", "Chorus 1", "Chorus 2", "Bridge", "Final Chorus", "Outro",
     ]);
     expect(sections).toHaveLength(6);
     expect(buildArrangementGuidanceSummary(input)).toContain("Section 1, Section 2, Section 3, Section 4, Section 5, Section 6");
@@ -1457,6 +1457,9 @@ describe("arrangement section normalization", () => {
       { label: "Final Chorus", startSeconds: 88, endSeconds: 104, provisional: true, ...testSectionEvidence },
     ]);
     expect(sections.map(section => section.label)).toEqual([
+      "Section 1", "Section 2", "Section 3", "Section 4", "Section 5", "Section 6", "Section 7",
+    ]);
+    expect(sections.map(section => section.candidateRole)).toEqual([
       "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Verse 3", "Final Chorus",
     ]);
   });
@@ -2037,7 +2040,7 @@ describe("canonical arrangement boundaries in the report adapter", () => {
       "Section 1", "Section 2", "Section 3", "Section 4",
     ]);
     expect(adapted.structure?.map(section => section.candidateRole)).toEqual([
-      "Intro", "Verse 2", "Chorus 4", "Verse 8",
+      "Intro", "Verse 1", "Chorus 1", "Verse 2",
     ]);
     expect(adapted.structure?.every(section => section.roleEvidenceComplete === false)).toBe(true);
   });
@@ -3532,9 +3535,12 @@ describe("Human Nature report correction regressions", () => {
       { label: "Bridge", startSeconds: 70, endSeconds: 80, provisional: true, ...testSectionEvidence },
     ]);
     expect(sections.map(section => section.label)).toEqual([
+      "Section 1", "Section 2", "Section 3", "Section 4", "Section 5", "Section 6", "Section 7",
+    ]);
+    expect(sections.map(section => section.candidateRole)).toEqual([
       "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Verse 3", "Bridge",
     ]);
-    expect(sections.find(section => section.label === "Verse 3")?.endSeconds).toBe(70);
+    expect(sections.find(section => section.candidateRole === "Verse 3")?.endSeconds).toBe(70);
   });
 
   it("does not promote a provisional key to confirmed in the arrangement proposal", () => {
