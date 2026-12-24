@@ -3701,10 +3701,13 @@ describe("full-report cross-page consistency regressions", () => {
     input.generatedAt = "2026-11-09T00:00:00.000Z";
     input.evidence.dspLink = "https://open.spotify.com/track/post-release-ready-fixture";
     input.evidence.isrc = "USFIX2600001";
-    input.evidence.catalogSources = [{ status: "recognized", platform: "Apple Music" }];
+    input.evidence.catalogSources = [{
+      status: "recognized", platform: "apple_music", catalogId: "post-release-ready-fixture",
+      canonicalUrl: "https://music.apple.com/us/song/post-release-ready-fixture",
+    }];
     input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), releaseDate: "apple_music" };
     input.evidence.reconciliation = {
-      reconciledFields: ["isrc", "genre", "releaseDate"],
+      reconciledFields: ["artist", "title", "isrc", "genre", "releaseDate"],
       conflicts: [],
       releaseContextDifferences: [],
     };
