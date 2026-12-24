@@ -103,12 +103,19 @@ function measuredAudioFeatures(input: {
   const persistedArrangement = record(sonic.vocalArrangementAnalysis);
   // A page-level projection is authoritative when present: report pages must
   // not independently resurrect stale nested role hypotheses after Page 3 has
-  // separated roles from measured boundaries.
-  const arrangement = Object.keys(pageArrangement).length ? pageArrangement : persistedArrangement;
-  const arrangementAnalysis = record(arrangement.arrangementAnalysis);
-  const sections = array(arrangementAnalysis.sections).length
+  // separated roles from measured boundaries. Merge other feature fields, but
+  // retain an explicitly supplied empty canonical section map as authoritative.
+  const arrangement = { ...persistedArrangement, ...pageArrangement };
+  const hasPageCanonicalArrangement = pageArrangement.arrangementAnalysis !== undefined
+    && pageArrangement.arrangementAnalysis !== null;
+  const arrangementAnalysis = hasPageCanonicalArrangement
+    ? record(pageArrangement.arrangementAnalysis)
+    : record(persistedArrangement.arrangementAnalysis);
+  const sections = hasPageCanonicalArrangement
     ? array(arrangementAnalysis.sections)
-    : array(arrangement.inferredSections);
+    : array(arrangementAnalysis.sections).length
+      ? array(arrangementAnalysis.sections)
+      : array(arrangement.inferredSections);
   const energy = array(sonic.energyOverTime);
   const duration = finite(sonic.durationSeconds) ? sonic.durationSeconds : 0;
   const features: SonicFeatureVector = {};
