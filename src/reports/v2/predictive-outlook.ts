@@ -553,18 +553,16 @@ function formatTrackTimestamp(seconds: number): string {
 }
 
 function recordingLedCreativeOpportunity(input: {
+  auditId?: string;
   evidence?: unknown;
   sonicDna?: unknown;
   vocalAndSectionPageData?: unknown;
 }): string {
-  if (record(input.evidence).fixture === true) return "";
+  const evidence=record(input.evidence);
+  if (evidence.fixture === true) return "";
   const audio = record(input.sonicDna);
   const durationSeconds = audio.durationSeconds;
   if (audio.provenance !== "uploaded_audio_master" || typeof durationSeconds !== "number" || !finite(durationSeconds) || durationSeconds < 12) return "";
-  // Page 3's persisted page-level projection has the same precedence as
-  // mergedVocalArrangementSource in render.ts. Do not let Page 4 independently
-  // fall back to a stale nested arrangement map when a newer page projection
-  // exists: that was producing different Verse/Chorus boundaries on one PDF.
   const persisted = record(audio.vocalArrangementAnalysis);
   const arrangement = {
     ...record(audio.vocalFeatures),
@@ -585,36 +583,56 @@ function recordingLedCreativeOpportunity(input: {
     section.endSeconds <= durationSeconds + 1
   ).sort((left, right) => Number(left.startSeconds) - Number(right.startSeconds));
   if (!usable.length) return "";
-  const roleLabel = (section: RecordValue) => clean(section.label ?? section.displayLabel ?? section.role);
-  const semanticSections = usable.filter(section => !/^section\s*\d+$/i.test(roleLabel(section)));
-  const sequence = semanticSections.slice(0, 8).map(section =>
-    roleLabel(section) + " " + formatTrackTimestamp(Number(section.startSeconds)) +
-    "–" + formatTrackTimestamp(Number(section.endSeconds))
+  const auditId=clean(input.auditId);
+  const suppliedReview=record(arrangement.humanArrangementReview);
+  const suppliedReviewValid=suppliedReview.source==="USER_REVIEW"&&suppliedReview.status==="CONFIRMED"&&
+    !!auditId&&suppliedReview.auditId===auditId;
+  const legacyReview=auditId?legacyHumanArrangementReviewForAudit(
+    auditId,clean(evidence.artist),clean(evidence.title),durationSeconds
+  ):null;
+  const review=suppliedReviewValid?suppliedReview:legacyReview;
+  const reviewedFromSections=usable.filter(section =>
+    String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
+    section.humanReviewSource==="USER_REVIEW"&&!!auditId&&section.humanReviewAuditId===auditId&&
+    section.abstained!==true
   );
-  const firstChorus = semanticSections.find(section => /chorus/i.test(roleLabel(section)));
-  const firstVerse = semanticSections.find(section => /verse/i.test(roleLabel(section)));
-  const allHumanReviewed = usable.every(section => /human|reviewed|confirmed/i.test(clean(section.provenance ?? section.labelSource ?? section.source)));
-  const confidenceNote = allHumanReviewed
-    ? "The supplied section annotations are marked human-reviewed."
-    : "Treat these machine-derived section roles as provisional and confirm each boundary by listening.";
-  const transitionNote = firstVerse && firstChorus
-    ? "The first mapped Verse-to-Chorus transition begins at " + formatTrackTimestamp(Number(firstChorus.startSeconds)) +
-      "; audition the lead-in and the first 10–15 seconds after that boundary before selecting a campaign excerpt or proposing an edit."
-    : firstChorus
-      ? "The first mapped Chorus begins at " + formatTrackTimestamp(Number(firstChorus.startSeconds)) +
+  const reviewedFromRecord=review&&review.source==="USER_REVIEW"&&review.status==="CONFIRMED"&&review.auditId===auditId
+    ?array(review.sections).map(record).filter(section=>
+      typeof section.label==="string"&&finite(section.startSeconds)&&finite(section.endSeconds)&&section.endSeconds>section.startSeconds
+    ).map(section=>({...section,status:"HUMAN_REVIEWED",humanReviewSource:"USER_REVIEW",humanReviewAuditId:auditId}))
+    :[];
+  const humanReviewedSections=[...reviewedFromSections,...reviewedFromRecord]
+    .sort((left,right)=>Number(left.startSeconds)-Number(right.startSeconds))
+    .filter((section,index,array)=>array.findIndex(candidate=>
+      Math.abs(Number(candidate.startSeconds)-Number(section.startSeconds))<=0.75&&
+      Math.abs(Number(candidate.endSeconds)-Number(section.endSeconds))<=0.75&&
+      clean(candidate.label)===clean(section.label)
+    )===index);
+  const roleLabel=(section:RecordValue)=>clean(section.label??section.displayLabel??section.role);
+  const reviewedSequence=humanReviewedSections.slice(0,8).map(section=>
+    roleLabel(section)+" "+formatTrackTimestamp(Number(section.startSeconds))+
+    "–"+formatTrackTimestamp(Number(section.endSeconds))
+  );
+  const firstChorus=humanReviewedSections.find(section=>/chorus/i.test(roleLabel(section)));
+  const firstVerse=humanReviewedSections.find(section=>/verse/i.test(roleLabel(section)));
+  const boundarySummary="The uploaded-master analysis maps "+usable.length+" signal-derived section boundaries at "+
+    usable.slice(0,8).map(section=>formatTrackTimestamp(Number(section.startSeconds))).join(", ")+
+    (usable.length>8?" and additional boundary points":"")+". These timestamps identify boundaries, not musical roles.";
+  const reviewSummary=reviewedSequence.length
+    ?"User listening review confirms these role labels: "+reviewedSequence.join(" · ")+". All other boundaries remain neutral."
+    :"No musical role labels are human-reviewed; section numbers identify boundaries only.";
+  const transitionNote=firstVerse&&firstChorus
+    ?"The first human-reviewed Verse-to-Chorus transition begins at "+formatTrackTimestamp(Number(firstChorus.startSeconds))+
+      "; audition the lead-in and opening passage before selecting an excerpt."
+    :firstChorus
+      ?"The first human-reviewed Chorus begins at "+formatTrackTimestamp(Number(firstChorus.startSeconds))+
         "; audition its lead-in and opening passage before selecting an excerpt."
-      : "No Chorus role is established in the supplied section map; identify the strongest repeatable musical moment by listening rather than relabelling another section as a hook.";
-  const structureSummary = sequence.length
-    ? "The uploaded-master analysis maps these candidate song-form regions: " + sequence.join(" · ") + "."
-    : "The uploaded-master analysis separates " + usable.length + " candidate regions at " +
-      usable.slice(0, 8).map(section => formatTrackTimestamp(Number(section.startSeconds))).join(", ") +
-      (usable.length > 8 ? " and additional boundaries" : "") +
-      "; song-form roles are not established, so do not label these regions Verse, Chorus or Hook without listening review.";
-  const actionableReview = sequence.length
-    ? transitionNote
-    : "These are timestamped candidate boundaries only; no Verse, Chorus, Bridge or Outro role is assigned without corroborating evidence.";
-  return "RECORDING-LED CREATIVE OPPORTUNITY: Use the canonical section and transition map on page 3 as the single reference for song-form labels and boundaries. " +
-    (sequence.length ? confidenceNote + " " + actionableReview : structureSummary + " " + actionableReview) +
+      :"No human-reviewed Verse or Chorus role is available; do not infer a Verse-to-Chorus transition or select a hook from section position alone.";
+  const actionableReview=humanReviewedSections.length
+    ?"Use only the reviewed role labels for section-specific edits; review the remaining neutral boundaries before selecting an excerpt."
+    :"Do not infer Verse, Chorus, Bridge, Intro or Outro from section position; complete listening review before section-specific edits or excerpt selection.";
+  return "RECORDING-LED CREATIVE OPPORTUNITY: Use the canonical section-boundary map on page 3 as the single reference; role names appear only where user listening review confirms them. "+
+    boundarySummary+" "+reviewSummary+" "+transitionNote+" "+actionableReview+
     " Select an excerpt only after listening review; this does not establish lyrical meaning, melody quality, hook memorability or audience response.";
 }
 
