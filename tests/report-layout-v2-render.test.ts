@@ -704,7 +704,8 @@ describe("Page 8 dual energy contour model", () => {
     };
     const model = reportV2Render.buildPage8EnergyContourModel(input);
     expect(model.original.available).toBe(true);
-    expect(model.suggested.sections.map(section => section.label)).toEqual(["Intro", "Section 3", "Chorus 1"]);
+    expect(model.suggested.sections.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3"]);
+    expect(model.suggested.sections.map(section => section.candidateRole)).toEqual(["Intro", "Section 3", "Chorus 1"]);
     expect(model.summary).toContain("Section 3");
     expect(model.summary).not.toContain("no reliably labelled sections");
   });
@@ -956,10 +957,10 @@ describe("Page 8 dual energy contour model", () => {
     };
     const model = reportV2Render.buildPage8EnergyContourModel(input);
     expect(model.suggested.sections.map((section: any) => section.label))
-      .toEqual(["Intro", "Verse 1", "Section 3", "Chorus 1"]);
+      .toEqual(["Section 1", "Section 2", "Section 3", "Section 4"]);
     expect(model.transitions.transitions).toHaveLength(3);
     expect(model.transitions.transitions[1]).toMatchObject({
-      fromLabel: "Verse 1",
+      fromLabel: "Section 2",
       toLabel: "Section 3",
     });
   });
@@ -983,7 +984,7 @@ describe("Page 8 dual energy contour model", () => {
     expect(model.original.available).toBe(false);
     expect(model.original.points).toEqual([]);
     expect(model.suggested.sections.map((section: any) => section.label))
-      .toEqual(["Intro", "Verse 1", "Chorus"]);
+      .toEqual(["Section 1", "Section 2", "Section 3"]);
     expect(model.suggested.sections).toHaveLength(3);
   });
 
@@ -1140,19 +1141,12 @@ describe("evidence-led proposed arrangement contour", () => {
     expect(model.suggested.rhythmBasis).toBe("TENTATIVE_BEAT_GRID");
     expect(model.suggested.points).toHaveLength(201);
     expect(model.suggested.sections.map(section => section.label)).toEqual([
-      "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Bridge", "Final Chorus", "Outro",
+      "Section 1", "Section 2", "Section 3", "Section 4", "Section 5", "Section 6", "Section 7", "Section 8",
     ]);
-    const firstChorus = model.suggested.sections.find(section => section.label === "Chorus 1")!;
-    const finalChorus = model.suggested.sections.find(section => section.label === "Final Chorus")!;
-    expect(firstChorus.ruleFired).toMatch(/^CHORUS_ENTRY_LIFT(?: \+ FIRST_CHORUS_HOOK_REVIEW)?$/);
-    expect(firstChorus.energy - firstChorus.measuredEnergy).toBeGreaterThan(0);
-    expect(firstChorus.adjustment).toBeLessThanOrEqual(0.32);
-    expect(firstChorus.energy).toBeLessThanOrEqual(5);
-    expect(firstChorus.recommendation).toContain("tentative beat grid");
-    expect(finalChorus.ruleFired).toBe("FINAL_CHORUS_PAYOFF");
-    expect(finalChorus.energy - finalChorus.measuredEnergy).toBeGreaterThanOrEqual(0.35);
-    expect(model.summary).toContain("Chorus 1:");
-    expect(model.summary).toContain("Final Chorus:");
+    expect(model.suggested.sections.every(section => section.adjustment === 0)).toBe(true);
+    expect(model.suggested.sections.every(section => section.ruleFired === "MEASURED_ENERGY_PRESERVED")).toBe(true);
+    expect(model.summary).toMatch(/role-specific adjustments are withheld|human listening review/i);
+    expect(model.summary).not.toMatch(/Chorus 1:|Final Chorus:/);
   });
 
   it("uses a neutral flat contour when no measured RMS series is available", () => {
@@ -1377,7 +1371,7 @@ describe("arrangement section normalization", () => {
     };
     const sections = reportV2Render.buildPage3ArrangementEvidence(input).sections;
     expect(sections[0]).toMatchObject({
-      label: "Section", status: "HUMAN_REVIEWED", abstained: true, provisional: true,
+      label: "Section 1", status: "HUMAN_REVIEWED", abstained: true, provisional: true,
       humanReviewAuditId: "review-reject-test", humanReviewDecisionId: "decision-reject",
       startSeconds: 0, endSeconds: 10,
     });
@@ -2502,7 +2496,7 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     expect(swotSmart).not.toContain("T1 0:18");
     expect(swotSmart).not.toContain("Full-mix vocal-band activity was detected across 34.2% of the recording");
     expect(reportV2Render.buildVocalCadenceSummaryLine(input)).toContain("34.2%");
-    expect(reportV2Render.buildMandatoryArAnswerLines(input)[1]).toContain("Normalized macro arrangement: Intro, Verse 1, Chorus");
+    expect(reportV2Render.buildMandatoryArAnswerLines(input)[1]).toContain("Normalized macro arrangement: Section 1, Section 2, Section 3, Section 4");
     expect(reportV2Render.buildMandatoryArAnswerLines(input)[1]).not.toContain(", Outro");
     const sample = await PDFDocument.load(await generateAuditReportV2(input, "sample"));
     const full = await PDFDocument.load(await generateAuditReportV2(input, "full"));
@@ -2559,7 +2553,7 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     ];
     input.vocalAndSectionPageData = {};
     const arrangementLine = reportV2Render.buildMandatoryArAnswerLines(input)[1];
-    expect(arrangementLine).toContain("Normalized macro arrangement: Intro, Verse 1, Chorus 1, Final Chorus");
+    expect(arrangementLine).toContain("Normalized macro arrangement: Section 1, Section 2, Section 3, Section 4");
     expect(arrangementLine).not.toContain("block remains unclassified.");
     const vocalLine = reportV2Render.buildVocalCadenceSummaryLine(input);
     expect(vocalLine).toContain("Vocal-range activity detected across 34.0%");
