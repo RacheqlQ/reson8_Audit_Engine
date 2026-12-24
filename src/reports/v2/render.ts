@@ -407,10 +407,16 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
     ruleFired:str(item.ruleFired,"LOCAL_SONG_FORM_EXTENSION"),
     reason:"Unrecognized local song-form term retained as supplied; confirm the label by human listening review."};
   }
-  const abstained=!humanReviewed&&(item.abstained===true ||
-   String(item.status??"").toUpperCase()==="ABSTAINED" ||
-   (finite(item.confidence)&&Number(item.confidence)<0.63));
-  if (!abstained) return humanReviewed ? { ...item, abstained: false, provisional: false } : item;
+  if(humanReviewed)return {
+   ...item,
+   status:"HUMAN_REVIEWED",
+   abstained:item.abstained===true,
+   provisional:item.provisional===true,
+  };
+  const abstained=item.abstained===true||
+   String(item.status??"").toUpperCase()==="ABSTAINED"||
+   (finite(item.confidence)&&Number(item.confidence)<0.63);
+  if(!abstained)return item;
   const existingNeutralLabel = [str(item.label,""),str(item.displayLabel,"")]
    .find(label=>/^section\s+\d+$/i.test(label.trim()));
   const neutralLabel = existingNeutralLabel || "Section " + (index + 1);
@@ -3625,7 +3631,7 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
  }
  if(arrangement.sections.length){
   const sections=arrangement.sections.slice(0,8).map(item=>String(item.label??"Section")+" "+formatTime(Number(item.startSeconds))+"–"+formatTime(Number(item.endSeconds))).join("; ");
-  checks.push("Confirm or correct the provisional section labels in the human listening review against the master: "+sections+".");
+  checks.push("Confirm or correct the provisional section labels against the master: "+sections+" in the human listening review.");
  }
  if(arrangement.transitions.length){
   const transitions=arrangement.transitions.slice(0,6).map(item=>formatTime(Number(item.timestampSeconds))+" ("+String(item.fromLabel??"")+ " → "+String(item.toLabel??"")+")").join("; ");
