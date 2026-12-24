@@ -3441,7 +3441,24 @@ export function mergedVocalArrangementSource(input:AuditReportInput):Record<stri
   input.auditId,str(evidence.artist,str(evidence.artistName,"")),str(evidence.title,str(evidence.trackTitle,"")),durationSeconds,
  );
  const review=eventReview??(suppliedReviewMatchesAudit?suppliedReview:legacyReview);
- const merged:Record<string,unknown>={...legacy,...persisted,...rec(persisted.vocalAndSectionPageData),...page};
+ const pageArrangement=rec(page.arrangementAnalysis);
+ const persistedAnalysis=rec(persisted.arrangementAnalysis);
+ const pageCanonicalSections=arr(pageArrangement.sections);
+ const pageInferredSections=arr(page.inferredSections);
+ const pageSectionProjection=pageCanonicalSections.length?pageCanonicalSections:pageInferredSections;
+ const hasPageSectionProjection=pageSectionProjection.length>0;
+ const pageTransitions=Array.isArray(pageArrangement.transitions)
+  ?pageArrangement.transitions
+  :Array.isArray(page.detectedTransitions)?page.detectedTransitions:[];
+ const mergedAnalysis:Record<string,unknown>={
+  ...persistedAnalysis,
+  ...pageArrangement,
+  ...(hasPageSectionProjection?{sections:pageSectionProjection,transitions:pageTransitions}:{})
+ };
+ const merged:Record<string,unknown>={
+  ...legacy,...persisted,...rec(persisted.vocalAndSectionPageData),...page,
+  ...(Object.keys(mergedAnalysis).length?{arrangementAnalysis:mergedAnalysis}:{})
+ };
  delete merged.humanArrangementReview;
  if(review)merged.humanArrangementReview=review;
  return merged;
