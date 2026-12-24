@@ -94,40 +94,21 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
   if (hasDateConflict || sourceDateConflict || releaseDateStatuses.some(status =>
     ["source_difference", "conflict", "conflicted"].includes(status))) return false;
 
-  const explicitlyReconciled = reconciledFields.includes("releaseDate")
-    || String(releaseDateEvidence.verificationStatus ?? "").toLowerCase() === "reconciled";
-  const provenance = record(evidence.fieldProvenance).releaseDate
-    ?? record(identity.fieldProvenance).releaseDate
-    ?? evidence.releaseDateSource;
-  const source = typeof provenance === "string"
-    ? text(provenance)
-    : text(record(provenance).source) ?? text(record(provenance).provider) ?? text(record(provenance).platform);
   const normalizeProvider = (value: unknown) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  const providerKey = normalizeProvider(source);
-  const hasSingleRecognizedSourceDate = Boolean(providerKey) && sourceRecords.some(item => {
-    const itemProvider = normalizeProvider(item.provider ?? item.platform ?? item.source);
+  const agreeingProviders = new Set(sourceRecords.flatMap(item => {
+    const provider = normalizeProvider(item.provider ?? item.platform ?? item.source);
     const status = String(item.status ?? item.evidenceStatus ?? item.evidence_status ?? item.evidenceClass ?? "").toLowerCase();
-    const catalogId = String(item.catalogId ?? item.catalog_id ?? item.id ?? "").trim();
+    const catalogReference = String(item.catalogId ?? item.catalog_id ?? item.id ?? item.canonicalUrl ?? item.canonical_url ?? "").trim();
     const itemDate = (text(item.releaseDate) ?? text(record(item.metadata).releaseDate)
-      ?? text(record(item.catalogMetadata).releaseDate) ?? text(record(evidence.catalogMetadata).releaseDate) ?? text(identity.releaseDate) ?? "").slice(0, 10);
-    return itemProvider === providerKey && Boolean(catalogId) && itemDate === date.slice(0, 10)
-      && ["recognized", "matched", "reconciled", "confirmed", "verified"].includes(status);
-  });
-  // A named field-level provenance source is itself an explicit attribution.
-  // Do not require a second DSP date claim or a catalogue ID to repeat that
-  // attribution; genuine disagreement remains blocked above by sourceDates.
-  const trustedProviders = new Set(["spotify", "applemusic", "tidal", "deezer", "amazonmusic", "youtubemusic", "musicbrainz", "discogs", "distributor", "distributorrecords"]);
-  const usableProvenance = Boolean(source && (trustedProviders.has(providerKey) || explicitlyReconciled));
-  const providerRows = providerKey
-    ? sourceRecords.filter(item => normalizeProvider(item.provider ?? item.platform ?? item.source) === providerKey)
-    : [];
-  const providerHasUsableRecord = providerRows.some(item => {
-    const status = String(item.status ?? item.evidenceStatus ?? item.evidence_status ?? item.evidenceClass ?? "").toLowerCase();
-    return ["recognized", "partial", "matched", "reconciled", "confirmed", "verified"].includes(status);
-  });
-  const provenanceProviderUnavailable = providerRows.length > 0 && !providerHasUsableRecord;
-  return Boolean(usableProvenance && !provenanceProviderUnavailable
-    && (explicitlyReconciled || hasSingleRecognizedSourceDate));
+      ?? text(record(item.catalogMetadata).releaseDate) ?? "").slice(0, 10);
+    return provider && catalogReference && itemDate === date.slice(0, 10)
+      && ["recognized", "matched", "reconciled", "confirmed", "verified"].includes(status)
+      ? [provider] : [];
+  }));
+  // A source label, a persisted reconciledFields flag, or one catalogue record
+  // is attribution—not independent agreement. Require two distinct provider
+  // records returning the same valid calendar date; date conflicts remain blocking.
+  return agreeingProviders.size >= 2;
 }
 
 export function resolveMarketingLifecycle(input: {

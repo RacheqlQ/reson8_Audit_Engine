@@ -82,6 +82,23 @@ export interface AuditProcessorDependencies {
 }
 
 
+function sanitizeProviderIdentifiers(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sanitizeProviderIdentifiers);
+  if (!value || typeof value !== "object") return value;
+  const source = String((value as Record<string, unknown>).source
+    ?? (value as Record<string, unknown>).platform
+    ?? (value as Record<string, unknown>).provider ?? "").toLowerCase();
+  const spotifySourced = source === "spotify";
+  const output: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+    if (spotifySourced && /^(?:sourceId|sourceUrl|source_id|source_url|catalogId|catalog_id|canonicalUrl|canonical_url|spotifyId)$/i.test(key)) continue;
+    if (typeof item === "string" && /^(?:sourceUrl|source_url|canonicalUrl|canonical_url|url)$/i.test(key)
+        && /(?:open\.spotify\.com|spotify\.com\/track)/i.test(item)) continue;
+    output[key] = sanitizeProviderIdentifiers(item);
+  }
+  return output;
+}
+
 function leaseLostError(signal?: AbortSignal): Error {
   return signal?.reason instanceof Error ? signal.reason : new Error("AUDIT_LEASE_LOST");
 }
@@ -1158,7 +1175,7 @@ export async function processAuditJob(
       ? "conflict"
       : sourceReconciliation.status === "partial" || releaseContextDifferences.length > 0
         ? "partial" : assessmentReconciliation.status;
-    const assessmentReconciliationEvidence = {
+    const assessmentReconciliationEvidence = sanitizeProviderIdentifiers({
       ...sourceReconciliation,
       status: reconciliationStatus,
       evidenceClass: reconciliationStatus === "reconciled"
@@ -1176,7 +1193,7 @@ export async function processAuditJob(
       ),
       releaseContextDifferences: mergeReleaseContextDifferences(sourceReleaseContextDifferences, assessmentReleaseContextDifferences),
       identity: identityEvidence(assessmentIdentity),
-    };
+    }) as Record<string, unknown>;
     const assessmentRecognition = recognitionEvidence(recognition, recognitionProviderOutcome, recognitionWasAttempted);
     delete assessmentRecognition.spotifyId;
     // Keep the assessment/report provider inventory complete: submitted DSP
@@ -1348,11 +1365,11 @@ export async function processAuditJob(
     // but excludes provider-internal Spotify identifiers and raw submitted URLs.
     // Lifecycle remains recoverable from sourceCombination and the sanitized
     // catalogue inventory below.
-    const reportEvidenceBase = Object.fromEntries(
+    const reportEvidenceBase = sanitizeProviderIdentifiers(Object.fromEntries(
       Object.entries(evidence).filter(([key]) =>
         !["spotifyId", "catalogUrl", "catalogUrls"].includes(key),
       ),
-    );
+    )) as Record<string, unknown>;
     const reportSourceEvidence = {
       ...reportEvidenceBase,
       catalogMetadata: assessmentMetadata

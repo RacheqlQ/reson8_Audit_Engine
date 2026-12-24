@@ -177,7 +177,7 @@ describe("stored audit report input recovery", () => {
   });
 
   it("uses source-attributed release dates for lifecycle without requiring exact DSP date consensus", () => {
-    const build = (reconciledFields: string[]) => buildStoredAuditReportInput({
+    const build = (reconciledFields: string[], includeSecondProvider = false) => buildStoredAuditReportInput({
       job: {
         id: "job-release-date",
         source_type: "master_audio",
@@ -186,29 +186,39 @@ describe("stored audit report input recovery", () => {
       },
       sonicDna: { raw_features: {} },
       assessment: { assessment: { executiveSummary: "Stored assessment." } },
-      events: [{
-        event_type: "evidence_reconciliation",
-        status: "reconciled",
-        payload: {
-          identity: {
-            releaseDate: "1982-11-30",
-            fieldProvenance: { releaseDate: "tidal" },
-          },
-          reconciledFields,
-          conflicts: [],
-          releaseContextDifferences: [],
+      events: [
+        {
+          event_type: "catalog_ingestion", status: "recognized", created_at: "2026-12-05T19:00:00.000Z",
+          payload: { provider: "tidal", platform: "tidal", catalogId: "tidal-1", fields: { releaseDate: "1982-11-30" } },
         },
-      }],
+        ...(includeSecondProvider ? [{
+          event_type: "catalog_ingestion", status: "recognized", created_at: "2026-12-05T19:01:00.000Z",
+          payload: { provider: "apple_music", platform: "apple_music", catalogId: "apple-1", fields: { releaseDate: "1982-11-30" } },
+        }] : []),
+        {
+          event_type: "evidence_reconciliation",
+          status: "reconciled",
+          payload: {
+            identity: {
+              releaseDate: "1982-11-30",
+              fieldProvenance: { releaseDate: "tidal" },
+            },
+            reconciledFields,
+            conflicts: [],
+            releaseContextDifferences: [],
+          },
+        },
+      ],
     });
 
     const dateOnly = build(["artist", "title", "album"]);
     expect(dateOnly?.evidence).toMatchObject({
-      releaseDateStatus: "DETERMINED",
-      releaseContext: "POST_RELEASE",
+      releaseDateStatus: "UNVERIFIED",
+      releaseContext: "NOT_DETERMINED",
+      releaseLifecycle: "PRE_RELEASE",
     });
-    expect(dateOnly?.marketPlacement.commercialStrategy.releaseDateVerdict).toBe("DETERMINED");
 
-    const independentlyReconciled = build(["artist", "title", "album", "releaseDate"]);
+    const independentlyReconciled = build(["artist", "title", "album", "releaseDate"], true);
     expect(independentlyReconciled?.evidence).toMatchObject({
       releaseDateStatus: "DETERMINED",
       releaseContext: "POST_RELEASE",

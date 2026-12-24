@@ -153,7 +153,7 @@ describe("zero-cost reconciled A&R intelligence", () => {
     expect(actions.join(" ")).not.toContain("Specific:");
     const intelligence = buildReconciledArIntelligence(input);
     expect(intelligence.smartActions).toHaveLength(4);
-    expect(intelligence.smartActions[2].specific).toMatch(/keep pitches and cutdown approvals on hold/i);
+    expect(intelligence.smartActions[2].specific).toMatch(/keep distributor delivery and DSP-pitch submission on hold/i);
     input.marketPlacement = { commercialStrategy: { marketVerdict: "PROPOSED", releaseLifecycle: "PRE_RELEASE" } };
     const businessPlan = buildCommercialStrategyLines(input).join(" ");
     expect(businessPlan).toContain("marketability and campaign performance are not scored");
@@ -170,6 +170,11 @@ describe("zero-cost reconciled A&R intelligence", () => {
     input.evidence.reconciliation.reconciledFields = ["releaseDate"];
     expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("UNVERIFIED");
     input.evidence.fieldProvenance.releaseDate = "apple_music";
+    expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("UNVERIFIED");
+    input.evidence.metadataSources = [
+      { platform: "apple_music", catalogId: "apple-release-1", releaseDate: "1982-11-30", evidenceStatus: "recognized" },
+      { platform: "tidal", catalogId: "tidal-release-1", releaseDate: "1982-11-30", evidenceStatus: "recognized" },
+    ];
     expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("DETERMINED");
   });
 

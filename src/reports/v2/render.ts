@@ -202,23 +202,25 @@ function arrangementSectionsFrom(value:unknown):unknown[]{
   const section=rec(value),humanReviewed=String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
    section.humanReviewSource==="USER_REVIEW"&&!!str(section.humanReviewAuditId,"");
   const abstained=section.abstained===true||String(section.status??"").toUpperCase()==="ABSTAINED";
+  const humanRejected=humanReviewed&&section.abstained===true;
   return {...section,
    label:str(section.label,str(section.displayLabel,str(section.role,"Section "+(index+1)))),
    startSeconds:section.startSeconds??section.startSec,
    endSeconds:section.endSeconds??section.endSec,
-   provisional:humanReviewed?false:true,
+   provisional:humanReviewed?humanRejected:true,
    ruleFired:str(section.ruleFired,humanReviewed?"USER_LISTENING_REVIEW":"ENERGY_FIRST_SECTION_ANALYSIS"),
    reason:str(section.reason,abstained?"Energy-first analyzer abstained on this section.":humanReviewed?"Section role supplied by human listening review.":"Energy, spectral novelty and recurrence support a provisional section boundary."),
    confidence:finite(section.confidence)?section.confidence:humanReviewed?1:0.25,
    status:humanReviewed?"HUMAN_REVIEWED":abstained?"ABSTAINED":"PROVISIONAL",
-   abstained:humanReviewed?false:abstained,
+   abstained:humanReviewed?humanRejected:abstained,
   };
  }):source.map(value=>{
   const section=rec(value);
   const humanReviewed=String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
    section.humanReviewSource==="USER_REVIEW"&&!!str(section.humanReviewAuditId,"");
+  const humanRejected=humanReviewed&&section.abstained===true;
   return {...section,startSeconds:section.startSeconds??section.startSec,endSeconds:section.endSeconds??section.endSec,
-   ...(humanReviewed?{status:"HUMAN_REVIEWED",provisional:false,abstained:false}: {})};
+   ...(humanReviewed?{status:"HUMAN_REVIEWED",provisional:humanRejected,abstained:humanRejected}: {})};
  });
  // Canonical measured boundaries win even when their role is neutral. A separately
  // provenance-labelled human review may correct only the roles it actually reviewed.
@@ -394,6 +396,7 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   // hypothesis into a named song-form claim in the report.
   const humanReviewed=String(item.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
    item.humanReviewSource==="USER_REVIEW"&&!!str(item.humanReviewAuditId,"");
+  const humanRejected=humanReviewed&&item.abstained===true;
   const sourceLabel=str(item.label,str(item.displayLabel,"")).trim();
   const neutralSection=/^\d+$/.test(sourceLabel)||/^section(?:\s+\d+)?$/i.test(sourceLabel);
   const localExtensionLabel=neutralSection?str(item.displayLabel,sourceLabel).trim():sourceLabel;
@@ -413,9 +416,10 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   if(humanReviewed)return {
    ...item,
    status:"HUMAN_REVIEWED",
-   // A human decision supersedes stale machine abstention/provisional flags.
-   abstained:false,
-   provisional:false,
+   // Accepted corrections supersede stale machine flags; explicit human
+   // rejections remain neutral and abstained rather than becoming role claims.
+   abstained:humanRejected,
+   provisional:humanRejected,
   };
   const abstained=item.abstained===true||
    String(item.status??"").toUpperCase()==="ABSTAINED"||

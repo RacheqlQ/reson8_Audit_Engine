@@ -398,7 +398,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
   });
 
   it("uses a sourced artist profile as origin context without mislabelling it as regional fit or audience demand", () => {
-    const block = buildPredictiveOutlookBlocks({
+    const blocks = buildPredictiveOutlookBlocks({
       generatedAt: "2026-12-23T12:00:00.000Z",
       evidence: {
         fixture: false,
@@ -423,7 +423,9 @@ describe("Page 4 A&R recommendations and regional map", () => {
       sonicDna: { genreClassification: { primaryGenre: "Pop" } },
       assessment: {},
       marketObservations: [],
-    }).find(item => item.label === "REGIONAL MARKET MAP")!;
+    });
+    const block = blocks.find(item => item.label === "REGIONAL MARKET MAP")!;
+    const recommendations = blocks.find(item => item.label === "A&R RECOMMENDATIONS")!;
 
     const originMarker = block.marketVisuals?.find(item => item.territory === "United States");
     expect(originMarker?.kind).toBe("RESEARCH_COVERAGE");

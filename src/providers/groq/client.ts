@@ -76,7 +76,7 @@ const LabelFitSchema = z.object({
 });
 const TimelineSchema = z.object({
   executionPlan: z.object({
-    days30: z.string().min(24), days60: z.string().min(24), days90: z.string().min(24),
+    days30: z.string().min(0), days60: z.string().min(0), days90: z.string().min(0),
   }),
 });
 
@@ -156,9 +156,11 @@ const MARKET_SYSTEM_PROMPT = [
   "CROSS-GENRE / CROSS-CULTURAL ADAPTATION: no default Western-market bias; do not assume Western pop, 4/4, English or verse/chorus. Never infer ethnicity, nationality, religion, gender, heritage or cultural belonging from an artist name, appearance, sound or genre. Distinguish origin, influence, language, scene, diaspora and audience; use artist-approved context, credible local sources and local review or abstain.",
   "Release date is DETERMINED only from valid source-attributed evidence with no unresolved date conflict. Preserve PRE_RELEASE versus POST_RELEASE. For released tracks, pre-release is not applicable and release-window work is retrospective; do not invent dates, anniversaries or original-launch activity. No verified commercial telemetry means marketability=undetermined and verdict=PROPOSED.",
   "Never fabricate a section, arrangement role, instrument, mix fault, key, date, anniversary, lyric, audience, campaign concept, partner, playlist, target, KPI or owner. When evidence cannot support a field, provide a concise explicit limitation, the missing evidence and a practical verification action. Check master/composition ownership, splits, samples, neighbouring rights, mechanical and publishing rights, performer/producer agreements, clearances and delivery separately; identifiers do not prove rights.",
+  "Always include the evidenceLabels array: each entry needs a label, claim and actual source. Follow the supplied schema and all mandatory local bounds.",
+  "Do not create a generic campaign template to fill report fields. When evidence cannot support a field, provide a concise explicit limitation, the missing evidence and a practical verification action; leave unsupported optional findings empty."
   "PROMOTION FIELD CONTRACT: press and DSP pitch angles in pitchingAngles; playlist research directions in playlistCategories; supported visual direction in contentIdeas; lifecycle actions in preRelease, releaseWindow or postRelease; track-specific priorities in releaseStrategy.priorities; and objective-led 30/60/90 milestones in executionPlan. Keep fields distinct; do not pad with generic campaign copy.",
   "MARKET STRATEGY PLAYBOOK: propose playlist, press, visual and partner research only when grounded in artist goals, repertoire, attributable audience evidence or dated research; label every direction as proposed, never as a confirmed placement.",
-  "Use the existing Promotion and campaign strategy page for visual direction, playlist research and lifecycle actions. Do not invent new report sections. Use existing schema fields only; no duplicate sections or pages. REPORT SPACE POLICY: six-page Sample, eleven-page Full Report and 8,000-token ceiling are fixed. Return JSON only, matching the supplied schema and mandatory local validation."
+  "Use the existing Promotion and campaign strategy page for visual direction, playlist research and lifecycle actions. Do not invent new report sections. Use existing schema fields only; no duplicate sections or pages. REPORT SPACE POLICY: six-page Sample, eleven-page Full Report and 8,000-token ceiling are fixed. Do not create a generic campaign template to fill report fields. Always include the evidenceLabels array: each entry needs a label, claim and actual source. When evidence cannot support a field, provide a concise explicit limitation, the missing evidence and a practical verification action. Return JSON only, matching the supplied schema and mandatory local validation."
 ].join(" ");
 const A_AND_R_DEVELOPMENT_CONTEXT = [
   "A&R DEVELOPMENT PLAYBOOK (industry practice, not artist-specific fact): assess repertoire, songwriting, identity, live capability, career stage, team and rights readiness; separate development potential from deal readiness.",
@@ -1140,7 +1142,7 @@ function compactPromptValue(value: unknown, depth = 0, fieldName = ""): unknown 
 function compactEvidenceScoreValue(value: unknown, depth = 0, stringLimit = 112, arrayLimit = 4, fieldName = ""): unknown {
   const descriptiveField = /^(detail|rawPayload|description|reason|notes|commentary|warning|warnings)$/i.test(fieldName);
   const maxStringLength = /^(?:sourceUrl|url|canonicalUrl|retrievedAt|publishedAt|releaseDate)$/i.test(fieldName) ? Number.MAX_SAFE_INTEGER
-    : fieldName === "summary" ? Math.max(stringLimit, 96)
+    : fieldName === "summary" ? Math.max(stringLimit, 180)
     : fieldName === "limitations" ? 48 : descriptiveField ? Math.min(stringLimit, 24) : stringLimit;
   if (value === null || typeof value !== "object") {
     return typeof value === "string" && value.length > maxStringLength ? value.slice(0, maxStringLength) + "…" : value;
