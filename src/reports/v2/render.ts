@@ -428,15 +428,16 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
    String(item.status??"").toUpperCase()==="ABSTAINED"||
    (finite(item.confidence)&&Number(item.confidence)<0.63);
   const neutralLabel="Section "+(index+1);
-  const roleHypothesis=str(item.candidateRole,str(item.role,neutralSection?str(item.displayLabel,""):sourceLabel)).trim();
-  // Keep the role hypothesis available to sequence-level validation. The
-  // public boundary label is neutralized only after structural checks finish.
-  const workingRole=roleHypothesis&&!/^section(?:\\s+\\d+)?$/i.test(roleHypothesis)?roleHypothesis:sourceLabel;
+  const roleHypothesis=[item.candidateRole,item.role,neutralSection?item.displayLabel:item.label,sourceLabel]
+   .find(value=>typeof value==="string"&&!!value.trim()&&!/^(?:section(?:\s+\d+)?|unknown(?:\s+\d+)?|unclassified)$/i.test(value.trim()));
+  // Keep the role hypothesis available to sequence-level validation. Generic
+  // boundary labels are never treated as musical-role evidence.
+  const workingRole=typeof roleHypothesis==="string"?roleHypothesis.trim():"";
   if(abstained)return {
    ...item,
    label:workingRole||neutralLabel,
    displayLabel:workingRole||neutralLabel,
-   ...(workingRole&&!/^section(?:\\s+\\d+)?$/i.test(workingRole)?{candidateRole:workingRole,candidateRoleStatus:"ABSTAINED"}:{}),
+   ...(workingRole&&!/^section(?:\s+\d+)?$/i.test(workingRole)?{candidateRole:workingRole,candidateRoleStatus:"ABSTAINED"}:{}),
    status:"ABSTAINED",
    abstained:true,
    provisional:true,
@@ -445,7 +446,7 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
    ...item,
    label:workingRole||neutralLabel,
    displayLabel:workingRole||neutralLabel,
-   ...(workingRole&&!/^section(?:\\s+\\d+)?$/i.test(workingRole)?{candidateRole:workingRole,candidateRoleStatus:"PROVISIONAL"}:{}),
+   ...(workingRole&&!/^section(?:\s+\d+)?$/i.test(workingRole)?{candidateRole:workingRole,candidateRoleStatus:"PROVISIONAL"}:{}),
    status:"PROVISIONAL",
    abstained:false,
    provisional:true,
@@ -528,7 +529,7 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  const demoteRole=(item:Record<string,unknown>,index:number,ruleFired:string,reason:string)=>{
   const neutralLabel="Section "+(index+1),rejectedRole=str(item.candidateRole,str(item.label,"")).trim();
   item.label=neutralLabel;item.displayLabel=neutralLabel;
-  if(rejectedRole&&!/^section(?:\\s+\\d+)?$/i.test(rejectedRole)){item.candidateRole=rejectedRole;item.candidateRoleStatus="ABSTAINED";}
+  if(rejectedRole&&!/^section(?:\s+\d+)?$/i.test(rejectedRole)){item.candidateRole=rejectedRole;item.candidateRoleStatus="ABSTAINED";}
   item.status="ABSTAINED";item.abstained=true;
   item.provisional=true;item.confidence=0.25;item.ruleFired=ruleFired;item.reason=reason;
  };
