@@ -1645,6 +1645,10 @@ describe("v2 decision and date framing", () => {
       { platform: "tidal", catalogId: "tidal-date-5", releaseDate: "2025-06-01", evidenceStatus: "recognized" },
     ];
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
+    input.evidence.metadataSources = [
+      { platform: "apple_music", catalogId: "apple-generated-date", releaseDate: "2025-06-01", evidenceStatus: "recognized" },
+      { platform: "tidal", catalogId: "tidal-generated-date", releaseDate: "2025-06-01", evidenceStatus: "recognized" },
+    ];
     input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
     expect(buildReleaseFramingLine(input)).toContain("Target release date");
     input.generatedAt = "2025-12-01T00:00:00.000Z";
