@@ -61,7 +61,7 @@ export function separateUnreviewedArrangementRoles<T extends object>(
   const items = sections as readonly Record<string, unknown>[];
   const isNeutral = (value: unknown) => {
     const label = typeof value === "string" ? value.trim() : "";
-    return !label || /^(?:section(?:\s+\\d+)?|unknown(?:\s+\\d+)?|unclassified)$/i.test(label);
+    return !label || /^(?:section(?:\s+\d+)?|unknown(?:\s+\d+)?|unclassified)$/i.test(label);
   };
 
   // Canonicalize the role hypotheses independently from the boundary labels.
@@ -103,7 +103,7 @@ export function separateUnreviewedArrangementRoles<T extends object>(
         ...(candidateRole ? { candidateRole: reviewedLabel } : {}),
       };
     }
-    const suppliedNeutral = [item.label, item.displayLabel].find(value => isNeutral(value) && /^section\s+\\d+$/i.test(String(value ?? "").trim()));
+    const suppliedNeutral = [item.label, item.displayLabel].find(value => isNeutral(value) && /^section\s+\d+$/i.test(String(value ?? "").trim()));
     const neutralLabel = typeof suppliedNeutral === "string" ? suppliedNeutral.trim() : "Section " + (index + 1);
     return {
       ...item,
