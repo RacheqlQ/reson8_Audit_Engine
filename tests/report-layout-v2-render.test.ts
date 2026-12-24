@@ -3374,7 +3374,7 @@ describe("public report status language", () => {
       status: "ABSTAINED",
     }]);
     expect(sections).toHaveLength(1);
-    expect(sections[0]?.label).toBe("Section 2");
+    expect(sections[0]?.label).toBe("Section 1");
   });
 
   it("shows measured RMS when integrated loudness is unavailable", () => {
