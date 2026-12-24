@@ -35,7 +35,7 @@ describe("stored audit report input recovery", () => {
           conflicts: [],
           reconciledFields: ["artist", "title", "album"],
         } },
-        { event_type: "catalog_ingestion", status: "recognized", payload: { provider: "tidal", catalogId: "1781812" } },
+        { event_type: "catalog_ingestion", status: "recognized", payload: { provider: "tidal", catalogId: "1781812", releaseDate: "1982-11-30" } },
         { event_type: "catalog_ingestion", status: "unavailable", payload: { provider: "spotify", reason: "Spotify API returned HTTP 403 Forbidden" } },
         { event_type: "catalog_ingestion", status: "unavailable", payload: { provider: "musicbrainz", reason: "MusicBrainz ISRC lookup failed with HTTP 503" } },
         { event_type: "recognition", status: "unmatched", payload: { evidenceClass: null } },
