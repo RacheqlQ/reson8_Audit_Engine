@@ -3504,7 +3504,9 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
  if(!hasSubmittedMasterAudio(evidence,Object.keys(audio).length?audio:null))
   return ["No uploaded master was available; a section-level arrangement proposal cannot be grounded in this audit."];
  const source=mergedVocalArrangementSource(input);
- const sections=getReportableArrangementSequence(arrangementSectionsFrom(source));
+ // Page 7 consumes the exact canonical boundary sequence shown on Page 3.
+ // Re-reading raw persisted candidates here can reintroduce stale or rejected roles.
+ const sections=buildPage3ArrangementEvidence(input).sections;
  if(!sections.length)
   return ["No section-specific edit is proposed because no sequence cleared the role-evidence threshold. Action: complete a human listening review of the full master, confirm measured boundaries and only then propose edits; do not infer Verse, Chorus, Bridge, Intro or Outro labels."];
  const clock=(seconds:number)=>{
