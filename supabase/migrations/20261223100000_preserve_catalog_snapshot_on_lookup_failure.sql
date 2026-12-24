@@ -33,9 +33,9 @@ $old$;
            ), '/+$', ''))) =
            lower(trim(regexp_replace(v_job.catalog_url, '/+$', '')))
            AND (
-             v_event_status = 'recognized'
+             coalesce(p_payload->>'evidenceStatus', 'recognized') = 'recognized'
              OR (
-               v_event_status = 'partial'
+               coalesce(p_payload->>'evidenceStatus', 'recognized') = 'partial'
                AND NOT EXISTS (
                  SELECT 1
                  FROM public.audit_events prior
