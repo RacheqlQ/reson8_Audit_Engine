@@ -576,6 +576,19 @@ function mergeMetadataConflictRows(...groups: unknown[]): Array<Record<string, u
   return [...merged.values()];
 }
 
+function mergeReleaseContextDifferences(...groups: unknown[]): Array<Record<string, unknown>> {
+  const merged = new Map<string, Record<string, unknown>>();
+  for (const group of groups) {
+    if (!Array.isArray(group)) continue;
+    for (const value of group) {
+      if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+      const row = value as Record<string, unknown>;
+      merged.set(JSON.stringify(row), row);
+    }
+  }
+  return [...merged.values()];
+}
+
 function reconciliationEvidence(reconciliation: MetadataReconciliation, metadataSources: readonly CatalogMetadata[] = []): Record<string, unknown> {
   const evidenceStatus = metadataEvidenceStatus(reconciliation);
   const fieldStatus = metadataFieldStatuses(reconciliation);
@@ -1137,7 +1150,7 @@ export async function processAuditJob(
       releaseContextFields: Array.isArray(sourceReconciliation.releaseContextFields)
         ? sourceReconciliation.releaseContextFields : assessmentReconciliation.releaseContextFields,
       conflicts: mergeMetadataConflictRows(sourceReconciliation.conflicts, assessmentReconciliation.conflicts),
-      releaseContextDifferences: mergeMetadataConflictRows(sourceReleaseContextDifferences, assessmentReleaseContextDifferences),
+      releaseContextDifferences: mergeReleaseContextDifferences(sourceReleaseContextDifferences, assessmentReleaseContextDifferences),
       identity: identityEvidence(assessmentIdentity),
     };
     const assessmentRecognition = recognitionEvidence(recognition, recognitionProviderOutcome, recognitionWasAttempted);
