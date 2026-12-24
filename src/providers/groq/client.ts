@@ -2152,10 +2152,11 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         const phase = String(value ?? "");
         const launchPhrases = [...phase.matchAll(/\b(?:pre[- ]release readiness|pre[- ]release campaign|upcoming release|release[- ]window launch|release[- ]day rollout)\b/gi)];
         return launchPhrases.some(match => {
-          const preceding = phase.slice(Math.max(0, (match.index ?? 0) - 32), match.index ?? 0);
-          const following = phase.slice((match.index ?? 0) + match[0].length, (match.index ?? 0) + match[0].length + 28);
-          const explicitlyClosed = /\b(?:no|not|never|without|closed|not applicable|n\/a)\b/i.test(preceding)
-            || /^\s*(?:is\s+)?(?:not applicable|closed|not scheduled|not proposed)\b/i.test(following);
+          const index = match.index ?? 0;
+          const precedingClause = phase.slice(0, index).split(/[;.!?]/).pop() ?? "";
+          const following = phase.slice(index + match[0].length, index + match[0].length + 48);
+          const explicitlyClosed = /\b(?:no|not|never|without|closed|already|past|passed)\b/i.test(precedingClause)
+            || /^\s*(?:is\s+)?(?:not applicable|closed|not scheduled|not proposed|not required|not needed|already passed|has passed)\b/i.test(following);
           return !explicitlyClosed;
         });
       });
@@ -2194,9 +2195,11 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
             || /^\s*(?:not applicable|closed|not scheduled|not proposed)\b/i.test(following);
           return !negated;
         });
-      const preReleaseMisaligned = !/not applicable|already (?:been )?released|no pre-release activity/i.test(preRelease)
+      const preReleaseClosed = /\bnot applicable\b|\balready (?:been )?(?:released|launched|out)\b|\bno (?:further )?(?:pre[- ]release|launch|teaser|announcement|release preparation)\b|\b(?:pre[- ]release|launch) (?:phase|window|work|preparation) (?:is )?(?:closed|complete|over|passed)\b/i.test(preRelease);
+      const releaseWindowHistorical = /\b(?:historical|retrospective|audit|not applicable|already (?:been )?(?:released|launched)|release (?:window|day) (?:has )?(?:passed|closed)|no (?:new )?release[- ]window (?:launch|rollout))\b/i.test(releaseWindow);
+      const preReleaseMisaligned = !preReleaseClosed
         || hasUnnegatedAction(preRelease, /\b(?:pre[- ]release (?:campaign|activity|teasers?|launch)|(?:prepare|schedule|launch|announce|tease)\b[^.;]{0,60}\b(?:pre[- ]release|release campaign|teasers? before release|before launch)\b)/gi);
-      const releaseWindowMisaligned = !/historical|retrospective|audit|not applicable|already released/i.test(releaseWindow)
+      const releaseWindowMisaligned = !releaseWindowHistorical
         || hasUnnegatedAction(releaseWindow, /\b(?:upcoming release|release[- ]day launch|launch campaign|release[- ]window rollout)\b/gi);
       const postReleaseMissing = !/post[- ]release|catalog(?:ue)?|content refresh|audience development|engagement|campaign|re[- ]pitch|partner|territor/i.test(postRelease);
       if (preReleaseMisaligned || releaseWindowMisaligned || postReleaseMissing) {
