@@ -236,7 +236,9 @@ describe("Page 3 arrangement evidence gate", () => {
       { label: "Verse 1", startSeconds: 8, endSeconds: 16, confidence: 0.68, status: "PROVISIONAL", provisional: true },
       { label: "Chorus 1", startSeconds: 16, endSeconds: 24, confidence: 0.75, status: "PROVISIONAL", provisional: true },
     ];
-    expect(getReportableArrangementSequence(sections).map(section => section.label)).toEqual(["Intro", "Verse 1", "Chorus 1"]);
+    const reportable=getReportableArrangementSequence(sections);
+    expect(reportable.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3"]);
+    expect(reportable.map(section => section.candidateRole)).toEqual(["Intro", "Verse 1", "Chorus 1"]);
   });
 });
 
@@ -306,7 +308,7 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       { label: "2", startSeconds: 0, endSeconds: 8, ...testSectionEvidence },
       { label: "3", startSeconds: 8, endSeconds: 16, ...testSectionEvidence },
       { label: "Verse 1", startSeconds: 16, endSeconds: 32, ...testSectionEvidence },
-    ]).map(section => section.label)).toEqual(["Section 1", "Section 2", "Verse 1"]);
+    ]).map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3"]);
   });
 
   it("never restores a low-confidence song-form label from a stale displayLabel", () => {
@@ -325,7 +327,8 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       { label: "Chorus", startSeconds: 16, endSeconds: 32, repeat_group: "chorus", repeat_index: 1, ...testSectionEvidence },
       { label: "Chorus", startSeconds: 32, endSeconds: 48, repeat_group: "chorus", repeat_index: 2, ...testSectionEvidence },
     ]);
-    expect(sections.map(section => section.label)).toEqual(["Verse 1", "Chorus 1", "Chorus 2"]);
+    expect(sections.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3"]);
+    expect(sections.map(section => section.candidateRole)).toEqual(["Verse", "Chorus", "Chorus"]);
     expect(sections).toHaveLength(3);
   });
 
@@ -335,7 +338,8 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       { label: "Final Chorus", startSeconds: 8, endSeconds: 32, ...testSectionEvidence },
       { label: "Outro", startSeconds: 32, endSeconds: 40, ...testSectionEvidence },
     ]);
-    expect(sections.map(section => section.label)).toEqual(["Intro", "Chorus", "Outro"]);
+    expect(sections.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3"]);
+    expect(sections.map(section => section.candidateRole)).toEqual(["Intro", "Chorus", "Outro"]);
   });
 
   it("keeps a machine Pre-Chorus label only when the next section is Chorus or Final Chorus", () => {
@@ -345,8 +349,9 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       { label: "Bridge", startSeconds: 24, endSeconds: 36, ...testSectionEvidence },
       { label: "Outro", startSeconds: 36, endSeconds: 48, ...testSectionEvidence },
     ]);
-    expect(sections.map(section => section.label)).toEqual(["Verse 1", "Section 2", "Bridge", "Section 4"]);
-    expect(sections[1]).toMatchObject({ status: "ABSTAINED", abstained: true });
+    expect(sections.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3", "Section 4"]);
+    expect(sections.map(section => section.candidateRole)).toEqual(["Verse 1", "Pre-Chorus", "Bridge", "Outro"]);
+    expect(sections[1]).toMatchObject({ status: "ABSTAINED", abstained: true, candidateRoleStatus: "ABSTAINED" });
   });
 
   it("does not override a human-reviewed Pre-Chorus label when a reviewer has confirmed it", () => {
@@ -363,7 +368,8 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       { label: "Hook", startSeconds: 0, endSeconds: 12, ...testSectionEvidence },
       { label: "Ostinato", startSeconds: 12, endSeconds: 28, ...testSectionEvidence },
     ]);
-    expect(sections.map(section => section.label)).toEqual(["Hook", "Ostinato"]);
+    expect(sections.map(section => section.label)).toEqual(["Section 1", "Section 2"]);
+    expect(sections.map(section => section.candidateRole)).toEqual(["Hook", "Ostinato"]);
   });
 
   it("preserves overlapping source boundaries and flags both affected sections for review", () => {
@@ -385,7 +391,8 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       { label: "Bridge", startSeconds: 24, endSeconds: 36, ...testSectionEvidence },
       { label: "Outro", startSeconds: 36, endSeconds: 48, ...testSectionEvidence },
     ]);
-    expect(sections.map(section => section.label)).toEqual(["Chorus 1", "Chorus 2", "Bridge", "Section 4"]);
+    expect(sections.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3", "Section 4"]);
+    expect(sections.map(section => section.candidateRole)).toEqual(["Chorus", "Chorus", "Bridge", "Outro"]);
   });
 
   it("keeps Final Chorus only for a repeated chorus in the terminal position", () => {
@@ -396,7 +403,8 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       { label: "Final Chorus", startSeconds: 40, endSeconds: 56, ...testSectionEvidence },
       { label: "Outro", startSeconds: 56, endSeconds: 64, ...testSectionEvidence },
     ]);
-    expect(sections.map(section => section.label)).toEqual(["Verse 1", "Chorus 1", "Bridge", "Final Chorus", "Outro"]);
+    expect(sections.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3", "Section 4", "Section 5"]);
+    expect(sections.map(section => section.candidateRole)).toEqual(["Verse", "Chorus", "Bridge", "Final Chorus", "Outro"]);
   });
 
   it("distinguishes human-reviewed, provisional and abstained section labels on Page 3", () => {
