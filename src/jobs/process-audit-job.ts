@@ -1397,7 +1397,9 @@ export async function processAuditJob(
       schemaVersion: "1.0.0",
       auditId: jobId,
       sourceEvidence: reportSourceEvidence,
-      assessmentEvidence: assessmentEvidenceForProvider,
+      // The provider may need broader internal identifiers; the persisted
+      // report envelope must not expose provider-internal cross-reference IDs.
+      assessmentEvidence: sanitizeProviderIdentifiers(assessmentEvidenceForProvider),
       identityFieldProvenance: assessmentIdentity.fieldProvenance,
       reconciliation: assessmentReconciliationEvidence,
     });
@@ -1412,12 +1414,12 @@ export async function processAuditJob(
       metadataSources: metadataSources
         .map(assessmentSafeCatalogMetadata)
         .filter((source): source is CatalogMetadata => source !== null)
-        .map(source => ({
+        .map(source => sanitizeProviderIdentifiers({
           platform: source.platform, catalogId: source.catalogId, canonicalUrl: source.canonicalUrl,
           artist: source.artist, title: source.title, album: source.album, releaseDate: source.releaseDate,
           isrc: source.isrc, upc: source.upc, label: source.label, genre: source.genre,
           externalIds: source.externalIds, raw: source.platform === "musicbrainz" ? source.raw : {},
-        })),
+        }) as Record<string, unknown>),
       // Preserve failed and successful provider attempts alongside successful
       // metadata records. A missing metadata record must never imply that a
       // provider was not called or that its request succeeded.

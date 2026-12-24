@@ -1571,8 +1571,15 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     const schemaGuidance = fallbackMode
       ? " " + schemaConstraintGuidance + " Match the supplied outputSchema exactly. Return one complete JSON object only; do not include outputSchema in the result. Local Zod and word-count validation remain mandatory."
       : "";
+    const sharedEvidenceBoundedContract = [
+      "Always include the evidenceLabels array; each entry needs a label, claim and actual source. Follow the supplied schema and mandatory local bounds.",
+      "Do not create a generic campaign template to fill report fields.",
+      "For required narrative fields, when evidence is insufficient, provide a concise explicit limitation, identify the missing evidence and give a practical verification action; do not invent a conclusion. Unsupported optional finding arrays may remain empty.",
+      "A concise evidence-gap statement that identifies the missing evidence and a practical verification action is an allowed alternative to a minimum narrative length; never pad or invent content to satisfy a word count.",
+      "Never fabricate a section, arrangement role, instrument, mix fault, key, date, anniversary, audience, campaign concept, partner, playlist, target, KPI or owner."
+    ].join(" ");
     const messages = [
-      { role: "system", content: (groupName === "evidence-score" ? EVIDENCE_SCORE_SYSTEM_PROMPT : groupName === "production" ? PRODUCTION_SYSTEM_PROMPT : groupName === "narrative" ? NARRATIVE_SYSTEM_PROMPT : MARKET_SYSTEM_PROMPT) + " " + instructions + " " + wordContractGuidance + (fallbackMode ? "" : " " + schemaConstraintGuidance) + schemaGuidance },
+      { role: "system", content: (groupName === "evidence-score" ? EVIDENCE_SCORE_SYSTEM_PROMPT : groupName === "production" ? PRODUCTION_SYSTEM_PROMPT : groupName === "narrative" ? NARRATIVE_SYSTEM_PROMPT : MARKET_SYSTEM_PROMPT) + " " + sharedEvidenceBoundedContract + " " + instructions + " " + wordContractGuidance + (fallbackMode ? "" : " " + schemaConstraintGuidance) + schemaGuidance },
       {
         role: "user",
         content: JSON.stringify({
@@ -2324,7 +2331,7 @@ export class GroqClient implements GroqAssessmentClient {
       : A_AND_R_DEVELOPMENT_SUMMARY;
     let timelineFallbackUsed = false;
     const tasks=[
-      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"narrative","Write the executive assessment and evidence-supported SWOT; leave unsupported fields empty.\n" + aAndRContext,NarrativeSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
+      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"narrative","Write the executive assessment and evidence-supported SWOT. Required narrative fields must contain a useful evidence-bounded answer or an explicit evidence gap with a verification action; unsupported optional finding arrays may remain empty.\n" + aAndRContext,NarrativeSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"positioning",POSITIONING_INSTRUCTIONS + "\n" + buildMarketPracticeContext("positioning"),PositioningSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"release","Write a specific A&R NOW recommendation for this track and its lifecycle: one clear next move, then practical priorities in order. Use plain artist/manager language; no audit jargon, status labels or generic caveats.\n" + RELEASE_DEVELOPMENT_CONTEXT + "\n" + buildMarketPracticeContext("release"),ReleaseSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"evidence-score","Score only evidence-derivable dimensions; preserve evidence meaning. Repair only named fields.",EvidenceScoreSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
