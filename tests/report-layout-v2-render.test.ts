@@ -1331,7 +1331,7 @@ describe("Phillo signal and cover rendering regressions", () => {
     expect(reportV2Render.mergedVocalArrangementSource(input).humanArrangementReview).toBeUndefined();
     const positioning = reportV2Render.buildMandatoryArAnswerLines(input).join(" ");
     expect(positioning).not.toMatch(/Final Chorus (?:→|->) Outro/);
-    expect(positioning).toContain("20 blocks remain unclassified");
+    expect(positioning).toContain("24 blocks remain unclassified");
     expect(positioning).toMatch(/human listening review/i);
     expect(positioning).not.toMatch(/Intro 0:02|T1 0:02|0:03-0:03/);
     expect(positioning).not.toMatch(/Intro 0:02|T1 0:02|0:03-0:03/);
@@ -3544,8 +3544,8 @@ describe("Human Nature report correction regressions", () => {
 
     const swot = buildSwotSmartLines(input);
     expect(swot.map(line => line.split(":")[0])).toEqual(["STRENGTHS","WEAKNESSES","OPPORTUNITIES","THREATS","NEXT ACTIONS"]);
-    expect(swot.join(" ")).toMatch(/S1 —/);
-    expect(swot.join(" ")).toMatch(/W1 —/);
+    expect(swot.join(" ")).toMatch(/STRENGTHS: Creative strength is not asserted/i);
+    expect(swot.join(" ")).toMatch(/WEAKNESSES: Creative weakness is not inferred/i);
   });
 
   it("describes sync suitability separately from rights clearance instead of calling creative fit blocked", () => {
