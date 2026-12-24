@@ -563,11 +563,24 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
    demoteRole(item,index,"OUTRO_HANDOFF_NOT_SUPPORTED","A machine Outro requires a short terminal interval immediately following a supported Chorus or Final Chorus; the measured interval is retained without an unsupported song-form label.");
   }
  }
- // Rebuild Verse and repeated Chorus occurrences from chronological order.
+ // Rebuild both the internal role sequence and the public boundary sequence
+ // chronologically. candidateRole must not retain stale source suffixes after
+ // the displayed role has been normalized (Verse 7 -> Verse 2, Chorus 8 -> Chorus 2).
  const canonical=renumberArrangementSectionLabels(merged);
+ const canonicalRoleCandidates=renumberArrangementSectionLabels(merged.map(item=>{
+  const humanReviewed=item.status==="HUMAN_REVIEWED"&&item.humanReviewSource==="USER_REVIEW"&&!!str(item.humanReviewAuditId,"");
+  const candidate=humanReviewed?"":str(item.candidateRole,str(item.label,""));
+  return {label:candidate,displayLabel:candidate};
+ }));
+ const withCanonicalCandidates=canonical.map((item,index)=>{
+  const humanReviewed=item.status==="HUMAN_REVIEWED"&&item.humanReviewSource==="USER_REVIEW"&&!!str(item.humanReviewAuditId,"");
+  return !humanReviewed&&typeof item.candidateRole==="string"
+   ?{...item,candidateRole:canonicalRoleCandidates[index]?.label??item.candidateRole}
+   :item;
+ });
  // Apply the public boundary/role split only after role-sequence validation.
  // This keeps Intro, Pre-Chorus, Final Chorus and Outro guardrails effective.
- return separateUnreviewedArrangementRoles(canonical).map((item,index)=>({...item,index:index+1}));
+ return separateUnreviewedArrangementRoles(withCanonicalCandidates).map((item,index)=>({...item,index:index+1}));
 }
 export function buildArrangementSectionStatusLabel(value:unknown):string{
  const section=rec(value),status=String(section.status??"").toUpperCase();
