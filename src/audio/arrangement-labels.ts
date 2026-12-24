@@ -64,21 +64,16 @@ export function separateUnreviewedArrangementRoles<T extends object>(
     return !label || /^(?:section(?:\s+\d+)?|unknown(?:\s+\d+)?|unclassified)$/i.test(label);
   };
 
-  // Canonicalize the role hypotheses independently from the boundary labels.
-  // This preserves chronological Verse/Chorus occurrence numbering even when
-  // the public section label is deliberately neutral (Section 1, Section 2...).
+  // Keep the model's role hypothesis separate from the independently detected
+  // boundary. Do not renumber or promote a hypothesis without a review record.
   const roleCandidates = items.map((item, index) => {
     const candidate = [item.candidateRole, item.role, item.displayLabel, item.label]
       .find(value => !isNeutral(value));
     const role = typeof candidate === "string" ? candidate.trim() : "";
-    return {
-      ...item,
-      label: role || "Section " + (index + 1),
-      displayLabel: role || "Section " + (index + 1),
-    };
+    return role || undefined;
   });
-  const numberedRoles = renumberArrangementSectionLabels(roleCandidates);
-  const separated = items.map((item, index) => {
+
+  return items.map((item, index) => {
     const status = String(item.status ?? "").toUpperCase();
     const reviewSource = String(item.humanReviewSource ?? "").toUpperCase();
     const reviewAuditId = typeof item.humanReviewAuditId === "string" ? item.humanReviewAuditId.trim() : "";
@@ -86,35 +81,38 @@ export function separateUnreviewedArrangementRoles<T extends object>(
       && reviewSource === "USER_REVIEW"
       && !!reviewAuditId
       && (!auditId || reviewAuditId === auditId);
-    const numberedCandidate = String(numberedRoles[index]?.label ?? "").trim();
-    const candidateRole = isNeutral(numberedCandidate) ? undefined : numberedCandidate;
+    const candidateRole = roleCandidates[index];
     if (humanReviewed) {
       const reviewedLabel = [
-        typeof item.label === "string" ? item.label.trim() : "",
-        typeof item.displayLabel === "string" ? item.displayLabel.trim() : "",
-        typeof item.role === "string" ? item.role.trim() : "",
-        candidateRole ?? "",
-      ].find(value => !isNeutral(value)) ?? "Section " + (index + 1);
+        item.label,
+        item.displayLabel,
+        item.role,
+        candidateRole,
+      ].find(value => !isNeutral(value));
+      const label = typeof reviewedLabel === "string" ? reviewedLabel.trim() : "Section " + (index + 1);
       return {
         ...item,
-        label: reviewedLabel,
-        displayLabel: reviewedLabel,
-        role: reviewedLabel,
+        label,
+        displayLabel: label,
+        role: label,
         roleStatus: "HUMAN_REVIEWED" as const,
-        ...(candidateRole ? { candidateRole: reviewedLabel } : {}),
+        ...(candidateRole ? { candidateRole: label } : {}),
       };
     }
-    const neutralLabel = "Section " + (index + 1);
+
+    const suppliedNeutral = [item.label, item.displayLabel].find(value =>
+      typeof value === "string" && /^section\s+\d+$/i.test(value.trim())
+    );
+    const label = typeof suppliedNeutral === "string" ? suppliedNeutral.trim() : "Section " + (index + 1);
     return {
       ...item,
-      label: neutralLabel,
-      displayLabel: neutralLabel,
+      label,
+      displayLabel: label,
       role: "Unclassified",
       roleStatus: "UNASSIGNED" as const,
       ...(candidateRole ? { candidateRole } : {}),
     };
-  });
-  return separated as Array<T & {
+  }) as Array<T & {
     label: string;
     displayLabel: string;
     role: string;
