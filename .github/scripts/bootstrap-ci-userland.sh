@@ -32,7 +32,7 @@ bootstrap_ci_userland() {
     return 0
   fi
 
-  local packages=(poppler-utils postgresql-16 postgresql-client-16 postgresql-contrib-16)
+  # The worker-fencing gate only needs the PostgreSQL server/client binaries.\n  # Ubuntu noble does not publish a postgresql-contrib-16 candidate in every\n  # configured mirror; contrib is not required for initdb, pg_ctl, createdb or psql.\n  local packages=(poppler-utils postgresql-16 postgresql-client-16)
   local dependency_output
   dependency_output="$(apt-cache "${apt_options[@]}" depends --recurse --no-recommends --no-suggests --no-conflicts --no-breaks --no-replaces --no-enhances "${packages[@]}" 2>/dev/null || true)"
 
