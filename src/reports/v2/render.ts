@@ -1047,7 +1047,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  durationSeconds:number;
  original:{available:boolean;points:Array<{progress:number;energy:number;timeSeconds?:number}>};
  diagnostics:{sourceField:string|null;sourceMethod:string;rawPointCount:number;rawMin:number|null;rawMax:number|null;normalizedPointCount:number;normalizedMin:number|null;normalizedMax:number|null;normalizedVariance:number|null;projectedSamples:number;projectedDepthRows:number;projectedHeightVariance:number|null;projectedYRange:[number,number]|null};
- suggested:{available:boolean;rhythmBasis:"TENTATIVE_BEAT_GRID"|"NO_RELIABLE_BEAT_GRID";recommendations:string[];sections:Array<{label:string;progress:number;energy:number;measuredEnergy:number;adjustment:number;recommendation:string;ruleFired:string;startSeconds:number;endSeconds:number}>;points:Array<{progress:number;energy:number}>};
+ suggested:{available:boolean;rhythmBasis:"TENTATIVE_BEAT_GRID"|"NO_RELIABLE_BEAT_GRID";recommendations:string[];sections:Array<{label:string;candidateRole?:string;candidateRoleStatus?:string;progress:number;energy:number;measuredEnergy:number;adjustment:number;recommendation:string;ruleFired:string;startSeconds:number;endSeconds:number}>;points:Array<{progress:number;energy:number}>};
  summary:string;provenance:string;
  transitions:{transitions:TransitionRetentionRow[];endRetention:number|null;winningPath:string[]};
 }{
@@ -1088,6 +1088,8 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const normalizedSections=page3Arrangement.sections;
  const sections=normalizedSections.map(section=>({
   label:String(section.label??"Section"),
+  ...(typeof section.candidateRole==="string"&&section.candidateRole.trim()?{candidateRole:section.candidateRole}:{}),
+  ...(typeof section.candidateRoleStatus==="string"?{candidateRoleStatus:section.candidateRoleStatus}:{}),
   startSeconds:Math.max(0,Number(section.startSeconds)),
   endSeconds:Math.min(duration,Number(section.endSeconds)),
   status:String(section.status??"")
