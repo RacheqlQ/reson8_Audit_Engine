@@ -16,7 +16,7 @@ describe("shared marketing lifecycle resolver", () => {
     expect(result.identityConfidence).toBe("NOT_APPLICABLE");
   });
 
-  it("uses a reconciled historical release date for lifecycle without claiming a DSP link was supplied", () => {
+  it("keeps a master-only lifecycle pre-release even when the release date is independently reconciled", () => {
     const result = resolveMarketingLifecycle({
       evidence: {
         releaseDate: "2025-08-24",
@@ -31,10 +31,10 @@ describe("shared marketing lifecycle resolver", () => {
       generatedAt: "2026-12-15T05:00:00.000Z",
       executionMode: "master",
     });
-    expect(result.lifecycle).toBe("POST_RELEASE");
+    expect(result.lifecycle).toBe("PRE_RELEASE");
     expect(result.dspLinkSupplied).toBe(false);
-    expect(result.nextGate).toMatch(/source-attributed historical release date/i);
-    expect(result.nextGate).toMatch(/confirming live DSP availability/i);
+    expect(result.releaseDateDetermined).toBe(true);
+    expect(result.nextGate).toMatch(/no DSP link was supplied/i);
   });
 
   it("does not determine a release date from one recognized catalogue alone", () => {
@@ -72,12 +72,12 @@ describe("shared marketing lifecycle resolver", () => {
       generatedAt: "2026-12-15T05:00:00.000Z",
       executionMode: "master",
     });
-    expect(result.lifecycle).toBe("POST_RELEASE");
+    expect(result.lifecycle).toBe("PRE_RELEASE");
     expect(result.dspLinkSupplied).toBe(false);
-    expect(result.releaseDateDetermined).toBe(true);
+    expect(result.releaseDateDetermined).toBe(false);
   });
 
-  it("uses independently traceable catalogue presence for post-release context without claiming a supplied DSP link", () => {
+  it("does not treat catalogue presence as a supplied DSP link", () => {
     const result = resolveMarketingLifecycle({
       evidence: {
         reconciliation: {
@@ -93,10 +93,9 @@ describe("shared marketing lifecycle resolver", () => {
       },
       executionMode: "master",
     });
-    expect(result.lifecycle).toBe("POST_RELEASE");
+    expect(result.lifecycle).toBe("PRE_RELEASE");
     expect(result.dspLinkSupplied).toBe(false);
-    expect(result.nextGate).toMatch(/recognized, source-linked catalogue record/i);
-    expect(result.nextGate).toMatch(/exact uploaded recording version/i);
+    expect(result.nextGate).toMatch(/pre-release campaign/i);
   });
 
   it("requires reconciled artist and title fields before a catalogue record changes lifecycle", () => {
@@ -175,7 +174,8 @@ describe("shared marketing lifecycle resolver", () => {
       generatedAt: "2026-12-15T05:00:00.000Z",
       executionMode: "master",
     });
-    expect(result.lifecycle).toBe("POST_RELEASE");
+    expect(result.lifecycle).toBe("PRE_RELEASE");
+    expect(result.releaseDateDetermined).toBe(true);
   });
 
   it("does not infer a released lifecycle from an unverified historical date", () => {
