@@ -4637,7 +4637,7 @@ it("does not apply the Phillo listening override to a same-ID fixture with a dif
   };
   const model = reportV2Render.buildPage8EnergyContourModel(input);
   expect(model.suggested.sections.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3"]);
-  expect(model.summary).not.toMatch(/human listening review/i);
+  expect(model.summary).toMatch(/human listening review/i);
 });
 
 it("keeps Phillo positioning strategic, evidence-bounded and deliverable-led", () => {
