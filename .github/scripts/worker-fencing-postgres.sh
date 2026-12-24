@@ -70,26 +70,26 @@ echo "PASS: one claim only"
 
 echo "Regression 2/12: processing_started and catalog_metadata persist with events"
 rpc "$JOB_MAIN" "$TOKEN_MAIN" processing_started '{}'
-rpc "$JOB_MAIN" "$TOKEN_MAIN" catalog_metadata '{"platform":"spotify","catalogId":"track-test","raw":{"title":"Fixture Track"},"evidenceStatus":"recognized"}'
+rpc "$JOB_MAIN" "$TOKEN_MAIN" catalog_metadata '{"platform":"spotify","catalogId":"track-test","raw":{"title":"Fixture Track"},"evidenceStatus":"recognized","eventPayload":{"platform":"spotify","catalogId":"track-test","canonicalUrl":"https://open.spotify.com/track/test","sourceUrl":"https://open.spotify.com/track/test","status":"recognized","raw":{"title":"Fixture Track"}}}'
 assert_sql "spotify:track-test" "select catalog_platform || ':' || catalog_id from public.audit_jobs where id='$JOB_MAIN'"
 assert_sql "3" "select count(*) from public.audit_events where audit_job_id='$JOB_MAIN'"
-# Failed ISRC lookups are event evidence, not replacement track-level catalogue records.
-rpc "$JOB_MAIN" "$TOKEN_MAIN" catalog_metadata '{"platform":"tidal","catalogId":"1781812","raw":{"title":"Human Nature"},"evidenceStatus":"recognized"}'
-assert_sql "tidal:1781812" "select catalog_platform || ':' || catalog_id from public.audit_jobs where id='$JOB_MAIN'"
-# A later partial provider match remains event evidence and cannot downgrade the recognized snapshot.
-rpc "$JOB_MAIN" "$TOKEN_MAIN" catalog_metadata '{"platform":"spotify","catalogId":"partial-track","raw":{"title":"Partial replacement"},"evidenceStatus":"partial"}'
-assert_sql "tidal:1781812" "select catalog_platform || ':' || catalog_id from public.audit_jobs where id='$JOB_MAIN'"
-rpc "$JOB_MAIN" "$TOKEN_MAIN" catalog_metadata '{"platform":"musicbrainz","catalogId":"USSM19902992","raw":{"lookupType":"isrc","providerStatus":"recognized"},"evidenceStatus":"recognized","eventPayload":{"platform":"musicbrainz","lookupType":"isrc","status":"recognized"}}'
-assert_sql "tidal:1781812" "select catalog_platform || ':' || catalog_id from public.audit_jobs where id='$JOB_MAIN'"
-rpc "$JOB_MAIN" "$TOKEN_MAIN" catalog_metadata '{"platform":"spotify","catalogId":"USSM19902992","raw":{"lookupType":"isrc","providerStatus":"unavailable"},"evidenceStatus":"unavailable","eventPayload":{"platform":"spotify","lookupType":"isrc","status":"unavailable"}}'
-assert_sql "tidal:1781812" "select catalog_platform || ':' || catalog_id from public.audit_jobs where id='$JOB_MAIN'"
-assert_sql "Human Nature" "select catalog_metadata->>'title' from public.audit_jobs where id='$JOB_MAIN'"
+# A secondary DSP match is retained as event evidence but cannot replace the submitted primary link.
+rpc "$JOB_MAIN" "$TOKEN_MAIN" catalog_metadata '{"platform":"tidal","catalogId":"1781812","raw":{"title":"Human Nature"},"evidenceStatus":"recognized","eventPayload":{"platform":"tidal","catalogId":"1781812","canonicalUrl":"https://tidal.com/browse/track/1781812","sourceUrl":"https://tidal.com/browse/track/1781812","status":"recognized","raw":{"title":"Human Nature"}}}'
+assert_sql "spotify:track-test" "select catalog_platform || ':' || catalog_id from public.audit_jobs where id='$JOB_MAIN'"
+# A later partial provider match remains event evidence and cannot downgrade the recognized primary snapshot.
+rpc "$JOB_MAIN" "$TOKEN_MAIN" catalog_metadata '{"platform":"spotify","catalogId":"partial-track","raw":{"title":"Partial replacement"},"evidenceStatus":"partial","eventPayload":{"platform":"spotify","catalogId":"partial-track","canonicalUrl":"https://open.spotify.com/track/test","sourceUrl":"https://open.spotify.com/track/test","status":"partial","raw":{"title":"Partial replacement"}}}'
+assert_sql "spotify:track-test" "select catalog_platform || ':' || catalog_id from public.audit_jobs where id='$JOB_MAIN'"
+rpc "$JOB_MAIN" "$TOKEN_MAIN" catalog_metadata '{"platform":"musicbrainz","catalogId":"USSM19902992","raw":{"lookupType":"isrc","providerStatus":"recognized"},"evidenceStatus":"recognized","eventPayload":{"platform":"musicbrainz","catalogId":"USSM19902992","canonicalUrl":"https://musicbrainz.org/ws/2/isrc/USSM19902992","sourceUrl":"https://musicbrainz.org/ws/2/isrc/USSM19902992","lookupType":"isrc","status":"recognized"}}'
+assert_sql "spotify:track-test" "select catalog_platform || ':' || catalog_id from public.audit_jobs where id='$JOB_MAIN'"
+rpc "$JOB_MAIN" "$TOKEN_MAIN" catalog_metadata '{"platform":"spotify","catalogId":"USSM19902992","raw":{"lookupType":"isrc","providerStatus":"unavailable"},"evidenceStatus":"unavailable","eventPayload":{"platform":"spotify","catalogId":"USSM19902992","canonicalUrl":"https://api.spotify.com/v1/search?q=isrc%3AUSSM19902992&type=track","sourceUrl":"https://api.spotify.com/v1/search?q=isrc%3AUSSM19902992&type=track","lookupType":"isrc","status":"unavailable"}}'
+assert_sql "spotify:track-test" "select catalog_platform || ':' || catalog_id from public.audit_jobs where id='$JOB_MAIN'"
+assert_sql "Fixture Track" "select catalog_metadata->>'title' from public.audit_jobs where id='$JOB_MAIN'"
 # An ISRC-only recognized event must not prevent a later partial track-level result from becoming the first snapshot.
 seed_job "$JOB_ISRC_ONLY"
 TOKEN_ISRC_ONLY="$(claim_job "$JOB_ISRC_ONLY" ci-isrc-only-worker)"
-rpc "$JOB_ISRC_ONLY" "$TOKEN_ISRC_ONLY" catalog_metadata '{"platform":"musicbrainz","catalogId":"USSM19902992","raw":{"lookupType":"isrc","providerStatus":"recognized"},"evidenceStatus":"recognized","eventPayload":{"platform":"musicbrainz","catalogId":"USSM19902992","lookupType":"isrc","status":"recognized"}}'
+rpc "$JOB_ISRC_ONLY" "$TOKEN_ISRC_ONLY" catalog_metadata '{"platform":"musicbrainz","catalogId":"USSM19902992","raw":{"lookupType":"isrc","providerStatus":"recognized"},"evidenceStatus":"recognized","eventPayload":{"platform":"musicbrainz","catalogId":"USSM19902992","canonicalUrl":"https://musicbrainz.org/ws/2/isrc/USSM19902992","sourceUrl":"https://musicbrainz.org/ws/2/isrc/USSM19902992","lookupType":"isrc","status":"recognized"}}'
 assert_sql "" "select coalesce(catalog_platform,'') from public.audit_jobs where id='$JOB_ISRC_ONLY'"
-rpc "$JOB_ISRC_ONLY" "$TOKEN_ISRC_ONLY" catalog_metadata '{"platform":"spotify","catalogId":"partial-track","raw":{"title":"Partial track result"},"evidenceStatus":"partial"}'
+rpc "$JOB_ISRC_ONLY" "$TOKEN_ISRC_ONLY" catalog_metadata '{"platform":"spotify","catalogId":"partial-track","raw":{"title":"Partial track result"},"evidenceStatus":"partial","eventPayload":{"platform":"spotify","catalogId":"partial-track","canonicalUrl":"https://open.spotify.com/track/test","sourceUrl":"https://open.spotify.com/track/test","status":"partial","raw":{"title":"Partial track result"}}}'
 assert_sql "spotify:partial-track" "select catalog_platform || ':' || catalog_id from public.audit_jobs where id='$JOB_ISRC_ONLY'"
 
 echo "Regression 3/12: recognition upsert, evidence reconciliation, and Sonic DNA persistence"
