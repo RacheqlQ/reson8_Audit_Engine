@@ -427,26 +427,29 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   const abstained=item.abstained===true||
    String(item.status??"").toUpperCase()==="ABSTAINED"||
    (finite(item.confidence)&&Number(item.confidence)<0.63);
-  const neutralLabel="Section "+(index+1);
+  const suppliedBoundary=[item.label,item.displayLabel].find(value=>
+   typeof value==="string"&&/^section\s+\d+$/i.test(value.trim())
+  );
+  const neutralLabel=typeof suppliedBoundary==="string"?suppliedBoundary.trim():"Section "+(index+1);
   const roleHypothesis=[item.candidateRole,item.role,neutralSection?item.displayLabel:item.label,sourceLabel]
    .find(value=>typeof value==="string"&&!!value.trim()&&!/^(?:section(?:\s+\d+)?|unknown(?:\s+\d+)?|unclassified)$/i.test(value.trim()));
-  // Keep the role hypothesis available to sequence-level validation. Generic
-  // boundary labels are never treated as musical-role evidence.
-  const workingRole=typeof roleHypothesis==="string"?roleHypothesis.trim():"";
+  const workingRole=typeof roleHypothesis==="string"?workingRole=roleHypothesis.trim():"";
+  // Boundaries remain neutral regardless of machine role confidence. Keep the
+  // model's hypothesis and its status in separate fields for listening review.
   if(abstained)return {
    ...item,
-   label:workingRole||neutralLabel,
-   displayLabel:workingRole||neutralLabel,
-   ...(workingRole&&!/^section(?:\s+\d+)?$/i.test(workingRole)?{candidateRole:workingRole,candidateRoleStatus:"ABSTAINED"}:{}),
+   label:neutralLabel,
+   displayLabel:neutralLabel,
+   ...(workingRole?{candidateRole:workingRole,candidateRoleStatus:"ABSTAINED"}:{}),
    status:"ABSTAINED",
    abstained:true,
    provisional:true,
   };
   return {
    ...item,
-   label:workingRole||neutralLabel,
-   displayLabel:workingRole||neutralLabel,
-   ...(workingRole&&!/^section(?:\s+\d+)?$/i.test(workingRole)?{candidateRole:workingRole,candidateRoleStatus:"PROVISIONAL"}:{}),
+   label:neutralLabel,
+   displayLabel:neutralLabel,
+   ...(workingRole?{candidateRole:workingRole,candidateRoleStatus:"PROVISIONAL"}:{}),
    status:"PROVISIONAL",
    abstained:false,
    provisional:true,
@@ -456,7 +459,10 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  for(const item of sorted){
   const rawLabel=str(item.label,""),displayLabel=str(item.displayLabel,"");
   const genericLabel=!rawLabel||/^section(?:\s+\d+)?$/i.test(rawLabel)||/^unknown(?:\s+\d+)?$/i.test(rawLabel);
-  const label=normalizeArrangementLabel(genericLabel?(displayLabel||rawLabel):rawLabel,merged.length),previous=merged[merged.length-1];
+  const suppliedNeutral=genericLabel?(displayLabel||rawLabel):"";
+  const label=genericLabel&&/^section\s+\d+$/i.test(suppliedNeutral.trim())
+   ?suppliedNeutral.trim()
+   :normalizeArrangementLabel(genericLabel?(displayLabel||rawLabel):rawLabel,merged.length),previous=merged[merged.length-1];
   const start=Math.max(0,Number(item.startSeconds)),end=Number(item.endSeconds);
   // Preserve source timestamps. The annotation contract requires overlaps to be
   // visible as review conflicts, never silently clipped into false precision.
