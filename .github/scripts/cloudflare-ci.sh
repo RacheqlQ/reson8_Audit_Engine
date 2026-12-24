@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Cloudflare Workers Builds runs as an unprivileged user. Install the required
-# command-line tools into a disposable userland instead of relying on sudo/apt install.
+# Install the complete release-gate toolchain before running tests. A missing
+# tool is a hard CI failure, never a skipped or deferred release gate.
 source .github/scripts/bootstrap-ci-userland.sh
 bootstrap_ci_userland
 
@@ -10,37 +10,39 @@ npm test
 npm run build
 npm run evaluate:audio
 
-# The page-count gate is independent from text/layout validation.
+# These checks require real Poppler CLI binaries; page count alone is not enough.
 npm run sample-report:page-count
+npm run sample-report
+npm run sample-report:v2
 
-blocked_gates=()
+# Always use a fresh local PostgreSQL 17 cluster. This keeps the integration
+# suite genuinely multi-session while ensuring no persistent/production DB is used.
+unset WORKER_FENCING_DATABASE_URL
+PGDATA="$(mktemp -d "${TMPDIR:-/tmp}/reson8-pgdata.XXXXXX")"
+PGPORT_CI="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
+PGUSER_CI="$(id -un)"
+PGSHARE="$(pg_config --sharedir)"
 
-if command -v pdftotext >/dev/null 2>&1 && command -v pdfinfo >/dev/null 2>&1 && command -v pdftoppm >/dev/null 2>&1; then
-  npm run sample-report
-  npm run sample-report:v2
-else
-  blocked_gates+=("Poppler tools could not be bootstrapped in the ephemeral Cloudflare runner; PDF text, geometry, overlap and raster checks did not execute.")
-fi
-
-# Use a disposable PostgreSQL cluster owned by the current unprivileged build user.
-# No production database URL or persistent service is used.
-if [ -z "${WORKER_FENCING_DATABASE_URL:-}" ] && command -v initdb >/dev/null 2>&1 && command -v pg_ctl >/dev/null 2>&1 && command -v psql >/dev/null 2>&1; then
-  PGDATA="$(mktemp -d "${TMPDIR:-/tmp}/reson8-pgdata.XXXXXX")"
-  PGPORT_CI=55432
-  if initdb -D "$PGDATA" -L "$CI_USERLAND/root/usr/share/postgresql/16" --auth=trust --username="$(id -un)" &&
-     pg_ctl -D "$PGDATA" -o "-h 127.0.0.1 -p $PGPORT_CI -F" -w start; then
-    export WORKER_FENCING_DATABASE_URL="postgresql://$(id -un)@127.0.0.1:$PGPORT_CI/reson8_worker_fencing_ci"
-    createdb -h 127.0.0.1 -p "$PGPORT_CI" -U "$(id -un)" reson8_worker_fencing_ci
-    bash .github/scripts/worker-fencing-postgres.sh
-    pg_ctl -D "$PGDATA" -m fast -w stop
+cleanup_postgres() {
+  local result=$?
+  trap - EXIT
+  if [[ -n "${PGDATA:-}" && -d "$PGDATA" ]]; then
+    if pg_ctl -D "$PGDATA" status >/dev/null 2>&1; then
+      if ! pg_ctl -D "$PGDATA" -m fast -w stop; then
+        echo "Failed to stop the disposable PostgreSQL test cluster cleanly" >&2
+        result=1
+      fi
+    fi
     rm -rf "$PGDATA"
-  else
-    blocked_gates+=("Disposable PostgreSQL could not initialize or start; worker-fencing integration did not execute.")
   fi
-elif [ -n "${WORKER_FENCING_DATABASE_URL:-}" ] && command -v psql >/dev/null 2>&1; then
-  bash .github/scripts/worker-fencing-postgres.sh
-else
-  blocked_gates+=("PostgreSQL worker-fencing integration did not execute; portable PostgreSQL binaries are unavailable.")
-fi
+  exit "$result"
+}
+trap cleanup_postgres EXIT
 
-node scripts/release-gate-status.mjs "${blocked_gates[@]}"
+initdb -D "$PGDATA" -L "$PGSHARE" --auth=trust --username="$PGUSER_CI" --no-instructions
+pg_ctl -D "$PGDATA" -o "-h 127.0.0.1 -p $PGPORT_CI -F" -w start
+createdb -h 127.0.0.1 -p "$PGPORT_CI" -U "$PGUSER_CI" reson8_worker_fencing_ci
+export WORKER_FENCING_DATABASE_URL="postgresql://$PGUSER_CI@127.0.0.1:$PGPORT_CI/reson8_worker_fencing_ci"
+bash .github/scripts/worker-fencing-postgres.sh
+
+node scripts/release-gate-status.mjs
