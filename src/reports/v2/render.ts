@@ -1226,7 +1226,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const projectedYVariance=projectedY.length?projectedY.reduce((sum,value)=>sum+Math.pow(value-projectedYMean,2),0)/projectedY.length:null;
  const unclassifiedSectionCount=sections.filter(section=>!isRecognizedArrangementLabel(section.label)).length;
 
- const roleHypotheses=sections.filter(section=>typeof section.candidateRole==="string"&&String(section.candidateRole).trim());
+ const roleHypotheses=sections.filter(section=>typeof section.candidateRole==="string"&&String(section.candidateRole).trim()&&String(section.candidateRoleStatus??"").toUpperCase()!=="ABSTAINED");
  const hypothesisSummary=roleHypotheses.length?" Provisional role hypotheses, not confirmed: "+roleHypotheses.map(section=>String(section.label)+" may be "+String(section.candidateRole)).join("; ")+".":"";
  const sectionSummary=sections.length
   ?"Signal-derived section boundaries: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 boundary has a neutral label; its musical role is unassigned.":unclassifiedSectionCount+" boundaries have neutral labels; their musical roles are unassigned."):"All displayed musical roles are confirmed by user listening review.")+hypothesisSummary
@@ -3469,7 +3469,7 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
   const localExtensions=sections.filter(section=>section.localSongFormExtension===true).length;
   const localExtensionReviews=sections.filter(section=>section.localExtensionReviewRequired===true).length;
   const unclassified=sections.filter(section=>(!isRecognizedArrangementLabel(String(section.label??""))&&section.localSongFormExtension!==true)||/^unclassified$/i.test(String(section.label??""))).length;
-  const roleHypotheses=sections.filter(section=>typeof section.candidateRole==="string"&&String(section.candidateRole).trim()&&!section.localSongFormExtension);
+  const roleHypotheses=sections.filter(section=>typeof section.candidateRole==="string"&&String(section.candidateRole).trim()&&!section.localSongFormExtension&&String(section.candidateRoleStatus??"").toUpperCase()!=="ABSTAINED");
   const hypothesisNote=roleHypotheses.length?"Provisional model role hypotheses (not confirmed): "+roleHypotheses.map(section=>String(section.label)+" may be "+String(section.candidateRole)).join("; ")+".":"";
   const boundaryConflicts=sections.filter(section=>section.boundaryReviewRequired===true).length;
   const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections,mergedVocalArrangementSource(input).humanArrangementReview);
@@ -3497,7 +3497,7 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
  };
  const unclassified=sections.filter(section=>/^Section(?:\s+\d+)?$/i.test(String(section.label??"").trim()));
  const roleSections=sections.filter(section=>!/^Section(?:\s+\d+)?$/i.test(String(section.label??"").trim()));
- const roleHypotheses=sections.filter(section=>typeof section.candidateRole==="string"&&String(section.candidateRole).trim());
+ const roleHypotheses=sections.filter(section=>typeof section.candidateRole==="string"&&String(section.candidateRole).trim()&&String(section.candidateRoleStatus??"").toUpperCase()!=="ABSTAINED");
  const reviewedEditorialSections=sections.filter(section=>
   section.humanReviewSource==="USER_REVIEW"||String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"
  );
@@ -4460,7 +4460,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    const start=Math.max(0,Math.min(duration,Number(section.startSeconds))),end=Math.max(start,Math.min(duration,Number(section.endSeconds))),durationLabel=formatArrangementTimelineTime(Math.max(0,end-start));
    const confidence=buildArrangementSectionStatusLabel(section);
    page.drawRectangle({x:gx,y:gy-1,width:6,height:6,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
-   const candidateRole=typeof section.candidateRole==="string"&&section.candidateRole.trim()?" · Hypothesis: "+section.candidateRole:"";
+   const candidateRole=typeof section.candidateRole==="string"&&section.candidateRole.trim()?" · "+(String(section.candidateRoleStatus??"").toUpperCase()==="ABSTAINED"?"Rejected hypothesis: ":"Hypothesis: ")+section.candidateRole:"";
    const guideLabel=String(section.label??"Section "+(index+1))+" · "+confidence+candidateRole+(section.boundaryReviewRequired?" · BOUNDARY":"");
    const guideLabelWidth=fonts.bold.widthOfTextAtSize(guideLabel,8.0);
    const guideLabelSize=Math.max(5.8,Math.min(8.0,8.0*98/Math.max(1,guideLabelWidth)));
