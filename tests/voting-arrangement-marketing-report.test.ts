@@ -141,7 +141,7 @@ describe("voting-backed confirmation and report consistency", () => {
 
 
 describe("DSP-driven release lifecycle decision tree", () => {
-  it("selects POST_RELEASE from a source-attributed reconciled historical date without claiming a DSP link was supplied", () => {
+  it("keeps a master-only audit PRE_RELEASE when only a source-reported historical date is present", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.fixture = false;
     input.generatedAt = "2026-12-04T12:00:00.000Z";

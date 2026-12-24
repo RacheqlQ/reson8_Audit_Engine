@@ -3227,7 +3227,11 @@ export function buildReleaseDateStatus(input: AuditReportInput): { verdict: "DET
 function hasReleaseDateConflict(input:AuditReportInput):boolean{
  const evidence=rec(input.evidence),reconciliation=rec(evidence.reconciliation);
  const conflicts=arr(reconciliation.conflicts).some(value=>String(rec(value).field??"").replace(/[^a-z]/gi,"").toLowerCase()==="releasedate");
- const releaseDifferences=arr(reconciliation.releaseContextDifferences).some(value=>String(rec(value).field??"").replace(/[^a-z]/gi,"").toLowerCase()==="releasedate");
+ const releaseDifferences=arr(reconciliation.releaseContextDifferences).some(value=>{
+  const item=rec(value);
+  return String(item.field??"").replace(/[^a-z]/gi,"").toLowerCase()==="releasedate"
+   && new Set(arr(item.values).map(date=>date.slice(0,10)).filter(date=>/^\d{4}-\d{2}-\d{2}$/.test(date))).size>1;
+ });
  const sources=arr(evidence.metadataSources).length?arr(evidence.metadataSources):arr(evidence.catalogSources);
  const dates=new Set(sources.map(value=>{
   const item=rec(value);
