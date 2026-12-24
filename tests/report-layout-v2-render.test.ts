@@ -930,10 +930,11 @@ describe("Page 8 dual energy contour model", () => {
     const model = reportV2Render.buildPage8EnergyContourModel(input);
     expect(model.suggested.available).toBe(true);
     expect(model.suggested.points).toHaveLength(201);
-    expect(model.summary).toContain("First chorus arrives at 60.00s");
-    expect(model.summary).toContain("Nearest tentative beat grid anchor: 60.00s");
+    expect(model.summary).toContain("No human-reviewed Verse or Chorus role is available");
+    expect(model.summary).not.toContain("First chorus arrives at 60.00s");
+    expect(model.summary).not.toContain("Nearest tentative beat grid anchor: 60.00s");
     expect(model.suggested.sections.map((section: any) => section.label)).toEqual([
-      "Intro", "Verse 1", "Chorus 1", "Verse 2",
+      "Section 1", "Section 2", "Section 3", "Section 4",
     ]);
   });
 
