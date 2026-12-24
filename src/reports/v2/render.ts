@@ -3527,7 +3527,7 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
    continue;
   }
   if(section.boundaryReviewRequired===true){
-   lines.push(label+" ("+clock(start)+"–"+clock(end)+"): overlapping boundary retained; confirm the exact hand-off by listening before making section-specific edits. [Boundary review required; see page 3.]");
+   lines.push(label+" ("+clock(start)+"–"+clock(end)+"): overlapping section boundaries are retained for listening review; confirm the exact hand-off before making section-specific edits. [Boundary review required; see page 3.]");
    continue;
   }
   const basis=section.humanReviewSource==="USER_REVIEW"||section.status==="HUMAN_REVIEWED"
