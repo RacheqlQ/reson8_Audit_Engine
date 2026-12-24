@@ -888,7 +888,10 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
   ];
   const culturalBasis=[...new Set(sceneFitReferences.map(reference=>reference.matchBasis))];
   const recordingResearchDisclosure=recordingContextItems.length
-    ? "Recording-specific secondary research context: "+recordingContextItems.map(item=>clean(item.title)+(clean(item.summary)?": "+clean(item.summary):"")+" Source: "+clean(item.sourceUrl)+(clean(item.retrievedAt)?" (retrieved "+clean(item.retrievedAt).slice(0,10)+")":"")+". This is contextual reference material, not audio evidence, audience demand or performance data."
+    ? "Recording-specific secondary research context: "+recordingContextItems.map(item=>{
+        const summary=clean(item.summary),retrievedAt=clean(item.retrievedAt);
+        return clean(item.title)+(summary?": "+summary:"")+" Source: "+clean(item.sourceUrl)+(retrievedAt?" (retrieved "+retrievedAt.slice(0,10)+")":"");
+      }).join(" | ")+". This is contextual reference material, not audio evidence, audience demand or performance data."
     : "";
   const mapDisclosure=visuals.length ? [
     "The global atlas includes clickable, source-backed cultural research references; grey coverage markers show where documented context is available, not where this recording has proven audience fit.",
