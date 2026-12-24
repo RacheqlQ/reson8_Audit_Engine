@@ -328,7 +328,7 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       { label: "Chorus", startSeconds: 32, endSeconds: 48, repeat_group: "chorus", repeat_index: 2, ...testSectionEvidence },
     ]);
     expect(sections.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3"]);
-    expect(sections.map(section => section.candidateRole)).toEqual(["Verse", "Chorus", "Chorus"]);
+    expect(sections.map(section => section.candidateRole)).toEqual(["Verse 1", "Chorus 1", "Chorus 2"]);
     expect(sections).toHaveLength(3);
   });
 
@@ -392,7 +392,7 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       { label: "Outro", startSeconds: 36, endSeconds: 48, ...testSectionEvidence },
     ]);
     expect(sections.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3", "Section 4"]);
-    expect(sections.map(section => section.candidateRole)).toEqual(["Chorus", "Chorus", "Bridge", "Outro"]);
+    expect(sections.map(section => section.candidateRole)).toEqual(["Chorus 1", "Chorus 2", "Bridge", "Outro"]);
   });
 
   it("keeps Final Chorus only for a repeated chorus in the terminal position", () => {
@@ -404,7 +404,7 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       { label: "Outro", startSeconds: 56, endSeconds: 64, ...testSectionEvidence },
     ]);
     expect(sections.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3", "Section 4", "Section 5"]);
-    expect(sections.map(section => section.candidateRole)).toEqual(["Verse", "Chorus", "Bridge", "Final Chorus", "Outro"]);
+    expect(sections.map(section => section.candidateRole)).toEqual(["Verse 1", "Chorus 1", "Bridge", "Final Chorus", "Outro"]);
   });
 
   it("distinguishes human-reviewed, provisional and abstained section labels on Page 3", () => {
@@ -1439,10 +1439,11 @@ describe("arrangement section normalization", () => {
       { index: 4, label: "Chorus", startSeconds: 29, endSeconds: 45, provisional: true, ...testSectionEvidence },
     ]);
     expect(sections.map(({ label, startSeconds, endSeconds }) => ({ label, startSeconds, endSeconds }))).toEqual([
-      { label: "Intro", startSeconds: 0, endSeconds: 10 },
-      { label: "Verse 1", startSeconds: 8, endSeconds: 30 },
-      { label: "Chorus", startSeconds: 29, endSeconds: 45 },
+      { label: "Section 1", startSeconds: 0, endSeconds: 10 },
+      { label: "Section 2", startSeconds: 8, endSeconds: 30 },
+      { label: "Section 3", startSeconds: 29, endSeconds: 45 },
     ]);
+    expect(sections.map(section => section.candidateRole)).toEqual(["Intro", "Verse 1", "Chorus 1"]);
     expect(sections.map(section => section.boundaryReviewRequired)).toEqual([true, true, true]);
   });
 
@@ -3682,7 +3683,7 @@ describe("Human Nature A&R report regressions", () => {
     expect(model.summary).toMatch(/section-aware editorial energy target/i);
     expect(model.summary).toMatch(/human listening review/i);
     expect(model.summary).not.toMatch(/reference-song|role-level energy priors|exact artist\/title match/i);
-    expect(model.ruleFired).not.toContain("REFERENCE_ARRANGEMENT_ENERGY_PRIOR");
+    expect(model.suggested.sections.map(section => section.ruleFired).join(" ")).not.toContain("REFERENCE_ARRANGEMENT_ENERGY_PRIOR");
   });
 
   it("does not import reference-song labels or timestamps into a different master edit", () => {
