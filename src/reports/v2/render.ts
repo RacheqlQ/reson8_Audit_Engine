@@ -4394,7 +4394,8 @@ export function buildVocalActivityMetricLine(input:{
 }
 export function buildPage3GuideLabelContent(section:Record<string,unknown>):{label:string;detail:string}{
  const label=String(section.label??"Section");
- const candidateRole=typeof section.candidateRole==="string"&&section.candidateRole.trim()?"Hypothesis: "+section.candidateRole.trim():"";
+ const candidateRole=typeof section.candidateRole==="string"&&section.candidateRole.trim()
+  ?(String(section.candidateRoleStatus??"").toUpperCase()==="ABSTAINED"?"Rejected hypothesis: ":"Hypothesis: ")+section.candidateRole.trim():"";
  const confidence=buildArrangementSectionStatusLabel(section);
  const boundary=section.boundaryReviewRequired?"BOUNDARY REVIEW":"";
  return {label,detail:[confidence,candidateRole,boundary].filter(Boolean).join(" · ")};
