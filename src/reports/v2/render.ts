@@ -1124,15 +1124,23 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  // hypotheses remain separate; only user-reviewed roles are displayed.
  const page3Arrangement=buildPage3ArrangementEvidence(input);
  const normalizedSections=page3Arrangement.sections;
- const sections:Record<string,unknown>[]=normalizedSections.map((section):Record<string,unknown>=>({
+ type Page8Section=Record<string,unknown>&{
+  label:string;candidateRole?:string;candidateRoleStatus?:string;
+  startSeconds:number;endSeconds:number;status:string;
+  humanReviewSource?:string;humanReviewAuditId?:string;abstained?:boolean;
+ };
+ const sections:Page8Section[]=normalizedSections.map((section):Page8Section=>({
   ...section,
   label:String(section.label??"Section"),
   ...(typeof section.candidateRole==="string"&&section.candidateRole.trim()?{candidateRole:section.candidateRole}:{}),
   ...(typeof section.candidateRoleStatus==="string"?{candidateRoleStatus:section.candidateRoleStatus}:{}),
   startSeconds:Math.max(0,Number(section.startSeconds)),
   endSeconds:Math.min(duration,Number(section.endSeconds)),
-  status:String(section.status??"")
- })).filter(section=>Number(section.endSeconds)>Number(section.startSeconds));
+  status:String(section.status??""),
+  ...(typeof section.humanReviewSource==="string"?{humanReviewSource:section.humanReviewSource}:{}),
+  ...(typeof section.humanReviewAuditId==="string"?{humanReviewAuditId:section.humanReviewAuditId}:{}),
+  ...(typeof section.abstained==="boolean"?{abstained:section.abstained}:{})
+ })).filter(section=>section.endSeconds>section.startSeconds);
  const meanForSection=(section:{startSeconds:number;endSeconds:number})=>{
   const values=normalized.filter(point=>point.timeSeconds>=section.startSeconds&&point.timeSeconds<section.endSeconds).map(point=>point.energy);
   if(values.length)return values.reduce((sum,value)=>sum+value,0)/values.length;
