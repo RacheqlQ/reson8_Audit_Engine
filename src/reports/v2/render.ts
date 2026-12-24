@@ -2367,12 +2367,14 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    // The merged display object may carry a reviewed arrangement without the
    // original abstained interval collection alongside it.
    const measuredSource=[
-    arr(rawPage.inferredSections),
+    // The canonical section map is the report's source of truth. Prefer it
+    // over stale legacy inferredSections arrays when both are persisted.
     arr(rec(rawPage.arrangementAnalysis).sections),
-    arr(persistedArrangement.inferredSections),
     arr(rec(persistedArrangement.arrangementAnalysis).sections),
-    arr(legacyVocal.inferredSections),
     arr(rec(legacyVocal.arrangementAnalysis).sections),
+    arr(rawPage.inferredSections),
+    arr(persistedArrangement.inferredSections),
+    arr(legacyVocal.inferredSections),
     arr(source.inferredSections)
    ].find(candidate=>candidate.length>0)??[];
    const measuredSections=measuredSource.map(value=>rec(value));
