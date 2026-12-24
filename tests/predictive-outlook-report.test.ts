@@ -398,7 +398,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
   });
 
   it("uses a sourced artist profile as origin context without mislabelling it as regional fit or audience demand", () => {
-    const blocks = buildPredictiveOutlookBlocks({
+    const block = buildPredictiveOutlookBlocks({
       generatedAt: "2026-12-23T12:00:00.000Z",
       evidence: {
         fixture: false,
