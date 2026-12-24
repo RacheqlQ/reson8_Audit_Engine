@@ -1159,7 +1159,10 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   if(normalized==="outro")return "Outro";
   return "Section";
  };
- const proposedSections=sections.map(section=>({
+ type ProposedPage8Section=Page8Section&{
+  progress:number;measuredEnergy:number;energy:number;adjustment:number;ruleFired:string;recommendation:string;
+ };
+ const proposedSections:ProposedPage8Section[]=sections.map((section):ProposedPage8Section=>({
   ...section,
   progress:(section.startSeconds+section.endSeconds)/(2*duration),
   measuredEnergy:meanForSection(section),
@@ -1175,7 +1178,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const transitionAt=(section:{startSeconds:number})=>canonicalTransitions.find(transition=>
   finite(transition.timestampSeconds)&&Math.abs(Number(transition.timestampSeconds)-section.startSeconds)<=1.5
  );
- const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(normalizedSections,mergedVocalArrangementSource(input).humanArrangementReview);
+ const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections,mergedVocalArrangementSource(input).humanArrangementReview);
  const recommendations:string[]=[];
  for(let index=0;index<proposedSections.length;index++){
   const section=proposedSections[index]!;
