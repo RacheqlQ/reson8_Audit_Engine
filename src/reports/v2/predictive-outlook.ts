@@ -721,7 +721,7 @@ function recordingLedCreativeOpportunity(input: {
     :firstChorus
       ?"The first human-reviewed Chorus begins at "+formatTrackTimestamp(Number(firstChorus.startSeconds))+
         "; audition its lead-in and opening passage before selecting an excerpt."
-      :"No human-reviewed Verse or Chorus role is available; do not infer a Verse-to-Chorus transition or select a hook from section position alone.";
+      :"No human-reviewed Verse or Chorus role is available; do not infer a hand-off between sections or select a hook from section position alone.";
   const actionableReview=humanReviewedSections.length
     ?"Use only the reviewed role labels for section-specific edits; review the remaining neutral boundaries before selecting an excerpt."
     :"Do not infer Verse, Chorus, Bridge, Intro or Outro from section position; complete listening review before section-specific edits or excerpt selection.";
