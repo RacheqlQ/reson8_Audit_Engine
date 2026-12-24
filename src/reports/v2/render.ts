@@ -19,7 +19,7 @@ import type { VocalArrangementAnalysis } from "../../audio/vocal-arrangement-ana
 
 const W=595.28,H=841.89,M=42;
 const SNAPSHOT_METRIC_CARD_HEIGHT=104,SNAPSHOT_KEY_MAP_HEIGHT=124,SNAPSHOT_VOCAL_MODULE_HEIGHT=435,SNAPSHOT_OVERVIEW_HEIGHT=58;
-export const PAGE4_REGIONAL_MAP_HEIGHT=260;
+export const PAGE4_REGIONAL_MAP_HEIGHT=240;
 export const PAGE8_CONTOUR_PALETTE={
  measured:[67,145,177] as const,
  proposed:[126,94,176] as const,
@@ -5122,7 +5122,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    const mapHeight=PAGE4_REGIONAL_MAP_HEIGHT;
    drawRegionalMarketPanel(pdf,page,visuals,regional.value,M,top,W-2*M,mapHeight,fonts);
    const recommendationTop=top-mapHeight-gap;
-   const recommendationHeight=recommendationTop-82;
+   const recommendationHeight=recommendationTop-76;
    drawAandRRecommendationsPanel(page,recommendations,M,recommendationTop,W-2*M,recommendationHeight,fonts);
    chartCursor=74;
   }else if(spec.kind==="arrangement-comparison"){
