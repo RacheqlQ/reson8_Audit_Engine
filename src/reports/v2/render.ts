@@ -5,7 +5,7 @@ import { chartEvidenceIntegrityErrors, chartPanelHeight, countEvidenceLayers, dr
 import { reconcileChartCrossChecks, reconcileChartSeriesAndLabels } from "../chart-reconciliation.js";
 import { adaptReportV2, type ReportV2Data, type TimedPoint } from "./adapters.js";
 import { hasSubmittedMasterAudio } from "../../audio/master-audio-evidence.js";
-import { renumberArrangementSectionLabels } from "../../audio/arrangement-labels.js";
+import { renumberArrangementSectionLabels, separateUnreviewedArrangementRoles } from "../../audio/arrangement-labels.js";
 import { hasMultipleTuningWindows, hasReportableKeyCandidates, hasVerifiedCommercialMetrics, isReliableKey, isReliableTempo, isReportableSwotItem } from "../evidence-guardrails.js";
 import { sanitizeAssessmentForEvidence } from "../evidence-guardrails.js";
 import { sanitizePublicReportLines, sanitizePublicReportLine, sanitizePublicReportText } from "./public-language.js";
@@ -224,9 +224,9 @@ function arrangementSectionsFrom(value:unknown):unknown[]{
   return {...section,startSeconds:section.startSeconds??section.startSec,endSeconds:section.endSeconds??section.endSec,
    ...(humanReviewed?{status:"HUMAN_REVIEWED",provisional:humanRejected,abstained:humanRejected}: {})};
  });
- // Canonical measured boundaries win even when their role is neutral. A separately
- // provenance-labelled human review may correct only the roles it actually reviewed.
- return applyHumanArrangementReview(record,normalized);
+ // Keep signal-derived role hypotheses separate from canonical boundary
+ // labels. Only a user review tied to this audit may publish a musical role.
+ return separateUnreviewedArrangementRoles(applyHumanArrangementReview(record,normalized));
 }
 function arrangementTransitionsFrom(value:unknown):unknown[]{
  const record=rec(value),canonical=arr(rec(record.arrangementAnalysis).transitions);
@@ -549,10 +549,11 @@ export function buildArrangementSectionStatusLabel(value:unknown):string{
  const humanReviewed=status==="HUMAN_REVIEWED"&&section.humanReviewSource==="USER_REVIEW"&&!!str(section.humanReviewAuditId,"");
  if(humanReviewed)return "HUMAN REVIEWED";
  if(section.localExtensionReviewRequired===true||status==="REVIEW_REQUIRED")return "LOCAL REVIEW";
- if(status==="ABSTAINED"||section.abstained===true||/^unclassified$/i.test(str(section.label,"")))return "UNCLASSIFIED";
+ if(section.roleStatus==="UNASSIGNED"||/^(?:Section(?:\\s+\\d+)?|Unknown(?:\\s+\\d+)?|Unclassified)$/i.test(str(section.label,"")))return "ROLE UNASSIGNED";
+ if(status==="ABSTAINED"||section.abstained===true)return "ROLE UNASSIGNED";
  return finite(section.confidence)
-  ?"PROV "+Math.round(Math.max(0,Math.min(1,Number(section.confidence)))*100)+"%"
-  :"PROVISIONAL";
+  ?"ROLE HYPOTHESIS "+Math.round(Math.max(0,Math.min(1,Number(section.confidence)))*100)+"%"
+  :"ROLE HYPOTHESIS";
 }
 export function normalizeTransitions(values:unknown[],sections?:Array<Record<string,unknown>>,minimumGapSeconds=12):Array<Record<string,unknown>>{
  const sorted=values.map(value=>rec(value)).filter(item=>finite(item.timestampSeconds)&&!!str(item.evidenceRef,"")&&!!str(item.ruleFired,""))
@@ -563,7 +564,7 @@ export function normalizeTransitions(values:unknown[],sections?:Array<Record<str
    const boundary=Number(section.startSeconds),nearest=sorted.reduce((best,item)=>Math.abs(Number(item.timestampSeconds)-boundary)<(best===null?Infinity:Math.abs(Number(best.timestampSeconds)-boundary))?item:best,null as Record<string,unknown>|null);
    const matched=nearest&&Math.abs(Number(nearest.timestampSeconds)-boundary)<=8?nearest:null;
    const fromLabel=String(sections[index]?.label??"Section"),toLabel=String(section.label??"Section");
-   const humanReviewedBoundary=[sections[index],section].some(item=>String(item?.status??"").toUpperCase()==="HUMAN_REVIEWED");
+   const humanReviewedBoundary=[sections[index],section].every(item=>String(item?.status??"").toUpperCase()==="HUMAN_REVIEWED"&&item?.humanReviewSource==="USER_REVIEW"&&!!str(item?.humanReviewAuditId,""));
    const humanReviewProvenance=humanReviewedBoundary?{
     ruleFired:"USER_LISTENING_REVIEW",evidenceRef:"user-review:terminal-sections",status:"HUMAN_REVIEWED",
     reason:"The section roles and this boundary reflect human listening review; measured energy values remain separate signal evidence."
