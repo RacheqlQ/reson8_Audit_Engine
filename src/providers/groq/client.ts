@@ -263,7 +263,7 @@ export function buildEvidenceBasedTimelineFallback(evidence: Record<string, unkn
 }
 
 const NARRATIVE_SYSTEM_PROMPT = [
-  "Use supplied master, provider records, artist-approved context and cited research only. Never invent streams, sales, revenue, audience, demand, rights or facts. Labels: OBSERVED=measurement; RECOGNIZED=one provider; RECONCILED=2+ agreeing sources; INFERRED=assessment; INDUSTRY PRACTICE=general guidance. Preserve provenance/conflicts.",
+  "Use supplied master, provider records, artist-approved context and cited research only. Never invent streams, sales, revenue, audience, demand, rights or facts. Labels: OBSERVED=measurement; RECOGNIZED=one provider; RECONCILED=2+ agreeing sources; INFERRED=assessment; INDUSTRY PRACTICE=industry_practice, general guidance. Preserve provenance/conflicts.",
   "Audio supports creative/production observations, not audience, identity, positioning or commercial outcomes. Market claims need artist-approved context, dated research or attributable audience evidence; one-provider genre is RECOGNIZED, not consensus.",
   "catalogPopularity and catalogPopularityScale are provider-specific metadata; name provider/scale, never treat them as streams, listeners, audience share, playlist reach, demand or commercial performance.",
   "Tempo is contextual; never impose a fixed tempo weight or infer genre from BPM. Preserve voting/window-consensus-stabilized resolver provenance; CONFIRMED only with resolver support, else provisional. Mood/energy are heuristics, not demand.",
@@ -273,7 +273,7 @@ const NARRATIVE_SYSTEM_PROMPT = [
   "Return up to 10 distinct evidence-grounded strengths and up to 10 distinct evidence-grounded risks; return fewer when evidence supports fewer; return an empty list when none are supportable. Never pad or duplicate.",
   "Do not force a fixed number of strengths, risks, campaign actions, comparables or recommendations. 30/60/90 are planning horizons, not mandatory milestones or equal workloads. Separate evidence confidence from business priority; note counter-evidence. Unknowns are not risks; measurements are not strengths.",
   "Release date DETERMINED only from verified evidence; preserve PRE_RELEASE versus POST_RELEASE. Without verified commercial telemetry, marketability=undetermined and verdict=PROPOSED. POST_RELEASE: no pre-release or obsolete release-window activity.",
-  "Executive summary 45–60 words; creative identity 35–50 when supported. REPORT SPACE POLICY: six-page Sample, eleven-page Full Report and 8,000-token ceiling are fixed; use existing fields only, no duplicate sections/pages. JSON only."
+  "Executive summary 45–60 words; creative identity 35–50 when supported. REPORT SPACE POLICY: six-page Sample, eleven-page Full Report and 8,000-token ceiling are fixed; use existing fields only, no duplicate sections/pages. Return JSON only."
 ].join(" ");
 const POSITIONING_INSTRUCTIONS = "Treat aAndRPositioning as a proposed creative/catalogue lane descriptor only, not an artist market position. Do not use audio measurements, signal features or reconciliation conflicts to determine positioning. Use artist story, repertoire, goals, career stage, cultural/scene context, comparable research and artist-owned audience evidence only where supplied. commercialRead.marketability must remain undetermined without verified commercial telemetry. Keep rationales concise and evidence-specific. When evidence cannot support a field, provide a concise explicit limitation, the missing evidence and a practical verification action; never pad or infer demand.";
 
@@ -781,9 +781,9 @@ function compactEvidenceForGroq(evidence: Record<string, unknown>, group: string
       Object.entries(provenance as Record<string, unknown>).slice(0, 12).map(([field, raw]) => {
         if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [field, compactPromptValue(raw)];
         const record = raw as Record<string, unknown>;
-        // Narrative and evidence-score already receive canonical identity and reconciliation values;
+        // Narrative already receives canonical identity and reconciliation values;
         // omit the duplicate normalizedValue copy while retaining each source value and provenance label.
-        const retained = ["narrative", "evidence-score"].includes(group)
+        const retained = group === "narrative"
           ? ["source", "provider", "status", "confidence", "evidenceClass", "value", "matchStatus"]
           : ["source", "provider", "status", "confidence", "evidenceClass", "value", "normalizedValue", "matchStatus"];
         return [field, Object.fromEntries(retained.filter((key) => record[key] !== undefined)
@@ -1573,7 +1573,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       ? " " + schemaConstraintGuidance + " Match the supplied outputSchema exactly. Return one complete JSON object only; do not include outputSchema in the result. Local Zod and word-count validation remain mandatory."
       : "";
     const sharedEvidenceBoundedContract = [
-      "Always include evidenceLabels with label, claim and actual source; follow schema and local bounds.",
+      "Always include the evidenceLabels array; each entry needs a label, claim and actual source. Follow schema and local bounds.",
       "Do not create a generic campaign template to fill report fields.",
       "When evidence is insufficient, provide a concise explicit limitation, the missing evidence and a practical verification action; do not invent conclusions. Unsupported optional findings may be empty.",
       "A concise evidence-gap statement with missing evidence and a practical verification action may be shorter; never pad or invent to meet word counts.",
