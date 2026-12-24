@@ -51,9 +51,10 @@ function hasTraceableCataloguePresence(sources: UnknownRecord[], identity: Unkno
     return providerHostMatches && Boolean(catalogId || trackPath);
   });
 }
-/** A source-attributed, valid DSP/distributor date is usable as release context.
- * DSP availability dates can legitimately differ by territory or ingestion delay.
- * Those differences are retained as platform-specific context, not identity conflicts.
+/** A release date is determined only when two independently identified provider
+ * records agree on the same valid calendar date. Availability-date differences
+ * remain platform context, but a single provider or a provenance label alone
+ * cannot establish the canonical release date.
  */
 export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): boolean {
   const evidence = record(evidenceValue);
