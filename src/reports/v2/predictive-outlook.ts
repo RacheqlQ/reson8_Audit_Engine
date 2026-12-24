@@ -577,6 +577,9 @@ function recordingLedCreativeOpportunity(input: {
     : array(arrangement.inferredSections).length
       ? array(arrangement.inferredSections)
       : array(persisted.inferredSections);
+  const transitions = array(analysis.transitions).map(record).filter(transition =>
+    finite(transition.timestampSeconds) && typeof transition.fromLabel === "string" && typeof transition.toLabel === "string"
+  ).sort((left,right)=>Number(left.timestampSeconds)-Number(right.timestampSeconds));
   const usable = sections.map(record).map(section=>({
     ...section,
     startSeconds:section.startSeconds??section.startSec,
@@ -626,6 +629,11 @@ function recordingLedCreativeOpportunity(input: {
   const reviewSummary=reviewedSequence.length
     ?"User listening review confirms these role labels: "+reviewedSequence.join(" · ")+". All other boundaries remain neutral."
     :"No musical role labels are human-reviewed; section numbers identify boundaries only.";
+  const transitionSummary=transitions.length
+    ?"Canonical transition cues from the Page 3 arrangement: "+transitions.slice(0,8).map(transition=>
+      formatTrackTimestamp(Number(transition.timestampSeconds))+" ("+clean(transition.fromLabel)+" → "+clean(transition.toLabel)+")"
+    ).join("; ")+"."
+    :"No canonical transition cues are available; review phrase changes against the full recording.";
   const transitionNote=firstVerse&&firstChorus
     ?"The first human-reviewed Verse-to-Chorus transition begins at "+formatTrackTimestamp(Number(firstChorus.startSeconds))+
       "; audition the lead-in and opening passage before selecting an excerpt."
@@ -637,7 +645,7 @@ function recordingLedCreativeOpportunity(input: {
     ?"Use only the reviewed role labels for section-specific edits; review the remaining neutral boundaries before selecting an excerpt."
     :"Do not infer Verse, Chorus, Bridge, Intro or Outro from section position; complete listening review before section-specific edits or excerpt selection.";
   return "RECORDING-LED CREATIVE OPPORTUNITY: Use the canonical section and transition map on page 3 as the single reference; role names appear only where user listening review confirms them. "+
-    boundarySummary+" "+reviewSummary+" "+transitionNote+" "+actionableReview+
+    boundarySummary+" "+transitionSummary+" "+reviewSummary+" "+transitionNote+" "+actionableReview+
     " Select an excerpt only after listening review; this does not establish lyrical meaning, melody quality, hook memorability or audience response.";
 }
 
