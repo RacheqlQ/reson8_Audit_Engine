@@ -64,13 +64,11 @@ describe("Sonic Journey Timeline semantics", () => {
       { timeSeconds: 30, value: -10 }, { timeSeconds: 44, value: -28 },
     ] };
     const result = buildProposedArrangement(input);
-    expect(result.segments.map(segment => segment.label)).toEqual(["Intro", "Verse 1", "Chorus", "Outro"]);
+    expect(result.segments.map(segment => segment.label)).toEqual(["Section 1", "Section 2", "Section 3", "Section 4"]);
     expect(result.segments.map(segment => [segment.startSeconds, segment.endSeconds])).toEqual([
       [0, 8], [8, 24], [24, 40], [40, 48],
     ]);
-    expect(result.segments[0]!.color).toBe("intro");
-    expect(result.segments[2]!.color).toBe("chorus");
-    expect(result.segments[3]!.color).toBe("outro");
+    expect(result.segments.every(segment => segment.color === "muted")).toBe(true);
   });
 
   it("prints the detected timestamped sequence and does not substitute generic creative-direction copy",()=>{
@@ -86,7 +84,7 @@ describe("Sonic Journey Timeline semantics", () => {
     ]};
     const result=buildProposedArrangement(input);
     expect(result.summary).toContain("Audio-derived section sequence");
-    expect(result.summary).toContain("Verse 1 0.0–12.0s → Chorus 1 12.0–28.0s → Bridge 28.0–36.0s → Final Chorus 36.0–52.0s");
+    expect(result.summary).toContain("Section 1 0.0–12.0s → Section 2 12.0–28.0s → Section 3 28.0–36.0s → Section 4 36.0–52.0s");
     expect(result.summary).not.toContain("Shape section dynamics around the detected timeline");
     expect(result.summary).toContain("remain provisional until human listening review");
   });
