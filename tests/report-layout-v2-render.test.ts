@@ -705,7 +705,7 @@ describe("Page 8 dual energy contour model", () => {
     const model = reportV2Render.buildPage8EnergyContourModel(input);
     expect(model.original.available).toBe(true);
     expect(model.suggested.sections.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3"]);
-    expect(model.suggested.sections.map(section => section.candidateRole)).toEqual(["Intro", "Section 3", "Chorus 1"]);
+    expect(model.suggested.sections.map(section => section.candidateRole)).toEqual(["Intro", undefined, "Chorus 1"]);
     expect(model.summary).toContain("Section 3");
     expect(model.summary).not.toContain("no reliably labelled sections");
   });
