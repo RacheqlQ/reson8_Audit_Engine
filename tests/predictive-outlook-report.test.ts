@@ -723,11 +723,16 @@ describe("Page 4 A&R recommendations and regional map", () => {
           { label: "Verse 4", startSeconds: 65, endSeconds: 95, provenance: "MACHINE_INFERRED" },
         ] } },
       },
-      vocalAndSectionPageData: { arrangementAnalysis: { sections: [
-        { label: "Verse 1", startSeconds: 12, endSeconds: 38, provenance: "MACHINE_INFERRED" },
-        { label: "Chorus 1", startSeconds: 38, endSeconds: 70, provenance: "MACHINE_INFERRED" },
-        { label: "Verse 2", startSeconds: 70, endSeconds: 100, provenance: "MACHINE_INFERRED" },
-      ] } },
+      vocalAndSectionPageData: { arrangementAnalysis: {
+        sections: [
+          { label: "Section 1", startSeconds: 12, endSeconds: 38, provenance: "MACHINE_INFERRED" },
+          { label: "Section 2", startSeconds: 38, endSeconds: 70, provenance: "MACHINE_INFERRED" },
+          { label: "Section 3", startSeconds: 70, endSeconds: 100, provenance: "MACHINE_INFERRED" },
+        ],
+        transitions: [
+          { timestampSeconds: 38, fromLabel: "Section 1", toLabel: "Section 2" },
+        ],
+      } },
       assessment: {},
       marketObservations: [],
     });
@@ -735,6 +740,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(recommendations).toContain("canonical section and transition map on page 3");
     expect(recommendations).not.toContain("Verse 4");
     expect(recommendations).toContain("00:38");
+    expect(recommendations).toContain("00:38 (Section 1 → Section 2)");
   });
 
   it("rebuilds missing Page 4 blocks from the current report input instead of discarding track evidence", async () => {
