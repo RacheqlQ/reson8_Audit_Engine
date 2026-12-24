@@ -2386,16 +2386,14 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
     ?Math.min(...reviewedSections.map(section=>Number(section.startSeconds))):null;
 
    const unclassified=measuredSections.filter(section=>{
+    // Only audit-scoped user review assigns a public musical role. Machine
+    // labels remain hypotheses, even when their wording resembles a known role.
     if(isHumanReviewed(section))return false;
     const start=Number(section.startSeconds??section.startSec),end=Number(section.endSeconds??section.endSec);
+    // A terminal listening review supersedes detector intervals from its
+    // reviewed onset onward; earlier measured intervals remain unclassified.
     if(reviewedTerminalStart!==null&&Number.isFinite(start)&&Number.isFinite(end)&&start>=reviewedTerminalStart-0.75)return false;
-    // Human review is a scoped editorial overlay. It confirms only the
-     // supplied terminal roles; it does not retroactively classify or erase
-     // detector abstentions. Preserve every measured unclassified interval.
-     const label=String(section.label??"").trim();
-    const neutralSection=label.toLowerCase()==="section"||label.toLowerCase().startsWith("section ");
-    if(neutralSection||String(section.status??"").toUpperCase()==="ABSTAINED")return true;
-    return !isRecognizedArrangementLabel(label);
+    return true;
    }).length;
    if(sections.length>0&&(recognizedCount>0||humanReviewedCount>0)){
     const unclassifiedNote=unclassified?(unclassified+" blocks remain unclassified"):"";
