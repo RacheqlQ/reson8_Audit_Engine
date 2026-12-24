@@ -59,8 +59,7 @@ $old$;
           UPDATE public.audit_jobs
           SET catalog_platform = COALESCE(NULLIF(p_payload->>'platform', ''), catalog_platform),
               catalog_id = COALESCE(NULLIF(p_payload->>'catalogId', ''), catalog_id),
-              catalog_metadata = COALESCE(NULLIF(p_payload->'raw', 'null'::jsonb), catalog_metadata),
-              updated_at = now()
+              catalog_metadata = COALESCE(NULLIF(p_payload->'raw', 'null'::jsonb), catalog_metadata)
           WHERE id = p_job_id;
         end if;
       end if;
@@ -115,8 +114,7 @@ WITH primary_catalog_snapshot AS (
 UPDATE public.audit_jobs job
 SET catalog_platform = snapshot.platform,
     catalog_id = snapshot.catalog_id,
-    catalog_metadata = snapshot.catalog_metadata,
-    updated_at = now()
+    catalog_metadata = snapshot.catalog_metadata
 FROM primary_catalog_snapshot snapshot
 WHERE job.id = snapshot.audit_job_id
   AND (
