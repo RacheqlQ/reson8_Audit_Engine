@@ -545,6 +545,37 @@ function catalogLookupReason(status: string): string {
   return "Provider lookup is pending.";
 }
 
+function mergeMetadataConflictRows(...groups: unknown[]): Array<Record<string, unknown>> {
+  const merged = new Map<string, Record<string, unknown>>();
+  for (const group of groups) {
+    if (!Array.isArray(group)) continue;
+    for (const value of group) {
+      if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+      const row = value as Record<string, unknown>;
+      const field = String(row.field ?? "").trim();
+      if (!field) continue;
+      const current = merged.get(field) ?? { ...row, values: [] };
+      const values = [...new Set([
+        ...(Array.isArray(current.values) ? current.values : []),
+        ...(Array.isArray(row.values) ? row.values : []),
+      ].filter((item): item is string => typeof item === "string" && item.trim().length > 0))];
+      const sources = [...new Map([
+        ...(Array.isArray(current.sources) ? current.sources : []),
+        ...(Array.isArray(row.sources) ? row.sources : []),
+      ].filter(item => item && typeof item === "object" && !Array.isArray(item))
+        .map(item => [JSON.stringify(item), item] as const)).values()];
+      merged.set(field, {
+        ...current,
+        ...row,
+        field,
+        values,
+        ...(sources.length ? { sources } : {}),
+      });
+    }
+  }
+  return [...merged.values()];
+}
+
 function reconciliationEvidence(reconciliation: MetadataReconciliation, metadataSources: readonly CatalogMetadata[] = []): Record<string, unknown> {
   const evidenceStatus = metadataEvidenceStatus(reconciliation);
   const fieldStatus = metadataFieldStatuses(reconciliation);
@@ -1105,9 +1136,8 @@ export async function processAuditJob(
         ? sourceReconciliation.reconciledRecordingFields : assessmentReconciliation.reconciledRecordingFields,
       releaseContextFields: Array.isArray(sourceReconciliation.releaseContextFields)
         ? sourceReconciliation.releaseContextFields : assessmentReconciliation.releaseContextFields,
-      conflicts: Array.isArray(sourceReconciliation.conflicts)
-        ? sourceReconciliation.conflicts : assessmentReconciliation.conflicts,
-      releaseContextDifferences,
+      conflicts: mergeMetadataConflictRows(sourceReconciliation.conflicts, assessmentReconciliation.conflicts),
+      releaseContextDifferences: mergeMetadataConflictRows(sourceReleaseContextDifferences, assessmentReleaseContextDifferences),
       identity: identityEvidence(assessmentIdentity),
     };
     const assessmentRecognition = recognitionEvidence(recognition, recognitionProviderOutcome, recognitionWasAttempted);
