@@ -7,7 +7,7 @@ set -euo pipefail
 bootstrap_ci_userland() {
   local root="${TMPDIR:-/tmp}/reson8-ci-toolchain"
   local micromamba_version="2.10.0-0"
-  local micromamba_sha256="701f39c06f8e6a670a0e186c8479b9e5c0502a2f0cda6cef65d83bdd2875e8bd"
+  local micromamba_sha256="9a97976244929bbae28fb1fae504e74a3e7e6d1932870e3a03321f01b7fbd07b"
   local archive="$root/micromamba-linux-64.tar.bz2"
   local prefix="$root/env"
 
@@ -58,7 +58,7 @@ bootstrap_ci_userland() {
     echo "PostgreSQL shared-data directory reported by pg_config does not exist: $PGSHARE" >&2
     return 1
   }
-  pg_config --version | grep -Eq '^PostgreSQL 17\\.' || {
+  pg_config --version | grep -Eq '^PostgreSQL 17\.' || {
     echo "The worker-fencing gate requires PostgreSQL 17; found: $(pg_config --version)" >&2
     return 1
   }
