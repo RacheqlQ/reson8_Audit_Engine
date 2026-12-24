@@ -3706,7 +3706,9 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
      :sourceLabel.replace("Field source: ","");
   const fieldStatus=metadataFieldStatus(sourceEvidence,key);
   const releaseDateDetermined=key==="releaseDate"&&buildReleaseDateStatus(input).verdict==="DETERMINED";
-  const status=releaseDateDetermined?"DETERMINED":conflict?"Conflict":releaseDifference&&key!=="releaseDate"?"Release variant":fieldStatus.startsWith("Available")&&source!=="unavailable"?"Source-returned":identityStatusLabel(fieldStatus);
+  const releaseDateUnverified=key==="releaseDate"&&!releaseDateDetermined
+    &&(releaseDateClaims.length>1||Boolean(releaseDifference)||conflicts.some(item=>item.field==="releaseDate"));
+  const status=releaseDateDetermined?"DETERMINED":releaseDateUnverified?"UNVERIFIED":conflict?"Conflict":releaseDifference&&key!=="releaseDate"?"Release variant":fieldStatus.startsWith("Available")&&source!=="unavailable"?"Source-returned":identityStatusLabel(fieldStatus);
   return {field:label,value,status,source};
  });}
 function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fonts):number{
