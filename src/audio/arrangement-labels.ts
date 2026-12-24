@@ -105,7 +105,8 @@ export function separateUnreviewedArrangementRoles<T extends object>(
         ...(candidateRole ? { candidateRole: reviewedLabel } : {}),
       };
     }
-    const neutralLabel = "Section " + (index + 1);
+    const suppliedNeutral = [item.label, item.displayLabel].find(value => isNeutral(value) && /^section\\s+\\d+$/i.test(String(value ?? "").trim()));
+    const neutralLabel = typeof suppliedNeutral === "string" ? suppliedNeutral.trim() : "Section " + (index + 1);
     return {
       ...item,
       label: neutralLabel,
