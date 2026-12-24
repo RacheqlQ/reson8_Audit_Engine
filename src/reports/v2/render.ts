@@ -3496,7 +3496,6 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
   return Math.floor(safe/60)+":"+String(safe%60).padStart(2,"0");
  };
  const unclassified=sections.filter(section=>/^Section(?:\s+\d+)?$/i.test(String(section.label??"").trim()));
- const roleSections=sections.filter(section=>!/^Section(?:\s+\d+)?$/i.test(String(section.label??"").trim()));
  const roleHypotheses=sections.filter(section=>typeof section.candidateRole==="string"&&String(section.candidateRole).trim()&&String(section.candidateRoleStatus??"").toUpperCase()!=="ABSTAINED");
  const reviewedEditorialSections=sections.filter(section=>
   section.humanReviewSource==="USER_REVIEW"||String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"
@@ -3512,7 +3511,7 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
   lines.push(unclassified.length+" measured interval(s) retain neutral Section labels; no verse, chorus or bridge role is confirmed. Listen through and approve or correct any role hypothesis before making role-specific edits.");
  if(roleHypotheses.length)
   lines.push("PROVISIONAL ROLE HYPOTHESES — not confirmed song-form labels: "+roleHypotheses.map(section=>String(section.label)+" may be "+String(section.candidateRole)+(finite(section.confidence)?" ("+Math.round(Number(section.confidence)*100)+"% model confidence)":"")).join("; ")+". Treat these as listening prompts, not established arrangement facts.");
- for(const section of roleSections){
+ for(const section of sections){
   const label=String(section.label??"Section");
   const start=Number(section.startSeconds),end=Number(section.endSeconds);
   if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)continue;
