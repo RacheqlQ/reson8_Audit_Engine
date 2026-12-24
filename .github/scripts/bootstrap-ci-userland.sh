@@ -12,7 +12,7 @@ bootstrap_ci_userland() {
     return 0
   fi
 
-  for tool in apt-get apt-cache dpkg-deb dpkg-query; do
+  for tool in apt-get apt-cache dpkg-deb; do
     command -v "$tool" >/dev/null 2>&1 || {
       echo "Cannot bootstrap CI tools: $tool is missing from the Cloudflare build image" >&2
       return 0
@@ -43,12 +43,14 @@ bootstrap_ci_userland() {
     } | sed 's/:any$//; s/:amd64$//' | sort -u
   )
 
+  # The runner may report host-installed packages through dpkg-query even when
+  # their executables are not on PATH or their files are outside our extracted
+  # userland. Always download the dependency closure into the disposable root.
   local -a download=()
-  local package status
+  local package
   for package in "${candidates[@]}"; do
     apt-cache "${apt_options[@]}" show "$package" >/dev/null 2>&1 || continue
-    status="$(dpkg-query -W -f='${db:Status-Abbrev}' "$package" 2>/dev/null || true)"
-    [[ "$status" == ii* ]] || download+=("$package")
+    download+=("$package")
   done
 
   if (("${#download[@]}" > 0)); then
