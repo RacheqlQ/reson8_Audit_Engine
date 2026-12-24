@@ -431,7 +431,15 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   const existingNeutralLabel = [str(item.label,""),str(item.displayLabel,"")]
    .find(label=>/^section\s+\d+$/i.test(label.trim()));
   const neutralLabel = existingNeutralLabel || "Section " + (index + 1);
-  return { ...item, label: neutralLabel, displayLabel: neutralLabel, status: "ABSTAINED", abstained: true };
+  const roleHypothesis=str(item.candidateRole,neutralSection?str(item.displayLabel,""):sourceLabel).trim();
+  return {
+   ...item,
+   label: neutralLabel,
+   displayLabel: neutralLabel,
+   ...(roleHypothesis&&!/^section(?:\\s+\\d+)?$/i.test(roleHypothesis)?{candidateRole:roleHypothesis,candidateRoleStatus:"ABSTAINED"}:{}),
+   status: "ABSTAINED",
+   abstained: true,
+  };
  });
  const merged:Array<Record<string,unknown>>=[];
  for(const item of sorted){
