@@ -50,7 +50,7 @@ describe("canonical arrangement occurrence labels", () => {
       { label: "Section 4", displayLabel: "Section 4", role: "Unclassified", status: "PROVISIONAL" },
       { label: "Section 8", displayLabel: "Section 8", role: "Unclassified", status: "ABSTAINED" },
     ]);
-    expect(sections.map(section => section.label)).toEqual(["Section 4", "Section 8"]);
+    expect(sections.map(section => section.label)).toEqual(["Section 1", "Section 2"]);
     expect(sections.map(section => section.displayLabel)).toEqual(["Section 4", "Section 8"]);
     expect(sections.map(section => section.candidateRole)).toEqual([undefined, undefined]);
     expect(sections.every(section => section.roleStatus === "UNASSIGNED")).toBe(true);
