@@ -511,7 +511,7 @@ describe("Page 3 canonical arrangement evidence", () => {
     const page3=sections.map(section=>section.label);
     const page7=buildArrangementGuidanceSummary(input);
     expect(page3).toEqual(["Section 1", "Section 2", "Section 3"]);
-    expect(sections.map(section=>section.candidateRole)).toEqual(["Intro", "Chorus 1", "Verse 1"]);
+    expect(sections.map(section=>section.candidateRole)).toEqual(["Intro", "Chorus", "Verse 1"]);
     expect(page7).toContain("Section 1, Section 2, Section 3");
     expect(page7).toContain("Section 1 may be Intro");
     expect(page7).toContain("Section 3 may be Verse");
