@@ -1393,12 +1393,15 @@ export async function processAuditJob(
       canonicalEvidence,
       ...(externalResearch ? { externalResearch } : {}),
       generatedAt,
-      metadataSources: metadataSources.map(source => ({
-        platform: source.platform, catalogId: source.catalogId, canonicalUrl: source.canonicalUrl,
-        artist: source.artist, title: source.title, album: source.album, releaseDate: source.releaseDate,
-        isrc: source.isrc, upc: source.upc, label: source.label, genre: source.genre,
-        externalIds: source.externalIds, raw: source.platform === "musicbrainz" ? source.raw : {},
-      })),
+      metadataSources: metadataSources
+        .map(assessmentSafeCatalogMetadata)
+        .filter((source): source is CatalogMetadata => source !== null)
+        .map(source => ({
+          platform: source.platform, catalogId: source.catalogId, canonicalUrl: source.canonicalUrl,
+          artist: source.artist, title: source.title, album: source.album, releaseDate: source.releaseDate,
+          isrc: source.isrc, upc: source.upc, label: source.label, genre: source.genre,
+          externalIds: source.externalIds, raw: source.platform === "musicbrainz" ? source.raw : {},
+        })),
       // Preserve failed and successful provider attempts alongside successful
       // metadata records. A missing metadata record must never imply that a
       // provider was not called or that its request succeeded.
