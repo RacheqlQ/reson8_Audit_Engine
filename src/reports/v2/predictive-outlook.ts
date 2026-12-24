@@ -677,6 +677,22 @@ function recordingLedCreativeOpportunity(input: {
       section.candidateRole="Chorus "+chorusOccurrence;
     }
   }
+  // Keep the Page 4 candidate-role sequence consistent with the report's
+  // chronological occurrence policy. These remain hypotheses, not labels.
+  let verseOccurrence=0,chorusOccurrence=0;
+  for(const section of canonicalSections){
+    if(String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
+      section.humanReviewSource==="USER_REVIEW"&&clean(section.humanReviewAuditId)===auditId)continue;
+    const candidate=clean(section.candidateRole);
+    if(/^verse(?:\\s+\\d+)?$/i.test(candidate)){
+      verseOccurrence++;
+      section.candidateRole="Verse "+verseOccurrence;
+      if(verseOccurrence>3)section.candidateRoleStatus="ABSTAINED";
+    }else if(/^chorus(?:\\s+\\d+)?$/i.test(candidate)){
+      chorusOccurrence++;
+      section.candidateRole="Chorus "+chorusOccurrence;
+    }
+  }
   const roleLabel=(section:RecordValue)=>clean(section.label??section.displayLabel??section.role);
   const humanReviewedSections=canonicalSections.filter(section=>
     String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
