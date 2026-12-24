@@ -2415,9 +2415,9 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
       // The canonical section map is the report's source of truth. Prefer it
       // over stale legacy inferredSections arrays when both are persisted.
       arr(pageCanonical.sections),
+      arr(rawPage.inferredSections),
       arr(rec(persistedArrangement.arrangementAnalysis).sections),
       arr(rec(legacyVocal.arrangementAnalysis).sections),
-      arr(rawPage.inferredSections),
       arr(persistedArrangement.inferredSections),
       arr(legacyVocal.inferredSections),
       arr(source.inferredSections)
