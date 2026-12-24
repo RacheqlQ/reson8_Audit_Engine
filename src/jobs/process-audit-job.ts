@@ -1344,8 +1344,22 @@ export async function processAuditJob(
 
     const playlistDiscovery = await playlistDiscoveryPromise;
 
+    // The report-facing evidence retains source attribution and conflicts,
+    // but excludes provider-internal Spotify identifiers and raw submitted URLs.
+    // Lifecycle remains recoverable from sourceCombination and the sanitized
+    // catalogue inventory below.
+    const {
+      spotifyId: _spotifyId,
+      catalogUrl: _catalogUrl,
+      catalogUrls: _catalogUrls,
+      ...reportEvidenceBase
+    } = evidence;
     const reportSourceEvidence = {
-      ...evidence,
+      ...reportEvidenceBase,
+      catalogMetadata: assessmentMetadata
+        ? catalogEvidence(assessmentMetadata, assessmentIdentity)
+        : null,
+      catalogSources: uniqueAssessmentCatalogSources,
       artist: assessmentIdentity.artist,
       title: assessmentIdentity.title,
       album: assessmentIdentity.album,

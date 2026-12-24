@@ -131,6 +131,11 @@ describe("multi-DSP audit processing", () => {
     expect((reportEvidence?.catalogSources as Array<{ platform: string }>).filter((item) => item.platform === "musicbrainz")).toHaveLength(1);
     expect((reportEvidence?.metadataSourcesChecked as string[]).filter((item) => item === "musicbrainz")).toHaveLength(1);
     expect(JSON.stringify(reportEvidence)).toContain("Wrong Artist");
+    expect(JSON.stringify(reportEvidence)).not.toContain("spotify-1");
+    expect(JSON.stringify(reportEvidence)).not.toContain("open.spotify.com");
+    expect(reportEvidence?.catalogSources).not.toEqual(expect.arrayContaining([
+      expect.objectContaining({ platform: "spotify" }),
+    ]));
   });
 
   it("continues reconciliation and report generation when optional MusicBrainz ISRC lookup times out", async () => {
