@@ -412,7 +412,7 @@ describe("audio-led A&R interpretation without commercial telemetry", () => {
 
 
 describe("release-date reconciliation versus platform availability context", () => {
-  it("does not downgrade a source-attributed release date for availability-only date differences", () => {
+  it("keeps availability-only differences separate from two agreeing release-date records", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.releaseDate = "2025-08-24";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
@@ -420,7 +420,10 @@ describe("release-date reconciliation versus platform availability context", () 
       reconciledFields: ["releaseDate"],
       releaseContextDifferences: [{ field: "releaseDate", values: ["2025-08-24", "2025-08-25"] }],
     };
-    input.evidence.metadataSources = [];
+    input.evidence.metadataSources = [
+      { platform: "apple_music", catalogId: "apple-availability", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+      { platform: "tidal", catalogId: "tidal-availability", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+    ];
     input.evidence.catalogSources = [];
     expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("DETERMINED");
   });

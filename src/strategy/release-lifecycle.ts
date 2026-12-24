@@ -79,10 +79,9 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
   const conflictRows = (Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : []).map(record);
   const hasDateConflict = conflictRows.some(item =>
     String(item.field ?? "").replace(/[^a-z]/gi, "").toLowerCase() === "releasedate");
-  const releaseDateContextRows = (Array.isArray(reconciliation.releaseContextDifferences) ? reconciliation.releaseContextDifferences : [])
-    .map(record).filter(item => String(item.field ?? "").replace(/[^a-z]/gi, "").toLowerCase() === "releasedate");
-  const hasReleaseDateContextConflict = releaseDateContextRows.some(item =>
-    new Set((Array.isArray(item.values) ? item.values : []).map(value => String(value ?? "").slice(0, 10)).filter(value => /^\d{4}-\d{2}-\d{2}$/.test(value))).size > 1);
+  // Platform availability/territory differences are context, not canonical
+  // release-date claims. Conflicts are checked against source records and
+  // explicit reconciliation conflicts instead.
   const sourceRecords = [
     ...(Array.isArray(evidence.metadataSources) ? evidence.metadataSources : []),
     ...(Array.isArray(evidence.catalogSources) ? evidence.catalogSources : []),
@@ -96,7 +95,7 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
     || (distinctSourceDates.length === 1 && distinctSourceDates[0] !== date.slice(0, 10));
   const releaseDateStatuses = [releaseDateEvidence.verificationStatus, releaseDateEvidence.conflictStatus]
     .map(value => String(value ?? "").toLowerCase());
-  if (hasDateConflict || hasReleaseDateContextConflict || sourceDateConflict || releaseDateStatuses.some(status =>
+  if (hasDateConflict || sourceDateConflict || releaseDateStatuses.some(status =>
     ["source_difference", "conflict", "conflicted"].includes(status))) return false;
 
   const normalizeProvider = (value: unknown) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");

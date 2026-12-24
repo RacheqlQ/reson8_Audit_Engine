@@ -74,7 +74,7 @@ describe("shared marketing lifecycle resolver", () => {
     });
     expect(result.lifecycle).toBe("PRE_RELEASE");
     expect(result.dspLinkSupplied).toBe(false);
-    expect(result.releaseDateDetermined).toBe(false);
+    expect(result.releaseDateDetermined).toBe(true);
   });
 
   it("does not treat catalogue presence as a supplied DSP link", () => {

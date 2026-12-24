@@ -3227,17 +3227,12 @@ export function buildReleaseDateStatus(input: AuditReportInput): { verdict: "DET
 function hasReleaseDateConflict(input:AuditReportInput):boolean{
  const evidence=rec(input.evidence),reconciliation=rec(evidence.reconciliation);
  const conflicts=arr(reconciliation.conflicts).some(value=>String(rec(value).field??"").replace(/[^a-z]/gi,"").toLowerCase()==="releasedate");
- const releaseDifferences=arr(reconciliation.releaseContextDifferences).some(value=>{
-  const item=rec(value);
-  return String(item.field??"").replace(/[^a-z]/gi,"").toLowerCase()==="releasedate"
-   && new Set(arr(item.values).map(date=>date.slice(0,10)).filter(date=>/^\d{4}-\d{2}-\d{2}$/.test(date))).size>1;
- });
- const sources=arr(evidence.metadataSources).length?arr(evidence.metadataSources):arr(evidence.catalogSources);
+ const sources=[...arr(evidence.metadataSources),...arr(evidence.catalogSources)];
  const dates=new Set(sources.map(value=>{
   const item=rec(value);
   return str(item.releaseDate??rec(item.fields).releaseDate??rec(item.metadata).releaseDate??rec(item.catalogMetadata).releaseDate,"").slice(0,10);
  }).filter(value=>/^\d{4}-\d{2}-\d{2}$/.test(value)));
- return conflicts||releaseDifferences||dates.size>1;
+ return conflicts||dates.size>1;
 }
 export function buildCoverReleaseDateLabel(input: AuditReportInput): string {
  const release=buildReleaseDateStatus(input);
