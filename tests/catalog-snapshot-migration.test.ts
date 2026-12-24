@@ -12,6 +12,10 @@ const postgresRegression = readFileSync(
   resolve(root, ".github/scripts/worker-fencing-postgres.sh"),
   "utf8",
 );
+const cloudflareCi = readFileSync(
+  resolve(root, ".github/scripts/cloudflare-ci.sh"),
+  "utf8",
+);
 
 describe("primary catalogue snapshot migration contract", () => {
   it("keeps the fenced CASE branch and records events even when a snapshot is not updated", () => {
@@ -33,6 +37,17 @@ describe("primary catalogue snapshot migration contract", () => {
     expect(migration).toContain("WITH primary_catalog_snapshot AS");
     expect(migration).toContain("event.created_at DESC");
     expect(migration).toContain("job.catalog_id ~* '^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$'");
+  });
+
+
+  it("runs the same backend, synthetic audio and PDF fixture gates on Cloudflare", () => {
+    expect(cloudflareCi).toContain("npm test");
+    expect(cloudflareCi).toContain("npm run build");
+    expect(cloudflareCi).toContain("npm run evaluate:audio");
+    expect(cloudflareCi).toContain("npm run sample-report");
+    expect(cloudflareCi).toContain("npm run sample-report:v2");
+    expect(cloudflareCi).toContain("worker-fencing-postgres.sh");
+    expect(cloudflareCi).toContain("WORKER_FENCING_DATABASE_URL");
   });
 
   it("keeps executable Postgres regressions for primary, secondary, partial and legacy records", () => {
