@@ -704,7 +704,7 @@ function recordingLedCreativeOpportunity(input: {
     :"";
   const reviewSummary=reviewedSequence.length
     ?"User listening review confirms these role labels: "+reviewedSequence.join(" · ")+". All other boundaries remain neutral."
-    :"No musical role labels are human-reviewed; song-form roles are not established and remain unclassified; section numbers identify boundaries only.";
+    :"No musical role labels are human-reviewed; musical role labels remain unassigned pending listening review, and song-form roles are not established; section numbers identify boundaries only.";
   const canonicalTransitions=canonicalSections.slice(1).map((section,index)=>({
     timestampSeconds:Number(section.startSeconds),
     fromLabel:roleLabel(canonicalSections[index]!),
