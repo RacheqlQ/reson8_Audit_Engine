@@ -115,11 +115,12 @@ export function separateUnreviewedArrangementRoles<T extends object>(
     const suppliedNeutral = [item.label, item.displayLabel].find(value =>
       typeof value === "string" && /^section\s+\d+$/i.test(value.trim())
     );
-    const label = typeof suppliedNeutral === "string" ? suppliedNeutral.trim() : "Section " + (index + 1);
+    const label = "Section " + (index + 1);
+    const displayLabel = typeof suppliedNeutral === "string" ? suppliedNeutral.trim() : label;
     return {
       ...sectionWithoutCandidateRole,
       label,
-      displayLabel: label,
+      displayLabel,
       role: "Unclassified",
       roleStatus: "UNASSIGNED" as const,
       ...(candidateRole ? { candidateRole, ...(typeof item.candidateRoleStatus === "string" ? { candidateRoleStatus: item.candidateRoleStatus } : {}) } : {}),
