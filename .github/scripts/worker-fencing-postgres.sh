@@ -7,9 +7,34 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCHEMA="$ROOT/.github/scripts/worker-fencing-schema.sql"
 
 psql "$DB" -v ON_ERROR_STOP=1 -f "$SCHEMA"
+JOB_LEGACY_CATALOG="13131313-1313-4131-8131-131313131313"
 echo "Replaying exact historical migrations and the current repository migration chain"
 for MIGRATION in "$ROOT"/supabase/migrations/*.sql; do
   echo "Applying $(basename "$MIGRATION")"
+  if [[ "$(basename "$MIGRATION")" == "20261223100000_preserve_catalog_snapshot_on_lookup_failure.sql" ]]; then
+    # Simulate the legacy production defect before the repair migration: an
+    # unavailable ISRC lookup replaced the primary TIDAL catalogue snapshot.
+    psql "$DB" -v ON_ERROR_STOP=1 <<'SQL'
+insert into public.audit_jobs(id,source_type,catalog_url,catalog_platform,catalog_id,catalog_metadata,status)
+values (
+  '13131313-1313-4131-8131-131313131313',
+  'dsp_link',
+  'https://tidal.com/browse/track/1781812',
+  'spotify',
+  'USSM19902992',
+  '{"lookupType":"isrc","providerStatus":"unavailable"}'::jsonb,
+  'queued'
+);
+insert into public.audit_events(audit_job_id,event_type,status,payload)
+values
+  ('13131313-1313-4131-8131-131313131313','catalog_ingestion','recognized',
+   '{"platform":"tidal","catalogId":"1781812","canonicalUrl":"https://tidal.com/browse/track/1781812","sourceUrl":"https://tidal.com/browse/track/1781812","status":"recognized","raw":{"title":"Human Nature"}}'::jsonb),
+  ('13131313-1313-4131-8131-131313131313','catalog_ingestion','recognized',
+   '{"platform":"apple_music","catalogId":"269573405","canonicalUrl":"https://music.apple.com/ng/album/human-nature/269573405","sourceUrl":"https://music.apple.com/ng/album/human-nature/269573405","status":"recognized","raw":{"title":"Human Nature Apple"}}'::jsonb),
+  ('13131313-1313-4131-8131-131313131313','catalog_ingestion','unavailable',
+   '{"platform":"spotify","catalogId":"USSM19902992","canonicalUrl":"https://api.spotify.com/v1/search?q=isrc%3AUSSM19902992&type=track","sourceUrl":"https://api.spotify.com/v1/search?q=isrc%3AUSSM19902992&type=track","lookupType":"isrc","status":"unavailable","raw":{"lookupType":"isrc","providerStatus":"unavailable"}}'::jsonb);
+SQL
+  fi
   psql "$DB" -v ON_ERROR_STOP=1 -f "$MIGRATION"
 done
 
@@ -46,6 +71,7 @@ assert_sql() {
 echo "Baseline: production-derived application tables, constraints, indexes, and RLS policies"
 # Two account-owned learning tables are intentionally added by the permanent-history migration.
 # Keep the original application-schema baseline stable while asserting the new tables separately.
+assert_sql "tidal:1781812:Human Nature" "select catalog_platform || ':' || catalog_id || ':' || (catalog_metadata->>'title') from public.audit_jobs where id='$JOB_LEGACY_CATALOG'"
 assert_sql "10" "select count(*) from pg_tables where schemaname='public' and tablename not in ('audit_learning_reviews','audit_revalidations')"
 assert_sql "2" "select count(*) from pg_tables where schemaname='public' and tablename in ('audit_learning_reviews','audit_revalidations')"
 assert_sql "t" "select bool_and(c.relrowsecurity) from pg_class c where c.oid in ('public.audit_learning_reviews'::regclass,'public.audit_revalidations'::regclass)"
