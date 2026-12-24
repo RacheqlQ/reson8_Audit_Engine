@@ -405,7 +405,7 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
     })).toBe("HUMAN REVIEWED");
     expect(buildArrangementSectionStatusLabel({
       status: "PROVISIONAL", confidence: 0.72,
-    })).toBe("PROV 72%");
+    })).toBe("ROLE HYPOTHESIS 72%");
     expect(buildArrangementSectionStatusLabel({
       status: "ABSTAINED", abstained: true, confidence: 0.25,
     })).toBe("UNCLASSIFIED");
@@ -573,8 +573,14 @@ describe("Page 3 canonical arrangement evidence", () => {
       },
     };
     const sections = buildPage3ArrangementEvidence(input).sections;
-    const vamp = sections.find(section => section.label === "Vamp");
-    expect(vamp).toMatchObject({ status: "REVIEW_REQUIRED", localExtensionReviewRequired: true });
+    const vamp = sections.find(section => section.candidateRole === "Vamp");
+    expect(vamp).toMatchObject({
+      label: "Section 2",
+      candidateRole: "Vamp",
+      status: "REVIEW_REQUIRED",
+      localSongFormExtension: true,
+      localExtensionReviewRequired: true,
+    });
     expect(buildArrangementSectionStatusLabel(vamp)).toBe("LOCAL REVIEW");
     expect(buildArrangementGuidanceSummary(input)).toMatch(/local song-form term.*listening review/i);
     expect(buildSectionArrangementRecommendations(input).join(" ")).toMatch(/local song-form term retained for review/i);
@@ -4334,7 +4340,7 @@ describe("persisted human arrangement decisions and Page 8 editorial contour", (
     const reviewedOutro = model.suggested.sections.find((section: any) => section.label === "Outro");
     expect(reviewedFinalChorus?.adjustment).toBeGreaterThan(0);
     expect(reviewedOutro?.adjustment).toBeLessThan(0);
-    expect(model.summary).toMatch(/role-aware editorial energy target/i);
+    expect(model.summary).toMatch(/section-aware editorial energy target/i);
     expect(model.summary).toMatch(/not measured/i);
     expect(model.summary).not.toContain("available..");
 
