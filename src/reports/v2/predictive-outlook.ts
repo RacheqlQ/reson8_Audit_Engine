@@ -658,7 +658,7 @@ function recordingLedCreativeOpportunity(input: {
     const roleHypothesis=clean(section.candidateRole??section.role??section.displayLabel??section.label);
     const neutralLabel="Section "+(index+1);
     return {...section,label:neutralLabel,displayLabel:neutralLabel,
-      ...(roleHypothesis&&!/^section(?:\\s+\\d+)?$/i.test(roleHypothesis)?{candidateRole:roleHypothesis}:{}),
+      ...(roleHypothesis&&!/^(?:section(?:\s+\d+)?|unknown(?:\s+\d+)?|unclassified)$/i.test(roleHypothesis)?{candidateRole:roleHypothesis}:{}),
       status:String(section.status??"PROVISIONAL"),roleStatus:"UNASSIGNED"};
   });
   // Match Page 3's chronological role occurrence policy without promoting
@@ -668,32 +668,18 @@ function recordingLedCreativeOpportunity(input: {
     if(String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
       section.humanReviewSource==="USER_REVIEW"&&clean(section.humanReviewAuditId)===auditId)continue;
     const candidate=clean(section.candidateRole);
-    if(/^verse(?:\\s+\\d+)?$/i.test(candidate)){
+    if(/^verse(?:\s+\d+)?$/i.test(candidate)){
       verseOccurrence++;
       section.candidateRole="Verse "+verseOccurrence;
       if(verseOccurrence>3)section.candidateRoleStatus="ABSTAINED";
-    }else if(/^chorus(?:\\s+\\d+)?$/i.test(candidate)){
+    }else if(/^chorus(?:\s+\d+)?$/i.test(candidate)){
       chorusOccurrence++;
       section.candidateRole="Chorus "+chorusOccurrence;
     }
   }
   // Keep the Page 4 candidate-role sequence consistent with the report's
   // chronological occurrence policy. These remain hypotheses, not labels.
-  let verseOccurrence=0,chorusOccurrence=0;
-  for(const section of canonicalSections){
-    if(String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
-      section.humanReviewSource==="USER_REVIEW"&&clean(section.humanReviewAuditId)===auditId)continue;
-    const candidate=clean(section.candidateRole);
-    if(/^verse(?:\\s+\\d+)?$/i.test(candidate)){
-      verseOccurrence++;
-      section.candidateRole="Verse "+verseOccurrence;
-      if(verseOccurrence>3)section.candidateRoleStatus="ABSTAINED";
-    }else if(/^chorus(?:\\s+\\d+)?$/i.test(candidate)){
-      chorusOccurrence++;
-      section.candidateRole="Chorus "+chorusOccurrence;
-    }
-  }
-  const roleLabel=(section:RecordValue)=>clean(section.label??section.displayLabel??section.role);
+    const roleLabel=(section:RecordValue)=>clean(section.label??section.displayLabel??section.role);
   const humanReviewedSections=canonicalSections.filter(section=>
     String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
     section.humanReviewSource==="USER_REVIEW"&&!!auditId&&clean(section.humanReviewAuditId)===auditId&&
