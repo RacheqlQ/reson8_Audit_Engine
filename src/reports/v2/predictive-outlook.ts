@@ -6,6 +6,7 @@ import {
 import { CURATED_REGIONAL_CONTEXT_REFERENCES, INITIAL_REGIONAL_POCKET_COVERAGE } from "../../intelligence/regional-pocket-profiles.js";
 import { isReliableTempo, sanitizeAssessmentForEvidence } from "../evidence-guardrails.js";
 import { isRelevantExternalResearchItem } from "../../providers/research/web-research.js";
+import { legacyHumanArrangementReviewForAudit } from "./human-arrangement-reviews.js";
 
 type RecordValue = Record<string, unknown>;
 export type RegionalMarketVisual = { territory: string; city?: string; cityPoint?: readonly [number, number]; metric: string; status: string; kind?: "OBSERVED" | "PREDICTED_CULTURAL_FIT" | "RESEARCH_COVERAGE"; growthRate: number | null; acceleration: number | null; concentrationShare: number | null; observationCount: number; basis?: string[]; sourceTitle?: string; sourceUrl?: string };
@@ -599,7 +600,7 @@ function recordingLedCreativeOpportunity(input: {
   const reviewedFromRecord=review&&review.source==="USER_REVIEW"&&review.status==="CONFIRMED"&&review.auditId===auditId
     ?array(review.sections).map(record).filter(section=>
       typeof section.label==="string"&&finite(section.startSeconds)&&finite(section.endSeconds)&&section.endSeconds>section.startSeconds
-    ).map(section=>({...section,status:"HUMAN_REVIEWED",humanReviewSource:"USER_REVIEW",humanReviewAuditId:auditId}))
+    ).map((section): RecordValue => ({...section,status:"HUMAN_REVIEWED",humanReviewSource:"USER_REVIEW",humanReviewAuditId:auditId}))
     :[];
   const humanReviewedSections=[...reviewedFromSections,...reviewedFromRecord]
     .sort((left,right)=>Number(left.startSeconds)-Number(right.startSeconds))
