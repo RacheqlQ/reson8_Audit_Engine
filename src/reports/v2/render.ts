@@ -195,7 +195,8 @@ function applyHumanArrangementReview(record:Record<string,unknown>,sections:unkn
 }
 function arrangementSectionsFrom(value:unknown):unknown[]{
  const record=rec(value),arrangement=rec(record.arrangementAnalysis),canonical=arr(arrangement.sections);
- const source=canonical.length?canonical:arr(record.inferredSections);
+ const hasCanonicalSectionMap=Array.isArray(arrangement.sections);
+ const source=hasCanonicalSectionMap?canonical:arr(record.inferredSections);
  if(!source.length)return [];
  const normalized=canonical.length?canonical.map((value,index)=>{
   const section=rec(value),humanReviewed=String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
@@ -2404,17 +2405,21 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    // Read raw detector intervals from their owning evidence object first.
    // The merged display object may carry a reviewed arrangement without the
    // original abstained interval collection alongside it.
-   const measuredSource=[
-    // The canonical section map is the report's source of truth. Prefer it
-    // over stale legacy inferredSections arrays when both are persisted.
-    arr(rec(rawPage.arrangementAnalysis).sections),
-    arr(rec(persistedArrangement.arrangementAnalysis).sections),
-    arr(rec(legacyVocal.arrangementAnalysis).sections),
-    arr(rawPage.inferredSections),
-    arr(persistedArrangement.inferredSections),
-    arr(legacyVocal.inferredSections),
-    arr(source.inferredSections)
-   ].find(candidate=>candidate.length>0)??[];
+   const pageCanonical=rec(rawPage.arrangementAnalysis);
+   const pageHasCanonicalMap=Array.isArray(pageCanonical.sections);
+   const measuredSource=pageHasCanonicalMap
+    ?arr(pageCanonical.sections)
+    :[
+      // The canonical section map is the report's source of truth. Prefer it
+      // over stale legacy inferredSections arrays when both are persisted.
+      arr(pageCanonical.sections),
+      arr(rec(persistedArrangement.arrangementAnalysis).sections),
+      arr(rec(legacyVocal.arrangementAnalysis).sections),
+      arr(rawPage.inferredSections),
+      arr(persistedArrangement.inferredSections),
+      arr(legacyVocal.inferredSections),
+      arr(source.inferredSections)
+     ].find(candidate=>candidate.length>0)??[];
    const measuredSections=measuredSource.map(value=>rec(value));
    // A terminal listening review supersedes detector intervals from its
    // reviewed onset onward. Exclude only those overlapping terminal intervals;
@@ -3445,13 +3450,16 @@ export function mergedVocalArrangementSource(input:AuditReportInput):Record<stri
  const review=eventReview??(suppliedReviewMatchesAudit?suppliedReview:legacyReview);
  const pageArrangement=rec(page.arrangementAnalysis);
  const persistedAnalysis=rec(persisted.arrangementAnalysis);
+ const hasPageCanonicalMap=Array.isArray(pageArrangement.sections);
  const pageCanonicalSections=arr(pageArrangement.sections);
  const pageInferredSections=arr(page.inferredSections);
- const pageSectionProjection=pageCanonicalSections.length?pageCanonicalSections:pageInferredSections;
- const hasPageSectionProjection=pageSectionProjection.length>0;
- const pageTransitions=Array.isArray(pageArrangement.transitions)
-  ?pageArrangement.transitions
-  :Array.isArray(page.detectedTransitions)?page.detectedTransitions:[];
+ const pageSectionProjection=hasPageCanonicalMap?pageCanonicalSections:pageInferredSections;
+ const hasPageSectionProjection=hasPageCanonicalMap||pageInferredSections.length>0;
+ const pageTransitions=hasPageCanonicalMap
+  ?(Array.isArray(pageArrangement.transitions)?pageArrangement.transitions:[])
+  :pageInferredSections.length>0
+   ?(Array.isArray(page.detectedTransitions)?page.detectedTransitions:[])
+   :(Array.isArray(pageArrangement.transitions)?pageArrangement.transitions:[]);
  const mergedAnalysis:Record<string,unknown>={
   ...persistedAnalysis,
   ...pageArrangement,
