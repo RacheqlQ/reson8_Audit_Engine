@@ -419,16 +419,9 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
   const persistedCanonicalSections = Array.isArray(audioArrangement?.sections) && audioArrangement.sections.length
     ? audioArrangement.sections : null;
   // Prefer the canonical page projection and persisted canonical analyzer.
-  // Between compatibility candidates, choose the source with more valid
-  // timestamped intervals, never the source with more inferred role labels.
+  // When neither exists, follow Page 3 and retain the page-level inferred
+  // boundary intervals before falling back to older audio structure fields.
   // Reference-corpus timing is never considered as a source.
-  const boundaryIntervalCount = (values: unknown): number => Array.isArray(values) ? values.filter(value => {
-    const item = record(value);
-    const start = item?.startSeconds ?? item?.startSec ?? item?.start;
-    const end = item?.endSeconds ?? item?.endSec ?? item?.end;
-    return finite(start) && finite(end) && start >= 0 && end > start;
-  }).length : 0;
-  const preferPageInferred = boundaryIntervalCount(pageInferredSections) > boundaryIntervalCount(masterStructure);
   const inferredCandidate = Array.isArray(pageInferredSections) && pageInferredSections.length ? [{ sections: pageInferredSections }] : [];
   const masterCandidate = masterStructure ? [{ structure: masterStructure }] : [];
   const measuredCandidates: UnknownRecord[] = [
