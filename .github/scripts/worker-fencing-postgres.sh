@@ -51,7 +51,7 @@ seed_job() {
   if [[ "$source_type" == "dsp_link" ]]; then
     psql "$DB" -v ON_ERROR_STOP=1 -c "insert into public.audit_jobs(id,source_type,catalog_url,status) values ('$id','dsp_link','https://open.spotify.com/track/test','queued')"
   else
-    psql "$DB" -v ON_ERROR_STOP=1 -c "insert into public.audit_jobs(id,source_type,source_audio_path,mime_type,status) values ('$id','master','ci/fixture.wav','audio/wav','queued')"
+    psql "$DB" -v ON_ERROR_STOP=1 -c "insert into public.audit_jobs(id,source_type,source_audio_path,mime_type,catalog_url,status) values ('$id','master','ci/fixture.wav','audio/wav','https://open.spotify.com/track/test','queued')"
   fi
 }
 claim_job() {
