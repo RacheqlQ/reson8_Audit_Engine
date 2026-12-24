@@ -128,8 +128,8 @@ export function resolveMarketingLifecycle(input: {
   const sourceCombination = text(evidence.sourceCombination);
   const intakeConfirmsDspLink = sourceCombination === "master_and_dsp" || sourceCombination === "dsp_only";
   const executionConfirmsDspLink = input.executionMode === "combined" || input.executionMode === "dsp_link";
-  // A reconciled historical release date establishes post-release context,
-  // independently of whether a DSP link was supplied at intake.
+  // Lifecycle is selected by the submitted DSP destination/intake mode only.
+  // A historical date or catalogue presence cannot substitute for a DSP link.
   const dspLinkSupplied = suppliedLinks || intakeConfirmsDspLink || executionConfirmsDspLink;
 
   const catalogSources = Array.isArray(evidence.catalogSources)
@@ -174,7 +174,7 @@ export function resolveMarketingLifecycle(input: {
   const isrcMatched = Boolean(text(evidence.isrc))
     && reconciledFields.includes("isrc")
     && traceableCataloguePresence;
-  const postRelease = dspLinkSupplied || historicalReleaseDateReconciled || traceableCataloguePresence;
+  const postRelease = dspLinkSupplied;
 
   if (!postRelease) {
     return {
@@ -182,7 +182,9 @@ export function resolveMarketingLifecycle(input: {
       identityConfidence: "NOT_APPLICABLE",
       dspLinkSupplied: false,
       matchedProviders: [],
-      nextGate: "Prepare a pre-release campaign; confirm the recording identity, distributor delivery, rights and release date before scheduling. An unverified historical date alone does not establish a released track.",
+      nextGate: releaseDateDetermined
+        ? "A source-reconciled release date is available, but no DSP link was supplied; keep the lifecycle pre-release and confirm the release destination, recording identity, rights and delivery before activation."
+        : "Prepare a pre-release campaign; confirm the recording identity, distributor delivery, rights and release date before scheduling. A source-reported historical date alone does not establish a released track.",
       releaseDateDetermined,
     };
   }

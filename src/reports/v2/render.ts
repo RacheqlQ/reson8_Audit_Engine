@@ -202,7 +202,8 @@ function arrangementSectionsFrom(value:unknown):unknown[]{
   const section=rec(value),humanReviewed=String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
    section.humanReviewSource==="USER_REVIEW"&&!!str(section.humanReviewAuditId,"");
   const abstained=section.abstained===true||String(section.status??"").toUpperCase()==="ABSTAINED";
-  const humanRejected=humanReviewed&&section.abstained===true;
+  const humanLabel=str(section.label,str(section.displayLabel,"")).trim();
+  const humanRejected=humanReviewed&&section.abstained===true&&/^(?:Section(?:\s+\d+)?|Unknown(?:\s+\d+)?)$/i.test(humanLabel);
   return {...section,
    label:str(section.label,str(section.displayLabel,str(section.role,"Section "+(index+1)))),
    startSeconds:section.startSeconds??section.startSec,
@@ -218,7 +219,8 @@ function arrangementSectionsFrom(value:unknown):unknown[]{
   const section=rec(value);
   const humanReviewed=String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
    section.humanReviewSource==="USER_REVIEW"&&!!str(section.humanReviewAuditId,"");
-  const humanRejected=humanReviewed&&section.abstained===true;
+  const humanLabel=str(section.label,str(section.displayLabel,"")).trim();
+  const humanRejected=humanReviewed&&section.abstained===true&&/^(?:Section(?:\s+\d+)?|Unknown(?:\s+\d+)?)$/i.test(humanLabel);
   return {...section,startSeconds:section.startSeconds??section.startSec,endSeconds:section.endSeconds??section.endSec,
    ...(humanReviewed?{status:"HUMAN_REVIEWED",provisional:humanRejected,abstained:humanRejected}: {})};
  });
@@ -396,8 +398,8 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   // hypothesis into a named song-form claim in the report.
   const humanReviewed=String(item.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
    item.humanReviewSource==="USER_REVIEW"&&!!str(item.humanReviewAuditId,"");
-  const humanRejected=humanReviewed&&item.abstained===true;
   const sourceLabel=str(item.label,str(item.displayLabel,"")).trim();
+  const humanRejected=humanReviewed&&item.abstained===true&&/^(?:Section(?:\s+\d+)?|Unknown(?:\s+\d+)?)$/i.test(sourceLabel);
   const neutralSection=/^\d+$/.test(sourceLabel)||/^section(?:\s+\d+)?$/i.test(sourceLabel);
   const localExtensionLabel=neutralSection?str(item.displayLabel,sourceLabel).trim():sourceLabel;
   const localNeutralLabel=/^\d+$/.test(localExtensionLabel)||/^section(?:\s+\d+)?$/i.test(localExtensionLabel)||/^unknown(?:\s+\d+)?$/i.test(localExtensionLabel);
@@ -2125,18 +2127,19 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const albumRow=identityRows.find(row=>row.field==="Album");
  const album=str(evidence.album,"");
  const albumSourceAvailable=Boolean(album&&albumRow&&["Source-returned","Cross-checked","Matched","DETERMINED","Release variant"].includes(albumRow.status));
- const postRelease=marketing.lifecycle==="POST_RELEASE"||release.context==="POST-RELEASE";
+ const postRelease=marketing.lifecycle==="POST_RELEASE";
+ const releaseSource=release.source.replace(/\b(\d{4})[\s\u2010-\u2015](\d{2})[\s\u2010-\u2015](\d{2})\b/g,"$1-$2-$3");
  const releaseDateDisclosure=release.context==="RELEASE DATE NOT RECONCILED"&&release.source
-  ?"Release-date conflict: "+release.source+". The canonical date remains unresolved."
+  ?"Release-date conflict: "+releaseSource+". The canonical date remains unresolved."
   :release.context==="SOURCE-REPORTED RELEASE DATE"&&release.date
-   ?"Source-reported release date: "+release.date+" ("+release.source+"); independent reconciliation remains pending."
+   ?"Source-reported release date: "+release.date+" ("+releaseSource+"); independent reconciliation remains pending."
    :"The release date is not independently established in the supplied catalogue records.";
  const releaseClause=postRelease
   ?release.verdict==="DETERMINED"
    ?"Release context: post-release. Release date: "+release.date+"."
    :"Release context: post-release. "+releaseDateDisclosure
   :release.verdict==="DETERMINED"
-   ?"Release context: pre-release. Target release date: "+release.date+"."
+   ?"Release context: pre-release (no DSP link supplied). Source-reconciled release date: "+release.date+"."
    :"Release context: pre-release. "+releaseDateDisclosure;
  const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
  const vocalCadence=buildVocalCadenceSummaryLine(input);
@@ -3221,10 +3224,16 @@ function hasMarketingLifecycleConflict(value: string, lifecycle: "PRE_RELEASE" |
 export function buildReleaseDateStatus(input: AuditReportInput): { verdict: "DETERMINED" | "UNVERIFIED"; context: "POST-RELEASE" | "UPCOMING" | "SOURCE-REPORTED RELEASE DATE" | "RELEASE DATE NOT RECONCILED"; date: string; source: string } {
  return buildArIntelligence(input).releaseDate;
 }
-function hasReleaseDateConflict(_input:AuditReportInput):boolean{
- // Release-date differences are release-context metadata, not recording-identity conflicts.
- // Keep platform-specific dates visible without blocking the recording or campaign decision.
- return false;
+function hasReleaseDateConflict(input:AuditReportInput):boolean{
+ const evidence=rec(input.evidence),reconciliation=rec(evidence.reconciliation);
+ const conflicts=arr(reconciliation.conflicts).some(value=>String(rec(value).field??"").replace(/[^a-z]/gi,"").toLowerCase()==="releasedate");
+ const releaseDifferences=arr(reconciliation.releaseContextDifferences).some(value=>String(rec(value).field??"").replace(/[^a-z]/gi,"").toLowerCase()==="releasedate");
+ const sources=arr(evidence.metadataSources).length?arr(evidence.metadataSources):arr(evidence.catalogSources);
+ const dates=new Set(sources.map(value=>{
+  const item=rec(value);
+  return str(item.releaseDate??rec(item.fields).releaseDate??rec(item.metadata).releaseDate??rec(item.catalogMetadata).releaseDate,"").slice(0,10);
+ }).filter(value=>/^\d{4}-\d{2}-\d{2}$/.test(value)));
+ return conflicts||releaseDifferences||dates.size>1;
 }
 export function buildCoverReleaseDateLabel(input: AuditReportInput): string {
  const release=buildReleaseDateStatus(input);
