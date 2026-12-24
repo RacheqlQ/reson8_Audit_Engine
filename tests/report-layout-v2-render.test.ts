@@ -526,8 +526,11 @@ describe("Page 3 canonical arrangement evidence", () => {
     };
     const sections = buildPage3ArrangementEvidence(input).sections;
     expect(sections.map(section => section.label)).toEqual(["Hook", "Vamp", "Outro"]);
+    expect(sections.every(section => section.status === "HUMAN_REVIEWED")).toBe(true);
+    expect(sections.every(section => section.abstained === false && section.provisional === false)).toBe(true);
     expect(sections[1]).toMatchObject({ localSongFormExtension: true, localExtensionReviewRequired: false });
     expect(sections.every(section => section.status === "HUMAN_REVIEWED")).toBe(true);
+    expect(sections.every(section => section.abstained === false && section.provisional === false)).toBe(true);
   });
 
   it("preserves human-reviewed roles in legacy inferredSections as well as canonical sections", () => {

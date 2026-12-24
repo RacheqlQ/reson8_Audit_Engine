@@ -206,16 +206,19 @@ function arrangementSectionsFrom(value:unknown):unknown[]{
    label:str(section.label,str(section.displayLabel,str(section.role,"Section "+(index+1)))),
    startSeconds:section.startSeconds??section.startSec,
    endSeconds:section.endSeconds??section.endSec,
-   provisional:humanReviewed?section.provisional===true:true,
+   provisional:humanReviewed?false:true,
    ruleFired:str(section.ruleFired,humanReviewed?"USER_LISTENING_REVIEW":"ENERGY_FIRST_SECTION_ANALYSIS"),
    reason:str(section.reason,abstained?"Energy-first analyzer abstained on this section.":humanReviewed?"Section role supplied by human listening review.":"Energy, spectral novelty and recurrence support a provisional section boundary."),
-   confidence:finite(section.confidence)?section.confidence:humanReviewed&&!abstained?1:0.25,
+   confidence:finite(section.confidence)?section.confidence:humanReviewed?1:0.25,
    status:humanReviewed?"HUMAN_REVIEWED":abstained?"ABSTAINED":"PROVISIONAL",
-   abstained,
+   abstained:humanReviewed?false:abstained,
   };
  }):source.map(value=>{
   const section=rec(value);
-  return {...section,startSeconds:section.startSeconds??section.startSec,endSeconds:section.endSeconds??section.endSec};
+  const humanReviewed=String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
+   section.humanReviewSource==="USER_REVIEW"&&!!str(section.humanReviewAuditId,"");
+  return {...section,startSeconds:section.startSeconds??section.startSec,endSeconds:section.endSeconds??section.endSec,
+   ...(humanReviewed?{status:"HUMAN_REVIEWED",provisional:false,abstained:false}: {})};
  });
  // Canonical measured boundaries win even when their role is neutral. A separately
  // provenance-labelled human review may correct only the roles it actually reviewed.
@@ -410,8 +413,9 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   if(humanReviewed)return {
    ...item,
    status:"HUMAN_REVIEWED",
-   abstained:item.abstained===true,
-   provisional:item.provisional===true,
+   // A human decision supersedes stale machine abstention/provisional flags.
+   abstained:false,
+   provisional:false,
   };
   const abstained=item.abstained===true||
    String(item.status??"").toUpperCase()==="ABSTAINED"||
