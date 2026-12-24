@@ -672,7 +672,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     };
     const recommendations = buildPredictiveOutlookBlocks(input)
       .find(block => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
-    expect(recommendations).toContain("5 candidate regions");
+    expect(recommendations).toContain("5 signal-derived section boundaries");
     expect(recommendations).toContain("00:12");
     expect(recommendations).not.toMatch(/Section [1-5] 00:/);
     expect(recommendations).toMatch(/song-form roles are not established|roles remain unclassified/i);
