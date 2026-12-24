@@ -1997,8 +1997,8 @@ describe("DSP playlist matrix evidence provenance", () => {
   });
 });
 
-describe("canonical arrangement labels in the report adapter", () => {
-  it("uses chronological Verse and Chorus occurrence numbers in the report adapter", () => {
+describe("canonical arrangement boundaries in the report adapter", () => {
+  it("keeps unreviewed role hypotheses separate from chronological boundary labels", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.vocalAndSectionPageData = {
       arrangementAnalysis: {
@@ -2012,8 +2012,12 @@ describe("canonical arrangement labels in the report adapter", () => {
     };
     const adapted = adaptReportV2(input);
     expect(adapted.structure?.map(section => section.label)).toEqual([
-      "Intro", "Verse 1", "Chorus 1", "Verse 2",
+      "Section 1", "Section 2", "Section 3", "Section 4",
     ]);
+    expect(adapted.structure?.map(section => section.candidateRole)).toEqual([
+      "Intro", "Verse 2", "Chorus 4", "Verse 8",
+    ]);
+    expect(adapted.structure?.every(section => section.roleEvidenceComplete === false)).toBe(true);
   });
 });
 
