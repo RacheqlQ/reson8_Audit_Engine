@@ -27,7 +27,7 @@ fi
 if [ -z "${WORKER_FENCING_DATABASE_URL:-}" ] && command -v initdb >/dev/null 2>&1 && command -v pg_ctl >/dev/null 2>&1 && command -v psql >/dev/null 2>&1; then
   PGDATA="$(mktemp -d "${TMPDIR:-/tmp}/reson8-pgdata.XXXXXX")"
   PGPORT_CI=55432
-  if initdb -D "$PGDATA" --auth=trust --username="$(id -un)" &&
+  if initdb -D "$PGDATA" -L "$CI_USERLAND/root/usr/share/postgresql/16" --auth=trust --username="$(id -un)" &&
      pg_ctl -D "$PGDATA" -o "-h 127.0.0.1 -p $PGPORT_CI -F" -w start; then
     export WORKER_FENCING_DATABASE_URL="postgresql://$(id -un)@127.0.0.1:$PGPORT_CI/reson8_worker_fencing_ci"
     createdb -h 127.0.0.1 -p "$PGPORT_CI" -U "$(id -un)" reson8_worker_fencing_ci
