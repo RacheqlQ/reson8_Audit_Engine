@@ -583,7 +583,19 @@ function recordingLedCreativeOpportunity(input: {
     ...record(persisted.vocalAndSectionPageData),
     ...record(input.vocalAndSectionPageData),
   };
-  const analysis = record(arrangement.arrangementAnalysis ?? persisted.arrangementAnalysis);
+  const pageArrangement=record(record(input.vocalAndSectionPageData).arrangementAnalysis);
+  const pageCanonicalSections=array(pageArrangement.sections);
+  const pageInferredSections=array(record(input.vocalAndSectionPageData).inferredSections);
+  const hasPageSectionProjection=pageCanonicalSections.length>0||pageInferredSections.length>0;
+  const pageTransitions=Array.isArray(pageArrangement.transitions)
+    ?pageArrangement.transitions
+    :Array.isArray(record(input.vocalAndSectionPageData).detectedTransitions)
+      ?record(input.vocalAndSectionPageData).detectedTransitions:[];
+  const analysis=hasPageSectionProjection
+    ?{...record(persisted.arrangementAnalysis),...pageArrangement,
+      sections:pageCanonicalSections.length?pageCanonicalSections:pageInferredSections,
+      transitions:pageTransitions}
+    :record(arrangement.arrangementAnalysis??persisted.arrangementAnalysis);
   const sections = array(analysis.sections).length
     ? array(analysis.sections)
     : array(arrangement.inferredSections).length
