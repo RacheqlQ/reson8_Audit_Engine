@@ -719,7 +719,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     ?arrangementAnalysis.sections.filter((section):section is Record<string,unknown>=>Boolean(section&&typeof section==="object"&&!Array.isArray(section))):[];
   const hasUnreviewedPopFormLabels=arrangementSections.some(section=>{
     const label=String(section.role??section.displayLabel??section.label??"");
-    if(!/\\b(?:verse|chorus)\\b/i.test(label))return false;
+    if(!/\b(?:verse|chorus)\b/i.test(label))return false;
     const status=String(section.status??"").toUpperCase();
     const reviewSource=String(section.humanReviewSource??"").toUpperCase();
     const reviewAuditId=String(section.humanReviewAuditId??"").trim();
@@ -727,9 +727,9 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   });
   if(hasUnreviewedPopFormLabels&&typeof mutableAssessment.verificationMethod==="string"){
     mutableAssessment.verificationMethod=mutableAssessment.verificationMethod
-      .replace(/pop-typical structural markers\\s*\\([^)]*\\)/gi,"neutral section-boundary evidence")
-      .replace(/\\bverse[- ]chorus form\\b/gi,"unclassified section structure")
-      .replace(/This multi-source triangulation establishes the ([^.!?]+) lane with high confidence\\./gi,"This supports only a provisional $1 lane hypothesis pending independent listening review.");
+      .replace(/pop-typical structural markers\s*\([^)]*\)/gi,"neutral section-boundary evidence")
+      .replace(/\bverse[- ]chorus form\b/gi,"unclassified section structure")
+      .replace(/This multi-source triangulation establishes the ([^.!?]+) lane with high confidence\./gi,"This supports only a provisional $1 lane hypothesis pending independent listening review.");
     if(!/musical role labels remain unassigned pending human listening review/i.test(mutableAssessment.verificationMethod)){
       mutableAssessment.verificationMethod+=" Musical role labels remain unassigned pending human listening review.";
     }
