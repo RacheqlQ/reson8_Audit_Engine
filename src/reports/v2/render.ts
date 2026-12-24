@@ -378,7 +378,8 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   const rawLabel=String(item.label??item.displayLabel??"").trim();
   const displayLabel=str(item.displayLabel,"").trim();
   const neutralSection=/^\d+$/.test(rawLabel)||/^section(?:\s+\d+)?$/i.test(rawLabel);
-  const effectiveLabel=neutralSection?(displayLabel||rawLabel):rawLabel;
+  const candidateLabel=str(item.candidateRole,"").trim();
+  const effectiveLabel=neutralSection?(candidateLabel||displayLabel||rawLabel):rawLabel;
   const recognized=isRecognizedArrangementLabel(effectiveLabel)||neutralSection;
   const localExtension=!!effectiveLabel&&!recognized;
   const evidenceComplete=!!str(item.ruleFired,"")&&!!str(item.reason,"")&&finite(item.confidence)&&!!str(item.status,"");
@@ -400,7 +401,7 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   const sourceLabel=str(item.label,str(item.displayLabel,"")).trim();
   const humanRejected=humanReviewed&&item.abstained===true&&/^(?:Section(?:\s+\d+)?|Unknown(?:\s+\d+)?)$/i.test(sourceLabel);
   const neutralSection=/^\d+$/.test(sourceLabel)||/^section(?:\s+\d+)?$/i.test(sourceLabel);
-  const localExtensionLabel=neutralSection?str(item.displayLabel,sourceLabel).trim():sourceLabel;
+  const localExtensionLabel=neutralSection?str(item.candidateRole,str(item.displayLabel,sourceLabel)).trim():sourceLabel;
   const localNeutralLabel=/^\d+$/.test(localExtensionLabel)||/^section(?:\s+\d+)?$/i.test(localExtensionLabel)||/^unknown(?:\s+\d+)?$/i.test(localExtensionLabel);
   const localSongFormExtension=!!localExtensionLabel&&!localNeutralLabel&&!isRecognizedArrangementLabel(localExtensionLabel);
   const localExtensionReviewRequired=localSongFormExtension&&!humanReviewed;
@@ -409,10 +410,11 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
     localExtensionReviewRequired:false,abstained:false,provisional:false};
   }
   if(localExtensionReviewRequired){
-   return {...item,label:localExtensionLabel,displayLabel:localExtensionLabel,status:"REVIEW_REQUIRED",
+   const boundaryLabel=sourceLabel&&!localNeutralLabel?sourceLabel:"Section "+(index+1);
+   return {...item,label:boundaryLabel,displayLabel:boundaryLabel,candidateRole:localExtensionLabel,status:"REVIEW_REQUIRED",
     localSongFormExtension:true,localExtensionReviewRequired:true,provisional:true,abstained:false,
     ruleFired:str(item.ruleFired,"LOCAL_SONG_FORM_EXTENSION"),
-    reason:"Unrecognized local song-form term retained as supplied; confirm the label by human listening review."};
+    reason:"Unrecognized local song-form term retained as a listening-review hypothesis; the displayed section label identifies its boundary only."};
   }
   if(humanReviewed)return {
    ...item,
