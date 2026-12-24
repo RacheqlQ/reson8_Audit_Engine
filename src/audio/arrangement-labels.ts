@@ -46,3 +46,63 @@ export function renumberArrangementSectionLabels<T extends object>(
     return { ...item, label: canonical, displayLabel: canonical } as T & { label: string; displayLabel: string };
   });
 }
+
+/**
+ * Keeps signal-derived musical-role hypotheses separate from the canonical
+ * section-boundary labels shown in client reports. A role is displayed only
+ * when a matching user listening review has been persisted with audit
+ * provenance; otherwise the interval remains "Section N" and the hypothesis
+ * is retained separately for review.
+ */
+export function separateUnreviewedArrangementRoles<T extends object>(
+  sections: readonly T[],
+  auditId?: string,
+): Array<T & { label: string; displayLabel: string; role: string; roleStatus: "HUMAN_REVIEWED" | "UNASSIGNED"; candidateRole?: string }> {
+  const items = sections as readonly Record<string, unknown>[];
+  const separated = items.map((item, index) => {
+    const status = String(item.status ?? "").toUpperCase();
+    const reviewSource = String(item.humanReviewSource ?? "").toUpperCase();
+    const reviewAuditId = typeof item.humanReviewAuditId === "string" ? item.humanReviewAuditId.trim() : "";
+    const humanReviewed = status === "HUMAN_REVIEWED"
+      && reviewSource === "USER_REVIEW"
+      && !!reviewAuditId
+      && (!auditId || reviewAuditId === auditId);
+    const isNeutral = (value: unknown) => {
+      const label = typeof value === "string" ? value.trim() : "";
+      return !label || /^(?:section(?:\s+\d+)?|unknown(?:\s+\d+)?|unclassified)$/i.test(label);
+    };
+    const rawLabel = typeof item.label === "string" ? item.label.trim() : "";
+    const rawDisplayLabel = typeof item.displayLabel === "string" ? item.displayLabel.trim() : "";
+    const rawRole = typeof item.role === "string" ? item.role.trim() : "";
+    const candidateRole = [item.candidateRole, rawRole, rawDisplayLabel, rawLabel]
+      .find(value => !isNeutral(value));
+    if (humanReviewed) {
+      const reviewedLabel = [rawLabel, rawDisplayLabel, rawRole]
+        .find(value => !isNeutral(value)) ?? "Section " + (index + 1);
+      return {
+        ...item,
+        label: reviewedLabel,
+        displayLabel: reviewedLabel,
+        role: reviewedLabel,
+        roleStatus: "HUMAN_REVIEWED" as const,
+        ...(candidateRole ? { candidateRole: reviewedLabel } : {}),
+      };
+    }
+    const neutralLabel = "Section " + (index + 1);
+    return {
+      ...item,
+      label: neutralLabel,
+      displayLabel: neutralLabel,
+      role: "Unclassified",
+      roleStatus: "UNASSIGNED" as const,
+      ...(candidateRole ? { candidateRole: String(candidateRole) } : {}),
+    };
+  });
+  return renumberArrangementSectionLabels(separated) as Array<T & {
+    label: string;
+    displayLabel: string;
+    role: string;
+    roleStatus: "HUMAN_REVIEWED" | "UNASSIGNED";
+    candidateRole?: string;
+  }>;
+}
