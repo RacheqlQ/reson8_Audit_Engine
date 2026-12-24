@@ -14,7 +14,6 @@ import { BLACKBEARD_BRANDMARK_PNG } from "./brandmark-asset.js";
 import { WORLD_COUNTRY_OUTLINES } from "./world-map-data.js";
 import { buildPredictiveOutlookBlocks, ensurePredictiveOutlookBlocks, type RegionalMarketVisual } from "./predictive-outlook.js";
 import { relativeMajorOfMinor, relativeMinorOfMajor } from "../../audio/tonal-resolution.js";
-import { loadReferenceArrangementCorpus } from "../../audio/energy-arrangement-analysis.js";
 import { legacyHumanArrangementReviewForAudit } from "./human-arrangement-reviews.js";
 
 const W=595.28,H=841.89,M=42;
@@ -1057,18 +1056,10 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const duration=Math.max(1,finite(audio.durationSeconds)?Number(audio.durationSeconds):0,raw.at(-1)?.timeSeconds??0);
  const normalized=normalizeMeasuredEnergySeries(raw,duration);
  const originalAvailable=normalized.length>=2;
- const measuredSectionSource=arrangementSectionsFrom(vocalPage).length?arrangementSectionsFrom(vocalPage):arrangementSectionsFrom(nested).length?arrangementSectionsFrom(nested):arrangementSectionsFrom(legacy);
- // The adapter resolves source precedence against the uploaded master. Use that canonical result first, including sparse measured sequences; never replace it with a stale nested timeline.
- const hasHumanReview=rec(vocalPage.humanArrangementReview).source==="USER_REVIEW"&&rec(vocalPage.humanArrangementReview).status==="CONFIRMED";
- const pageInferredSections=arr(vocalPage.inferredSections).length
-  ?arrangementSectionsFrom({inferredSections:vocalPage.inferredSections})
-  :measuredSectionSource;
- const sectionSource=hasHumanReview
-  ?arrangementSectionsFrom(vocalPage)
-  :originalAvailable
-   ?data.structure?.length?data.structure:measuredSectionSource
-   :pageInferredSections.length?pageInferredSections:[];
- const normalizedSections=normalizeArrangementSections(sectionSource);
+ // Pages 3 and 8 consume the same canonical boundary model. Machine role
+ // hypotheses remain separate; only user-reviewed roles are displayed.
+ const page3Arrangement=buildPage3ArrangementEvidence(input);
+ const normalizedSections=page3Arrangement.sections;
  const sections=normalizedSections.map(section=>({
   label:String(section.label??"Section"),
   startSeconds:Math.max(0,Number(section.startSeconds)),
@@ -1093,19 +1084,6 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   if(normalized==="outro")return "Outro";
   return "Section";
  };
- const referenceArtist=str(evidence.artist,"").trim().toLowerCase();
- const referenceTitle=str(evidence.title,"").trim().toLowerCase();
- const exactReference=referenceArtist&&referenceTitle?loadReferenceArrangementCorpus().find(item=>
-  String(item.artist??"").trim().toLowerCase()===referenceArtist&&String(item.title??"").trim().toLowerCase()===referenceTitle
- ):undefined;
- const referenceOccurrences=new Map<string,number>();
- const referenceEnergyPriors=sections.map(section=>{
-  const role=roleFor(section.label);
-  const matches=exactReference?.sections.filter(item=>item.role===role)??[];
-  const occurrence=referenceOccurrences.get(role)??0;
-  referenceOccurrences.set(role,occurrence+1);
-  return matches[occurrence]?.relativeEnergy??matches.at(-1)?.relativeEnergy??null;
- });
  const proposedSections=sections.map(section=>({
   ...section,
   progress:(section.startSeconds+section.endSeconds)/(2*duration),
@@ -1118,7 +1096,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const rhythm=rec(audio.rhythmFeatures);
  const beatTimes=arr(rhythm.beatTimesSeconds);
  const beatGridAvailable=String(rhythm.beatGridStatus??"").toLowerCase()==="tentative"&&beatTimes.filter(finite).length>=4;
- const canonicalTransitions=arrangementTransitionsFrom(vocalPage).map(value=>rec(value));
+ const canonicalTransitions=page3Arrangement.transitions.map(value=>rec(value));
  const transitionAt=(section:{startSeconds:number})=>canonicalTransitions.find(transition=>
   finite(transition.timestampSeconds)&&Math.abs(Number(transition.timestampSeconds)-section.startSeconds)<=1.5
  );
@@ -1173,16 +1151,6 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
    ruleFired="HUMAN_REVIEWED_OUTRO_EDITORIAL_RESOLUTION";
    recommendation="Human-reviewed outro: test a −0.14 normalized target taper, clamped to the 0–5 range; this is an editorial proposal, not a measured change.";
   }
-  const referencePrior=referenceEnergyPriors[index];
-  if(referencePrior!==null&&Math.abs(adjustment)<.12){
-   const referenceTarget=referencePrior*5;
-   const priorAdjustment=Math.max(-.35,Math.min(.35,(referenceTarget-section.measuredEnergy)*.5));
-   if(Math.abs(priorAdjustment)>=.12){
-    adjustment=priorAdjustment;
-    ruleFired="REFERENCE_ARRANGEMENT_ENERGY_PRIOR";
-    recommendation="Use the exact-match reference's role-level energy shape as an editorial prior: "+(priorAdjustment>0?"build a controlled lift":"reserve more headroom")+" for this "+role.toLowerCase()+"; retain the uploaded master as the measured baseline.";
-   }
-  }
   const isFirstChorus=role==="Chorus"&&!proposedSections.slice(0,index).some(candidate=>roleFor(candidate.label)==="Chorus");
   if(isFirstChorus&&section.startSeconds>Math.min(30,duration*.18)){
    const hookReview="First chorus arrives at "+section.startSeconds.toFixed(2)+"s ("+(100*section.startSeconds/duration).toFixed(1)+"% of the track). If the hook is not introduced earlier, test a brief hook/motif preview or trim only the setup that delays it; preserve the verse narrative and groove.";
@@ -1233,14 +1201,14 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const unclassifiedSectionCount=sections.filter(section=>!isRecognizedArrangementLabel(section.label)).length;
 
  const sectionSummary=sections.length
-  ?"Provisional sections: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 block retains a neutral label and remains unclassified.":unclassifiedSectionCount+" blocks retain neutral labels and remain unclassified."):humanReviewedEnding?"Terminal section roles reflect user listening review; remaining role labels are provisional.":"Displayed role labels remain provisional pending listening review.")
+  ?"Signal-derived section boundaries: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 boundary has a neutral label; its musical role is unassigned.":unclassifiedSectionCount+" boundaries have neutral labels; their musical roles are unassigned."):"All displayed musical roles are confirmed by user listening review.")
   :hasSubmittedMasterAudio(evidence,audio)
-   ?"Timestamped energy evidence was not persisted; conservative listening fallback only: Intro / Verse 1 / Chorus. No Final Chorus or Outro is assigned."
-   :"No provisional section blocks were persisted.";
+   ?"No defensible timestamped section boundaries were persisted; musical role labels are withheld pending human listening review."
+   :"No section-boundary evidence was persisted; musical role labels are withheld.";
  const contourExplanation=suggestedAvailable
-  ?"Violet terrain is a role-aware editorial energy target built from measured section means and role-level priors; it is not measured audio and is not a new audio render. Supported transition rules may add role-specific offsets; when a human-reviewed ending is present, the final chorus and outro receive modest payoff/resolution targets (+0.18 and −0.14 on the normalized 0–5 scale) if no stronger rule applies. These offsets are editorial proposals, not measured audio or a new render."
-  :"No violet target is drawn because the measured section evidence does not support a defensible role-aware adjustment.";
- const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS, and the proposed contour is not inferred from RMS alone. "+contourExplanation+(exactReference?" The role-level energy priors from the exact artist/title match are available as editorial context":" No exact artist/title arrangement-library match was available")+". The target does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(summaryRecommendations.length?summaryRecommendations.join(" "):"No additional role-specific adjustment cleared its rule conditions; the editorial contour therefore preserves section means and smooths between their boundaries.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary+(humanReviewedEnding?" The terminal section roles reflect a human listening review; they are not DSP-derived.":"");
+  ?"Violet terrain is a proposed section-aware editorial energy target interpolated from measured section means; it is not measured audio or a new render. Role-specific adjustments are withheld unless the corresponding role is confirmed by user listening review. Where a human-reviewed ending exists, final chorus and outro may receive modest payoff/resolution targets (+0.18 and −0.14 on the normalized 0–5 scale). These are editorial proposals, not measured changes."
+  :"No violet target is drawn because the measured section evidence does not support a defensible section-level editorial target.";
+ const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS, and the proposed contour is not inferred from RMS alone. "+contourExplanation+". The target does not claim that the audio has been rearranged: uploaded-master section boundaries are preserved, and no new sections are invented. "+(summaryRecommendations.length?summaryRecommendations.join(" "):"No human-reviewed role-specific adjustment was available; the editorial target preserves measured section means and smooths between their boundaries.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary+(humanReviewedEnding?" The terminal section roles reflect a human listening review; they are not DSP-derived.":"");
  return {
   durationSeconds:duration,
   original:{available:originalAvailable,points:normalized.map(point=>({progress:point.progress,energy:point.energy,timeSeconds:point.timeSeconds}))},
