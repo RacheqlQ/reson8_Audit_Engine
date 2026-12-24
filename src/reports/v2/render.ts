@@ -2636,7 +2636,7 @@ export function buildSwotEvidenceGapAction(label:string,input:AuditReportInput):
  const rightsCleared=evidence.rightsClearanceVerified===true&&evidence.masterApprovalVerified===true;
  if(label==="STRENGTHS")return "Creative strength is not asserted without a human listening finding; the supplied evidence does not establish one. Action: complete a time-coded human review of the hook, performance, arrangement and production.";
  if(label==="WEAKNESSES")return "Creative weakness is not inferred from spectral measurements or catalogue discrepancies alone; the supplied evidence does not establish one. Action: complete a time-coded review of mix translation, dynamics and transitions before documenting a specific issue.";
- if(label==="OPPORTUNITIES")return "Opportunity is not inferred from an evidence gap; no track-specific opportunity is established from the supplied artist and market evidence. Action: obtain artist-approved goals, audience and asset permissions, then research relevant scenes from dated sources without inferring demand.";
+ if(label==="OPPORTUNITIES")return "Opportunity is not inferred from an evidence gap; no track-specific opportunity is established from the supplied artist and market evidence. Action: request a documented artist brief, audience context and asset permissions, then research relevant scenes from dated sources without inferring demand.";
  if(label==="THREATS"){
   const risks:string[]=[];
   if(unresolvedIdentity.length)risks.push("recording/release fields still need source checks ("+unresolvedIdentity.join(", ")+")");
