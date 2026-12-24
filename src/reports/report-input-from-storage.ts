@@ -320,11 +320,10 @@ export function buildStoredAuditReportInput(input: {
     metadataSources,
     catalogSources: metadataSources,
   });
-  const releaseTimestamp = releaseDateDetermined ? Date.parse(releaseDate) : Number.NaN;
-  const generatedTimestamp = Date.parse(generatedAt);
-  const releaseContext = Number.isFinite(releaseTimestamp) && Number.isFinite(generatedTimestamp)
-    ? (releaseTimestamp <= generatedTimestamp ? "POST_RELEASE" : "PRE_RELEASE")
-    : "NOT_DETERMINED";
+  // The stored lifecycle follows the submitted DSP destination, not whether
+  // the historical date has independently reconciled. A date can remain
+  // UNVERIFIED while a submitted DSP link still establishes POST_RELEASE.
+  const releaseContext = hasDspLinks ? "POST_RELEASE" : "PRE_RELEASE";
 
   const rawFeatures = record(dna?.raw_features);
   const harmonicFeatures = record(dna?.harmonic_features ?? rawFeatures.harmonicFeatures);
