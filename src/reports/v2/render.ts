@@ -427,19 +427,24 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   const abstained=item.abstained===true||
    String(item.status??"").toUpperCase()==="ABSTAINED"||
    (finite(item.confidence)&&Number(item.confidence)<0.63);
-  if(!abstained)return item;
-  const existingNeutralLabel = [str(item.label,""),str(item.displayLabel,"")]
-   .find(label=>/^section\s+\d+$/i.test(label.trim()));
-  const neutralLabel = existingNeutralLabel || "Section " + (index + 1);
+  const existingNeutralLabel=[str(item.label,""),str(item.displayLabel,"")]
+   .find(label=>/^section\\s+\\d+$/i.test(label.trim()));
+  const neutralLabel=existingNeutralLabel||"Section "+(index+1);
   const roleHypothesis=str(item.candidateRole,neutralSection?str(item.displayLabel,""):sourceLabel).trim();
-  return {
-   ...item,
-   label: neutralLabel,
-   displayLabel: neutralLabel,
-   ...(roleHypothesis&&!/^section(?:\\s+\\d+)?$/i.test(roleHypothesis)?{candidateRole:roleHypothesis,candidateRoleStatus:"ABSTAINED"}:{}),
-   status: "ABSTAINED",
-   abstained: true,
-  };
+  if(roleHypothesis&&!/^section(?:\\s+\\d+)?$/i.test(roleHypothesis)){
+   return {
+    ...item,
+    label:neutralLabel,
+    displayLabel:neutralLabel,
+    candidateRole:roleHypothesis,
+    candidateRoleStatus:abstained?"ABSTAINED":"PROVISIONAL",
+    status:abstained?"ABSTAINED":"PROVISIONAL",
+    abstained,
+    provisional:!abstained,
+   };
+  }
+  if(abstained)return {...item,label:neutralLabel,displayLabel:neutralLabel,status:"ABSTAINED",abstained:true};
+  return item;
  });
  const merged:Array<Record<string,unknown>>=[];
  for(const item of sorted){
