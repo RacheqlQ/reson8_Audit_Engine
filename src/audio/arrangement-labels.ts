@@ -77,8 +77,6 @@ export function separateUnreviewedArrangementRoles<T extends object>(
       displayLabel: role || "Section " + (index + 1),
     };
   });
-  const numberedRoles = renumberArrangementSectionLabels(roleCandidates);
-
   const separated = items.map((item, index) => {
     const status = String(item.status ?? "").toUpperCase();
     const reviewSource = String(item.humanReviewSource ?? "").toUpperCase();
@@ -87,7 +85,7 @@ export function separateUnreviewedArrangementRoles<T extends object>(
       && reviewSource === "USER_REVIEW"
       && !!reviewAuditId
       && (!auditId || reviewAuditId === auditId);
-    const numberedCandidate = String(numberedRoles[index]?.label ?? "").trim();
+    const numberedCandidate = String(roleCandidates[index]?.label ?? "").trim();
     const candidateRole = isNeutral(numberedCandidate) ? undefined : numberedCandidate;
     if (humanReviewed) {
       const reviewedLabel = [
