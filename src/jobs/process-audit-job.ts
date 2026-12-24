@@ -576,6 +576,27 @@ function mergeMetadataConflictRows(...groups: unknown[]): Array<Record<string, u
   return [...merged.values()];
 }
 
+function enrichConflictValuesFromProviders(
+  conflicts: Array<Record<string, unknown>>,
+  metadataSources: readonly CatalogMetadata[],
+): Array<Record<string, unknown>> {
+  return conflicts.map(conflict => {
+    const field = String(conflict.field ?? "");
+    const providerValues = metadataSources.flatMap(source => {
+      const value = (source as unknown as Record<string, unknown>)[field];
+      return typeof value === "string" && value.trim() ? [value.trim()] : [];
+    });
+    const values = [...new Set([
+      ...(Array.isArray(conflict.values) ? conflict.values : []),
+      ...providerValues,
+    ].filter((value): value is string => typeof value === "string" && value.trim().length > 0))];
+    const counts = new Map<string, number>();
+    for (const value of providerValues) counts.set(value, (counts.get(value) ?? 0) + 1);
+    values.sort((left, right) => (counts.get(left) ?? 0) - (counts.get(right) ?? 0));
+    return { ...conflict, values };
+  });
+}
+
 function mergeReleaseContextDifferences(...groups: unknown[]): Array<Record<string, unknown>> {
   const merged = new Map<string, Record<string, unknown>>();
   for (const group of groups) {
@@ -1149,7 +1170,10 @@ export async function processAuditJob(
         ? sourceReconciliation.reconciledRecordingFields : assessmentReconciliation.reconciledRecordingFields,
       releaseContextFields: Array.isArray(sourceReconciliation.releaseContextFields)
         ? sourceReconciliation.releaseContextFields : assessmentReconciliation.releaseContextFields,
-      conflicts: mergeMetadataConflictRows(sourceReconciliation.conflicts, assessmentReconciliation.conflicts),
+      conflicts: enrichConflictValuesFromProviders(
+        mergeMetadataConflictRows(sourceReconciliation.conflicts, assessmentReconciliation.conflicts),
+        metadataSources,
+      ),
       releaseContextDifferences: mergeReleaseContextDifferences(sourceReleaseContextDifferences, assessmentReleaseContextDifferences),
       identity: identityEvidence(assessmentIdentity),
     };
