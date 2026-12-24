@@ -408,15 +408,16 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
   const persistedCanonicalSections = Array.isArray(audioArrangement?.sections) && audioArrangement.sections.length
     ? audioArrangement.sections : null;
   // Prefer the canonical page projection and persisted canonical analyzer.
-  // Between compatibility candidates, choose the source with more complete
-  // role evidence; a bare legacy page timeline must not override a measured
-  // master structure, while a richer page analysis must not be discarded.
+  // Between compatibility candidates, choose the source with more valid
+  // timestamped intervals, never the source with more inferred role labels.
   // Reference-corpus timing is never considered as a source.
-  const roleEvidenceCount = (values: unknown): number => Array.isArray(values) ? values.filter(value => {
+  const boundaryIntervalCount = (values: unknown): number => Array.isArray(values) ? values.filter(value => {
     const item = record(value);
-    return !!nonEmpty(item?.ruleFired) && !!nonEmpty(item?.reason) && finite(item?.confidence) && !!nonEmpty(item?.status);
+    const start = item?.startSeconds ?? item?.startSec ?? item?.start;
+    const end = item?.endSeconds ?? item?.endSec ?? item?.end;
+    return finite(start) && finite(end) && start >= 0 && end > start;
   }).length : 0;
-  const preferPageInferred = roleEvidenceCount(pageInferredSections) > roleEvidenceCount(masterStructure);
+  const preferPageInferred = boundaryIntervalCount(pageInferredSections) > boundaryIntervalCount(masterStructure);
   const inferredCandidate = Array.isArray(pageInferredSections) && pageInferredSections.length ? [{ sections: pageInferredSections }] : [];
   const masterCandidate = masterStructure ? [{ structure: masterStructure }] : [];
   const measuredCandidates: UnknownRecord[] = [
