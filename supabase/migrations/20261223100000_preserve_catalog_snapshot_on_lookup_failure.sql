@@ -1,4 +1,4 @@
--- Preserve the last successful track-level catalogue snapshot when later provider or ISRC lookups fail.
+-- Preserve the submitted primary track-level catalogue snapshot against secondary DSP and ISRC lookups.
 -- Patch only the catalogue branch of the existing fenced persistence function so unrelated
 -- persistence behaviour and its current analysis-version logic remain untouched.
 
