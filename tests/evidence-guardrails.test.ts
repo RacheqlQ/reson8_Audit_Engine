@@ -704,7 +704,7 @@ describe("Phillo evidence guardrails", () => {
       reconciliation: { reconciledFields: ["artist", "title", "genre"] },
     });
     expect(result.verificationMethod).not.toMatch(/pop-typical structural markers|verse-chorus form/i);
-    expect(result.verificationMethod).toContain("musical role labels remain unassigned pending human listening review");
+    expect(result.verificationMethod).toMatch(/musical role labels remain unassigned pending human listening review/i);
     expect(result.verificationMethod).toMatch(/provisional Pop lane hypothesis/i);
     expect(result.verificationMethod).not.toMatch(/establishing the Pop lane with high confidence/i);
   });
