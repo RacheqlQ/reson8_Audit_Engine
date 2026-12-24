@@ -251,9 +251,10 @@ describe("v2 read-only evidence adapters", () => {
 
     const data = adaptReportV2(input);
     expect(data.structure?.map(section => [section.label, section.startSeconds, section.endSeconds])).toEqual([
-      ["Intro", 0, 12],
+      ["Section 1", 0, 12],
       ["Section 2", 12, 36],
     ]);
+    expect(data.structure?.map(section => section.candidateRole)).toEqual(["Intro", undefined]);
   });
 
   it("keeps DSP release-date variants as context rather than recording identity conflicts", () => {
