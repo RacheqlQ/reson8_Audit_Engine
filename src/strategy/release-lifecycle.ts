@@ -117,7 +117,16 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
   // Do not require a second DSP date claim or a catalogue ID to repeat that
   // attribution; genuine disagreement remains blocked above by sourceDates.
   const usableProvenance = Boolean(source && !/^(?:unknown|unavailable|unverified|not[_ -]?supplied|reconciled_tracks|catalogue|catalog|source_returned)$/i.test(source));
-  return Boolean(usableProvenance && (explicitlyReconciled || hasSingleRecognizedSourceDate || source));
+  const providerRows = providerKey
+    ? sourceRecords.filter(item => normalizeProvider(item.provider ?? item.platform ?? item.source) === providerKey)
+    : [];
+  const providerHasUsableRecord = providerRows.some(item => {
+    const status = String(item.status ?? item.evidenceClass ?? item.evidence_status ?? "").toLowerCase();
+    return ["recognized", "partial", "matched", "reconciled", "confirmed", "verified"].includes(status);
+  });
+  const provenanceProviderUnavailable = providerRows.length > 0 && !providerHasUsableRecord;
+  return Boolean(usableProvenance && !provenanceProviderUnavailable
+    && (explicitlyReconciled || hasSingleRecognizedSourceDate || source));
 }
 
 export function resolveMarketingLifecycle(input: {
