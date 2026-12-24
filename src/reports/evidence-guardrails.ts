@@ -710,18 +710,18 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       ?mutableAssessment.promotionPlan as Record<string,unknown>:{};
     mutableAssessment.promotionPlan={
       ...promotion,
-      preRelease:retainEvidenceBackedGapCopy(promotion.preRelease)
-        || (postReleaseContext
-          ? "Pre-release work is not applicable because this recording is already released; no pre-release activity is recommended."
-          : "No artist-approved pre-release brief or release details were supplied; confirm whether a future release is planned and document the objective before proposing pre-release activity."),
-      releaseWindow:retainEvidenceBackedGapCopy(promotion.releaseWindow)
-        || (postReleaseContext
-          ? "Retrospective audit only: review actual delivery history and dated release-window records; do not schedule a new original-release campaign."
-          : "Release date and edition details remain unresolved or were not supplied; reconcile the source records before scheduling any release-window activity."),
-      postRelease:retainEvidenceBackedGapCopy(promotion.postRelease)
-        || (postReleaseContext
-          ? "No artist-approved post-release campaign brief or audience objective was supplied; obtain the current objective, approved assets and platform-native performance data before proposing a post-release content refresh or audience-development activity."
-          : "No artist-approved post-release campaign brief or audience objective was supplied; obtain the objective, approved assets and platform-native performance data before recommending activation or scale."),
+      preRelease:postReleaseContext
+        ? "Pre-release work is not applicable because this recording is already released; no pre-release activity is recommended."
+        : retainEvidenceBackedGapCopy(promotion.preRelease)
+          || "No artist-approved pre-release brief or release details were supplied; confirm whether a future release is planned and document the objective before proposing pre-release activity.",
+      releaseWindow:postReleaseContext
+        ? "Retrospective audit only: review actual delivery history and dated release-window records; do not schedule a new original-release campaign."
+        : retainEvidenceBackedGapCopy(promotion.releaseWindow)
+          || "Release date and edition details remain unresolved or were not supplied; reconcile the source records before scheduling any release-window activity.",
+      postRelease:postReleaseContext
+        ? "No artist-approved post-release campaign brief or audience objective was supplied; obtain the current objective, approved assets and platform-native performance data before proposing a post-release content refresh or audience-development activity."
+        : retainEvidenceBackedGapCopy(promotion.postRelease)
+          || "No artist-approved post-release campaign brief or audience objective was supplied; obtain the objective, approved assets and platform-native performance data before recommending activation or scale.",
       contentIdeas:[],pitchingAngles:[],playlistCategories:[],
       industryPractice:retainEvidenceBackedGapCopy(promotion.industryPractice)
         || "No source record for a named label or partner was supplied; verify its current published criteria before making partner-specific claims.",
