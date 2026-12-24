@@ -72,6 +72,11 @@ echo "Baseline: production-derived application tables, constraints, indexes, and
 # Two account-owned learning tables are intentionally added by the permanent-history migration.
 # Keep the original application-schema baseline stable while asserting the new tables separately.
 assert_sql "tidal:1781812:Human Nature" "select catalog_platform || ':' || catalog_id || ':' || (catalog_metadata->>'title') from public.audit_jobs where id='$JOB_LEGACY_CATALOG'"
+# The legacy snapshot fixture is only for migration repair assertions. Keep it
+# terminal so it cannot compete with the deliberately isolated claim-race test.
+psql "$DB" -v ON_ERROR_STOP=1 -c "update public.audit_jobs set status='completed', completed_at=clock_timestamp() where id='$JOB_LEGACY_CATALOG'"
+assert_sql "completed" "select status from public.audit_jobs where id='$JOB_LEGACY_CATALOG'"
+assert_sql "0" "select count(*) from public.audit_jobs where status='queued' or (status='processing' and lease_expires_at < clock_timestamp())"
 assert_sql "10" "select count(*) from pg_tables where schemaname='public' and tablename not in ('audit_learning_reviews','audit_revalidations')"
 assert_sql "2" "select count(*) from pg_tables where schemaname='public' and tablename in ('audit_learning_reviews','audit_revalidations')"
 assert_sql "t" "select bool_and(c.relrowsecurity) from pg_class c where c.oid in ('public.audit_learning_reviews'::regclass,'public.audit_revalidations'::regclass)"
