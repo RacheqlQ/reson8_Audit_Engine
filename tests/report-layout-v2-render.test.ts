@@ -4146,7 +4146,9 @@ describe("timestamped human section corrections", () => {
     expect(sections.find((section: any) => section.label === "Pre-Chorus")).toMatchObject({
       startSeconds: 76, endSeconds: 105,
     });
-    expect(sections.find((section: any) => section.startSeconds === 105)?.label).toBe("Chorus");
+    expect(sections.find((section: any) => section.startSeconds === 105)).toMatchObject({
+      label: "Section 3", candidateRole: "Chorus",
+    });
   });
 
   it("does not promote rejected or point-only section annotations into arrangement labels", () => {
