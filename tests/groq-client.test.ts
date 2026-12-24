@@ -2607,7 +2607,13 @@ it("repairs empty essential A&R fields with explicit evidence-bounded narratives
   expect(new Set([result.executionPlan.days30, result.executionPlan.days60, result.executionPlan.days90]).size).toBe(3);
   for (const group of ["narrative", "production", "promotion", "timeline"]) {
     expect(seen.get(group)).toBeGreaterThan(1);
-    expect(attempts.some(attempt => attempt.group === group && attempt.failureKind === "threshold_violation")).toBe(true);
+    if (group === "timeline") {
+      expect(attempts.some(attempt => attempt.group === group
+        && attempt.failureKind === "schema_violation"
+        && attempt.validationIssues?.some(issue => issue.code === "timeline_semantic_incomplete"))).toBe(true);
+    } else {
+      expect(attempts.some(attempt => attempt.group === group && attempt.failureKind === "threshold_violation")).toBe(true);
+    }
   }
 });
 
