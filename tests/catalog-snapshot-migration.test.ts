@@ -14,6 +14,12 @@ const postgresRegression = readFileSync(
 );
 
 describe("primary catalogue snapshot migration contract", () => {
+  it("keeps the fenced CASE branch and records events even when a snapshot is not updated", () => {
+    expect(migration).toContain("when 'catalog_metadata' then");
+    expect(migration).toContain("v_event_type := 'catalog_ingestion'");
+    expect(migration).toContain("v_event_status := coalesce(p_payload->>'evidenceStatus', 'recognized')");
+  });
+
   it("updates only from the submitted primary catalog URL", () => {
     expect(migration).toContain("p_payload->'eventPayload'->>'canonicalUrl'");
     expect(migration).toContain("p_payload->'eventPayload'->>'sourceUrl'");
