@@ -4392,6 +4392,13 @@ export function buildVocalActivityMetricLine(input:{
  const register=input.medianRegisterHz===null?"not available":(Number.isInteger(input.medianRegisterHz)?String(input.medianRegisterHz):input.medianRegisterHz.toFixed(1))+" Hz";
  return "Transition cues "+Math.max(0,Math.floor(input.transitionsCount))+" mapped · Coverage "+coverage+" · Median register "+register+" · "+Math.max(0,Math.floor(input.activeIntervalsCount))+" section-clipped spans";
 }
+export function buildPage3GuideLabelContent(section:Record<string,unknown>):{label:string;detail:string}{
+ const label=String(section.label??"Section");
+ const candidateRole=typeof section.candidateRole==="string"&&section.candidateRole.trim()?"Hypothesis: "+section.candidateRole.trim():"";
+ const confidence=buildArrangementSectionStatusLabel(section);
+ const boundary=section.boundaryReviewRequired?"BOUNDARY REVIEW":"";
+ return {label,detail:[confidence,candidateRole,boundary].filter(Boolean).join(" · ")};
+}
 function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:AuditReportInput):number{
  const audio=rec(input.sonicDna),analysis=mergedVocalArrangementSource(input),evidence=rec(input.evidence);
  const stemAssistedConfirmed=analysis.vocalConfidenceStatus==="CONFIRMED"&&analysis.analysisMode==="STEM_ASSISTED";
@@ -4541,13 +4548,12 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   sections.forEach((section,index)=>{
    const col=Math.floor(index/guideRows),row=index%guideRows,gx=left+col*guideColWidth,gy=guideY-24-row*guideRowHeight;
    const start=Math.max(0,Math.min(duration,Number(section.startSeconds))),end=Math.max(start,Math.min(duration,Number(section.endSeconds))),durationLabel=formatArrangementTimelineTime(Math.max(0,end-start));
-   const confidence=buildArrangementSectionStatusLabel(section);
    page.drawRectangle({x:gx,y:gy-1,width:6,height:6,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
-   const candidateRole=typeof section.candidateRole==="string"&&section.candidateRole.trim()?" · "+(String(section.candidateRoleStatus??"").toUpperCase()==="ABSTAINED"?"Rejected hypothesis: ":"Hypothesis: ")+section.candidateRole:"";
-   const guideLabel=String(section.label??"Section "+(index+1))+" · "+confidence+candidateRole+(section.boundaryReviewRequired?" · BOUNDARY":"");
+   const {label:guideLabel,detail:guideDetail}=buildPage3GuideLabelContent(section);
    const guideLabelWidth=fonts.bold.widthOfTextAtSize(guideLabel,8.0);
    const guideLabelSize=Math.max(5.8,Math.min(8.0,8.0*98/Math.max(1,guideLabelWidth)));
    drawPublicText(page,guideLabel,{x:gx+9,y:gy,size:guideLabelSize,font:fonts.bold,color:C.ink});
+   if(guideDetail)drawWrapped(page,guideDetail,gx+9,gy-7,98,fonts.regular,4.6,C.muted,5.0);
    const timeSize=Math.max(5.8,Math.min(7.0,guideRowHeight*.82));
    drawPublicText(page,formatArrangementTimelineTime(start)+"–"+formatArrangementTimelineTime(end),{x:gx+112,y:gy,size:timeSize,font:fonts.regular,color:C.muted});
    drawPublicText(page,durationLabel,{x:gx+194,y:gy,size:timeSize,font:fonts.regular,color:C.muted});
