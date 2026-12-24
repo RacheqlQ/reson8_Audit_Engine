@@ -590,14 +590,14 @@ function recordingLedCreativeOpportunity(input: {
       ? array(arrangement.inferredSections)
       : array(persisted.inferredSections);
   const transitions = array(analysis.transitions).map(record).filter(transition =>
-    finite(transition.timestampSeconds) && typeof transition.fromLabel === "string" && typeof transition.toLabel === "string"
-  ).sort((left,right)=>Number(left.timestampSeconds)-Number(right.timestampSeconds));
+    finite(transition.timestampSeconds??transition.timeSeconds??transition.timeSec)
+  ).sort((left,right)=>Number(left.timestampSeconds??left.timeSeconds??left.timeSec)-Number(right.timestampSeconds??right.timeSeconds??right.timeSec));
   const usable = sections.map(record).map(section=>({
     ...section,
     startSeconds:section.startSeconds??section.startSec,
     endSeconds:section.endSeconds??section.endSec,
   })).filter(section =>
-    typeof (section.label ?? section.displayLabel ?? section.role) === "string" &&
+    typeof (section.label ?? section.displayLabel ?? section.role ?? section.candidateRole) === "string" &&
     finite(section.startSeconds) && finite(section.endSeconds) &&
     section.startSeconds >= 0 && section.endSeconds > section.startSeconds &&
     section.endSeconds <= durationSeconds + 1
@@ -606,44 +606,95 @@ function recordingLedCreativeOpportunity(input: {
   const auditId=clean(input.auditId);
   const suppliedReview=record(arrangement.humanArrangementReview);
   const suppliedReviewValid=suppliedReview.source==="USER_REVIEW"&&suppliedReview.status==="CONFIRMED"&&
-    !!auditId&&suppliedReview.auditId===auditId;
+    !!auditId&&suppliedReview.auditId===auditId&&["terminal_sections","section_intervals"].includes(String(suppliedReview.scope??""));
+  const listeningReview=record(evidence.humanListeningReview);
+  const listeningReviewBelongsToAudit=!!auditId&&clean(listeningReview.auditId)===auditId;
+  const eventSections=listeningReviewBelongsToAudit?array(listeningReview.decisions).map(record)
+    .filter(item=>item.category==="section"&&["confirm","correct","reject"].includes(String(item.decision??"").toLowerCase())
+      &&finite(item.startSeconds)&&finite(item.endSeconds)&&Number(item.endSeconds)>Number(item.startSeconds))
+    .map(item=>({
+      label:String(item.decision).toLowerCase()==="reject"?"Section":
+        String(item.decision).toLowerCase()==="correct"?clean(item.correctedLabel):clean(item.automatedLabel),
+      startSeconds:Number(item.startSeconds),endSeconds:Number(item.endSeconds),
+      decision:String(item.decision).toLowerCase(),decisionId:clean(item.id??item.decisionId??item.markerId),
+      note:clean(item.note),automatedLabel:clean(item.automatedLabel),correctedLabel:clean(item.correctedLabel),
+    })).filter(section=>section.decision==="reject"||!!section.label):[];
+  const eventReview=eventSections.length?{
+    auditId,source:"USER_REVIEW",status:"CONFIRMED",scope:"section_intervals",
+    reason:"Human listening decisions apply only to their recorded time ranges; all other measured intervals remain neutral.",
+    sections:eventSections,
+  }:null;
   const legacyReview=auditId?legacyHumanArrangementReviewForAudit(
-    auditId,clean(evidence.artist),clean(evidence.title),durationSeconds
+    auditId,clean(evidence.artist??evidence.artistName),clean(evidence.title??evidence.trackTitle),durationSeconds
   ):null;
-  const review=suppliedReviewValid?suppliedReview:legacyReview;
-  const reviewedFromSections=usable.filter(section =>
+  const review=eventReview??(suppliedReviewValid?suppliedReview:legacyReview);
+  const reviewSections=review&&review.source==="USER_REVIEW"&&review.status==="CONFIRMED"&&review.auditId===auditId
+    ?array(review.sections).map(record).filter(section=>
+      typeof section.label==="string"&&finite(section.startSeconds)&&finite(section.endSeconds)&&Number(section.endSeconds)>Number(section.startSeconds)
+    ):[];
+
+  const canonicalSections:RecordValue[]=usable.map((section,index)=>{
+    const start=Number(section.startSeconds),end=Number(section.endSeconds);
+    const match=reviewSections.map(candidate=>{
+      const candidateStart=Number(candidate.startSeconds),candidateEnd=Number(candidate.endSeconds);
+      const overlap=Math.max(0,Math.min(end,candidateEnd)-Math.max(start,candidateStart));
+      const coverage=overlap/Math.max(end-start,candidateEnd-candidateStart);
+      const exact=Math.abs(start-candidateStart)<=3&&Math.abs(end-candidateEnd)<=3;
+      return {candidate,coverage,exact};
+    }).filter(item=>item.exact||item.coverage>=0.7)
+      .sort((a,b)=>Number(b.exact)-Number(a.exact)||b.coverage-a.coverage)[0]?.candidate;
+    if(match){
+      const rejected=String(match.decision??"").toLowerCase()==="reject"||String(match.label??"")==="Section";
+      const reviewedLabel=rejected?"Section":clean(match.label);
+      return {...section,label:reviewedLabel,displayLabel:reviewedLabel,status:"HUMAN_REVIEWED",
+        humanReviewSource:"USER_REVIEW",humanReviewAuditId:auditId,
+        ...(match.decisionId?{humanReviewDecisionId:match.decisionId}:{}),
+        reason:clean(match.note)||"Section role supplied by human listening review.",
+        abstained:rejected,provisional:rejected,confidence:rejected?0.25:1};
+    }
+    const alreadyReviewed=String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
+      section.humanReviewSource==="USER_REVIEW"&&!!auditId&&clean(section.humanReviewAuditId)===auditId;
+    if(alreadyReviewed)return {...section};
+    const roleHypothesis=clean(section.candidateRole??section.role??section.displayLabel??section.label);
+    const neutralLabel="Section "+(index+1);
+    return {...section,label:neutralLabel,displayLabel:neutralLabel,
+      ...(roleHypothesis&&!/^section(?:\\s+\\d+)?$/i.test(roleHypothesis)?{candidateRole:roleHypothesis}:{}),
+      status:String(section.status??"PROVISIONAL"),roleStatus:"UNASSIGNED"};
+  });
+  const roleLabel=(section:RecordValue)=>clean(section.label??section.displayLabel??section.role);
+  const humanReviewedSections=canonicalSections.filter(section=>
     String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
-    section.humanReviewSource==="USER_REVIEW"&&!!auditId&&section.humanReviewAuditId===auditId&&
+    section.humanReviewSource==="USER_REVIEW"&&!!auditId&&clean(section.humanReviewAuditId)===auditId&&
     section.abstained!==true
   );
-  const reviewedFromRecord=review&&review.source==="USER_REVIEW"&&review.status==="CONFIRMED"&&review.auditId===auditId
-    ?array(review.sections).map(record).filter(section=>
-      typeof section.label==="string"&&finite(section.startSeconds)&&finite(section.endSeconds)&&section.endSeconds>section.startSeconds
-    ).map((section): RecordValue => ({...section,status:"HUMAN_REVIEWED",humanReviewSource:"USER_REVIEW",humanReviewAuditId:auditId}))
-    :[];
-  const humanReviewedSections=[...reviewedFromSections,...reviewedFromRecord]
-    .sort((left,right)=>Number(left.startSeconds)-Number(right.startSeconds))
-    .filter((section,index,array)=>array.findIndex(candidate=>
-      Math.abs(Number(candidate.startSeconds)-Number(section.startSeconds))<=0.75&&
-      Math.abs(Number(candidate.endSeconds)-Number(section.endSeconds))<=0.75&&
-      clean(candidate.label)===clean(section.label)
-    )===index);
-  const roleLabel=(section:RecordValue)=>clean(section.label??section.displayLabel??section.role);
   const reviewedSequence=humanReviewedSections.slice(0,8).map(section=>
     roleLabel(section)+" "+formatTrackTimestamp(Number(section.startSeconds))+
     "–"+formatTrackTimestamp(Number(section.endSeconds))
   );
   const firstChorus=humanReviewedSections.find(section=>/chorus/i.test(roleLabel(section)));
   const firstVerse=humanReviewedSections.find(section=>/verse/i.test(roleLabel(section)));
-  const boundarySummary="The uploaded-master analysis maps "+usable.length+" signal-derived section boundaries at "+
-    usable.slice(0,8).map(section=>formatTrackTimestamp(Number(section.startSeconds))).join(", ")+
-    (usable.length>8?" and additional boundary points":"")+". These timestamps identify boundaries, not musical roles.";
+  const roleHypotheses=canonicalSections.filter(section=>
+    typeof section.candidateRole==="string"&&String(section.candidateRole).trim()&&
+    String(section.candidateRoleStatus??"").toUpperCase()!=="ABSTAINED"&&
+    !(String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&section.abstained===true)
+  );
+  const boundarySummary="The uploaded-master analysis maps "+canonicalSections.length+" signal-derived section boundaries at "+
+    canonicalSections.slice(0,8).map(section=>formatTrackTimestamp(Number(section.startSeconds))).join(", ")+
+    (canonicalSections.length>8?" and additional boundary points":"")+". These timestamps identify boundaries, not musical roles.";
+  const hypothesisSummary=roleHypotheses.length
+    ?" Provisional model role hypotheses (not confirmed): "+roleHypotheses.map(section=>String(section.label)+" may be "+String(section.candidateRole)).join("; ")+"."
+    :"";
   const reviewSummary=reviewedSequence.length
     ?"User listening review confirms these role labels: "+reviewedSequence.join(" · ")+". All other boundaries remain neutral."
     :"No musical role labels are human-reviewed; section numbers identify boundaries only.";
-  const transitionSummary=transitions.length
-    ?"Canonical transition cues from the Page 3 arrangement: "+transitions.slice(0,8).map(transition=>
-      formatTrackTimestamp(Number(transition.timestampSeconds))+" ("+clean(transition.fromLabel)+" → "+clean(transition.toLabel)+")"
+  const canonicalTransitions=canonicalSections.slice(1).map((section,index)=>({
+    timestampSeconds:Number(section.startSeconds),
+    fromLabel:roleLabel(canonicalSections[index]!),
+    toLabel:roleLabel(section),
+  }));
+  const transitionSummary=canonicalTransitions.length
+    ?"Canonical section transitions from the Page 3 arrangement: "+canonicalTransitions.slice(0,8).map(transition=>
+      formatTrackTimestamp(transition.timestampSeconds)+" ("+clean(transition.fromLabel)+" → "+clean(transition.toLabel)+")"
     ).join("; ")+"."
     :"No canonical transition cues are available; review phrase changes against the full recording.";
   const transitionNote=firstVerse&&firstChorus
@@ -656,8 +707,8 @@ function recordingLedCreativeOpportunity(input: {
   const actionableReview=humanReviewedSections.length
     ?"Use only the reviewed role labels for section-specific edits; review the remaining neutral boundaries before selecting an excerpt."
     :"Do not infer Verse, Chorus, Bridge, Intro or Outro from section position; complete listening review before section-specific edits or excerpt selection.";
-  return "RECORDING-LED CREATIVE OPPORTUNITY: Use the canonical section and transition map on page 3 as the single reference; role names appear only where user listening review confirms them. "+
-    boundarySummary+" "+transitionSummary+" "+reviewSummary+" "+transitionNote+" "+actionableReview+
+  return "RECORDING-LED CREATIVE OPPORTUNITY: Use the canonical section and transition map on page 3 as the single reference; role names appear as hypotheses unless user listening review confirms them. "+
+    boundarySummary+hypothesisSummary+" "+transitionSummary+" "+reviewSummary+" "+transitionNote+" "+actionableReview+
     " Select an excerpt only after listening review; this does not establish lyrical meaning, melody quality, hook memorability or audience response.";
 }
 
