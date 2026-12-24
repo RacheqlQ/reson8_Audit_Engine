@@ -12,11 +12,11 @@ describe("Page 3 arrangement guide layout", () => {
       label: "Section 1",
       status: "PROVISIONAL",
       candidateRole: "working",
-      candidateRoleStatus: "PROVISIONAL",
+      candidateRoleStatus: "ABSTAINED",
       boundaryReviewRequired: true,
     });
     expect(guide.label).toBe("Section 1");
-    expect(guide.detail).toContain("working");
+    expect(guide.detail).toContain("Rejected hypothesis: working");
     expect(guide.detail).toContain("BOUNDARY REVIEW");
     expect(guide.label).not.toContain("working");
   });
