@@ -740,7 +740,7 @@ describe("Page 8 dual energy contour model", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.evidence.reconciliation = {
       ...(input.evidence.reconciliation ?? {}),
-      releaseContextDifferences: [
+      conflicts: [
         { field: "releaseDate", values: ["1982-11-30", "1982-11-29"] },
       ],
     };
@@ -1728,6 +1728,10 @@ describe("reader-facing A&R report editorial standard", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.releaseDate = "1982-11-30";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
+    input.evidence.metadataSources = [
+      { platform: "apple_music", catalogId: "apple-editorial-date", releaseDate: "1982-11-30", evidenceStatus: "recognized" },
+      { platform: "tidal", catalogId: "tidal-editorial-date", releaseDate: "1982-11-30", evidenceStatus: "recognized" },
+    ];
     input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
     const cover = buildCoverReleaseDateLabel(input);
     const framing = buildReleaseFramingLine(input);
@@ -2786,7 +2790,7 @@ describe("v2 final-page and executive report contracts", () => {
     ];
     input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
     const release = buildIdentityReconciliationRows(input).find((row: any) => row.field === "Release date");
-    expect(release).toMatchObject({ value: "2025-08-24", status: "DETERMINED", source: "Apple Music" });
+    expect(release).toMatchObject({ value: "2025-08-24", status: "DETERMINED", source: "Apple Music + Tidal (platform-reported dates)" });
   });
 
   it("omits the temporary A&R Notes worksheet while retaining substantive report sections", () => {

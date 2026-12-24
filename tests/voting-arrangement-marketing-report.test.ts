@@ -164,7 +164,7 @@ describe("DSP-driven release lifecycle decision tree", () => {
     expect(result.releaseDate.context).toBe("SOURCE-REPORTED RELEASE DATE");
     expect(result.marketingContext.lifecycle).toBe("PRE_RELEASE");
     expect(result.marketingContext.dspLinkSupplied).toBe(false);
-    expect(result.smartActions[2].specific).toMatch(/pre-release|prepare for launch/i);
+    expect(result.smartActions[2].specific).toMatch(/keep distributor delivery and DSP-pitch submission on hold/i);
     expect(result.answers[4].answer).toMatch(/PRE[-_]RELEASE/);
     expect(result.swot.find(item => item.category === "Opportunities")?.items.join(" ")).not.toMatch(/curator re-pitch|target playlist|audience outcome|post-release activation/i);
     expect(buildExecutiveSummary(input)).toMatch(/Release context: pre-release/);
