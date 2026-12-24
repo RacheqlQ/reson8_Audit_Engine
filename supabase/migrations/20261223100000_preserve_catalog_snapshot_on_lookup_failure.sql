@@ -16,55 +16,56 @@ declare
       v_event_status := coalesce(p_payload->>'evidenceStatus', 'recognized');
 $old$;
   v_new text := $new$
-  IF v_operation = 'catalog_metadata' AND jsonb_typeof(p_payload) = 'object' THEN
-    IF NULLIF(COALESCE(
-         p_payload->>'lookupType',
-         p_payload->'eventPayload'->>'lookupType',
-         p_payload->'raw'->>'lookupType'
-       ), '') IS NULL
-       AND NULLIF(v_job.catalog_url, '') IS NOT NULL
-       AND (
-         lower(trim(regexp_replace(coalesce(
-           nullif(p_payload->'eventPayload'->>'canonicalUrl', ''),
-           nullif(p_payload->'eventPayload'->>'sourceUrl', ''),
-           nullif(p_payload->>'canonicalUrl', ''),
-           nullif(p_payload->>'sourceUrl', ''),
-           ''
-         ), '/+$', ''))) =
-         lower(trim(regexp_replace(v_job.catalog_url, '/+$', '')))
-       )
-       AND (
-         v_event_status = 'recognized'
-         OR (
-           v_event_status = 'partial'
-           AND NOT EXISTS (
-             SELECT 1
-             FROM public.audit_events prior
-             WHERE prior.audit_job_id = p_job_id
-               AND prior.event_type = 'catalog_ingestion'
-               AND prior.status = 'recognized'
-               AND NULLIF(COALESCE(
-                 prior.payload->>'lookupType',
-                 prior.payload->'raw'->>'lookupType'
-               ), '') IS NULL
-               AND lower(trim(regexp_replace(coalesce(
-                 nullif(prior.payload->>'canonicalUrl', ''),
-                 nullif(prior.payload->>'sourceUrl', ''),
-                 ''
-               ), '/+$', ''))) =
-               lower(trim(regexp_replace(v_job.catalog_url, '/+$', '')))
+    when 'catalog_metadata' then
+      if jsonb_typeof(p_payload) = 'object' then
+        if NULLIF(COALESCE(
+             p_payload->>'lookupType',
+             p_payload->'eventPayload'->>'lookupType',
+             p_payload->'raw'->>'lookupType'
+           ), '') IS NULL
+           AND NULLIF(v_job.catalog_url, '') IS NOT NULL
+           AND lower(trim(regexp_replace(coalesce(
+             nullif(p_payload->'eventPayload'->>'canonicalUrl', ''),
+             nullif(p_payload->'eventPayload'->>'sourceUrl', ''),
+             nullif(p_payload->>'canonicalUrl', ''),
+             nullif(p_payload->>'sourceUrl', ''),
+             ''
+           ), '/+$', ''))) =
+           lower(trim(regexp_replace(v_job.catalog_url, '/+$', '')))
+           AND (
+             v_event_status = 'recognized'
+             OR (
+               v_event_status = 'partial'
+               AND NOT EXISTS (
+                 SELECT 1
+                 FROM public.audit_events prior
+                 WHERE prior.audit_job_id = p_job_id
+                   AND prior.event_type = 'catalog_ingestion'
+                   AND prior.status = 'recognized'
+                   AND NULLIF(COALESCE(
+                     prior.payload->>'lookupType',
+                     prior.payload->'raw'->>'lookupType'
+                   ), '') IS NULL
+                   AND lower(trim(regexp_replace(coalesce(
+                     nullif(prior.payload->>'canonicalUrl', ''),
+                     nullif(prior.payload->>'sourceUrl', ''),
+                     ''
+                   ), '/+$', ''))) =
+                   lower(trim(regexp_replace(v_job.catalog_url, '/+$', '')))
+               )
+             )
            )
-         )
-       )
-    THEN
-      UPDATE public.audit_jobs
-      SET catalog_platform = COALESCE(NULLIF(p_payload->>'platform', ''), catalog_platform),
-          catalog_id = COALESCE(NULLIF(p_payload->>'catalogId', ''), catalog_id),
-          catalog_metadata = COALESCE(NULLIF(p_payload->'raw', 'null'::jsonb), catalog_metadata),
-          updated_at = now()
-      WHERE id = p_job_id;
-    END IF;
-  END IF;
+        then
+          UPDATE public.audit_jobs
+          SET catalog_platform = COALESCE(NULLIF(p_payload->>'platform', ''), catalog_platform),
+              catalog_id = COALESCE(NULLIF(p_payload->>'catalogId', ''), catalog_id),
+              catalog_metadata = COALESCE(NULLIF(p_payload->'raw', 'null'::jsonb), catalog_metadata),
+              updated_at = now()
+          WHERE id = p_job_id;
+        end if;
+      end if;
+      v_event_type := 'catalog_ingestion';
+      v_event_status := coalesce(p_payload->>'evidenceStatus', 'recognized');
 $new$;
 begin
   select pg_get_functiondef(
