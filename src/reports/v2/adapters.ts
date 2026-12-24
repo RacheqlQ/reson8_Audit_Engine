@@ -410,8 +410,8 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
     : energyValue === null ? null : energyValue;
   const pageArrangement = record(record(input.vocalAndSectionPageData)?.arrangementAnalysis);
   const audioArrangement = record(record(audio?.vocalArrangementAnalysis)?.arrangementAnalysis);
-  const pageCanonicalSections = Array.isArray(pageArrangement?.sections) && pageArrangement.sections.length
-    ? pageArrangement.sections : null;
+  const pageCanonicalMapPresent = Array.isArray(pageArrangement?.sections);
+  const pageCanonicalSections = pageCanonicalMapPresent ? pageArrangement!.sections as unknown[] : null;
   const pageInferredSections = record(input.vocalAndSectionPageData)?.inferredSections;
   const masterStructure = Array.isArray(audio?.structure) && audio.structure.length
     ? audio.structure
@@ -428,14 +428,16 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
     ...(pageCanonicalSections ? [{ sections: pageCanonicalSections }] : []),
     // Page-level inferred intervals are the current report projection when a
     // page canonical map is absent; do not resurrect a stale nested map.
-    ...inferredCandidate,
+    ...(!pageCanonicalMapPresent ? inferredCandidate : []),
     ...(persistedCanonicalSections ? [{ sections: persistedCanonicalSections }] : []),
     ...masterCandidate,
     ...(audio ? [audio] : []),
   ];
-  const structure = measuredCandidates
-     .map(candidate => sectionsFrom(candidate, input.auditId))
-    .find((sections): sections is TrackSection[] => sections !== null) ?? null;
+  const structure = pageCanonicalMapPresent && pageCanonicalSections?.length === 0
+    ? null
+    : measuredCandidates
+       .map(candidate => sectionsFrom(candidate, input.auditId))
+       .find((sections): sections is TrackSection[] => sections !== null) ?? null;
   const energySeriesResult = seriesFrom(audio);
   const energySeries = energySeriesResult?.points ?? null;
   const energySeriesPointCount = energySeriesResult?.pointCount ?? null;
