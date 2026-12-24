@@ -57,7 +57,7 @@ describe("stored audit report input recovery", () => {
       artist: "Michael Jackson",
       title: "Human Nature",
       releaseDate: "1982-11-30",
-      releaseDateStatus: "DETERMINED",
+      releaseDateStatus: "UNVERIFIED",
       releaseContext: "POST_RELEASE",
       evidenceStatus: "verified",
       metadataSourcesUnavailable: ["spotify", "musicbrainz"],

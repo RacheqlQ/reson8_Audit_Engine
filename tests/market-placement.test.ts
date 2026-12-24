@@ -205,7 +205,7 @@ describe("Phase 5 market placement strategy", () => {
         metadataSources: [
           { platform: "musicbrainz", evidenceStatus: "recognized", catalogId: "mb-rec-1", isrc: "NGABC2600001", album: "Night Drive", releaseDate: "2025-08-27", upc: null, label: "Test Label", retrievedAt: "2026-11-23T12:00:00.000Z", externalIds: { musicbrainz: "mb-rec-1" }, raw: { recordings: [{ releases: [{ releaseId: "rel-1" }, { releaseId: "rel-2" }] }] } },
           { platform: "spotify", evidenceStatus: "recognized", catalogId: "sp-1", isrc: "NGABC2600001", album: "Night Drive - EP", upc: "123456789012", label: "Test Label", externalIds: { spotify: "sp-1" } },
-          { platform: "apple_music", evidenceStatus: "recognized", catalogId: "am-1", isrc: "NGABC2600001", externalIds: { apple_music: "am-1" } },
+          { platform: "apple_music", evidenceStatus: "recognized", catalogId: "am-1", isrc: "NGABC2600001", releaseDate: "2025-08-27", externalIds: { apple_music: "am-1" } },
         ],
         genreClassification: { primaryGenre: "Afrobeats", adjacentLanes: ["Afro-fusion", "Alt-R&B"] },
       },
@@ -256,12 +256,16 @@ describe("Phase 5 market placement strategy", () => {
     });
   });
 
-  it("uses a reconciled historical release date for POST_RELEASE without claiming a DSP link", () => {
+  it("determines a historical date from two providers but keeps a master-only audit PRE_RELEASE", () => {
     const plan = buildMarketPlacementPlan({
       executionMode: "master",
       evidence: {
         releaseDate: "2025-08-27",
         fieldProvenance: { releaseDate: "musicbrainz" },
+        metadataSources: [
+          { platform: "apple_music", evidenceStatus: "recognized", catalogId: "am-historical", releaseDate: "2025-08-27" },
+          { platform: "tidal", evidenceStatus: "recognized", catalogId: "tidal-historical", releaseDate: "2025-08-27" },
+        ],
         reconciliation: { reconciledFields: ["releaseDate"], conflicts: [] },
         generatedAt: "2026-11-23T12:00:00.000Z",
       },
@@ -269,11 +273,11 @@ describe("Phase 5 market placement strategy", () => {
     });
     expect(plan.commercialStrategy).toMatchObject({
       releaseDateVerdict: "DETERMINED",
-      releaseLifecycle: "POST_RELEASE",
+      releaseLifecycle: "PRE_RELEASE",
     });
     expect(plan.commercialStrategy.catalogueAndRightsGates.join(" ")).toMatch(/distributor|launch|pitch/i);
-    expect(plan.rollout[0].actions.join(" ")).toMatch(/Audit the original distributor delivery/i);
-    expect(plan.rollout[0].actions.join(" ")).not.toMatch(/Complete distributor delivery/i);
+    expect(plan.rollout[0].actions.join(" ")).toMatch(/Complete distributor delivery/i);
+    expect(plan.rollout[0].actions.join(" ")).not.toMatch(/Audit the original distributor delivery/i);
   });
 
   it("keeps master-derived strategy evidence identical when DSP context changes", () => {
@@ -303,6 +307,10 @@ describe("Phase 5 market placement strategy", () => {
         dspLink: "https://open.spotify.com/track/upcoming-market-fixture",
         releaseDate: "2027-06-01",
         fieldProvenance: { releaseDate: "musicbrainz" },
+        metadataSources: [
+          { platform: "apple_music", evidenceStatus: "recognized", catalogId: "am-upcoming", releaseDate: "2027-06-01" },
+          { platform: "tidal", evidenceStatus: "recognized", catalogId: "tidal-upcoming", releaseDate: "2027-06-01" },
+        ],
         reconciliation: { reconciledFields: ["releaseDate"], conflicts: [] },
         generatedAt: "2026-11-23T12:00:00.000Z",
       },
