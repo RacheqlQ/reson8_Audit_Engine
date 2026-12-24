@@ -507,11 +507,15 @@ describe("Page 3 canonical arrangement evidence", () => {
         detectedTransitions: [],
       },
     };
-    const page3 = buildPage3ArrangementEvidence(input).sections.map(section => section.label);
-    const page7 = buildArrangementGuidanceSummary(input);
+    const sections=buildPage3ArrangementEvidence(input).sections;
+    const page3=sections.map(section=>section.label);
+    const page7=buildArrangementGuidanceSummary(input);
     expect(page3).toEqual(["Section 1", "Section 2", "Section 3"]);
+    expect(sections.map(section=>section.candidateRole)).toEqual(["Intro", "Chorus", "Verse"]);
     expect(page7).toContain("Section 1, Section 2, Section 3");
-    expect(page7).not.toContain("Chorus");
+    expect(page7).toContain("Section 1 may be Intro");
+    expect(page7).toContain("Section 3 may be Verse");
+    expect(page7).not.toContain("Section 2 may be Chorus");
   });
 
   it("preserves human-reviewed section labels independently of machine confidence thresholds", () => {
@@ -719,6 +723,8 @@ describe("Page 8 dual energy contour model", () => {
     expect(model.suggested.sections.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3"]);
     expect(model.suggested.sections.map(section => section.candidateRole)).toEqual(["Intro", undefined, "Chorus 1"]);
     expect(model.summary).toContain("Section 3");
+    expect(model.summary).toContain("Section 1 may be Intro");
+    expect(model.summary).toContain("Section 3 may be Chorus 1");
     expect(model.summary).not.toContain("no reliably labelled sections");
   });
 
