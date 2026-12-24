@@ -1,12 +1,12 @@
 import { hasMultipleTuningWindows, hasReportableKeyCandidates, isReliableKey, isReliableTempo } from "../evidence-guardrails.js";
 import { hasSubmittedMasterAudio } from "../../audio/master-audio-evidence.js";
-import { renumberArrangementSectionLabels } from "../../audio/arrangement-labels.js";
+import { separateUnreviewedArrangementRoles } from "../../audio/arrangement-labels.js";
 import type { AuditReportInput } from "../generate-audit-report.js";
 import type { TonalResolution } from "../../audio/tonal-resolution.js";
 
 export type ConfidenceTag = "High" | "Medium" | "Low";
 export interface TimedPoint { timeSeconds: number; value: number; }
-export interface TrackSection { index: number; label: string; startSeconds: number; endSeconds: number; provisional?: boolean; ruleFired?: string; reason?: string; confidence?: number; status?: string; abstained?: boolean; roleEvidenceComplete?: boolean; }
+export interface TrackSection { index: number; label: string; startSeconds: number; endSeconds: number; displayLabel?: string; candidateRole?: string; role?: string; roleStatus?: "HUMAN_REVIEWED" | "UNASSIGNED"; provisional?: boolean; ruleFired?: string; reason?: string; confidence?: number; status?: string; abstained?: boolean; roleEvidenceComplete?: boolean; boundaryEvidenceComplete?: boolean; }
 export interface SonicAxis { value: number; note: string | null; }
 export interface Comparable {
   title: string; year: string | number; lane: string; similarity: number; basis: string; source: string;
@@ -91,7 +91,7 @@ const MAX_REPORT_COMPARABLES = 12;
 const MAX_REPORT_MOMENTS = 32;
 const MAX_ENERGY_CHART_POINTS = 256;
 
-function sectionsFrom(source: UnknownRecord | null): TrackSection[] | null {
+function sectionsFrom(source: UnknownRecord | null, auditId?: string): TrackSection[] | null {
   const raw = source?.structure ?? source?.sections;
   if (!Array.isArray(raw) || raw.length === 0) return null;
   const chronological = raw.map((value): Record<string, unknown> => {
@@ -100,7 +100,7 @@ function sectionsFrom(source: UnknownRecord | null): TrackSection[] | null {
   }).sort((left: Record<string, unknown>, right: Record<string, unknown>) =>
     Number(left.startSeconds ?? left.start) - Number(right.startSeconds ?? right.start)
   );
-  const normalized = renumberArrangementSectionLabels(chronological);
+  const normalized = separateUnreviewedArrangementRoles(chronological, auditId);
   const result: TrackSection[] = [];
   for (let i = 0; i < Math.min(normalized.length, MAX_REPORT_SECTIONS); i++) {
     const item = normalized[i]!;
@@ -108,13 +108,20 @@ function sectionsFrom(source: UnknownRecord | null): TrackSection[] | null {
     const endSeconds = item.endSeconds ?? item.endSec ?? item.end;
     const label = nonEmpty(item.label);
     if (!finite(startSeconds) || !finite(endSeconds) || startSeconds < 0 || endSeconds <= startSeconds || !label) return null;
+    const boundaryEvidenceComplete = !!nonEmpty(item.ruleFired) && !!nonEmpty(item.reason) && finite(item.confidence) && !!nonEmpty(item.status);
+    const humanReviewedRole = item.roleStatus === "HUMAN_REVIEWED";
     result.push({
-      index: i + 1, label, startSeconds, endSeconds,
-      // The adapter's canonical projection contains validated master boundaries,
-      // but the renderer also requires explicit evidence metadata to retain a
-      // section. Mark it provisional rather than dropping a measured interval.
-      provisional: item.provisional !== false,
-      roleEvidenceComplete: !!nonEmpty(item.ruleFired) && !!nonEmpty(item.reason) && finite(item.confidence) && !!nonEmpty(item.status),
+      index: i + 1, label, displayLabel: nonEmpty(item.displayLabel) ?? label,
+      ...(nonEmpty(item.candidateRole) ? { candidateRole: nonEmpty(item.candidateRole)! } : {}),
+      role: nonEmpty(item.role) ?? "Unclassified",
+      roleStatus: item.roleStatus,
+      startSeconds, endSeconds,
+      // Boundary evidence and musical-role evidence are separate. Machine
+      // confidence may support a boundary candidate, but does not confirm a
+      // named musical role without a matching user listening review.
+      provisional: !humanReviewedRole,
+      boundaryEvidenceComplete,
+      roleEvidenceComplete: humanReviewedRole && boundaryEvidenceComplete,
       ruleFired: nonEmpty(item.ruleFired) ?? "CANONICAL_MASTER_SECTION_BOUNDARY",
       reason: nonEmpty(item.reason) ?? "Timestamped section boundary retained from the uploaded-master arrangement analysis.",
       ...(finite(item.confidence) ? { confidence: item.confidence } : {}),
@@ -420,7 +427,7 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
     ...(audio ? [audio] : []),
   ];
   const structure = measuredCandidates
-    .map(candidate => sectionsFrom(candidate))
+     .map(candidate => sectionsFrom(candidate, input.auditId))
     .find((sections): sections is TrackSection[] => sections !== null) ?? null;
   const energySeriesResult = seriesFrom(audio);
   const energySeries = energySeriesResult?.points ?? null;
