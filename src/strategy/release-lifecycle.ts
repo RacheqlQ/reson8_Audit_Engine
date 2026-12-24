@@ -116,7 +116,8 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
   // A named field-level provenance source is itself an explicit attribution.
   // Do not require a second DSP date claim or a catalogue ID to repeat that
   // attribution; genuine disagreement remains blocked above by sourceDates.
-  const usableProvenance = Boolean(source && !/^(?:unknown|unavailable|unverified|not[_ -]?supplied|reconciled_tracks|catalogue|catalog|source_returned)$/i.test(source));
+  const trustedProviders = new Set(["spotify", "applemusic", "tidal", "deezer", "amazonmusic", "youtubemusic", "musicbrainz", "discogs", "distributor", "distributorrecords"]);
+  const usableProvenance = Boolean(source && (trustedProviders.has(providerKey) || explicitlyReconciled));
   const providerRows = providerKey
     ? sourceRecords.filter(item => normalizeProvider(item.provider ?? item.platform ?? item.source) === providerKey)
     : [];
@@ -126,7 +127,7 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
   });
   const provenanceProviderUnavailable = providerRows.length > 0 && !providerHasUsableRecord;
   return Boolean(usableProvenance && !provenanceProviderUnavailable
-    && (explicitlyReconciled || hasSingleRecognizedSourceDate || source));
+    && (explicitlyReconciled || hasSingleRecognizedSourceDate));
 }
 
 export function resolveMarketingLifecycle(input: {
