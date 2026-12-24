@@ -162,11 +162,11 @@ const MARKET_SYSTEM_PROMPT = [
 ].join(" ");
 const A_AND_R_DEVELOPMENT_CONTEXT = [
   "A&R DEVELOPMENT PLAYBOOK (industry practice, not artist-specific fact): assess repertoire, songwriting, identity, live capability, career stage, team and rights readiness; separate development potential from deal readiness.",
-  "Check master/composition ownership, splits, samples, producer/performer agreements, clearances and delivery independently; identifiers do not prove rights. Compare label services, licensing, publishing and management only with documented artist goals/resources.",
+  "Check master/composition ownership, splits, samples, neighbouring rights, mechanical and performance royalties, producer/performer agreements, clearances and delivery independently; identifiers do not prove rights. Compare recoupment, royalty base, rights reversion, label services, licensing, publishing and management only with documented artist goals/resources.",
   "Report evidence gaps and specific listening/research actions; never invent partner interest, biography, credits, achievements, audience, performance, owners or deadlines. Respect self-identification, local terminology and credible local review."
 ].join(" ");
 const A_AND_R_DEVELOPMENT_SUMMARY = "A&R DEVELOPMENT: assess repertoire, identity, career stage, team and rights from supplied evidence; separate development potential from deal readiness.";
-const RELEASE_DEVELOPMENT_CONTEXT = "RELEASE DEVELOPMENT: follow PRE_RELEASE/POST_RELEASE exactly. Use only evidence-supported, track-specific actions; invent no dates, concepts, targets, partners, KPIs, owners, budgets, clearances or outcomes. For released tracks, pre-release is not applicable and release-window work is retrospective; current post-release activity requires an approved objective and timing.";
+const RELEASE_DEVELOPMENT_CONTEXT = "RELEASE DEVELOPMENT: follow PRE_RELEASE/POST_RELEASE exactly. Use only evidence-supported, track-specific actions; invent no dates, concepts, targets, partners, KPIs, owners, budgets, clearances or outcomes. For released tracks, pre-release is not applicable and release-window work is retrospective; current post-release activity requires an approved objective and timing. No lyric-based concepts or lyric-video suggestions.";
 function hasMeaningfulArtistContext(value:unknown):boolean{
  if(typeof value==="string")return value.trim().length>=8;
  if(Array.isArray(value))return value.some(hasMeaningfulArtistContext);
