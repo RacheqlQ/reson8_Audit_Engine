@@ -435,7 +435,8 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   });
   const neutralLabel=typeof suppliedBoundary==="string"?suppliedBoundary.trim():"Section "+(index+1);
   const roleHypothesis=[item.candidateRole,item.role,neutralSection?item.displayLabel:item.label,sourceLabel]
-   .find(value=>typeof value==="string"&&!!value.trim()&&!/^(?:section(?:\s+\d+)?|unknown(?:\s+\d+)?|unclassified)$/i.test(value.trim()));
+   .find(value=>typeof value==="string"&&!!value.trim()&&!/^\d+$/.test(value.trim())
+    &&!/^(?:section(?:\s+\d+)?|unknown(?:\s+\d+)?|unclassified)$/i.test(value.trim()));
   const workingRole=typeof roleHypothesis==="string"?roleHypothesis.trim():"";
   // Boundaries remain neutral regardless of machine role confidence. Keep the
   // model's hypothesis and its status in separate fields for listening review.
