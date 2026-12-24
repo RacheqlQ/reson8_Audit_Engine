@@ -1215,8 +1215,10 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const projectedYVariance=projectedY.length?projectedY.reduce((sum,value)=>sum+Math.pow(value-projectedYMean,2),0)/projectedY.length:null;
  const unclassifiedSectionCount=sections.filter(section=>!isRecognizedArrangementLabel(section.label)).length;
 
+ const roleHypotheses=sections.filter(section=>typeof section.candidateRole==="string"&&String(section.candidateRole).trim());
+ const hypothesisSummary=roleHypotheses.length?" Provisional role hypotheses, not confirmed: "+roleHypotheses.map(section=>String(section.label)+" may be "+String(section.candidateRole)).join("; ")+".":"";
  const sectionSummary=sections.length
-  ?"Signal-derived section boundaries: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 boundary has a neutral label; its musical role is unassigned.":unclassifiedSectionCount+" boundaries have neutral labels; their musical roles are unassigned."):"All displayed musical roles are confirmed by user listening review.")
+  ?"Signal-derived section boundaries: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 boundary has a neutral label; its musical role is unassigned.":unclassifiedSectionCount+" boundaries have neutral labels; their musical roles are unassigned."):"All displayed musical roles are confirmed by user listening review.")+hypothesisSummary
   :hasSubmittedMasterAudio(evidence,audio)
    ?"No defensible timestamped section boundaries were persisted; musical role labels are withheld pending human listening review."
    :"No section-boundary evidence was persisted; musical role labels are withheld.";
@@ -3456,13 +3458,15 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
   const localExtensions=sections.filter(section=>section.localSongFormExtension===true).length;
   const localExtensionReviews=sections.filter(section=>section.localExtensionReviewRequired===true).length;
   const unclassified=sections.filter(section=>(!isRecognizedArrangementLabel(String(section.label??""))&&section.localSongFormExtension!==true)||/^unclassified$/i.test(String(section.label??""))).length;
+  const roleHypotheses=sections.filter(section=>typeof section.candidateRole==="string"&&String(section.candidateRole).trim()&&!section.localSongFormExtension);
+  const hypothesisNote=roleHypotheses.length?"Provisional model role hypotheses (not confirmed): "+roleHypotheses.map(section=>String(section.label)+" may be "+String(section.candidateRole)).join("; ")+".":"";
   const boundaryConflicts=sections.filter(section=>section.boundaryReviewRequired===true).length;
   const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections,mergedVocalArrangementSource(input).humanArrangementReview);
   const unclassifiedNote=unclassified?(unclassified===1?"1 boundary has a neutral label; its musical role is unassigned.":unclassified+" boundaries have neutral labels; their musical roles are unassigned."):"";
   const localExtensionNote=localExtensionReviews?(localExtensionReviews===1?"1 local song-form term is retained for listening review.":localExtensionReviews+" local song-form terms are retained for listening review."):localExtensions?(localExtensions===1?"1 human-reviewed local song-form term is retained.":localExtensions+" human-reviewed local song-form terms are retained."):"";
   const boundaryNote=boundaryConflicts?"Overlapping section boundaries are retained for listening review; confirm the affected timestamps before section-specific edits. ":"";
   const reviewNote=humanReviewedEnding?"Only the terminal Final Chorus → Outro roles reflect user listening review; all other musical roles remain unassigned.":"Musical role labels are withheld until human listening review confirms them; section numbers identify boundaries only.";
-  parts.push("Arrangement sequence: "+sections.map(item=>String(item.label)).join(", ")+". "+unclassifiedNote+" "+localExtensionNote+" "+boundaryNote+reviewNote+" Detailed section timestamps and transition cues appear on page 3.");
+  parts.push("Arrangement sequence: "+sections.map(item=>String(item.label)).join(", ")+". "+unclassifiedNote+" "+hypothesisNote+" "+localExtensionNote+" "+boundaryNote+reviewNote+" Detailed section timestamps and transition cues appear on page 3.");
  }else{
   parts.push("Arrangement sequence: no stable section sequence could be assigned from the available audio observations.");
  }
@@ -3482,6 +3486,7 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
  };
  const unclassified=sections.filter(section=>/^Section(?:\s+\d+)?$/i.test(String(section.label??"").trim()));
  const roleSections=sections.filter(section=>!/^Section(?:\s+\d+)?$/i.test(String(section.label??"").trim()));
+ const roleHypotheses=sections.filter(section=>typeof section.candidateRole==="string"&&String(section.candidateRole).trim());
  const reviewedEditorialSections=sections.filter(section=>
   section.humanReviewSource==="USER_REVIEW"||String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"
  );
@@ -3493,7 +3498,9 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
  lines.push("MEASURED ARRANGEMENT OBSERVATIONS — section boundaries, recurrence cues and signal-derived metrics are reported below. Section-role labels remain provisional unless explicitly human-reviewed.");
  lines.push("These observations describe the supplied stereo master; they do not identify individual instruments, stems or performers.");
  if(unclassified.length)
-  lines.push(unclassified.length+" measured interval(s) retain neutral Section labels; no verse, chorus or bridge role is inferred. Listen through and label these intervals before making role-specific edits.");
+  lines.push(unclassified.length+" measured interval(s) retain neutral Section labels; no verse, chorus or bridge role is confirmed. Listen through and approve or correct any role hypothesis before making role-specific edits.");
+ if(roleHypotheses.length)
+  lines.push("PROVISIONAL ROLE HYPOTHESES — not confirmed song-form labels: "+roleHypotheses.map(section=>String(section.label)+" may be "+String(section.candidateRole)+(finite(section.confidence)?" ("+Math.round(Number(section.confidence)*100)+"% model confidence)":"")).join("; ")+". Treat these as listening prompts, not established arrangement facts.");
  for(const section of roleSections){
   const label=String(section.label??"Section");
   const start=Number(section.startSeconds),end=Number(section.endSeconds);
@@ -4442,7 +4449,8 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    const start=Math.max(0,Math.min(duration,Number(section.startSeconds))),end=Math.max(start,Math.min(duration,Number(section.endSeconds))),durationLabel=formatArrangementTimelineTime(Math.max(0,end-start));
    const confidence=buildArrangementSectionStatusLabel(section);
    page.drawRectangle({x:gx,y:gy-1,width:6,height:6,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
-   const guideLabel=String(section.label??"Section "+(index+1))+" · "+confidence+(section.boundaryReviewRequired?" · BOUNDARY":"");
+   const candidateRole=typeof section.candidateRole==="string"&&section.candidateRole.trim()?" · Hypothesis: "+section.candidateRole:"";
+   const guideLabel=String(section.label??"Section "+(index+1))+" · "+confidence+candidateRole+(section.boundaryReviewRequired?" · BOUNDARY":"");
    const guideLabelWidth=fonts.bold.widthOfTextAtSize(guideLabel,8.0);
    const guideLabelSize=Math.max(5.8,Math.min(8.0,8.0*98/Math.max(1,guideLabelWidth)));
    drawPublicText(page,guideLabel,{x:gx+9,y:gy,size:guideLabelSize,font:fonts.bold,color:C.ink});
