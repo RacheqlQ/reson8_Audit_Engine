@@ -15,6 +15,7 @@ import { WORLD_COUNTRY_OUTLINES } from "./world-map-data.js";
 import { buildPredictiveOutlookBlocks, ensurePredictiveOutlookBlocks, type RegionalMarketVisual } from "./predictive-outlook.js";
 import { relativeMajorOfMinor, relativeMinorOfMajor } from "../../audio/tonal-resolution.js";
 import { legacyHumanArrangementReviewForAudit } from "./human-arrangement-reviews.js";
+import type { VocalArrangementAnalysis } from "../../audio/vocal-arrangement-analysis.js";
 
 const W=595.28,H=841.89,M=42;
 const SNAPSHOT_METRIC_CARD_HEIGHT=104,SNAPSHOT_KEY_MAP_HEIGHT=124,SNAPSHOT_VOCAL_MODULE_HEIGHT=435,SNAPSHOT_OVERVIEW_HEIGHT=58;
@@ -608,7 +609,7 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
 export function buildArrangementSectionStatusLabel(value:unknown):string{
  const section=rec(value),status=String(section.status??"").toUpperCase();
  const humanReviewed=status==="HUMAN_REVIEWED"&&section.humanReviewSource==="USER_REVIEW"&&!!str(section.humanReviewAuditId,"");
- if(humanReviewed&&(section.abstained===true||status==="ABSTAINED"))return "REVIEWED · ROLE UNASSIGNED";
+ if(humanReviewed&&section.abstained===true)return "REVIEWED · ROLE UNASSIGNED";
  if(humanReviewed)return "HUMAN REVIEWED";
  if(section.localExtensionReviewRequired===true||status==="REVIEW_REQUIRED")return "LOCAL REVIEW";
  if(section.roleStatus==="UNASSIGNED"||/^(?:Section(?:\\s+\\d+)?|Unknown(?:\\s+\\d+)?|Unclassified)$/i.test(str(section.label,"")))return "ROLE UNASSIGNED";
@@ -1123,14 +1124,15 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  // hypotheses remain separate; only user-reviewed roles are displayed.
  const page3Arrangement=buildPage3ArrangementEvidence(input);
  const normalizedSections=page3Arrangement.sections;
- const sections=normalizedSections.map(section=>({
+ const sections:Record<string,unknown>[]=normalizedSections.map((section):Record<string,unknown>=>({
+  ...section,
   label:String(section.label??"Section"),
   ...(typeof section.candidateRole==="string"&&section.candidateRole.trim()?{candidateRole:section.candidateRole}:{}),
   ...(typeof section.candidateRoleStatus==="string"?{candidateRoleStatus:section.candidateRoleStatus}:{}),
   startSeconds:Math.max(0,Number(section.startSeconds)),
   endSeconds:Math.min(duration,Number(section.endSeconds)),
   status:String(section.status??"")
- })).filter(section=>section.endSeconds>section.startSeconds);
+ })).filter(section=>Number(section.endSeconds)>Number(section.startSeconds));
  const meanForSection=(section:{startSeconds:number;endSeconds:number})=>{
   const values=normalized.filter(point=>point.timeSeconds>=section.startSeconds&&point.timeSeconds<section.endSeconds).map(point=>point.energy);
   if(values.length)return values.reduce((sum,value)=>sum+value,0)/values.length;
@@ -3995,17 +3997,17 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
  const page3Source=mergedVocalArrangementSource(input);
  const page4ArrangementAnalysis={
   ...rec(page3Source.arrangementAnalysis),
-  sections:page3Arrangement.sections,
-  transitions:page3Arrangement.transitions,
- };
+  sections:page3Arrangement.sections as unknown as NonNullable<VocalArrangementAnalysis["arrangementAnalysis"]>["sections"],
+  transitions:page3Arrangement.transitions as unknown as NonNullable<VocalArrangementAnalysis["arrangementAnalysis"]>["transitions"],
+ } as NonNullable<VocalArrangementAnalysis["arrangementAnalysis"]>;
  const page4Input:AuditReportInput={
   ...input,
   vocalAndSectionPageData:{
    ...page3Source,
    arrangementAnalysis:page4ArrangementAnalysis,
-   inferredSections:page3Arrangement.sections,
-   detectedTransitions:page3Arrangement.transitions,
-  },
+   inferredSections:page3Arrangement.sections as unknown as VocalArrangementAnalysis["inferredSections"],
+   detectedTransitions:page3Arrangement.transitions as unknown as VocalArrangementAnalysis["detectedTransitions"],
+  } as VocalArrangementAnalysis,
  };
  const campaignReady=buildArIntelligence(input).marketingContext.lifecycle!=="POST_RELEASE"||isPostReleaseCampaignReady(input);
  const rawPromotion=rec(a.promotionPlan);
