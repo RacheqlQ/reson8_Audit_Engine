@@ -410,7 +410,7 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
     localExtensionReviewRequired:false,abstained:false,provisional:false};
   }
   if(localExtensionReviewRequired){
-   const boundaryLabel=sourceLabel&&!localNeutralLabel?sourceLabel:"Section "+(index+1);
+   const boundaryLabel=neutralSection?sourceLabel:"Section "+(index+1);
    return {...item,label:boundaryLabel,displayLabel:boundaryLabel,candidateRole:localExtensionLabel,status:"REVIEW_REQUIRED",
     localSongFormExtension:true,localExtensionReviewRequired:true,provisional:true,abstained:false,
     ruleFired:str(item.ruleFired,"LOCAL_SONG_FORM_EXTENSION"),
