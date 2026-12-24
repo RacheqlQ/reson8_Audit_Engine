@@ -612,7 +612,7 @@ export function buildArrangementSectionStatusLabel(value:unknown):string{
  if(humanReviewed&&section.abstained===true)return "REVIEWED · ROLE UNASSIGNED";
  if(humanReviewed)return "HUMAN REVIEWED";
  if(section.localExtensionReviewRequired===true||status==="REVIEW_REQUIRED")return "LOCAL REVIEW";
- if(section.roleStatus==="UNASSIGNED"||/^(?:Section(?:\\s+\\d+)?|Unknown(?:\\s+\\d+)?|Unclassified)$/i.test(str(section.label,"")))return "ROLE UNASSIGNED";
+ if(section.roleStatus==="UNASSIGNED"||/^(?:Section(?:\s+\d+)?|Unknown(?:\s+\d+)?|Unclassified)$/i.test(str(section.label,"")))return "ROLE UNASSIGNED";
  if(status==="ABSTAINED"||section.abstained===true)return "ROLE UNASSIGNED";
  return finite(section.confidence)
   ?"ROLE HYPOTHESIS "+Math.round(Math.max(0,Math.min(1,Number(section.confidence)))*100)+"%"
@@ -1280,7 +1280,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const hasHumanReviewedVerseOrChorus=sections.some(value=>{
   const section=rec(value);
   return String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&section.humanReviewSource==="USER_REVIEW"&&
-   !!str(section.humanReviewAuditId,"")&&/^(?:Verse(?:\\s+\\d+)?|Chorus(?:\\s+\\d+)?|Final Chorus)$/i.test(String(section.label??""));
+   !!str(section.humanReviewAuditId,"")&&/^(?:Verse(?:\s+\d+)?|Chorus(?:\s+\d+)?|Final Chorus)$/i.test(String(section.label??""));
  });
  const roleReviewNote=hasHumanReviewedVerseOrChorus?"":" No human-reviewed Verse or Chorus role is available; complete a human listening review before assigning role-specific changes. No role-specific adjustment was applied; the editorial target preserves measured section means and smooths between their boundaries.";
  const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS, and the proposed contour is not inferred from RMS alone. "+contourExplanation+". The target does not claim that the audio has been rearranged: uploaded-master section boundaries are preserved, and no new sections are invented. "+(summaryRecommendations.length?summaryRecommendations.join(" "):"The editorial target preserves measured section means and smooths between their boundaries.")+roleReviewNote+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary+(humanReviewedEnding?" The terminal section roles reflect a human listening review; they are not DSP-derived.":"");
