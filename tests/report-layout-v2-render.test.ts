@@ -3697,6 +3697,7 @@ describe("full-report cross-page consistency regressions", () => {
 
   it("requires identity, release, rights, genre and human-listening evidence before post-release activation", () => {
     const input = structuredClone(fullAudioFixture) as any;
+    input.auditId = "post-release-ready-fixture";
     input.generatedAt = "2026-11-09T00:00:00.000Z";
     input.evidence.dspLink = "https://open.spotify.com/track/post-release-ready-fixture";
     input.evidence.isrc = "USFIX2600001";
@@ -3715,7 +3716,7 @@ describe("full-report cross-page consistency regressions", () => {
       auditId: input.auditId,
       reviewer: "human_listener",
       overallNotes: "Full master reviewed and hook timestamps confirmed.",
-      decisions: [{ timeSeconds: 32, category: "hook", decision: "approved" }],
+      decisions: [{ timeSeconds: 32, startSeconds: 32, endSeconds: 45, category: "section", decision: "confirm", automatedLabel: "Chorus" }],
     };
     expect(isPostReleaseCampaignReady(input)).toBe(true);
     input.evidence.rightsClearanceVerified = false;
