@@ -428,7 +428,7 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
    String(item.status??"").toUpperCase()==="ABSTAINED"||
    (finite(item.confidence)&&Number(item.confidence)<0.63);
   const neutralLabel="Section "+(index+1);
-  const roleHypothesis=str(item.candidateRole,neutralSection?str(item.displayLabel,""):sourceLabel).trim();
+  const roleHypothesis=str(item.candidateRole,str(item.role,neutralSection?str(item.displayLabel,""):sourceLabel)).trim();
   // Keep the role hypothesis available to sequence-level validation. The
   // public boundary label is neutralized only after structural checks finish.
   const workingRole=roleHypothesis&&!/^section(?:\\s+\\d+)?$/i.test(roleHypothesis)?roleHypothesis:sourceLabel;
