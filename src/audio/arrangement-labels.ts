@@ -66,9 +66,15 @@ export function separateUnreviewedArrangementRoles<T extends object>(
 
   // Keep the model's role hypothesis separate from the independently detected
   // boundary. Do not renumber or promote a hypothesis without a review record.
-  const roleCandidates = items.map((item, index) => {
-    const candidate = [item.candidateRole, item.role, item.displayLabel, item.label]
-      .find(value => !isNeutral(value));
+  const roleCandidates = items.map(item => {
+    // The canonical label wins over a stale displayLabel. When the public
+    // label is neutral, retain the display label as the role hypothesis.
+    const candidate = [
+      item.candidateRole,
+      !isNeutral(item.label) ? item.label : undefined,
+      !isNeutral(item.displayLabel) ? item.displayLabel : undefined,
+      !isNeutral(item.role) ? item.role : undefined,
+    ].find(value => typeof value === "string" && !!value.trim());
     const role = typeof candidate === "string" ? candidate.trim() : "";
     return role || undefined;
   });
