@@ -203,7 +203,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
   });
 
   it("balances a legible Page 4 regional map with enough room for complete A&R recommendations", () => {
-    expect(PAGE4_REGIONAL_MAP_HEIGHT).toBe(260);
+    expect(PAGE4_REGIONAL_MAP_HEIGHT).toBe(240);
     expect(PAGE4_REGIONAL_MAP_HEIGHT).toBeGreaterThanOrEqual(240);
   });
 
