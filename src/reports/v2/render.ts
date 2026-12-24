@@ -427,9 +427,11 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   const abstained=item.abstained===true||
    String(item.status??"").toUpperCase()==="ABSTAINED"||
    (finite(item.confidence)&&Number(item.confidence)<0.63);
-  const suppliedBoundary=[item.label,item.displayLabel].find(value=>
-   typeof value==="string"&&/^section\s+\d+$/i.test(value.trim())
-  );
+  const suppliedBoundary=[item.label,item.displayLabel].find(value=>{
+   if(typeof value!=="string")return false;
+   const match=value.trim().match(/^section\s+(\d+)$/i);
+   return !!match&&Number(match[1])===index+1;
+  });
   const neutralLabel=typeof suppliedBoundary==="string"?suppliedBoundary.trim():"Section "+(index+1);
   const roleHypothesis=[item.candidateRole,item.role,neutralSection?item.displayLabel:item.label,sourceLabel]
    .find(value=>typeof value==="string"&&!!value.trim()&&!/^(?:section(?:\s+\d+)?|unknown(?:\s+\d+)?|unclassified)$/i.test(value.trim()));
