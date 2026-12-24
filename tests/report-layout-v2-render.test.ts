@@ -497,8 +497,8 @@ describe("Page 3 canonical arrangement evidence", () => {
     };
     const page3 = buildPage3ArrangementEvidence(input).sections.map(section => section.label);
     const page7 = buildArrangementGuidanceSummary(input);
-    expect(page3).toEqual(["Intro", "Section 2", "Verse 1"]);
-    expect(page7).toContain("Intro, Section 2, Verse 1");
+    expect(page3).toEqual(["Section 1", "Section 2", "Section 3"]);
+    expect(page7).toContain("Section 1, Section 2, Section 3");
     expect(page7).not.toContain("Chorus");
   });
 
@@ -604,7 +604,7 @@ describe("Page 3 canonical arrangement evidence", () => {
     ]);
     expect(sections.map(section => section.boundaryConflict)).toEqual([true, true, undefined]);
     expect(buildArrangementGuidanceSummary(input)).toMatch(/overlapping section boundaries.*listening review/i);
-    expect(buildSectionArrangementRecommendations(input).join(" ")).toMatch(/overlapping boundary retained.*before making section-specific edits/i);
+    expect(buildSectionArrangementRecommendations(input).join(" ")).toMatch(/overlapping section boundaries are retained for listening review/i);
   });
 
   it("keeps annotated repeated chorus occurrences distinct and chronologically numbered on Page 3", () => {
@@ -624,10 +624,13 @@ describe("Page 3 canonical arrangement evidence", () => {
     };
     const sections = buildPage3ArrangementEvidence(input).sections;
     expect(sections.map(section => section.label)).toEqual([
-      "Verse 1", "Chorus 1", "Chorus 2", "Bridge", "Final Chorus", "Outro",
+      "Section 1", "Section 2", "Section 3", "Section 4", "Section 5", "Section 6",
+    ]);
+    expect(sections.map(section => section.candidateRole)).toEqual([
+      "Verse", "Chorus", "Chorus", "Bridge", "Final Chorus", "Outro",
     ]);
     expect(sections).toHaveLength(6);
-    expect(buildArrangementGuidanceSummary(input)).toContain("Verse 1, Chorus 1, Chorus 2, Bridge, Final Chorus, Outro");
+    expect(buildArrangementGuidanceSummary(input)).toContain("Section 1, Section 2, Section 3, Section 4, Section 5, Section 6");
   });
 });
 
@@ -3946,7 +3949,7 @@ describe("full-report cross-page consistency regressions", () => {
       },
     };
     const checks = reportV2Render.buildHumanListeningChecks(input).join(" ");
-    expect(checks).toContain("Verse 1");
+    expect(checks).toContain("Section 2");
     expect(checks).not.toMatch(/Intro, Verse, Chorus, Bridge and Outro/i);
   });
 
@@ -4110,14 +4113,16 @@ describe("timestamped human section corrections", () => {
     input.evidence = { ...input.evidence, humanListeningReview: { auditId: input.auditId, decisions: [
       { timeSeconds: 77, startSeconds: 77, endSeconds: 104, category: "section", decision: "correct", automatedLabel: "Verse 2", correctedLabel: "Pre-Chorus", note: "Build and harmonic lift." },
     ] } };
+    const correctedIntervals = [
+      { label: "Verse 1", startSeconds: 18, endSeconds: 57, provisional: true, ...testSectionEvidence },
+      { label: "Verse 2", startSeconds: 76, endSeconds: 105, provisional: true, ...testSectionEvidence },
+      { label: "Chorus", startSeconds: 105, endSeconds: 130, provisional: true, ...testSectionEvidence },
+    ];
     input.vocalAndSectionPageData = {
       ...input.vocalAndSectionPageData,
       humanArrangementReview: undefined,
-      inferredSections: [
-        { label: "Verse 1", startSeconds: 18, endSeconds: 57, provisional: true, ...testSectionEvidence },
-        { label: "Verse 2", startSeconds: 76, endSeconds: 105, provisional: true, ...testSectionEvidence },
-        { label: "Chorus", startSeconds: 105, endSeconds: 130, provisional: true, ...testSectionEvidence },
-      ],
+      arrangementAnalysis: { ...input.vocalAndSectionPageData.arrangementAnalysis, sections: correctedIntervals },
+      inferredSections: correctedIntervals,
     };
     input.sonicDna = { ...input.sonicDna, vocalArrangementAnalysis: {
       ...input.sonicDna.vocalArrangementAnalysis,
@@ -4174,7 +4179,8 @@ describe("timestamped human section corrections", () => {
     } };
     const sections = reportV2Render.buildPage3ArrangementEvidence(input).sections;
     expect(sections.find((section: any) => section.startSeconds === 76)).toMatchObject({
-      label: "Verse 2",
+      label: "Section 2",
+      candidateRole: "Verse 2",
     });
     expect(sections.find((section: any) => section.startSeconds === 76)?.status).not.toBe("HUMAN_REVIEWED");
   });
@@ -4593,8 +4599,8 @@ it("propagates the reviewed Phillo ending into Page 4 and Page 7 arrangement cop
 
 it("marks the Final Chorus to Outro transition as human-reviewed, not DSP-classified", () => {
   const sections = [
-    { label: "Final Chorus", startSeconds: 159.289, endSeconds: 179.397, status: "HUMAN_REVIEWED", confidence: 1, ruleFired: "USER_LISTENING_REVIEW", reason: "User listening review." },
-    { label: "Outro", startSeconds: 179.397, endSeconds: 192.037, status: "HUMAN_REVIEWED", confidence: 1, ruleFired: "USER_LISTENING_REVIEW", reason: "User listening review." },
+    { label: "Final Chorus", startSeconds: 159.289, endSeconds: 179.397, status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", humanReviewAuditId: "review-1", confidence: 1, ruleFired: "USER_LISTENING_REVIEW", reason: "User listening review." },
+    { label: "Outro", startSeconds: 179.397, endSeconds: 192.037, status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", humanReviewAuditId: "review-1", confidence: 1, ruleFired: "USER_LISTENING_REVIEW", reason: "User listening review." },
   ];
   const transitions = normalizeTransitions([
     { timestampSeconds: 179.397, fromLabel: "Final Chorus", toLabel: "Verse 3", ruleFired: "ENERGY_TRANSITION", evidenceRef: "fixture:transition:6", reason: "Measured transition." },
@@ -4635,7 +4641,7 @@ it("does not apply the Phillo listening override to a same-ID fixture with a dif
     ],
   };
   const model = reportV2Render.buildPage8EnergyContourModel(input);
-  expect(model.suggested.sections.map(section => section.label)).toEqual(["Intro", "Verse 1", "Chorus"]);
+  expect(model.suggested.sections.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3"]);
   expect(model.summary).not.toMatch(/human listening review/i);
 });
 
