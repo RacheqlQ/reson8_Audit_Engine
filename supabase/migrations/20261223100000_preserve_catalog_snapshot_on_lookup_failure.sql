@@ -16,32 +16,55 @@ declare
       v_event_status := coalesce(p_payload->>'evidenceStatus', 'recognized');
 $old$;
   v_new text := $new$
-    when 'catalog_metadata' then
-      -- Failed lookups remain audit evidence but cannot replace the last successful
-      -- track-level catalogue snapshot. ISRC lookups are not new track records.
-      if nullif(coalesce(p_payload->>'lookupType', p_payload->'raw'->>'lookupType'), '') is null
-         and (
-           coalesce(p_payload->>'evidenceStatus', 'recognized') = 'recognized'
-           or (
-             coalesce(p_payload->>'evidenceStatus', 'recognized') = 'partial'
-             and not exists (
-               select 1
-               from public.audit_events prior
-               where prior.audit_job_id = p_job_id
-                 and prior.event_type = 'catalog_ingestion'
-                 and prior.status = 'recognized'
-                 and nullif(coalesce(prior.payload->>'lookupType', prior.payload->'raw'->>'lookupType'), '') is null
-             )
+  IF v_operation = 'catalog_metadata' AND jsonb_typeof(p_payload) = 'object' THEN
+    IF NULLIF(COALESCE(
+         p_payload->>'lookupType',
+         p_payload->'eventPayload'->>'lookupType',
+         p_payload->'raw'->>'lookupType'
+       ), '') IS NULL
+       AND NULLIF(v_job.catalog_url, '') IS NOT NULL
+       AND (
+         lower(trim(regexp_replace(coalesce(
+           nullif(p_payload->'eventPayload'->>'canonicalUrl', ''),
+           nullif(p_payload->'eventPayload'->>'sourceUrl', ''),
+           nullif(p_payload->>'canonicalUrl', ''),
+           nullif(p_payload->>'sourceUrl', ''),
+           ''
+         ), '/+$', ''))) =
+         lower(trim(regexp_replace(v_job.catalog_url, '/+$', '')))
+       )
+       AND (
+         v_event_status = 'recognized'
+         OR (
+           v_event_status = 'partial'
+           AND NOT EXISTS (
+             SELECT 1
+             FROM public.audit_events prior
+             WHERE prior.audit_job_id = p_job_id
+               AND prior.event_type = 'catalog_ingestion'
+               AND prior.status = 'recognized'
+               AND NULLIF(COALESCE(
+                 prior.payload->>'lookupType',
+                 prior.payload->'raw'->>'lookupType'
+               ), '') IS NULL
+               AND lower(trim(regexp_replace(coalesce(
+                 nullif(prior.payload->>'canonicalUrl', ''),
+                 nullif(prior.payload->>'sourceUrl', ''),
+                 ''
+               ), '/+$', ''))) =
+               lower(trim(regexp_replace(v_job.catalog_url, '/+$', '')))
            )
-         ) then
-        update public.audit_jobs
-        set catalog_platform = p_payload->>'platform',
-            catalog_id = p_payload->>'catalogId',
-            catalog_metadata = coalesce(p_payload->'raw', '{}'::jsonb)
-        where id = p_job_id;
-      end if;
-      v_event_type := 'catalog_ingestion';
-      v_event_status := coalesce(p_payload->>'evidenceStatus', 'recognized');
+         )
+       )
+    THEN
+      UPDATE public.audit_jobs
+      SET catalog_platform = COALESCE(NULLIF(p_payload->>'platform', ''), catalog_platform),
+          catalog_id = COALESCE(NULLIF(p_payload->>'catalogId', ''), catalog_id),
+          catalog_metadata = COALESCE(NULLIF(p_payload->'raw', 'null'::jsonb), catalog_metadata),
+          updated_at = now()
+      WHERE id = p_job_id;
+    END IF;
+  END IF;
 $new$;
 begin
   select pg_get_functiondef(
@@ -60,3 +83,43 @@ begin
   execute v_definition;
 end
 $$;
+
+-- Repair legacy rows where an unavailable ISRC lookup replaced the primary
+-- track-level catalogue snapshot. Only the submitted catalog_url is eligible;
+-- secondary DSP matches remain available in audit_events and reconciliation.
+WITH primary_catalog_snapshot AS (
+  SELECT DISTINCT ON (job.id)
+    job.id AS audit_job_id,
+    event.payload->>'platform' AS platform,
+    event.payload->>'catalogId' AS catalog_id,
+    COALESCE(event.payload->'raw', '{}'::jsonb) AS catalog_metadata
+  FROM public.audit_jobs job
+  JOIN public.audit_events event
+    ON event.audit_job_id = job.id
+  WHERE event.event_type = 'catalog_ingestion'
+    AND COALESCE(event.payload->>'status', event.status) = 'recognized'
+    AND NULLIF(COALESCE(
+      event.payload->>'lookupType',
+      event.payload->'raw'->>'lookupType'
+    ), '') IS NULL
+    AND NULLIF(job.catalog_url, '') IS NOT NULL
+    AND lower(trim(regexp_replace(COALESCE(
+      NULLIF(event.payload->>'canonicalUrl', ''),
+      NULLIF(event.payload->>'sourceUrl', ''),
+      ''
+    ), '/+$', ''))) =
+    lower(trim(regexp_replace(job.catalog_url, '/+$', '')))
+  ORDER BY job.id, event.created_at DESC
+)
+UPDATE public.audit_jobs job
+SET catalog_platform = snapshot.platform,
+    catalog_id = snapshot.catalog_id,
+    catalog_metadata = snapshot.catalog_metadata,
+    updated_at = now()
+FROM primary_catalog_snapshot snapshot
+WHERE job.id = snapshot.audit_job_id
+  AND (
+    lower(COALESCE(job.catalog_metadata->>'lookupType', '')) = 'isrc'
+    OR job.catalog_id ~* '^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$'
+  );
+
