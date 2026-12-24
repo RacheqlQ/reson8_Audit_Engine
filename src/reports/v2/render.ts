@@ -472,16 +472,24 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
    previous.boundaryConflict=true;
    previous.boundaryReviewRequired=true;
   }
-  const previousIsVerse=previous&&/^Verse(?:\s+\d+)?$/i.test(String(previous.label??""));
-  const currentIsVerse=/^Verse(?:\s+\d+)?$/i.test(label);
-  const previousRepeatIndex = previous?.repeatIndex ?? previous?.repeat_index;
-  const currentRepeatIndex = item.repeatIndex ?? item.repeat_index;
-  const explicitRepeatedOccurrence = Boolean(previous && previous.label === label &&
-   previousRepeatIndex !== undefined && currentRepeatIndex !== undefined &&
-   Number(previousRepeatIndex) !== Number(currentRepeatIndex));
+  const previousRole=previous?str(previous.candidateRole,"").trim():"";
+  const currentRole=str(item.candidateRole,"").trim();
+  const roleFamily=(value:string)=>value.toLowerCase().replace(/\s+\d+$/,"").trim();
+  const sameRoleFamily=Boolean(previousRole&&currentRole&&roleFamily(previousRole)===roleFamily(currentRole));
+  const previousIsVerse=/^Verse(?:\s+\d+)?$/i.test(previousRole);
+  const currentIsVerse=/^Verse(?:\s+\d+)?$/i.test(currentRole);
+  const previousRepeatIndex=previous?.repeatIndex??previous?.repeat_index;
+  const currentRepeatIndex=item.repeatIndex??item.repeat_index;
+  const explicitRepeatedOccurrence=Boolean(previous&&sameRoleFamily&&
+   previousRepeatIndex!==undefined&&currentRepeatIndex!==undefined&&
+   Number(previousRepeatIndex)!==Number(currentRepeatIndex));
   const adjacentVerseContinuation=Boolean(previous&&previousIsVerse&&currentIsVerse&&
    start-Number(previous.endSeconds)<=1.5&&!explicitRepeatedOccurrence);
-  if(previous&&(previous.label===label&&!explicitRepeatedOccurrence||adjacentVerseContinuation)){
+  const adjacentDuplicateRole=Boolean(previous&&sameRoleFamily&&!explicitRepeatedOccurrence);
+  // Merge using the internal role hypothesis, never the neutral public label.
+  // Otherwise unrelated Section N boundaries can collapse together, while
+  // split adjacent Verse blocks remain duplicated after role separation.
+  if(previous&&(adjacentDuplicateRole||adjacentVerseContinuation)){
    previous.endSeconds=Math.max(Number(previous.endSeconds),end);
    if(adjacentVerseContinuation){
     previous.mergedSubsectionCount=(finite(previous.mergedSubsectionCount)?Number(previous.mergedSubsectionCount):1)+1;
