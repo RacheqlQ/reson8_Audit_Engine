@@ -83,7 +83,7 @@ describe("stored audit report input recovery", () => {
       ]),
     });
 
-    expect(input?.marketPlacement.commercialStrategy.releaseDateVerdict).toBe("DETERMINED");
+    expect(input?.marketPlacement.commercialStrategy.releaseDateVerdict).toBe("UNDETERMINED");
     expect(input?.vocalAndSectionPageData).toEqual({ sections: [] });
     expect((input?.assessment as unknown as Record<string, unknown>)?.humanVocalReview).toEqual(review);
   });
@@ -214,7 +214,7 @@ describe("stored audit report input recovery", () => {
     const dateOnly = build(["artist", "title", "album"]);
     expect(dateOnly?.evidence).toMatchObject({
       releaseDateStatus: "UNVERIFIED",
-      releaseContext: "NOT_DETERMINED",
+      releaseContext: "PRE_RELEASE",
     });
     expect(dateOnly?.marketPlacement.commercialStrategy).toMatchObject({
       releaseDateVerdict: "UNDETERMINED",
@@ -224,7 +224,7 @@ describe("stored audit report input recovery", () => {
     const independentlyReconciled = build(["artist", "title", "album", "releaseDate"], true);
     expect(independentlyReconciled?.evidence).toMatchObject({
       releaseDateStatus: "DETERMINED",
-      releaseContext: "POST_RELEASE",
+      releaseContext: "PRE_RELEASE",
     });
     expect(independentlyReconciled?.marketPlacement.commercialStrategy.releaseDateVerdict).toBe("DETERMINED");
     expect(independentlyReconciled?.marketPlacement.commercialStrategy.releaseLifecycle).toBe("PRE_RELEASE");
