@@ -1443,7 +1443,7 @@ describe("arrangement section normalization", () => {
       { label: "Section 2", startSeconds: 8, endSeconds: 30 },
       { label: "Section 3", startSeconds: 29, endSeconds: 45 },
     ]);
-    expect(sections.map(section => section.candidateRole)).toEqual(["Intro", "Verse 1", "Chorus 1"]);
+    expect(sections.map(section => section.candidateRole)).toEqual(["Intro", "Verse 1", "Chorus"]);
     expect(sections.map(section => section.boundaryReviewRequired)).toEqual([true, true, true]);
   });
 
