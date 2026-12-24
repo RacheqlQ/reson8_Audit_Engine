@@ -83,7 +83,7 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
   ].map(record);
   const dateClaims = sourceRecords.flatMap(item => {
     const provider = text(item.platform) ?? text(item.provider) ?? text(item.source);
-    const date = (text(item.releaseDate) ?? text(record(item.metadata).releaseDate)
+    const date = (text(item.releaseDate) ?? text(record(item.fields).releaseDate) ?? text(record(item.metadata).releaseDate)
       ?? text(record(item.catalogMetadata).releaseDate) ?? "").slice(0, 10);
     return provider && validCalendarDate(date)
       && !/^(?:reconciled_tracks|catalogue|catalog|source_returned|unknown|unavailable)$/i.test(provider)

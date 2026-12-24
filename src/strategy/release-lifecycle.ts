@@ -83,7 +83,7 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
     ...(Array.isArray(evidence.catalogSources) ? evidence.catalogSources : []),
   ].map(record);
   const sourceDates = sourceRecords.map(item =>
-    (text(item.releaseDate) ?? text(record(item.metadata).releaseDate)
+    (text(item.releaseDate) ?? text(record(item.fields).releaseDate) ?? text(record(item.metadata).releaseDate)
       ?? text(record(item.catalogMetadata).releaseDate) ?? "").slice(0, 10))
     .filter(value => /^\d{4}-\d{2}-\d{2}$/.test(value));
   const distinctSourceDates = [...new Set(sourceDates)];
@@ -99,7 +99,7 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
     const provider = normalizeProvider(item.provider ?? item.platform ?? item.source);
     const status = String(item.status ?? item.evidenceStatus ?? item.evidence_status ?? item.evidenceClass ?? "").toLowerCase();
     const catalogReference = String(item.catalogId ?? item.catalog_id ?? item.id ?? item.canonicalUrl ?? item.canonical_url ?? "").trim();
-    const itemDate = (text(item.releaseDate) ?? text(record(item.metadata).releaseDate)
+    const itemDate = (text(item.releaseDate) ?? text(record(item.fields).releaseDate) ?? text(record(item.metadata).releaseDate)
       ?? text(record(item.catalogMetadata).releaseDate) ?? "").slice(0, 10);
     return provider && catalogReference && itemDate === date.slice(0, 10)
       && ["recognized", "matched", "reconciled", "confirmed", "verified"].includes(status)

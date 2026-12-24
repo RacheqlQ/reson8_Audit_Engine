@@ -215,6 +215,9 @@ describe("stored audit report input recovery", () => {
     expect(dateOnly?.evidence).toMatchObject({
       releaseDateStatus: "UNVERIFIED",
       releaseContext: "NOT_DETERMINED",
+    });
+    expect(dateOnly?.marketPlacement.commercialStrategy).toMatchObject({
+      releaseDateVerdict: "UNDETERMINED",
       releaseLifecycle: "PRE_RELEASE",
     });
 
@@ -224,6 +227,7 @@ describe("stored audit report input recovery", () => {
       releaseContext: "POST_RELEASE",
     });
     expect(independentlyReconciled?.marketPlacement.commercialStrategy.releaseDateVerdict).toBe("DETERMINED");
+    expect(independentlyReconciled?.marketPlacement.commercialStrategy.releaseLifecycle).toBe("PRE_RELEASE");
   });
 
   it("recovers top-level persisted vocal-arrangement analysis, including abstained sections and energy evidence", () => {
