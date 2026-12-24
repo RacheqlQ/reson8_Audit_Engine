@@ -584,23 +584,27 @@ function recordingLedCreativeOpportunity(input: {
     ...record(input.vocalAndSectionPageData),
   };
   const pageArrangement=record(record(input.vocalAndSectionPageData).arrangementAnalysis);
+  const pageCanonicalMapPresent=Array.isArray(pageArrangement.sections);
   const pageCanonicalSections=array(pageArrangement.sections);
   const pageInferredSections=array(record(input.vocalAndSectionPageData).inferredSections);
-  const hasPageSectionProjection=pageCanonicalSections.length>0||pageInferredSections.length>0;
-  const pageTransitions=Array.isArray(pageArrangement.transitions)
-    ?pageArrangement.transitions
-    :Array.isArray(record(input.vocalAndSectionPageData).detectedTransitions)
-      ?record(input.vocalAndSectionPageData).detectedTransitions:[];
+  const pageSectionProjection=pageCanonicalMapPresent?pageCanonicalSections:pageInferredSections;
+  const hasPageSectionProjection=pageCanonicalMapPresent||pageInferredSections.length>0;
+  const pageTransitions=pageCanonicalMapPresent
+    ?(Array.isArray(pageArrangement.transitions)?pageArrangement.transitions:[])
+    :pageInferredSections.length>0
+      ?(Array.isArray(record(input.vocalAndSectionPageData).detectedTransitions)?record(input.vocalAndSectionPageData).detectedTransitions:[])
+      :(Array.isArray(pageArrangement.transitions)?pageArrangement.transitions:[]);
   const analysis=hasPageSectionProjection
     ?{...record(persisted.arrangementAnalysis),...pageArrangement,
-      sections:pageCanonicalSections.length?pageCanonicalSections:pageInferredSections,
-      transitions:pageTransitions}
+      sections:pageSectionProjection,transitions:pageTransitions}
     :record(arrangement.arrangementAnalysis??persisted.arrangementAnalysis);
-  const sections = array(analysis.sections).length
-    ? array(analysis.sections)
-    : array(arrangement.inferredSections).length
-      ? array(arrangement.inferredSections)
-      : array(persisted.inferredSections);
+  const sections = hasPageSectionProjection
+    ? pageSectionProjection
+    : array(analysis.sections).length
+      ? array(analysis.sections)
+      : array(arrangement.inferredSections).length
+        ? array(arrangement.inferredSections)
+        : array(persisted.inferredSections);
   const transitions = array(analysis.transitions).map(record).filter(transition =>
     finite(transition.timestampSeconds??transition.timeSeconds??transition.timeSec)
   ).sort((left,right)=>Number(left.timestampSeconds??left.timeSeconds??left.timeSec)-Number(right.timestampSeconds??right.timeSeconds??right.timeSec));
