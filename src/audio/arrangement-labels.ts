@@ -61,7 +61,7 @@ export function separateUnreviewedArrangementRoles<T extends object>(
   const items = sections as readonly Record<string, unknown>[];
   const isNeutral = (value: unknown) => {
     const label = typeof value === "string" ? value.trim() : "";
-    return !label || /^(?:section(?:\s+\d+)?|unknown(?:\s+\d+)?|unclassified)$/i.test(label);
+    return !label || /^\d+$/.test(label) || /^(?:section(?:\s+\d+)?|unknown(?:\s+\d+)?|unclassified)$/i.test(label);
   };
 
   // Keep the model's role hypothesis separate from the independently detected
