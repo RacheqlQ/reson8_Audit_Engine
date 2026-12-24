@@ -82,6 +82,9 @@ export function separateUnreviewedArrangementRoles<T extends object>(
       && !!reviewAuditId
       && (!auditId || reviewAuditId === auditId);
     const candidateRole = roleCandidates[index];
+    const sectionWithoutCandidateRole = { ...item };
+    delete sectionWithoutCandidateRole.candidateRole;
+    delete sectionWithoutCandidateRole.candidateRoleStatus;
     if (humanReviewed) {
       const reviewedLabel = [
         item.label,
@@ -91,7 +94,7 @@ export function separateUnreviewedArrangementRoles<T extends object>(
       ].find(value => !isNeutral(value));
       const label = typeof reviewedLabel === "string" ? reviewedLabel.trim() : "Section " + (index + 1);
       return {
-        ...item,
+        ...sectionWithoutCandidateRole,
         label,
         displayLabel: label,
         role: label,
@@ -105,12 +108,12 @@ export function separateUnreviewedArrangementRoles<T extends object>(
     );
     const label = typeof suppliedNeutral === "string" ? suppliedNeutral.trim() : "Section " + (index + 1);
     return {
-      ...item,
+      ...sectionWithoutCandidateRole,
       label,
       displayLabel: label,
       role: "Unclassified",
       roleStatus: "UNASSIGNED" as const,
-      ...(candidateRole ? { candidateRole } : {}),
+      ...(candidateRole ? { candidateRole, ...(typeof item.candidateRoleStatus === "string" ? { candidateRoleStatus: item.candidateRoleStatus } : {}) } : {}),
     };
   }) as Array<T & {
     label: string;
