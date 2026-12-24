@@ -1210,7 +1210,10 @@ function compactSonicDnaForGroq(sonicDna: Record<string, unknown> | null, group:
 
   const genreInference = compact.audioGenreInference;
   if (genreInference && typeof genreInference === "object" && !Array.isArray(genreInference)) {
-    compact.audioGenreInference = compactEvidenceScoreValue(genreInference, 0, 48, 3);
+    const compactGenreInference = compactEvidenceScoreValue(genreInference, 0, 48, 3) as Record<string, unknown>;
+    delete compactGenreInference.rawFrames;
+    delete compactGenreInference.frameScores;
+    compact.audioGenreInference = compactGenreInference;
   }
   const rhythm = compact.rhythmFeatures;
   if (rhythm && typeof rhythm === "object" && !Array.isArray(rhythm)) {
