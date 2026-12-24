@@ -661,6 +661,22 @@ function recordingLedCreativeOpportunity(input: {
       ...(roleHypothesis&&!/^section(?:\\s+\\d+)?$/i.test(roleHypothesis)?{candidateRole:roleHypothesis}:{}),
       status:String(section.status??"PROVISIONAL"),roleStatus:"UNASSIGNED"};
   });
+  // Match Page 3's chronological role occurrence policy without promoting
+  // these machine hypotheses into public section labels.
+  let verseOccurrence=0,chorusOccurrence=0;
+  for(const section of canonicalSections){
+    if(String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
+      section.humanReviewSource==="USER_REVIEW"&&clean(section.humanReviewAuditId)===auditId)continue;
+    const candidate=clean(section.candidateRole);
+    if(/^verse(?:\\s+\\d+)?$/i.test(candidate)){
+      verseOccurrence++;
+      section.candidateRole="Verse "+verseOccurrence;
+      if(verseOccurrence>3)section.candidateRoleStatus="ABSTAINED";
+    }else if(/^chorus(?:\\s+\\d+)?$/i.test(candidate)){
+      chorusOccurrence++;
+      section.candidateRole="Chorus "+chorusOccurrence;
+    }
+  }
   const roleLabel=(section:RecordValue)=>clean(section.label??section.displayLabel??section.role);
   const humanReviewedSections=canonicalSections.filter(section=>
     String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
@@ -686,7 +702,7 @@ function recordingLedCreativeOpportunity(input: {
     :"";
   const reviewSummary=reviewedSequence.length
     ?"User listening review confirms these role labels: "+reviewedSequence.join(" · ")+". All other boundaries remain neutral."
-    :"No musical role labels are human-reviewed; section numbers identify boundaries only.";
+    :"No musical role labels are human-reviewed; song-form roles are not established and remain unclassified; section numbers identify boundaries only.";
   const canonicalTransitions=canonicalSections.slice(1).map((section,index)=>({
     timestampSeconds:Number(section.startSeconds),
     fromLabel:roleLabel(canonicalSections[index]!),
