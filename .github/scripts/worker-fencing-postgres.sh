@@ -111,7 +111,7 @@ rpc "$JOB_MAIN" "$TOKEN_MAIN" catalog_metadata '{"platform":"spotify","catalogId
 assert_sql "spotify:track-test" "select catalog_platform || ':' || catalog_id from public.audit_jobs where id='$JOB_MAIN'"
 assert_sql "Fixture Track" "select catalog_metadata->>'title' from public.audit_jobs where id='$JOB_MAIN'"
 # An ISRC-only recognized event must not prevent a later partial track-level result from becoming the first snapshot.
-seed_job "$JOB_ISRC_ONLY"
+seed_job "$JOB_ISRC_ONLY" dsp_link
 TOKEN_ISRC_ONLY="$(claim_job "$JOB_ISRC_ONLY" ci-isrc-only-worker)"
 rpc "$JOB_ISRC_ONLY" "$TOKEN_ISRC_ONLY" catalog_metadata '{"platform":"musicbrainz","catalogId":"USSM19902992","raw":{"lookupType":"isrc","providerStatus":"recognized"},"evidenceStatus":"recognized","eventPayload":{"platform":"musicbrainz","catalogId":"USSM19902992","canonicalUrl":"https://musicbrainz.org/ws/2/isrc/USSM19902992","sourceUrl":"https://musicbrainz.org/ws/2/isrc/USSM19902992","lookupType":"isrc","status":"recognized"}}'
 assert_sql "" "select coalesce(catalog_platform,'') from public.audit_jobs where id='$JOB_ISRC_ONLY'"
