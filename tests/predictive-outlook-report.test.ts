@@ -635,8 +635,8 @@ describe("Page 4 A&R recommendations and regional map", () => {
       .find(block => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
     expect(recommendations).toContain("RECORDING-LED CREATIVE OPPORTUNITY:");
     expect(recommendations).toContain("canonical section and transition map on page 3");
-    expect(recommendations).not.toMatch(/Intro\\s+00:00|Verse 1\\s+00:18|Chorus 1\\s+00:54|Outro\\s+02:42/i);
-    expect(recommendations).toMatch(/provisional|human listening review/i);
+    expect(recommendations).not.toMatch(/Intro\\s+00:00|Verse 1\\s+00:18|Chorus 1\\s+00:54|Outro\\s+02:42|Verse-to-Chorus|first mapped (?:Verse|Chorus)/i);
+    expect(recommendations).toMatch(/musical role labels remain unassigned|role labels are withheld|human listening review/i);
     expect(recommendations).toContain("PLAYLIST STRATEGY:");
     expect(recommendations).toContain("CONTENT CONCEPTS: No visual concept is approved");
     expect(recommendations).not.toMatch(/confirmed hook|a memorable melody is established|proven audience demand|demonstrated playlist traction/i);
