@@ -1399,7 +1399,10 @@ export async function processAuditJob(
       sourceEvidence: reportSourceEvidence,
       // The provider may need broader internal identifiers; the persisted
       // report envelope must not expose provider-internal cross-reference IDs.
-      assessmentEvidence: sanitizeProviderIdentifiers(assessmentEvidenceForProvider),
+      // assessmentEvidenceForProvider was sanitized before the provider call;
+      // reuse that exact object so the AI assessment and both PDF tiers share
+      // one canonical evidence projection.
+      assessmentEvidence: assessmentEvidenceForProvider,
       identityFieldProvenance: assessmentIdentity.fieldProvenance,
       reconciliation: assessmentReconciliationEvidence,
     });
