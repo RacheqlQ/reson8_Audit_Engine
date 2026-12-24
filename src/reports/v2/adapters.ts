@@ -426,10 +426,10 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
   const masterCandidate = masterStructure ? [{ structure: masterStructure }] : [];
   const measuredCandidates: UnknownRecord[] = [
     ...(pageCanonicalSections ? [{ sections: pageCanonicalSections }] : []),
-    ...(persistedCanonicalSections ? [{ sections: persistedCanonicalSections }] : []),
-    // Match the Page 3 source contract: a page-level inferred interval map is
-    // authoritative when neither page nor persisted canonical sections exist.
+    // Page-level inferred intervals are the current report projection when a
+    // page canonical map is absent; do not resurrect a stale nested map.
     ...inferredCandidate,
+    ...(persistedCanonicalSections ? [{ sections: persistedCanonicalSections }] : []),
     ...masterCandidate,
     ...(audio ? [audio] : []),
   ];
