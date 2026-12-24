@@ -3901,6 +3901,25 @@ function buildSampleActionBlocks(input:AuditReportInput):Block[]{
 }
 function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:AuditReportTier):PageSpec[]{
  const e=rec(input.evidence),a=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence),rec(input.tonalResolution)),sonic=rec(input.sonicDna);
+ // Page 4 receives the exact Page 3 canonical arrangement projection. This
+ // prevents nested persisted maps and legacy inferred labels from creating a
+ // second, contradictory section sequence in A&R recommendations.
+ const page3Arrangement=buildPage3ArrangementEvidence(input);
+ const page3Source=mergedVocalArrangementSource(input);
+ const page4ArrangementAnalysis={
+  ...rec(page3Source.arrangementAnalysis),
+  sections:page3Arrangement.sections,
+  transitions:page3Arrangement.transitions,
+ };
+ const page4Input:AuditReportInput={
+  ...input,
+  vocalAndSectionPageData:{
+   ...page3Source,
+   arrangementAnalysis:page4ArrangementAnalysis,
+   inferredSections:page3Arrangement.sections,
+   detectedTransitions:page3Arrangement.transitions,
+  },
+ };
  const campaignReady=buildArIntelligence(input).marketingContext.lifecycle!=="POST_RELEASE"||isPostReleaseCampaignReady(input);
  const rawPromotion=rec(a.promotionPlan);
  const promotionPlan=rawPromotion;
@@ -3919,7 +3938,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    ...(data.energySeries?["ENERGY SERIES — "+(data.energySeriesPointCount??data.energySeries.length)+" timestamped source points; chart preserves extrema using "+data.energySeries.length+" plotted points."]:[]),
    ...(data.sonicAxes?["SONIC DNA AXES — "+Object.entries(data.sonicAxes).map(([name,axis])=>name+" "+axis.value+"/100"+(axis.note?" ("+axis.note+")":"")).join("; ")]:[])
   ]},
-  {title:"A&R positioning and regional market",kind:"predictive-outlook",blocks:buildPredictiveOutlookBlocks(input)},
+  {title:"A&R positioning and regional market",kind:"predictive-outlook",blocks:buildPredictiveOutlookBlocks(page4Input)},
   ...(tier==="full"
    ?[(()=>{
      const sections=buildSwotSmartSections(input);
