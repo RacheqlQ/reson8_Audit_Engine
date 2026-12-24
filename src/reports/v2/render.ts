@@ -490,7 +490,8 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
    Number(previousRepeatIndex)!==Number(currentRepeatIndex));
   const adjacentVerseContinuation=Boolean(previous&&previousIsVerse&&currentIsVerse&&
    start-Number(previous.endSeconds)<=1.5&&!explicitRepeatedOccurrence);
-  const adjacentDuplicateRole=Boolean(previous&&sameRoleLabel&&!explicitRepeatedOccurrence);
+  const adjacentDuplicateRole=Boolean(previous&&sameRoleLabel&&!explicitRepeatedOccurrence&&
+   start-Number(previous.endSeconds)<=1.5);
   // Merge using the internal role hypothesis, never the neutral public label.
   // Otherwise unrelated Section N boundaries can collapse together, while
   // split adjacent Verse blocks remain duplicated after role separation.
