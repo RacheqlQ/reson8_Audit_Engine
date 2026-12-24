@@ -41,8 +41,12 @@ describe("conservative song-form role limits", () => {
       ...testSectionEvidence,
     })));
     expect(sections.map(section => section.label)).toEqual([
+      "Section 1", "Section 2", "Section 3", "Section 4", "Section 5",
+      "Section 6", "Section 7", "Section 8", "Section 9",
+    ]);
+    expect(sections.map(section => section.candidateRole)).toEqual([
       "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Verse 3",
-      "Chorus 3", "Section 7", "Chorus 4", "Section 9",
+      "Chorus 3", "Verse 4", "Chorus 4", "Verse 5",
     ]);
     expect(sections[6]).toMatchObject({ status: "ABSTAINED", abstained: true, ruleFired: "VERSE_OCCURRENCE_CAP_REACHED" });
     expect(sections[8]).toMatchObject({ status: "ABSTAINED", abstained: true, ruleFired: "VERSE_OCCURRENCE_CAP_REACHED" });
@@ -75,7 +79,8 @@ describe("conservative song-form role limits", () => {
       { label: "Chorus", startSeconds: 20, endSeconds: 30, ...testSectionEvidence },
       { label: "Outro", startSeconds: 30, endSeconds: 60, ...testSectionEvidence },
     ]);
-    expect(sections.map(section => section.label)).toEqual(["Verse 1", "Section 2", "Chorus", "Section 4"]);
+    expect(sections.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3", "Section 4"]);
+    expect(sections.map(section => section.candidateRole)).toEqual(["Verse 1", "Intro", "Chorus", "Outro"]);
     expect(sections[1]).toMatchObject({ status: "ABSTAINED", ruleFired: "INTRO_ROLE_NOT_SUPPORTED" });
     expect(sections[3]).toMatchObject({ status: "ABSTAINED", ruleFired: "OUTRO_HANDOFF_NOT_SUPPORTED" });
   });
@@ -119,8 +124,11 @@ describe("canonical arrangement section labels", () => {
       { label: "Final Chorus", startSeconds: 52, endSeconds: 68, ...testSectionEvidence },
       { label: "Outro", startSeconds: 68, endSeconds: 76, ...testSectionEvidence },
     ]);
-    expect(sections.filter(section => section.label === "Final Chorus")).toHaveLength(1);
+    expect(sections.filter(section => section.candidateRole === "Final Chorus")).toHaveLength(1);
     expect(sections.map(section => section.label)).toEqual([
+      "Section 1", "Section 2", "Section 3", "Section 4", "Section 5", "Section 6",
+    ]);
+    expect(sections.map(section => section.candidateRole)).toEqual([
       "Intro", "Chorus 1", "Chorus 2", "Bridge", "Final Chorus", "Outro",
     ]);
   });
