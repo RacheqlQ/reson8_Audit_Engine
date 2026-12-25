@@ -46,3 +46,90 @@ export function renumberArrangementSectionLabels<T extends object>(
     return { ...item, label: canonical, displayLabel: canonical } as T & { label: string; displayLabel: string };
   });
 }
+
+/**
+ * Keeps signal-derived musical-role hypotheses separate from the canonical
+ * section-boundary labels shown in client reports. A role is displayed only
+ * when a matching user listening review has been persisted with audit
+ * provenance; otherwise the interval remains "Section N" and the hypothesis
+ * is retained separately for review.
+ */
+export function separateUnreviewedArrangementRoles<T extends object>(
+  sections: readonly T[],
+  auditId?: string,
+): Array<T & { label: string; displayLabel: string; role: string; roleStatus: "HUMAN_REVIEWED" | "UNASSIGNED"; candidateRole?: string }> {
+  const items = sections as readonly Record<string, unknown>[];
+  const isNeutral = (value: unknown) => {
+    const label = typeof value === "string" ? value.trim() : "";
+    return !label || /^\d+$/.test(label) || /^(?:section(?:\s+\d+)?|unknown(?:\s+\d+)?|unclassified)$/i.test(label);
+  };
+
+  // Keep the model's role hypothesis separate from the independently detected
+  // boundary. Do not renumber or promote a hypothesis without a review record.
+  const roleCandidates = items.map(item => {
+    // The canonical label wins over a stale displayLabel. When the public
+    // label is neutral, retain the display label as the role hypothesis.
+    const candidate = [
+      item.candidateRole,
+      !isNeutral(item.label) ? item.label : undefined,
+      !isNeutral(item.displayLabel) ? item.displayLabel : undefined,
+      !isNeutral(item.role) ? item.role : undefined,
+    ].find(value => typeof value === "string" && !!value.trim());
+    const role = typeof candidate === "string" ? candidate.trim() : "";
+    return role || undefined;
+  });
+
+  return items.map((item, index) => {
+    const status = String(item.status ?? "").toUpperCase();
+    const reviewSource = String(item.humanReviewSource ?? "").toUpperCase();
+    const reviewAuditId = typeof item.humanReviewAuditId === "string" ? item.humanReviewAuditId.trim() : "";
+    const humanReviewed = status === "HUMAN_REVIEWED"
+      && reviewSource === "USER_REVIEW"
+      && !!reviewAuditId
+      && (!auditId || reviewAuditId === auditId);
+    const candidateRole = roleCandidates[index];
+    const sectionWithoutCandidateRole = { ...item };
+    delete sectionWithoutCandidateRole.candidateRole;
+    delete sectionWithoutCandidateRole.candidateRoleStatus;
+    if (humanReviewed) {
+      const reviewedLabel = [
+        item.label,
+        item.displayLabel,
+        item.role,
+        candidateRole,
+      ].find(value => !isNeutral(value));
+      const label = typeof reviewedLabel === "string" ? reviewedLabel.trim() : "Section " + (index + 1);
+      return {
+        ...sectionWithoutCandidateRole,
+        label,
+        displayLabel: label,
+        role: label,
+        roleStatus: "HUMAN_REVIEWED" as const,
+        ...(candidateRole ? { candidateRole: label } : {}),
+      };
+    }
+
+    // Preserve canonical neutral indices already assigned by the measured
+    // source projection. Render normalization assigns sequential indices
+    // before this helper; adapters may carry sparse indices from a larger map.
+    const suppliedNeutral = [item.label, item.displayLabel].find(value =>
+      typeof value === "string" && /^section\s+\d+$/i.test(value.trim())
+    );
+    const label = "Section " + (index + 1);
+    const displayLabel = typeof suppliedNeutral === "string" ? suppliedNeutral.trim() : label;
+    return {
+      ...sectionWithoutCandidateRole,
+      label,
+      displayLabel,
+      role: "Unclassified",
+      roleStatus: "UNASSIGNED" as const,
+      ...(candidateRole ? { candidateRole, ...(typeof item.candidateRoleStatus === "string" ? { candidateRoleStatus: item.candidateRoleStatus } : {}) } : {}),
+    };
+  }) as Array<T & {
+    label: string;
+    displayLabel: string;
+    role: string;
+    roleStatus: "HUMAN_REVIEWED" | "UNASSIGNED";
+    candidateRole?: string;
+  }>;
+}

@@ -150,7 +150,12 @@ describe("Page 8 measured/proposed energy contract", () => {
     expect(model.original.available).toBe(true);
     expect(model.original.points.length).toBeGreaterThan(400);
     expect(model.original.available).toBe(true);
-    expect(model.suggested.sections.map(section => section.label)).toEqual(humanNaturePage8ExpectedSections.map(section => section.label));
+    expect(model.suggested.sections.map(section => section.label)).toEqual(
+      humanNaturePage8ExpectedSections.map((_section,index)=>"Section "+(index+1))
+    );
+    expect(model.suggested.sections.map(section => section.candidateRole)).toEqual(
+      humanNaturePage8ExpectedSections.map(section=>section.label)
+    );
     expect(model.suggested.sections.every(section=>!!section.ruleFired&&Number.isFinite(section.measuredEnergy)&&Math.abs(section.energy-(section.measuredEnergy+section.adjustment))<0.001)).toBe(true);
     for(const section of model.suggested.sections){
       const measured=model.original.points.filter(point=>(point.timeSeconds??-1)>=section.startSeconds&&(point.timeSeconds??Infinity)<section.endSeconds);

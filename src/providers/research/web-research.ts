@@ -13,6 +13,7 @@ export interface ExternalResearchItem {
   confidence: number;
   retrievedAt: string;
   use: "context_only";
+  researchScope?: "recording_context" | "artist_context" | "genre_scene";
 }
 
 export interface ExternalResearchResult {
@@ -46,6 +47,31 @@ function clean(value: unknown, max = MAX_SUMMARY_CHARS): string {
 function normalized(value: string): string {
   return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
+function isRelevantRecordingResult(pageTitle: string, summary: string, artist: string | null, title: string | null): boolean {
+  const searchableText = pageTitle + " " + summary;
+  return Boolean(artist && title && containsNormalizedPhrase(searchableText, artist)
+    && containsNormalizedPhrase(searchableText, title));
+}
+
+function containsNormalizedPhrase(text: string, phrase: string): boolean {
+  const haystack = " " + normalized(text) + " ";
+  const needle = " " + normalized(phrase) + " ";
+  return needle.trim().length > 0 && haystack.includes(needle);
+}
+
+/** A title-only match is not enough when an artist identity is available:
+ * generic dictionary pages can share a song title. Require the named artist
+ * to appear in the result title or summary before retaining it as context. */
+export function isRelevantResearchResult(
+  pageTitle: string,
+  summary: string,
+  artist: string | null,
+  genre: string | null,
+): boolean {
+  const searchableText = pageTitle + " " + summary;
+  if (artist) return containsNormalizedPhrase(searchableText, artist);
+  return Boolean(genre && containsNormalizedPhrase(searchableText, genre));
+}
 function validHttpUrl(value: unknown): string | null {
   if (typeof value !== "string") return null;
   try {
@@ -60,6 +86,45 @@ function validLastFmUrl(value: unknown): string | null {
     return url.protocol === "https:" && (url.hostname === "www.last.fm" || url.hostname === "last.fm")
       ? url.toString() : null;
   } catch { return null; }
+}
+
+/** Revalidate persisted research before it can re-enter a new audit report.
+ * Older cache rows may predate researchScope and relevance filtering. */
+export function isRelevantExternalResearchItem(
+  item: unknown,
+  input: { artist: string | null; title: string | null; genre: string | null },
+): boolean {
+  if (!item || typeof item !== "object" || Array.isArray(item)) return false;
+  const value = item as Record<string, unknown>;
+  const pageTitle = clean(value.title, 180);
+  const summary = clean(value.summary);
+  const searchable = pageTitle + " " + summary;
+  const scope = value.researchScope;
+  const source = value.source;
+  if (source === "wikipedia") {
+    if (!validHttpUrl(value.sourceUrl) || !pageTitle || !summary) return false;
+    if (scope === "recording_context") {
+      return isRelevantRecordingResult(pageTitle, summary, input.artist, input.title);
+    }
+    if (scope === "artist_context") {
+      return Boolean(input.artist && containsNormalizedPhrase(pageTitle, input.artist));
+    }
+    if (scope === "genre_scene") {
+      return Boolean(input.genre && containsNormalizedPhrase(searchable, input.genre));
+    }
+    if (isRelevantRecordingResult(pageTitle, summary, input.artist, input.title)) return true;
+    if (input.artist && containsNormalizedPhrase(pageTitle, input.artist)) return true;
+    return Boolean(input.genre && containsNormalizedPhrase(pageTitle, input.genre));
+  }
+  if (source === "lastfm") {
+    const url = validLastFmUrl(value.sourceUrl);
+    if (!url || !input.artist || !input.title) return false;
+    try {
+      const path = decodeURIComponent(new URL(url).pathname.replace(/\+/g, " "));
+      return containsNormalizedPhrase(path, input.artist) && containsNormalizedPhrase(path, input.title);
+    } catch { return false; }
+  }
+  return false;
 }
 function unavailable(artist: string | null, title: string | null, genre: string | null, status: ExternalResearchResult["status"], reason: string): ExternalResearchResult {
   return { status, query: { artist, title, genre }, items: [], limitations: [reason] };
@@ -127,7 +192,7 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
             title: "Community track tags",
             summary: "Community-applied track tags: " + tags.join(", "),
             sourceQuality: "community_catalog", confidence: 0.58,
-            retrievedAt: now, use: "context_only",
+            retrievedAt: now, use: "context_only", researchScope: "recording_context",
           });
         } else {
           limitations.push("Last.fm returned no usable community tags or canonical track URL for this artist and track.");
@@ -142,55 +207,90 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
   }
 
   if (shouldResearch("wikipedia") && providerDecision("wikipedia").enabled) {
-    try {
-    input.signal?.throwIfAborted();
-    const searchUrl = new URL(WIKIPEDIA_API);
-    searchUrl.searchParams.set("action", "query");
-    searchUrl.searchParams.set("list", "search");
-    searchUrl.searchParams.set("srsearch", artist ? [artist, title].filter(Boolean).join(" ") : genre + " music scene");
-    searchUrl.searchParams.set("format", "json");
-    searchUrl.searchParams.set("utf8", "1");
-    searchUrl.searchParams.set("srlimit", String(MAX_WIKIPEDIA_PAGES));
-    const searchResponse = await fetcher(searchUrl, { headers, signal: input.signal, redirect: "error" });
-    if (!searchResponse.ok) throw new Error("Wikimedia search HTTP " + searchResponse.status);
-    const searchPayload = await searchResponse.json() as { query?: { search?: Array<{ title?: string }> } };
-    const pages = Array.isArray(searchPayload.query?.search) ? searchPayload.query!.search! : [];
-    for (const page of pages.slice(0, MAX_WIKIPEDIA_PAGES)) {
-      const pageTitle = clean(page.title, 180);
-      if (!pageTitle) continue;
-      const pageKey = normalized(pageTitle);
-      const matchesArtist = Boolean(artist && pageKey.includes(normalized(artist)));
-      const matchesTrack = Boolean(title && pageKey.includes(normalized(title)));
-      const matchesGenre = Boolean(genreResearchEligible && genre && pageKey.includes(normalized(genre)));
-      if (!matchesArtist && !matchesTrack && !matchesGenre) continue;
-      input.signal?.throwIfAborted();
+    const seenWikipediaUrls = new Set<string>();
+    let foundArtistContext = false;
+    const runWikipediaSearch = async (
+      query: string,
+      scope: "recording_context" | "artist_context" | "genre_scene",
+      limit: number,
+    ): Promise<void> => {
       try {
-        const summaryResponse = await fetcher(WIKIPEDIA_SUMMARY + encodeURIComponent(pageTitle), {
-          headers, signal: input.signal, redirect: "error",
-        });
-        if (!summaryResponse.ok) continue;
-        const summary = await summaryResponse.json() as {
-          title?: string; extract?: string; content_urls?: { desktop?: { page?: string } };
-          type?: string; description?: string;
-        };
-        const excerpt = clean(summary.extract);
-        const sourceUrl = validHttpUrl(summary.content_urls?.desktop?.page);
-        if (!excerpt || !sourceUrl || summary.type === "disambiguation") continue;
-        items.push({
-          source: "wikipedia", sourceName: "Wikipedia",
-          sourceUrl, title: clean(summary.title, 180) || pageTitle,
-          summary: excerpt, sourceQuality: "secondary", confidence: 0.62,
-          retrievedAt: now, use: "context_only",
-        });
+        input.signal?.throwIfAborted();
+        const searchUrl = new URL(WIKIPEDIA_API);
+        searchUrl.searchParams.set("action", "query");
+        searchUrl.searchParams.set("list", "search");
+        searchUrl.searchParams.set("srsearch", query);
+        searchUrl.searchParams.set("format", "json");
+        searchUrl.searchParams.set("utf8", "1");
+        searchUrl.searchParams.set("srlimit", String(limit));
+        const searchResponse = await fetcher(searchUrl, { headers, signal: input.signal, redirect: "error" });
+        if (!searchResponse.ok) throw new Error("Wikimedia search HTTP " + searchResponse.status);
+        const searchPayload = await searchResponse.json() as { query?: { search?: Array<{ title?: string }> } };
+        const pages = Array.isArray(searchPayload.query?.search) ? searchPayload.query!.search! : [];
+        for (const page of pages.slice(0, limit)) {
+          const pageTitle = clean(page.title, 180);
+          if (!pageTitle) continue;
+          const pageKey = normalized(pageTitle);
+          const matchesArtist = Boolean(artist && pageKey.includes(normalized(artist)));
+          const matchesTrack = Boolean(title && pageKey.includes(normalized(title)));
+          const matchesGenre = Boolean(genreResearchEligible && genre && pageKey.includes(normalized(genre)));
+          if (scope === "recording_context" && !matchesArtist && !matchesTrack) continue;
+          if (scope === "artist_context" && !matchesArtist) continue;
+          if (scope === "genre_scene" && !matchesGenre) continue;
+          input.signal?.throwIfAborted();
+          try {
+            const summaryResponse = await fetcher(WIKIPEDIA_SUMMARY + encodeURIComponent(pageTitle), {
+              headers, signal: input.signal, redirect: "error",
+            });
+            if (!summaryResponse.ok) continue;
+            const summary = await summaryResponse.json() as {
+              title?: string; extract?: string; content_urls?: { desktop?: { page?: string } };
+              type?: string; description?: string;
+            };
+            const excerpt = clean(summary.extract);
+            const sourceUrl = validHttpUrl(summary.content_urls?.desktop?.page);
+            const resolvedTitle = clean(summary.title, 180) || pageTitle;
+            if (!excerpt || !sourceUrl || summary.type === "disambiguation" || seenWikipediaUrls.has(sourceUrl)) continue;
+
+            let researchScope: "recording_context" | "artist_context" | "genre_scene" = scope;
+            if (scope === "recording_context") {
+              if (isRelevantRecordingResult(resolvedTitle, excerpt, artist, title)) {
+                researchScope = "recording_context";
+              } else if (artist && containsNormalizedPhrase(pageTitle, artist)) {
+                researchScope = "artist_context";
+              } else {
+                continue;
+              }
+            } else if (scope === "artist_context") {
+              if (!artist || !containsNormalizedPhrase(pageTitle, artist)) continue;
+              researchScope = "artist_context";
+            } else if (!isRelevantResearchResult(resolvedTitle, excerpt, null, genreResearchEligible ? genre : null)) {
+              continue;
+            }
+
+            seenWikipediaUrls.add(sourceUrl);
+            if (researchScope === "artist_context") foundArtistContext = true;
+            items.push({
+              source: "wikipedia", sourceName: "Wikipedia",
+              sourceUrl, title: resolvedTitle,
+              summary: excerpt, sourceQuality: "secondary", confidence: 0.62,
+              retrievedAt: now, use: "context_only", researchScope,
+            });
+          } catch (error) {
+            if (input.signal?.aborted) throw input.signal.reason;
+            limitations.push("A Wikimedia summary page could not be retrieved.");
+          }
+        }
       } catch (error) {
         if (input.signal?.aborted) throw input.signal.reason;
-        limitations.push("A Wikimedia summary page could not be retrieved.");
+        limitations.push("Wikimedia " + scope.replace(/_/g, " ") + " research unavailable: "
+          + (error instanceof Error ? error.message.slice(0, 100) : "request failed"));
       }
-    }
-  } catch (error) {
-    if (input.signal?.aborted) throw input.signal.reason;
-    limitations.push("Wikimedia artist/release context search unavailable: " + (error instanceof Error ? error.message.slice(0, 100) : "request failed"));
-    }
+    };
+
+    if (artist && title) await runWikipediaSearch([artist, title].join(" "), "recording_context", MAX_WIKIPEDIA_PAGES);
+    if (artist && !foundArtistContext) await runWikipediaSearch(artist, "artist_context", 1);
+    if (genreResearchEligible && genre) await runWikipediaSearch(genre + " music scene", "genre_scene", 2);
   } else if (shouldResearch("wikipedia")) {
     limitations.push("Wikimedia research is disabled by source policy.");
   }
@@ -198,7 +298,7 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
   return {
     status: items.length === 0 ? "unavailable" : limitations.length ? "partial" : "available",
     query: { artist, title, genre },
-    items: items.slice(0, 2 + MAX_WIKIPEDIA_PAGES),
+    items: items.slice(0, 6),
     limitations,
   };
 }

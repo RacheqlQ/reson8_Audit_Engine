@@ -420,7 +420,69 @@ describe("evidence-based timeline completion fallback", () => {
       expect(phase).toMatch(/Dependencies:/i);
       expect(phase).toMatch(/Go \/ hold:/i);
     }
-    expect(buildEvidenceBasedTimelineFallback({ sourceType: "combined" }).executionPlan.days60).toMatch(/post-release catalogue review/i);
+    expect(buildEvidenceBasedTimelineFallback({ sourceType: "combined" }).executionPlan.days60).toMatch(/post-release catalogue and campaign review pack/i);
     expect(JSON.stringify(fallback)).not.toMatch(/\b(?:streams|listeners|sales|revenue)\s*[:=]\s*\d+/i);
+  });
+
+  it("uses the persisted master-and-DSP source combination for the post-release timeline", () => {
+    const fallback = buildEvidenceBasedTimelineFallback({
+      sourceCombination: "master_and_dsp",
+      auditType: "COMBINED MASTER + DSP AUDIT",
+      reconciliation: {
+        identity: { artist: "Example Artist", title: "Released Track" },
+      },
+    }).executionPlan;
+    expect(fallback.days60).toMatch(/post-release catalogue and campaign review pack/i);
+    expect(fallback.days90).toMatch(/post-release review/i);
+    expect(fallback.days60).not.toMatch(/pre-release readiness review/i);
+  });
+
+  it("recognizes independently ingested catalogue records as post-release evidence when intake mode is absent", () => {
+    const fallback = buildEvidenceBasedTimelineFallback({
+      reconciliation: {
+        identity: { artist: "Example Artist", title: "Released Track" },
+        reconciledFields: ["artist", "title"],
+        sources: [
+          { provider: "tidal", catalogId: "123", sourceUrl: "https://tidal.com/browse/track/123", evidenceClass: "RECOGNIZED" },
+          { provider: "apple_music", catalogId: "456", sourceUrl: "https://music.apple.com/song/456", evidenceClass: "RECOGNIZED" },
+        ],
+      },
+    }).executionPlan;
+
+    expect(fallback.days60).toMatch(/post-release catalogue and campaign review pack/i);
+    expect(fallback.days90).toMatch(/post-release review/i);
+    expect(fallback.days60).not.toMatch(/pre-release readiness review/i);
+  });
+
+  it("recognizes the persisted catalogSources shape used by production assessments", () => {
+    const fallback = buildEvidenceBasedTimelineFallback({
+      reconciliation: {
+        identity: { artist: "Example Artist", title: "Released Track" },
+        reconciledFields: ["artist", "title"],
+      },
+      catalogSources: [
+        { platform: "tidal", catalogId: "123", canonicalUrl: "https://tidal.com/browse/track/123", status: "recognized" },
+        { platform: "apple_music", catalogId: "456", canonicalUrl: "https://music.apple.com/song/456", status: "recognized" },
+        { platform: "musicbrainz", canonicalUrl: null, status: "unavailable" },
+      ],
+    }).executionPlan;
+
+    expect(fallback.days60).toMatch(/post-release catalogue and campaign review pack/i);
+    expect(fallback.days90).toMatch(/post-release review/i);
+  });
+
+  it("does not infer post-release status from unrelated or unrecognized source URLs", () => {
+    const fallback = buildEvidenceBasedTimelineFallback({
+      reconciliation: {
+        identity: { artist: "Example Artist", title: "Unreleased Track" },
+        sources: [
+          { provider: "search", sourceUrl: "https://example.com/article", evidenceClass: "RECOGNIZED", status: "recognized" },
+          { provider: "spotify", sourceUrl: "https://example.com/track/123", evidenceClass: "RECOGNIZED", status: "recognized" },
+        ],
+      },
+    }).executionPlan;
+
+    expect(fallback.days60).toMatch(/pre-release readiness review/i);
+    expect(fallback.days90).toMatch(/pre-release readiness review/i);
   });
 });

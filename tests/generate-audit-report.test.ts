@@ -1,6 +1,6 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe,expect,it,vi } from "vitest";
-import { buildArNotesDecisionContext,checkLayout,checkPageDensity,chartLayoutIssuesForReport,coverVerdictLabel,generateAuditReport,metadataFieldSource,normalizeReportText,paginateArNotesSummary,planAuditReportPages,sonicDashboardRowsForReport,chartsForSection,strengthRiskChartDisclosure,type AuditReportInput } from "../src/reports/generate-audit-report.js";
+import { buildArNotesDecisionContext,checkLayout,checkPageDensity,chartLayoutIssuesForReport,coverVerdictLabel,generateAuditReport,metadataFieldSource,normalizeReportText,paginateArNotesSummary,planAuditReportPages,sonicDashboardRowsForReport,chartsForSection,strengthRiskChartDisclosure,catalogPopularityEvidenceLine,type AuditReportInput } from "../src/reports/generate-audit-report.js";
 import { fullAudioFixture,partialAudioFixture,metadataOnlyFixture,longFormAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { buildMarketPlacementPlan } from "../src/strategy/market-placement.js";
 import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
@@ -12,6 +12,13 @@ const reportTiers=["sample","full"] as const;
 // Embedded typography makes multi-fixture PDF rendering slower than pure unit tests.
 vi.setConfig({ testTimeout: 30_000 });
 describe("A4 report layout and fixture coverage",()=>{
+ it("labels catalogue popularity as a provider-specific index rather than audience or demand evidence",()=>{
+  const line=catalogPopularityEvidenceLine({catalogPopularity:0.9234484065,catalogPopularityScale:"0_1",platform:"tidal"});
+  expect(line).toContain("TIDAL catalogue-popularity field: 0.923");
+  expect(line).toContain("0–1 provider scale");
+  expect(line).toMatch(/not streams, listeners, audience share, playlist reach, demand or campaign performance/i);
+  expect(catalogPopularityEvidenceLine({catalogPopularity:null})).toMatch(/unavailable.*No popularity, audience or demand estimate is inferred/i);
+ });
  it("clarifies that only distinct evidence-backed strength and risk inferences are counted",()=>{
   const disclosure=strengthRiskChartDisclosure().toLowerCase();
   expect(disclosure).toContain("generic fallback statements are not counted");
@@ -77,16 +84,17 @@ describe("A4 report layout and fixture coverage",()=>{
   expect(report).not.toContain("Recording strength 11:");
   expect(report).not.toContain("Development risk 11:");
  });
-  it("keeps unsupported SWOT categories empty instead of inserting fallback findings",()=>{
+  it("explains unsupported SWOT categories without inventing findings",()=>{
    const input=structuredClone(fullAudioFixture) as any;
    input.assessment={...input.assessment,confidence:0.8,strengths:[],risks:[]};
-   const panel=chartsForSection(input,"Strengths and creative leverage")[0];
+   const panel=chartsForSection(input,"SWOT analysis")[0];
    expect(panel?.rows[0]?.value).toBe(0);
    expect(panel?.rows[1]?.value).toBe(0);
    const report=planAuditReportPages(input,"full").flatMap(page=>page.text).join(" ");
-   expect(report).not.toContain("Artist-specific strengths require a documented review");
-   expect(report).not.toContain("Artist-development priorities have not yet been established");
-   expect(report).not.toContain("Audience demand and commercial performance are not supported");
+   expect(report).toContain("Creative strength is not asserted without a human listening finding; the supplied evidence does not establish one.");
+   expect(report).toMatch(/FIXTURE — synthetic renderer test data; not a real analysis/i);
+   expect(report).not.toContain("obtain artist-approved goals");
+   expect(report).toMatch(/STRENGTHS[\s\S]*WEAKNESSES[\s\S]*OPPORTUNITIES[\s\S]*THREATS/i);
   });
  it("counts only the same in-scope SWOT items that the written report can display",()=>{
   const input=structuredClone(fullAudioFixture) as any;
@@ -95,6 +103,7 @@ describe("A4 report layout and fixture coverage",()=>{
    risks:["Vocal presence is undetermined and requires a human listening review.","The ISRC is not supplied.","Territory audience data is unavailable.","Commercial marketability cannot be scored.","The chorus lacks a clear lift into the refrain.","Publishing splits remain undocumented and require rights-holder confirmation."]};
   const panel=chartsForSection(input,"Strengths and creative leverage")[0];
   const swotSections=buildSwotSmartSections(input);
+  expect(swotSections[1]?.items).toEqual(["The chorus lacks a clear lift into the refrain."]);
   expect(panel?.rows.map(row=>row.value)).toEqual(swotSections.map(section=>section.inferenceCount));
   expect(panel?.rows[0]?.value).toBe(1);
   expect(panel?.rows[1]?.value).toBe(1);
@@ -688,7 +697,7 @@ it("renders four SWOT category counts from the same category items shown in the 
       threats: ["A documented competing release window creates an external timing threat."],
     },
   };
-  const panel = chartsForSection(input, "Strengths and creative leverage")[0];
+  const panel = chartsForSection(input, "SWOT analysis")[0];
   expect(panel?.kind).toBe("swot");
   const swotSections=buildSwotSmartSections(input);
   expect(panel?.rows.slice(0, 4).map(row => [row.label, row.value])).toEqual([
@@ -696,6 +705,7 @@ it("renders four SWOT category counts from the same category items shown in the 
   ]);
   expect(panel?.rows.slice(0, 4).map(row => row.value)).toEqual(swotSections.map(section => section.inferenceCount));
   expect(swotSections[1].items).toEqual([]);
+  expect(swotSections[1].disclosure).toMatch(/not inferred|not established|evidence|human review/i);
   expect(swotSections[3].items.join(" ")).toMatch(/publishing splits/i);
 });
 
@@ -715,11 +725,12 @@ it("does not manufacture SWOT findings when the assessment has no category evide
   for (const section of sections) {
     expect(section.inferenceCount).toBe(0);
     expect(section.items).toEqual([]);
+    expect(section.disclosure).toMatch(/not asserted|not inferred|not established|evidence|human review/i);
   }
   const gapLines=buildSwotSmartLines(input).join(" ");
   expect(gapLines).not.toMatch(/NOT GENERATED|undefined|null/i);
-  expect(gapLines).toMatch(/time-coded review|human listening/i);
-  expect(gapLines).toMatch(/artist-approved goals|target audience/i);
+  expect(gapLines).toMatch(/Action:|not asserted|not inferred|not established/i);
+  expect(gapLines).toMatch(/STRENGTHS:|WEAKNESSES:|OPPORTUNITIES:|THREATS:/i);
 });
 
 it("builds the SWOT chart from all four evidence-backed categories",()=>{

@@ -852,7 +852,15 @@ describe("narrative prompt budget compaction",()=>{
   const sonicDna={
    provenance:"uploaded_audio_master",evidenceClass:"OBSERVED",analysisVersion:"sonic-dna-v1",
    sourceProviders:["essentia"],confidence:0.82,warnings:[detail],limitations:[detail],
-   bpm:95,tempoConfidence:0.82,key:"A",mode:"minor",moodTags:["reflective","warm"],genreTags:["Contemporary R&B"],
+   bpm:null,tempoConfidence:0.0601,tempoCandidateBpm:null,alternateTempo:47,key:null,mode:null,
+   keyConfidence:0.120995,keyTuningCents:12.486,keySegmentAgreement:0.3125,durationSeconds:210,sampleRate:48000,channels:2,
+   rmsEnergy:0.16,rmsLevelDbfs:-18.7,loudnessLufs:-14.9,loudnessRangeLu:4.1,dynamicRangeDb:11.2,
+   truePeakDbfs:-1.1,spectralCentroidHz:1800,spectralBandwidthHz:2400,spectralRolloffHz:7200,zeroCrossingRate:0.08,
+   energyOverTime:Array.from({length:40},(_,i)=>({timeSeconds:i*5,energy:0.2+i/100})),
+   audioGenreInference:{status:"provisional",primaryGenre:"Contemporary R&B",confidence:0.71,method:"audio-window-v1",rawFrames:Array(100).fill(1)},
+   rhythmFeatures:{status:"measured",confidence:0.82,method:"beat-grid-v1",beatGridStatus:"provisional",candidateBpms:[95,47],onsetEnvelope:Array(100).fill(0.2)},
+   harmonicFeatures:{status:"measured",confidence:0.8,method:"chroma-v1",resolutionStatus:"provisional",topCandidates:[{key:"A minor",score:0.8}],segmentChroma:Array(100).fill(0.2)},
+   moodTags:["reflective","warm"],genreTags:["Contemporary R&B"],
    acousticFeatureProfile:{
     schemaVersion:"1.0.0",status:"measured",
     provenance:{featureVersion:"acoustic-profile-v1",sourceAudioSha256:"a".repeat(64),algorithm:"reson8-windowed-radix2-fft",
@@ -892,7 +900,26 @@ describe("narrative prompt budget compaction",()=>{
   expect(narrative!.payload.evidence.identity).toMatchObject({artist:"Fixture Artist",isrc:"USAAA2600001"});
   expect(narrative!.payload.evidence.fieldProvenance.field0).toMatchObject({source:"musicbrainz",value:"normalized identity value 0"});
   expect(narrative!.payload.sonicDna.acousticFeatureProfile.descriptors.spectralCentroidHz).toMatchObject({median:0.42,unit:"ratio"});
+  expect(narrative!.payload.sonicDna.acousticFeatureProfile.descriptors.spectralCentroidHz).not.toHaveProperty("p10");
+  expect(narrative!.payload.sonicDna.acousticFeatureProfile.descriptors.spectralCentroidHz).not.toHaveProperty("p90");
+  expect(narrative!.payload.sonicDna.acousticFeatureProfile.provenance).toMatchObject({algorithm:"reson8-windowed-radix2-fft",durationSeconds:210});
+  expect(narrative!.payload.sonicDna.vocalFeatures).toMatchObject({vocalStemRmsDbfs:-18.4,vocalEnergyShare:0.12,vocalActivityRatio:0.35,activeDurationSeconds:42});
+  expect(narrative!.payload.sonicDna.vocalFeatures).not.toHaveProperty("activitySegments");
+  expect(narrative!.payload.sonicDna.vocalFeatures).not.toHaveProperty("pitchSegments");
+  expect(narrative!.payload.evidence.fieldProvenance.field0).not.toHaveProperty("rawPayload");
   expect(narrative!.payload.sonicDna.vocalFeatures).toMatchObject({status:"analyzed",voicePresence:"likely_present"});
+  expect(narrative!.payload.sonicDna).toMatchObject({
+   rmsEnergy:0.16,rmsLevelDbfs:-18.7,loudnessLufs:-14.9,dynamicRangeDb:11.2,
+   bpm:null,tempoConfidence:0.0601,alternateTempo:47,key:null,keyConfidence:0.120995,
+   keyTuningCents:12.486,keySegmentAgreement:0.3125,spectralCentroidHz:1800,
+  });
+  expect(narrative!.payload.sonicDna.rhythmFeatures).toMatchObject({status:"measured",method:"beat-grid-v1",candidateBpms:[95,47]});
+  expect(narrative!.payload.sonicDna.harmonicFeatures).toMatchObject({status:"measured",method:"chroma-v1"});
+  expect(narrative!.payload.sonicDna.audioGenreInference).toMatchObject({primaryGenre:"Contemporary R&B",confidence:0.71});
+  expect(narrative!.payload.sonicDna.audioGenreInference).not.toHaveProperty("rawFrames");
+  expect(narrative!.payload.sonicDna.rhythmFeatures).not.toHaveProperty("onsetEnvelope");
+  expect(narrative!.payload.sonicDna.harmonicFeatures).not.toHaveProperty("segmentChroma");
+  expect(narrative!.payload.sonicDna.energyOverTime.length).toBeLessThanOrEqual(3);
   expect(narrative!.payload.catalogMetadata).toBeNull();
   for(const invariant of ["CONFIRMED","voting/window-consensus-stabilized","DETERMINED","PRE_RELEASE versus POST_RELEASE","PROPOSED","DSP/catalog links are not audio","No external stem, separation or render workers","OBSERVED","RECONCILED","industry_practice"]){
    expect(narrative!.system).toContain(invariant);
@@ -1356,7 +1383,7 @@ describe("evidence-first local A&R provider contract", () => {
       const request = mock.mock.calls.map(call => JSON.parse(String(call[1]?.body)))
         .find(body => JSON.parse(body.messages[1].content).sectionGroup === group);
       expect(request).toBeDefined();
-      expect(request.messages[0].content).toContain("Use empty strings and empty arrays when the supplied evidence cannot support a track-specific answer");
+      expect(request.messages[0].content).toContain("provide a concise explicit limitation, the missing evidence and a practical verification action");
       expect(request.messages[0].content).toContain("Never fabricate a section, arrangement role, instrument, mix fault, key, date, anniversary");
       expect(request.messages[0].content).toContain("Do not create a generic campaign template to fill report fields");
     },
@@ -1914,6 +1941,8 @@ describe("shared Groq and Gemini request token budget", () => {
     const evidenceScorePayload = evidenceScorePromptPayloads[0];
     expect(Object.keys(evidenceScorePayload.evidence.fieldProvenance)).toHaveLength(12);
     expect(evidenceScorePayload.evidence.fieldProvenance.field0.value.length).toBeLessThanOrEqual(64);
+    expect(evidenceScorePayload.evidence.fieldProvenance.field0).toHaveProperty("normalizedValue");
+    expect(evidenceScorePayload.evidence.fieldProvenance.field0).toHaveProperty("source", "musicbrainz");
     expect(evidenceScorePayload.evidence.fieldProvenance.field79).toBeUndefined();
     expect(evidenceScorePayload.catalogMetadata).toBeNull();
     expect(evidenceScorePayload.sonicDna.acousticFeatureProfile.descriptors).toBeUndefined();
@@ -2398,49 +2427,194 @@ describe("Gemini concise-field acceptance across assessment groups", () => {
   });
 });
 
-it("accepts empty track-specific narrative, production, promotion and timeline fields without fallback padding", async () => {
+it("requires post-release promotion actions when the canonical lifecycle is POST_RELEASE", async () => {
   const attempts: Array<Record<string, unknown>> = [];
+  let promotionCalls = 0;
+  const postReleasePromotion = {
+    preRelease: "Not applicable: the recording has already been released; this phase is closed and should not be scheduled.",
+    releaseWindow: "Retrospective audit only: verify actual distributor delivery, platform availability and source-attributed release dates; no upcoming release-window activation is proposed.",
+    postRelease: "Run a post-release content refresh and audience-development test using artist-approved assets, then qualify media and curator re-pitch opportunities. Record dates, permissions, sources and attributable outcomes; do not imply placements or results.",
+    contentIdeas: [], pitchingAngles: [], playlistCategories: [],
+    industryPractice: "Industry practice only: use approved assets and rights-cleared excerpts, and report only attributable activity.",
+  };
   const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body));
     const payload = JSON.parse(body.messages[1].content);
-    const value = p(payload.sectionGroup) as any;
-    if (payload.sectionGroup === "narrative") {
+    const group = payload.sectionGroup as string;
+    const value = p(group) as any;
+    if (group === "promotion") {
+      promotionCalls += 1;
+      value.promotionPlan = promotionCalls === 1
+        ? {
+            preRelease: "Prepare a pre-release campaign and schedule teasers before launch.",
+            releaseWindow: "Schedule the upcoming release window and coordinate release-day launch activity.",
+            postRelease: "No post-release activity is required.",
+            contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "",
+          }
+        : postReleasePromotion;
+    }
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(value) } }] }), { status: 200 });
+  });
+  const result = await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+    .assess({
+      evidence: { releaseLifecycle: "POST_RELEASE", releaseLifecycleReason: "A DSP link was supplied.", sourceCombination: "master_and_dsp" },
+      sonicDna: null,
+      recordProviderAttempt: async attempt => { attempts.push(attempt as unknown as Record<string, unknown>); },
+    });
+  expect(promotionCalls).toBeGreaterThan(1);
+  expect(result.promotionPlan.preRelease).toMatch(/not applicable/i);
+  expect(result.promotionPlan.releaseWindow).toMatch(/retrospective audit/i);
+  expect(result.promotionPlan.postRelease).toMatch(/post-release content refresh/i);
+  expect(attempts.some(attempt => attempt.group === "promotion" && attempt.validationIssues?.[0]?.code === "promotion_lifecycle_misaligned")).toBe(true);
+});
+
+it("rejects a pre-release 30/60/90 plan when the canonical lifecycle is POST_RELEASE", async () => {
+  const attempts: Array<Record<string, unknown>> = [];
+  let timelineCalls = 0;
+  const postReleasePlan = {
+    days30: "Days 1–30 — Complete a catalogue audit of the existing release and exact uploaded-master version, then close rights and metadata gaps. Owner: A&R lead. Deliverables: version audit and rights register. Evidence: source records and contracts. Success measure: every mismatch has an owner and next action. Deadline: Day 30. Dependencies: provider access. Go / hold: hold re-pitching until identity is matched.",
+    days60: "Days 31–60 — Run a post-release content refresh and artist-approved excerpt tests, then qualify relevant media and curator re-pitch opportunities. Owner: Campaign lead. Deliverables: approved content pack and outreach shortlist. Evidence: artist approval and dated research. Success measure: assets approved and leads qualified. Deadline: Day 60. Dependencies: rights clearance. Go / hold: activate only approved, eligible pitches.",
+    days90: "Days 61–90 — Complete a post-release engagement review using authenticated platform analytics and documented partner responses, then decide the next catalogue growth cycle. Owner: A&R lead. Deliverables: dated performance review and next-cycle plan. Evidence: provider reports and outreach log. Success measure: every result source-attributed. Deadline: Day 90. Dependencies: analytics access. Go / hold: scale only where evidence supports.",
+  };
+  const preReleasePlan = {
+    days30: "Days 1–30 — Complete a pre-release readiness review and prepare the release package. Owner: A&R lead. Deliverables: readiness checklist. Evidence: supplied records. Success measure: checklist completed. Deadline: Day 30. Dependencies: artist approval. Go / hold: hold until ready.",
+    days60: "Days 31–60 — Prepare a pre-release campaign and schedule the upcoming release window. Owner: Campaign lead. Deliverables: launch plan. Evidence: release brief. Success measure: plan approved. Deadline: Day 60. Dependencies: assets. Go / hold: launch when approved.",
+    days90: "Days 61–90 — Execute the release-day rollout and monitor the launch. Owner: Campaign lead. Deliverables: launch report. Evidence: platform reporting. Success measure: launch completed. Deadline: Day 90. Dependencies: distribution. Go / hold: proceed when delivered.",
+  };
+  const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body));
+    const payload = JSON.parse(body.messages[1].content);
+    const group = payload.sectionGroup as string;
+    const value = p(group) as any;
+    if (group === "timeline") {
+      timelineCalls += 1;
+      value.executionPlan = timelineCalls === 1 ? preReleasePlan : postReleasePlan;
+    }
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(value) } }] }), { status: 200 });
+  });
+  const result = await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+    .assess({
+      evidence: { releaseLifecycle: "POST_RELEASE", releaseLifecycleReason: "A DSP link was supplied.", sourceCombination: "master_and_dsp" },
+      sonicDna: null,
+      recordProviderAttempt: async attempt => { attempts.push(attempt as unknown as Record<string, unknown>); },
+    });
+  expect(timelineCalls).toBeGreaterThan(1);
+  expect(result.executionPlan.days30).toContain("catalogue audit");
+  expect(result.executionPlan.days60).toContain("post-release content refresh");
+  expect(result.executionPlan.days90).toContain("post-release engagement review");
+  expect(attempts.some(attempt => attempt.group === "timeline" && attempt.failureKind === "schema_violation")).toBe(true);
+});
+
+it("does not let an earlier negated sentence hide later pre-release or release-window actions", async () => {
+  let promotionCalls = 0;
+  const validPostRelease = {
+    preRelease: "Not applicable: the release already exists; do not schedule pre-release activity.",
+    releaseWindow: "Retrospective audit only: review delivery history; no new release-window rollout is proposed.",
+    postRelease: "Post-release catalogue and content refresh, qualified partner research and attributable audience-development tests.",
+    contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "",
+  };
+  const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body));
+    const payload = JSON.parse(body.messages[1].content);
+    const group = payload.sectionGroup as string;
+    const value = p(group) as any;
+    if (group === "promotion") {
+      promotionCalls += 1;
+      value.promotionPlan = promotionCalls === 1 ? {
+        preRelease: "Not applicable. Prepare a pre-release campaign for the upcoming launch.",
+        releaseWindow: "Retrospective audit only. Schedule the upcoming release window and launch activity.",
+        postRelease: "Post-release catalogue refresh and audience development.",
+        contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "",
+      } : validPostRelease;
+    }
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(value) } }] }), { status: 200 });
+  });
+  const result = await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+    .assess({ evidence: { releaseLifecycle: "POST_RELEASE" }, sonicDna: null });
+  expect(promotionCalls).toBeGreaterThan(1);
+  expect(result.promotionPlan.preRelease).toMatch(/Not applicable/i);
+  expect(result.promotionPlan.releaseWindow).toMatch(/Retrospective audit only/i);
+});
+
+it("accepts valid post-release phases that do not repeat lifecycle keywords", async () => {
+  let timelineCalls = 0;
+  const plan = {
+    days30: "Days 1–30 — Reconcile the existing catalogue entry against the uploaded master and document unresolved version and rights questions. Owner: A&R lead. Deliverables: comparison register. Evidence: source records and rights documents. Success measure: each discrepancy has a documented decision. Deadline: Day 30. Dependencies: catalogue access. Go / hold: hold external pitching until identity and permissions are clear.",
+    days60: "Days 31–60 — Review artist-approved content assets and select two measurable audience-development tests based on the available creative brief. Owner: Campaign lead. Deliverables: approved test brief. Evidence: artist approvals and dated research. Success measure: tests have owners and attributable measures. Deadline: Day 60. Dependencies: rights clearance. Go / hold: proceed only with approved assets.",
+    days90: "Days 61–90 — Review attributable engagement and documented partner responses, then decide which activities merit another cycle. Owner: A&R lead. Deliverables: outcome review and next-cycle decision. Evidence: authenticated analytics and outreach log. Success measure: every outcome is source-attributed. Deadline: Day 90. Dependencies: analytics access. Go / hold: scale only where evidence supports.",
+  };
+  const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body));
+    const payload = JSON.parse(body.messages[1].content);
+    const group = payload.sectionGroup as string;
+    const value = p(group) as any;
+    if (group === "timeline") {
+      timelineCalls += 1;
+      value.executionPlan = plan;
+    }
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(value) } }] }), { status: 200 });
+  });
+  const result = await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+    .assess({ evidence: { releaseLifecycle: "POST_RELEASE" }, sonicDna: null });
+  expect(timelineCalls).toBe(1);
+  expect(result.executionPlan.days90).toContain("Review attributable engagement");
+});
+
+it("repairs empty essential A&R fields with explicit evidence-bounded narratives", async () => {
+  const attempts: Array<Record<string, unknown>> = [];
+  const seen = new Map<string, number>();
+  const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body));
+    const payload = JSON.parse(body.messages[1].content);
+    const group = payload.sectionGroup as string;
+    const count = (seen.get(group) ?? 0) + 1;
+    seen.set(group, count);
+    const value = p(group) as any;
+    if (count === 1 && group === "narrative") {
       value.executiveSummary = "";
       value.creativeIdentity = "";
       value.strengths = [];
       value.risks = [];
     }
-    if (payload.sectionGroup === "production") {
+    if (count === 1 && group === "production") {
       value.productionArrangementGuidance = "";
       value.industryPractice = "";
       value.listeningChecks = [];
     }
-    if (payload.sectionGroup === "promotion") {
+    if (count === 1 && group === "promotion") {
       value.promotionPlan = {
         preRelease: "", releaseWindow: "", postRelease: "",
         contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "",
       };
     }
-    if (payload.sectionGroup === "timeline") {
+    if (count === 1 && group === "timeline") {
       value.executionPlan = { days30: "", days60: "", days90: "" };
     }
     return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(value) } }] }), { status: 200 });
   });
   const result = await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
     .assess({ evidence: {}, sonicDna: null, recordProviderAttempt: async attempt => { attempts.push(attempt as unknown as Record<string, unknown>); } });
-  expect(result.executiveSummary).toBe("");
-  expect(result.creativeIdentity).toBe("");
-  expect(result.strengths).toEqual([]);
-  expect(result.risks).toEqual([]);
-  expect(result.productionArrangementGuidance).toBe("");
-  expect(result.promotionPlan.contentIdeas).toEqual([]);
-  expect(result.promotionPlan.playlistCategories).toEqual([]);
+
+  expect(result.executiveSummary.trim().length).toBeGreaterThan(0);
+  expect(result.creativeIdentity.trim().length).toBeGreaterThan(0);
+  expect(result.productionArrangementGuidance.trim().length).toBeGreaterThan(0);
+  expect(result.promotionPlan.preRelease.trim().length).toBeGreaterThan(0);
+  expect(result.promotionPlan.releaseWindow.trim().length).toBeGreaterThan(0);
+  expect(result.promotionPlan.postRelease.trim().length).toBeGreaterThan(0);
   expect(result.executionPlan.days30.length).toBeGreaterThan(24);
   expect(result.executionPlan.days60.length).toBeGreaterThan(24);
   expect(result.executionPlan.days90.length).toBeGreaterThan(24);
   expect(new Set([result.executionPlan.days30, result.executionPlan.days60, result.executionPlan.days90]).size).toBe(3);
-  expect(result.generationProvenance.executionPlanSource).toBe("deterministic_fallback");
-  expect(attempts.some(attempt => attempt.failureKind === "schema_violation")).toBe(true);
+  for (const group of ["narrative", "production", "promotion", "timeline"]) {
+    expect(seen.get(group)).toBeGreaterThan(1);
+    if (group === "timeline") {
+      expect(attempts.some(attempt => attempt.group === group
+        && attempt.failureKind === "schema_violation"
+        && attempt.validationIssues?.some(issue => issue.code === "timeline_semantic_incomplete"))).toBe(true);
+    } else {
+      expect(attempts.some(attempt => attempt.group === group && attempt.failureKind === "threshold_violation")).toBe(true);
+    }
+  }
 });
 
 describe("Groq daily-cap retry reset", () => {

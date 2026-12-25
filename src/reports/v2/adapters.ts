@@ -1,12 +1,12 @@
 import { hasMultipleTuningWindows, hasReportableKeyCandidates, isReliableKey, isReliableTempo } from "../evidence-guardrails.js";
 import { hasSubmittedMasterAudio } from "../../audio/master-audio-evidence.js";
-import { renumberArrangementSectionLabels } from "../../audio/arrangement-labels.js";
+import { renumberArrangementSectionLabels, separateUnreviewedArrangementRoles } from "../../audio/arrangement-labels.js";
 import type { AuditReportInput } from "../generate-audit-report.js";
 import type { TonalResolution } from "../../audio/tonal-resolution.js";
 
 export type ConfidenceTag = "High" | "Medium" | "Low";
 export interface TimedPoint { timeSeconds: number; value: number; }
-export interface TrackSection { index: number; label: string; startSeconds: number; endSeconds: number; provisional?: boolean; ruleFired?: string; reason?: string; confidence?: number; status?: string; abstained?: boolean; roleEvidenceComplete?: boolean; }
+export interface TrackSection { index: number; label: string; startSeconds: number; endSeconds: number; displayLabel?: string; candidateRole?: string; role?: string; roleStatus?: "HUMAN_REVIEWED" | "UNASSIGNED"; provisional?: boolean; ruleFired?: string; reason?: string; confidence?: number; status?: string; abstained?: boolean; roleEvidenceComplete?: boolean; boundaryEvidenceComplete?: boolean; }
 export interface SonicAxis { value: number; note: string | null; }
 export interface Comparable {
   title: string; year: string | number; lane: string; similarity: number; basis: string; source: string;
@@ -91,7 +91,7 @@ const MAX_REPORT_COMPARABLES = 12;
 const MAX_REPORT_MOMENTS = 32;
 const MAX_ENERGY_CHART_POINTS = 256;
 
-function sectionsFrom(source: UnknownRecord | null): TrackSection[] | null {
+function sectionsFrom(source: UnknownRecord | null, auditId?: string): TrackSection[] | null {
   const raw = source?.structure ?? source?.sections;
   if (!Array.isArray(raw) || raw.length === 0) return null;
   const chronological = raw.map((value): Record<string, unknown> => {
@@ -100,21 +100,39 @@ function sectionsFrom(source: UnknownRecord | null): TrackSection[] | null {
   }).sort((left: Record<string, unknown>, right: Record<string, unknown>) =>
     Number(left.startSeconds ?? left.start) - Number(right.startSeconds ?? right.start)
   );
-  const normalized = renumberArrangementSectionLabels(chronological);
+  const normalized = separateUnreviewedArrangementRoles(chronological, auditId);
+  // Keep the adapter's role hypotheses in the same chronological occurrence
+  // order as Page 3/Page 7, while the public boundary labels remain neutral.
+  const canonicalRoleCandidates = renumberArrangementSectionLabels(normalized.map(item => {
+    const reviewed = item.roleStatus === "HUMAN_REVIEWED";
+    const candidate = reviewed ? "" : nonEmpty(item.candidateRole) ?? "";
+    return { label: candidate, displayLabel: candidate };
+  }));
+  const withCanonicalRoleCandidates = normalized.map((item, index) => {
+    if (item.roleStatus === "HUMAN_REVIEWED" || !nonEmpty(item.candidateRole)) return item;
+    return { ...item, candidateRole: canonicalRoleCandidates[index]?.label ?? item.candidateRole };
+  });
   const result: TrackSection[] = [];
   for (let i = 0; i < Math.min(normalized.length, MAX_REPORT_SECTIONS); i++) {
-    const item = normalized[i]!;
+    const item = withCanonicalRoleCandidates[i]!;
     const startSeconds = item.startSeconds ?? item.startSec ?? item.start;
     const endSeconds = item.endSeconds ?? item.endSec ?? item.end;
     const label = nonEmpty(item.label);
     if (!finite(startSeconds) || !finite(endSeconds) || startSeconds < 0 || endSeconds <= startSeconds || !label) return null;
+    const boundaryEvidenceComplete = !!nonEmpty(item.ruleFired) && !!nonEmpty(item.reason) && finite(item.confidence) && !!nonEmpty(item.status);
+    const humanReviewedRole = item.roleStatus === "HUMAN_REVIEWED";
     result.push({
-      index: i + 1, label, startSeconds, endSeconds,
-      // The adapter's canonical projection contains validated master boundaries,
-      // but the renderer also requires explicit evidence metadata to retain a
-      // section. Mark it provisional rather than dropping a measured interval.
-      provisional: item.provisional !== false,
-      roleEvidenceComplete: !!nonEmpty(item.ruleFired) && !!nonEmpty(item.reason) && finite(item.confidence) && !!nonEmpty(item.status),
+      index: i + 1, label, displayLabel: nonEmpty(item.displayLabel) ?? label,
+      ...(nonEmpty(item.candidateRole) ? { candidateRole: nonEmpty(item.candidateRole)! } : {}),
+      role: nonEmpty(item.role) ?? "Unclassified",
+      roleStatus: item.roleStatus,
+      startSeconds, endSeconds,
+      // Boundary evidence and musical-role evidence are separate. Machine
+      // confidence may support a boundary candidate, but does not confirm a
+      // named musical role without a matching user listening review.
+      provisional: !humanReviewedRole,
+      boundaryEvidenceComplete,
+      roleEvidenceComplete: humanReviewedRole && boundaryEvidenceComplete,
       ruleFired: nonEmpty(item.ruleFired) ?? "CANONICAL_MASTER_SECTION_BOUNDARY",
       reason: nonEmpty(item.reason) ?? "Timestamped section boundary retained from the uploaded-master arrangement analysis.",
       ...(finite(item.confidence) ? { confidence: item.confidence } : {}),
@@ -392,8 +410,8 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
     : energyValue === null ? null : energyValue;
   const pageArrangement = record(record(input.vocalAndSectionPageData)?.arrangementAnalysis);
   const audioArrangement = record(record(audio?.vocalArrangementAnalysis)?.arrangementAnalysis);
-  const pageCanonicalSections = Array.isArray(pageArrangement?.sections) && pageArrangement.sections.length
-    ? pageArrangement.sections : null;
+  const pageCanonicalMapPresent = Array.isArray(pageArrangement?.sections);
+  const pageCanonicalSections = pageCanonicalMapPresent ? pageArrangement!.sections as unknown[] : null;
   const pageInferredSections = record(input.vocalAndSectionPageData)?.inferredSections;
   const masterStructure = Array.isArray(audio?.structure) && audio.structure.length
     ? audio.structure
@@ -401,27 +419,25 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
   const persistedCanonicalSections = Array.isArray(audioArrangement?.sections) && audioArrangement.sections.length
     ? audioArrangement.sections : null;
   // Prefer the canonical page projection and persisted canonical analyzer.
-  // Between compatibility candidates, choose the source with more complete
-  // role evidence; a bare legacy page timeline must not override a measured
-  // master structure, while a richer page analysis must not be discarded.
+  // When neither exists, follow Page 3 and retain the page-level inferred
+  // boundary intervals before falling back to older audio structure fields.
   // Reference-corpus timing is never considered as a source.
-  const roleEvidenceCount = (values: unknown): number => Array.isArray(values) ? values.filter(value => {
-    const item = record(value);
-    return !!nonEmpty(item?.ruleFired) && !!nonEmpty(item?.reason) && finite(item?.confidence) && !!nonEmpty(item?.status);
-  }).length : 0;
-  const preferPageInferred = roleEvidenceCount(pageInferredSections) > roleEvidenceCount(masterStructure);
   const inferredCandidate = Array.isArray(pageInferredSections) && pageInferredSections.length ? [{ sections: pageInferredSections }] : [];
   const masterCandidate = masterStructure ? [{ structure: masterStructure }] : [];
   const measuredCandidates: UnknownRecord[] = [
     ...(pageCanonicalSections ? [{ sections: pageCanonicalSections }] : []),
+    // Page-level inferred intervals are the current report projection when a
+    // page canonical map is absent; do not resurrect a stale nested map.
+    ...(!pageCanonicalMapPresent ? inferredCandidate : []),
     ...(persistedCanonicalSections ? [{ sections: persistedCanonicalSections }] : []),
-    ...(preferPageInferred ? inferredCandidate : masterCandidate),
-    ...(preferPageInferred ? masterCandidate : inferredCandidate),
+    ...masterCandidate,
     ...(audio ? [audio] : []),
   ];
-  const structure = measuredCandidates
-    .map(candidate => sectionsFrom(candidate))
-    .find((sections): sections is TrackSection[] => sections !== null) ?? null;
+  const structure = pageCanonicalMapPresent && pageCanonicalSections?.length === 0
+    ? null
+    : measuredCandidates
+       .map(candidate => sectionsFrom(candidate, input.auditId))
+       .find((sections): sections is TrackSection[] => sections !== null) ?? null;
   const energySeriesResult = seriesFrom(audio);
   const energySeries = energySeriesResult?.points ?? null;
   const energySeriesPointCount = energySeriesResult?.pointCount ?? null;

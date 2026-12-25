@@ -4,7 +4,7 @@ import { AuddClient } from "../providers/audd/client.js";
 import { getAssessmentProviderReadiness, providerDecision } from "../providers/provider-policy.js";
 import { collectCatalogMetadata } from "../providers/dsp/catalog.js";
 import { discoverPlaylistCandidates } from "../providers/dsp/playlist-discovery.js";
-import { researchArtistAndRelease } from "../providers/research/web-research.js";
+import { isRelevantExternalResearchItem, researchArtistAndRelease } from "../providers/research/web-research.js";
 import { DEFAULT_GROQ_MODEL, GeminiClient, GroqClient, GROQ_RECOVERY_ASSESSMENT_TIMEOUT_MS, type ProviderAttemptDiagnostic } from "../providers/groq/client.js";
 import { ensurePdfReport } from "../reports/pdf-output.js";
 import { createSupabaseAuditStore } from "../integrations/supabase-audit-store.js";
@@ -126,9 +126,13 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
         // never merged into a new audit whose research cue has changed.
         const cacheGenreMatches = externalResearchCacheMatchesGenre(cached.query.genre, genre);
         const freshResearch = await researchArtistAndRelease({ artist, title, genre, signal, sources: ["wikipedia", "lastfm"] });
-        const cachedItems = cacheGenreMatches ? cached.items : [];
+        const researchIdentity = { artist, title, genre: genre ?? null };
+        const cachedItems = cacheGenreMatches
+          ? cached.items.filter(item => isRelevantExternalResearchItem(item, researchIdentity))
+          : [];
+        const freshItems = freshResearch.items.filter(item => isRelevantExternalResearchItem(item, researchIdentity));
         const bySourceUrl = new Map<string, (typeof freshResearch.items)[number]>();
-        for (const item of [...freshResearch.items, ...cachedItems]) {
+        for (const item of [...freshItems, ...cachedItems]) {
           if (!bySourceUrl.has(item.sourceUrl)) bySourceUrl.set(item.sourceUrl, item);
         }
         const items = [...bySourceUrl.values()].slice(0, 4);

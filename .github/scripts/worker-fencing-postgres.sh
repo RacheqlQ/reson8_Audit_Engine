@@ -7,9 +7,34 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCHEMA="$ROOT/.github/scripts/worker-fencing-schema.sql"
 
 psql "$DB" -v ON_ERROR_STOP=1 -f "$SCHEMA"
+JOB_LEGACY_CATALOG="13131313-1313-4131-8131-131313131313"
 echo "Replaying exact historical migrations and the current repository migration chain"
 for MIGRATION in "$ROOT"/supabase/migrations/*.sql; do
   echo "Applying $(basename "$MIGRATION")"
+  if [[ "$(basename "$MIGRATION")" == "20261223100000_preserve_catalog_snapshot_on_lookup_failure.sql" ]]; then
+    # Simulate the legacy production defect before the repair migration: an
+    # unavailable ISRC lookup replaced the primary TIDAL catalogue snapshot.
+    psql "$DB" -v ON_ERROR_STOP=1 <<'SQL'
+insert into public.audit_jobs(id,source_type,catalog_url,catalog_platform,catalog_id,catalog_metadata,status)
+values (
+  '13131313-1313-4131-8131-131313131313',
+  'dsp_link',
+  'https://tidal.com/browse/track/1781812',
+  'spotify',
+  'USSM19902992',
+  '{"lookupType":"isrc","providerStatus":"unavailable"}'::jsonb,
+  'queued'
+);
+insert into public.audit_events(audit_job_id,event_type,status,payload)
+values
+  ('13131313-1313-4131-8131-131313131313','catalog_ingestion','recognized',
+   '{"platform":"tidal","catalogId":"1781812","canonicalUrl":"https://tidal.com/browse/track/1781812","sourceUrl":"https://tidal.com/browse/track/1781812","status":"recognized","raw":{"title":"Human Nature"}}'::jsonb),
+  ('13131313-1313-4131-8131-131313131313','catalog_ingestion','recognized',
+   '{"platform":"apple_music","catalogId":"269573405","canonicalUrl":"https://music.apple.com/ng/album/human-nature/269573405","sourceUrl":"https://music.apple.com/ng/album/human-nature/269573405","status":"recognized","raw":{"title":"Human Nature Apple"}}'::jsonb),
+  ('13131313-1313-4131-8131-131313131313','catalog_ingestion','unavailable',
+   '{"platform":"spotify","catalogId":"USSM19902992","canonicalUrl":"https://api.spotify.com/v1/search?q=isrc%3AUSSM19902992&type=track","sourceUrl":"https://api.spotify.com/v1/search?q=isrc%3AUSSM19902992&type=track","lookupType":"isrc","status":"unavailable","raw":{"lookupType":"isrc","providerStatus":"unavailable"}}'::jsonb);
+SQL
+  fi
   psql "$DB" -v ON_ERROR_STOP=1 -f "$MIGRATION"
 done
 
@@ -19,13 +44,14 @@ JOB_STALE="cccccccc-cccc-4ccc-8ccc-cccccccccccc"
 JOB_EXPIRED="dddddddd-dddd-4ddd-8ddd-dddddddddddd"
 JOB_ROLLBACK="eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
 JOB_RACE="ffffffff-ffff-4fff-8fff-ffffffffffff"
+JOB_ISRC_ONLY="12121212-1212-4121-8121-121212121212"
 
 seed_job() {
   local id="$1" source_type="${2:-master}"
   if [[ "$source_type" == "dsp_link" ]]; then
     psql "$DB" -v ON_ERROR_STOP=1 -c "insert into public.audit_jobs(id,source_type,catalog_url,status) values ('$id','dsp_link','https://open.spotify.com/track/test','queued')"
   else
-    psql "$DB" -v ON_ERROR_STOP=1 -c "insert into public.audit_jobs(id,source_type,source_audio_path,mime_type,status) values ('$id','master','ci/fixture.wav','audio/wav','queued')"
+    psql "$DB" -v ON_ERROR_STOP=1 -c "insert into public.audit_jobs(id,source_type,source_audio_path,mime_type,catalog_url,status) values ('$id','master','ci/fixture.wav','audio/wav','https://open.spotify.com/track/test','queued')"
   fi
 }
 claim_job() {
@@ -45,6 +71,12 @@ assert_sql() {
 echo "Baseline: production-derived application tables, constraints, indexes, and RLS policies"
 # Two account-owned learning tables are intentionally added by the permanent-history migration.
 # Keep the original application-schema baseline stable while asserting the new tables separately.
+assert_sql "tidal:1781812:Human Nature" "select catalog_platform || ':' || catalog_id || ':' || (catalog_metadata->>'title') from public.audit_jobs where id='$JOB_LEGACY_CATALOG'"
+# The legacy snapshot fixture is only for migration repair assertions. Keep it
+# terminal so it cannot compete with the deliberately isolated claim-race test.
+psql "$DB" -v ON_ERROR_STOP=1 -c "update public.audit_jobs set status='completed', completed_at=clock_timestamp() where id='$JOB_LEGACY_CATALOG'"
+assert_sql "completed" "select status from public.audit_jobs where id='$JOB_LEGACY_CATALOG'"
+assert_sql "0" "select count(*) from public.audit_jobs where status='queued' or (status='processing' and lease_expires_at < clock_timestamp())"
 assert_sql "10" "select count(*) from pg_tables where schemaname='public' and tablename not in ('audit_learning_reviews','audit_revalidations')"
 assert_sql "2" "select count(*) from pg_tables where schemaname='public' and tablename in ('audit_learning_reviews','audit_revalidations')"
 assert_sql "t" "select bool_and(c.relrowsecurity) from pg_class c where c.oid in ('public.audit_learning_reviews'::regclass,'public.audit_revalidations'::regclass)"
@@ -69,9 +101,27 @@ echo "PASS: one claim only"
 
 echo "Regression 2/12: processing_started and catalog_metadata persist with events"
 rpc "$JOB_MAIN" "$TOKEN_MAIN" processing_started '{}'
-rpc "$JOB_MAIN" "$TOKEN_MAIN" catalog_metadata '{"platform":"spotify","catalogId":"track-test","raw":{"title":"Fixture Track"},"evidenceStatus":"recognized"}'
+rpc "$JOB_MAIN" "$TOKEN_MAIN" catalog_metadata '{"platform":"spotify","catalogId":"track-test","raw":{"title":"Fixture Track"},"evidenceStatus":"recognized","eventPayload":{"platform":"spotify","catalogId":"track-test","canonicalUrl":"https://open.spotify.com/track/test","sourceUrl":"https://open.spotify.com/track/test","status":"recognized","raw":{"title":"Fixture Track"}}}'
 assert_sql "spotify:track-test" "select catalog_platform || ':' || catalog_id from public.audit_jobs where id='$JOB_MAIN'"
 assert_sql "3" "select count(*) from public.audit_events where audit_job_id='$JOB_MAIN'"
+# A secondary DSP match is retained as event evidence but cannot replace the submitted primary link.
+rpc "$JOB_MAIN" "$TOKEN_MAIN" catalog_metadata '{"platform":"tidal","catalogId":"1781812","raw":{"title":"Human Nature"},"evidenceStatus":"recognized","eventPayload":{"platform":"tidal","catalogId":"1781812","canonicalUrl":"https://tidal.com/browse/track/1781812","sourceUrl":"https://tidal.com/browse/track/1781812","status":"recognized","raw":{"title":"Human Nature"}}}'
+assert_sql "spotify:track-test" "select catalog_platform || ':' || catalog_id from public.audit_jobs where id='$JOB_MAIN'"
+# A later partial provider match remains event evidence and cannot downgrade the recognized primary snapshot.
+rpc "$JOB_MAIN" "$TOKEN_MAIN" catalog_metadata '{"platform":"spotify","catalogId":"partial-track","raw":{"title":"Partial replacement"},"evidenceStatus":"partial","eventPayload":{"platform":"spotify","catalogId":"partial-track","canonicalUrl":"https://open.spotify.com/track/test","sourceUrl":"https://open.spotify.com/track/test","status":"partial","raw":{"title":"Partial replacement"}}}'
+assert_sql "spotify:track-test" "select catalog_platform || ':' || catalog_id from public.audit_jobs where id='$JOB_MAIN'"
+rpc "$JOB_MAIN" "$TOKEN_MAIN" catalog_metadata '{"platform":"musicbrainz","catalogId":"USSM19902992","raw":{"lookupType":"isrc","providerStatus":"recognized"},"evidenceStatus":"recognized","eventPayload":{"platform":"musicbrainz","catalogId":"USSM19902992","canonicalUrl":"https://musicbrainz.org/ws/2/isrc/USSM19902992","sourceUrl":"https://musicbrainz.org/ws/2/isrc/USSM19902992","lookupType":"isrc","status":"recognized"}}'
+assert_sql "spotify:track-test" "select catalog_platform || ':' || catalog_id from public.audit_jobs where id='$JOB_MAIN'"
+rpc "$JOB_MAIN" "$TOKEN_MAIN" catalog_metadata '{"platform":"spotify","catalogId":"USSM19902992","raw":{"lookupType":"isrc","providerStatus":"unavailable"},"evidenceStatus":"unavailable","eventPayload":{"platform":"spotify","catalogId":"USSM19902992","canonicalUrl":"https://api.spotify.com/v1/search?q=isrc%3AUSSM19902992&type=track","sourceUrl":"https://api.spotify.com/v1/search?q=isrc%3AUSSM19902992&type=track","lookupType":"isrc","status":"unavailable"}}'
+assert_sql "spotify:track-test" "select catalog_platform || ':' || catalog_id from public.audit_jobs where id='$JOB_MAIN'"
+assert_sql "Fixture Track" "select catalog_metadata->>'title' from public.audit_jobs where id='$JOB_MAIN'"
+# An ISRC-only recognized event must not prevent a later partial track-level result from becoming the first snapshot.
+seed_job "$JOB_ISRC_ONLY" dsp_link
+TOKEN_ISRC_ONLY="$(claim_job "$JOB_ISRC_ONLY" ci-isrc-only-worker)"
+rpc "$JOB_ISRC_ONLY" "$TOKEN_ISRC_ONLY" catalog_metadata '{"platform":"musicbrainz","catalogId":"USSM19902992","raw":{"lookupType":"isrc","providerStatus":"recognized"},"evidenceStatus":"recognized","eventPayload":{"platform":"musicbrainz","catalogId":"USSM19902992","canonicalUrl":"https://musicbrainz.org/ws/2/isrc/USSM19902992","sourceUrl":"https://musicbrainz.org/ws/2/isrc/USSM19902992","lookupType":"isrc","status":"recognized"}}'
+assert_sql "" "select coalesce(catalog_platform,'') from public.audit_jobs where id='$JOB_ISRC_ONLY'"
+rpc "$JOB_ISRC_ONLY" "$TOKEN_ISRC_ONLY" catalog_metadata '{"platform":"spotify","catalogId":"partial-track","raw":{"title":"Partial track result"},"evidenceStatus":"partial","eventPayload":{"platform":"spotify","catalogId":"partial-track","canonicalUrl":"https://open.spotify.com/track/test","sourceUrl":"https://open.spotify.com/track/test","status":"partial","raw":{"title":"Partial track result"}}}'
+assert_sql "spotify:partial-track" "select catalog_platform || ':' || catalog_id from public.audit_jobs where id='$JOB_ISRC_ONLY'"
 
 echo "Regression 3/12: recognition upsert, evidence reconciliation, and Sonic DNA persistence"
 rpc "$JOB_MAIN" "$TOKEN_MAIN" recognition '{"matched":true,"artist":"Fixture Artist","title":"Fixture Track","releaseDate":"2025-01-02","isrc":"NGABC2500001","rawResponse":{"provider":"audd"}}'

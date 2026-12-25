@@ -21,6 +21,7 @@ import { normalizeIsrc } from "../providers/musicbrainz/client.js";
 import { providerDecision } from "../providers/provider-policy.js";
 import { getAuditSourceReadinessError } from "../audio/master-audio-evidence.js";
 import { buildMarketPlacementPlan, buildPlaylistMoodContext } from "../strategy/market-placement.js";
+import { resolveMarketingLifecycle } from "../strategy/release-lifecycle.js";
 import { sha256 } from "./content-hash.js";
 import { withAbortTimeout } from "./with-abort-timeout.js";
 
@@ -80,6 +81,23 @@ export interface AuditProcessorDependencies {
   onStageFailure?(diagnostic: AuditStageFailureDiagnostic): void;
 }
 
+
+function sanitizeProviderIdentifiers(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sanitizeProviderIdentifiers);
+  if (!value || typeof value !== "object") return value;
+  const source = String((value as Record<string, unknown>).source
+    ?? (value as Record<string, unknown>).platform
+    ?? (value as Record<string, unknown>).provider ?? "").toLowerCase();
+  const spotifySourced = source === "spotify";
+  const output: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+    if (spotifySourced && /^(?:sourceId|sourceUrl|source_id|source_url|catalogId|catalog_id|canonicalUrl|canonical_url|spotifyId)$/i.test(key)) continue;
+    if (typeof item === "string" && /^(?:sourceUrl|source_url|canonicalUrl|canonical_url|url)$/i.test(key)
+        && /(?:open\.spotify\.com|spotify\.com\/track)/i.test(item)) continue;
+    output[key] = sanitizeProviderIdentifiers(item);
+  }
+  return output;
+}
 
 function leaseLostError(signal?: AbortSignal): Error {
   return signal?.reason instanceof Error ? signal.reason : new Error("AUDIT_LEASE_LOST");
@@ -542,6 +560,71 @@ function catalogLookupReason(status: string): string {
   if (status === "partial") return "Provider returned incomplete metadata; some identity fields remain unresolved.";
   if (status === "unavailable") return "Provider could not verify this submitted link.";
   return "Provider lookup is pending.";
+}
+
+function mergeMetadataConflictRows(...groups: unknown[]): Array<Record<string, unknown>> {
+  const merged = new Map<string, Record<string, unknown>>();
+  for (const group of groups) {
+    if (!Array.isArray(group)) continue;
+    for (const value of group) {
+      if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+      const row = value as Record<string, unknown>;
+      const field = String(row.field ?? "").trim();
+      if (!field) continue;
+      const current = merged.get(field) ?? { ...row, values: [] };
+      const values = [...new Set([
+        ...(Array.isArray(current.values) ? current.values : []),
+        ...(Array.isArray(row.values) ? row.values : []),
+      ].filter((item): item is string => typeof item === "string" && item.trim().length > 0))];
+      const sources = [...new Map([
+        ...(Array.isArray(current.sources) ? current.sources : []),
+        ...(Array.isArray(row.sources) ? row.sources : []),
+      ].filter(item => item && typeof item === "object" && !Array.isArray(item))
+        .map(item => [JSON.stringify(item), item] as const)).values()];
+      merged.set(field, {
+        ...current,
+        ...row,
+        field,
+        values,
+        ...(sources.length ? { sources } : {}),
+      });
+    }
+  }
+  return [...merged.values()];
+}
+
+function enrichConflictValuesFromProviders(
+  conflicts: Array<Record<string, unknown>>,
+  metadataSources: readonly CatalogMetadata[],
+): Array<Record<string, unknown>> {
+  return conflicts.map(conflict => {
+    const field = String(conflict.field ?? "");
+    const providerValues = metadataSources.flatMap(source => {
+      const value = (source as unknown as Record<string, unknown>)[field];
+      return typeof value === "string" && value.trim() ? [value.trim()] : [];
+    });
+    const values = [...new Set([
+      ...(Array.isArray(conflict.values) ? conflict.values : []),
+      ...providerValues,
+    ].filter((value): value is string => typeof value === "string" && value.trim().length > 0))];
+    const counts = new Map<string, number>();
+    for (const value of providerValues) counts.set(value, (counts.get(value) ?? 0) + 1);
+    values.sort((left, right) => (counts.get(left) ?? 0) - (counts.get(right) ?? 0));
+    return { ...conflict, values };
+  });
+}
+
+function mergeReleaseContextDifferences(...groups: unknown[]): Array<Record<string, unknown>> {
+  const merged = new Map<string, Record<string, unknown>>();
+  for (const group of groups) {
+    if (!Array.isArray(group)) continue;
+    for (const value of group) {
+      if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+      const row = value as Record<string, unknown>;
+      merged.set(JSON.stringify(row), row);
+    }
+  }
+  return [...merged.values()];
 }
 
 function reconciliationEvidence(reconciliation: MetadataReconciliation, metadataSources: readonly CatalogMetadata[] = []): Record<string, unknown> {
@@ -1080,18 +1163,37 @@ export async function processAuditJob(
         }
       }
     }
-    const assessmentReconciliationEvidence = {
-      status: assessmentReconciliation.status,
-      evidenceClass: assessmentReconciliation.status === "reconciled"
+    const sourceReconciliation = evidence.reconciliation && typeof evidence.reconciliation === "object"
+      ? evidence.reconciliation as Record<string, unknown> : {};
+    const sourceReleaseContextDifferences = Array.isArray(sourceReconciliation.releaseContextDifferences)
+      ? sourceReconciliation.releaseContextDifferences : [];
+    const assessmentReleaseContextDifferences = Array.isArray(assessmentReconciliation.releaseContextDifferences)
+      ? assessmentReconciliation.releaseContextDifferences : [];
+    const releaseContextDifferences = sourceReleaseContextDifferences.length
+      ? sourceReleaseContextDifferences : assessmentReleaseContextDifferences;
+    const reconciliationStatus = sourceReconciliation.status === "conflict" || assessmentReconciliation.status === "conflict"
+      ? "conflict"
+      : sourceReconciliation.status === "partial" || releaseContextDifferences.length > 0
+        ? "partial" : assessmentReconciliation.status;
+    const assessmentReconciliationEvidence = sanitizeProviderIdentifiers({
+      ...sourceReconciliation,
+      status: reconciliationStatus,
+      evidenceClass: reconciliationStatus === "reconciled"
         ? "RECONCILED"
         : assessmentIdentity.sourceProviders.length > 0 ? "RECOGNIZED" : null,
-      reconciledFields: assessmentReconciliation.reconciledFields,
-      reconciledRecordingFields: assessmentReconciliation.reconciledRecordingFields,
-      releaseContextFields: assessmentReconciliation.releaseContextFields,
-      conflicts: assessmentReconciliation.conflicts,
-      releaseContextDifferences: assessmentReconciliation.releaseContextDifferences,
+      reconciledFields: Array.isArray(sourceReconciliation.reconciledFields)
+        ? sourceReconciliation.reconciledFields : assessmentReconciliation.reconciledFields,
+      reconciledRecordingFields: Array.isArray(sourceReconciliation.reconciledRecordingFields)
+        ? sourceReconciliation.reconciledRecordingFields : assessmentReconciliation.reconciledRecordingFields,
+      releaseContextFields: Array.isArray(sourceReconciliation.releaseContextFields)
+        ? sourceReconciliation.releaseContextFields : assessmentReconciliation.releaseContextFields,
+      conflicts: enrichConflictValuesFromProviders(
+        mergeMetadataConflictRows(sourceReconciliation.conflicts, assessmentReconciliation.conflicts),
+        metadataSources,
+      ),
+      releaseContextDifferences: mergeReleaseContextDifferences(sourceReleaseContextDifferences, assessmentReleaseContextDifferences),
       identity: identityEvidence(assessmentIdentity),
-    };
+    }) as Record<string, unknown>;
     const assessmentRecognition = recognitionEvidence(recognition, recognitionProviderOutcome, recognitionWasAttempted);
     delete assessmentRecognition.spotifyId;
     // Keep the assessment/report provider inventory complete: submitted DSP
@@ -1183,6 +1285,18 @@ export async function processAuditJob(
       sourceCombination: evidence.sourceCombination,
       ...(hasMaster ? { masterAudio: { evidenceClass: "OBSERVED", provenance: "uploaded_audio_master" } } : {}),
     };
+    const assessmentLifecycle = resolveMarketingLifecycle({
+      evidence: assessmentEvidence,
+      executionMode: hasMaster ? (hasCatalog ? "combined" : "master") : hasCatalog ? "dsp_link" : "master",
+      generatedAt: new Date().toISOString(),
+    });
+    const assessmentEvidenceForProvider = {
+      ...assessmentEvidence,
+      releaseLifecycle: assessmentLifecycle.lifecycle,
+      releaseLifecycleReason: assessmentLifecycle.nextGate,
+      releaseDateDetermined: assessmentLifecycle.releaseDateDetermined,
+      identityConfidence: assessmentLifecycle.identityConfidence,
+    };
     const sonicDnaBase = masterDna
       ? dnaEvidence(masterDna)
       : assessmentMetadata
@@ -1228,7 +1342,7 @@ export async function processAuditJob(
       }
     })();
     const assessment = await awaitWithStage(deps, "ai_assessment", AI_ASSESSMENT_STAGE_TIMEOUT_MS, (signal) => deps.generateAssessment({
-      evidence: assessmentEvidence,
+      evidence: assessmentEvidenceForProvider,
       sonicDna,
       catalogMetadata: assessmentMetadata || externalResearch
         ? {
@@ -1237,6 +1351,8 @@ export async function processAuditJob(
             identity: identityEvidence(assessmentIdentity),
             reconciliation: assessmentReconciliationEvidence,
             catalogSources: assessmentEvidence.catalogSources,
+            releaseLifecycle: assessmentLifecycle.lifecycle,
+            releaseLifecycleReason: assessmentLifecycle.nextGate,
             ...(externalResearch ? { externalResearch } : {}),
           }
         : null,
@@ -1245,7 +1361,35 @@ export async function processAuditJob(
 
     const playlistDiscovery = await playlistDiscoveryPromise;
 
-    const reportSourceEvidence = playlistDiscovery ? { ...evidence, playlistDiscovery } : evidence;
+    // The report-facing evidence retains source attribution and conflicts,
+    // but excludes provider-internal Spotify identifiers and raw submitted URLs.
+    // Lifecycle remains recoverable from sourceCombination and the sanitized
+    // catalogue inventory below.
+    const reportEvidenceBase = sanitizeProviderIdentifiers(Object.fromEntries(
+      Object.entries(evidence).filter(([key]) =>
+        !["spotifyId", "catalogUrl", "catalogUrls"].includes(key),
+      ),
+    )) as Record<string, unknown>;
+    const reportSourceEvidence = {
+      ...reportEvidenceBase,
+      catalogMetadata: assessmentMetadata
+        ? catalogEvidence(assessmentMetadata, assessmentIdentity)
+        : null,
+      catalogSources: uniqueAssessmentCatalogSources,
+      artist: assessmentIdentity.artist,
+      title: assessmentIdentity.title,
+      album: assessmentIdentity.album,
+      isrc: assessmentIdentity.isrc,
+      upc: assessmentIdentity.upc,
+      label: assessmentIdentity.label,
+      releaseDate: assessmentIdentity.releaseDate,
+      fieldProvenance: assessmentIdentity.fieldProvenance,
+      releaseLifecycle: assessmentLifecycle.lifecycle,
+      releaseLifecycleReason: assessmentLifecycle.nextGate,
+      releaseDateDetermined: assessmentLifecycle.releaseDateDetermined,
+      identityConfidence: assessmentLifecycle.identityConfidence,
+      ...(playlistDiscovery ? { playlistDiscovery } : {}),
+    };
     // Persist one canonical evidence envelope with both report tiers. The AI
     // assessment and the PDFs now reference the exact same sanitized evidence
     // projection, while retaining the broader source record for auditability.
@@ -1253,7 +1397,12 @@ export async function processAuditJob(
       schemaVersion: "1.0.0",
       auditId: jobId,
       sourceEvidence: reportSourceEvidence,
-      assessmentEvidence,
+      // The provider may need broader internal identifiers; the persisted
+      // report envelope must not expose provider-internal cross-reference IDs.
+      // assessmentEvidenceForProvider was sanitized before the provider call;
+      // reuse that exact object so the AI assessment and both PDF tiers share
+      // one canonical evidence projection.
+      assessmentEvidence: assessmentEvidenceForProvider,
       identityFieldProvenance: assessmentIdentity.fieldProvenance,
       reconciliation: assessmentReconciliationEvidence,
     });
@@ -1265,12 +1414,15 @@ export async function processAuditJob(
       canonicalEvidence,
       ...(externalResearch ? { externalResearch } : {}),
       generatedAt,
-      metadataSources: metadataSources.map(source => ({
-        platform: source.platform, catalogId: source.catalogId, canonicalUrl: source.canonicalUrl,
-        artist: source.artist, title: source.title, album: source.album, releaseDate: source.releaseDate,
-        isrc: source.isrc, upc: source.upc, label: source.label, genre: source.genre,
-        externalIds: source.externalIds, raw: source.platform === "musicbrainz" ? source.raw : {},
-      })),
+      metadataSources: metadataSources
+        .map(assessmentSafeCatalogMetadata)
+        .filter((source): source is CatalogMetadata => source !== null)
+        .map(source => sanitizeProviderIdentifiers({
+          platform: source.platform, catalogId: source.catalogId, canonicalUrl: source.canonicalUrl,
+          artist: source.artist, title: source.title, album: source.album, releaseDate: source.releaseDate,
+          isrc: source.isrc, upc: source.upc, label: source.label, genre: source.genre,
+          externalIds: source.externalIds, raw: source.platform === "musicbrainz" ? source.raw : {},
+        }) as Record<string, unknown>),
       // Preserve failed and successful provider attempts alongside successful
       // metadata records. A missing metadata record must never imply that a
       // provider was not called or that its request succeeded.

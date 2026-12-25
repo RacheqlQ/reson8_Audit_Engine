@@ -1,22 +1,86 @@
 import { describe, expect, it } from "vitest";
 import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { buildPredictiveOutlookBlocks } from "../src/reports/v2/predictive-outlook.js";
-import { buildReportSectionTitles, generateAuditReportV2, PAGE4_REGIONAL_MAP_HEIGHT, projectAtlasCoordinate, regionalAtlasSubtitle } from "../src/reports/v2/render.js";
+import { buildPage3GuideLabelContent, buildReportSectionTitles, generateAuditReportV2, PAGE4_REGIONAL_MAP_HEIGHT, projectAtlasCoordinate, regionalAtlasSubtitle } from "../src/reports/v2/render.js";
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { CURATED_REGIONAL_CONTEXT_REFERENCES } from "../src/intelligence/regional-pocket-profiles.js";
 import { externalResearchCacheMatchesGenre } from "../src/jobs/worker.js";
 
+describe("Page 3 arrangement guide layout", () => {
+  it("keeps provisional role hypotheses on a separate detail line from section timestamps", () => {
+    const guide = buildPage3GuideLabelContent({
+      label: "Section 1",
+      status: "PROVISIONAL",
+      candidateRole: "working",
+      candidateRoleStatus: "ABSTAINED",
+      boundaryReviewRequired: true,
+    });
+    expect(guide.label).toBe("Section 1");
+    expect(guide.detail).toContain("Rejected hypothesis: working");
+    expect(guide.detail).toContain("BOUNDARY REVIEW");
+    expect(guide.label).not.toContain("working");
+  });
+});
+
 describe("Page 4 A&R recommendations and regional map", () => {
+  it("filters unrelated cached same-title research from client-facing report context", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      ...(fullAudioFixture as any),
+      generatedAt: "2026-12-23T12:40:00.000Z",
+      evidence: {
+        ...(fullAudioFixture as any).evidence,
+        fixture: false, artist: "Michael Jackson", title: "Human Nature", genre: "Pop",
+        externalResearch: {
+          status: "partial",
+          items: [
+            {
+              source: "wikipedia", sourceName: "Wikipedia",
+              sourceUrl: "https://en.wikipedia.org/wiki/Human_Nature_(Michael_Jackson_song)",
+              title: "Human Nature (Michael Jackson song)",
+              summary: "Human Nature is a song performed by Michael Jackson and appears on Thriller.",
+              sourceQuality: "secondary", confidence: 0.62, use: "context_only",
+            },
+            {
+              source: "wikipedia", sourceName: "Wikipedia",
+              sourceUrl: "https://en.wikipedia.org/wiki/Human_nature",
+              title: "Human nature",
+              summary: "Human nature comprises fundamental dispositions and characteristics, including ways of thinking, feeling and acting.",
+              sourceQuality: "secondary", confidence: 0.62, use: "context_only",
+            },
+          ],
+        },
+      },
+      sonicDna: { ...(fullAudioFixture as any).sonicDna, genreClassification: { primaryGenre: "Pop" } },
+      marketObservations: [],
+    });
+    expect(blocks[0]?.value).toContain("Human Nature (Michael Jackson song)");
+    expect(blocks[0]?.value).not.toContain("Human nature comprises fundamental dispositions");
+  });
+
   it("uses genre-led scene hypotheses without presenting them as audience demand", () => {
     const genreOnly = buildPredictiveOutlookBlocks({
       generatedAt: "2026-12-15T06:00:00.000Z",
-      evidence: { fixture: false, genre: "Afrobeats" },
+      evidence: {
+        fixture: false, genre: "Afrobeats",
+        externalResearch: {
+          status: "partial",
+          items: [{
+            source: "wikipedia", sourceName: "Wikipedia",
+            sourceUrl: "https://en.wikipedia.org/wiki/Afrobeats",
+            title: "Afrobeats",
+            summary: "Afrobeats is a music genre with roots in Nigeria and Ghana and a wider West African scene.",
+            sourceQuality: "secondary", confidence: 0.62, use: "context_only",
+            researchScope: "genre_scene",
+          }],
+        },
+      },
       sonicDna: { genreClassification: { primaryGenre: "Afrobeats" } },
       assessment: {},
       marketObservations: [],
     }).find(block => block.label === "REGIONAL MARKET MAP")!;
     const genreHypotheses = genreOnly.marketVisuals?.filter(item => item.kind === "PREDICTED_CULTURAL_FIT") ?? [];
     expect(genreHypotheses.length).toBeGreaterThan(0);
+    expect(genreOnly.marketVisuals?.find(item => item.territory === "Nigeria")?.basis?.join(" ")).toContain("https://en.wikipedia.org/wiki/Afrobeats");
     expect(genreHypotheses.every(item => item.basis?.some(value => /genre/i.test(value)) && item.sourceUrl?.startsWith("https://"))).toBe(true);
     expect(genreOnly.value).toMatch(/not a demand ranking|audience reach, growth and territory performance are not inferred/i);
     expect(genreOnly.marketVisuals?.some(item => item.kind === "OBSERVED")).toBe(false);
@@ -36,7 +100,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
       item.kind === "PREDICTED_CULTURAL_FIT" && item.territory === "West Africa" &&
       item.sourceUrl?.startsWith("https://")
     )).toBe(true);
-    expect(identityAndLanguageMatch.value).toMatch(/track-specific cultural-fit hypotheses are separately marked/i);
+    expect(identityAndLanguageMatch.value).toMatch(/track-specific scene-fit hypotheses are separately marked/i);
   });
 
   it("keeps specific sonic genre and subgenre cues when the supplied primary genre is broad Pop", () => {
@@ -155,7 +219,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
   });
 
   it("balances a legible Page 4 regional map with enough room for complete A&R recommendations", () => {
-    expect(PAGE4_REGIONAL_MAP_HEIGHT).toBe(260);
+    expect(PAGE4_REGIONAL_MAP_HEIGHT).toBe(240);
     expect(PAGE4_REGIONAL_MAP_HEIGHT).toBeGreaterThanOrEqual(240);
   });
 
@@ -224,7 +288,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(coverage.length).toBeGreaterThan(0);
     expect(coverage.every(item => item.kind === "RESEARCH_COVERAGE" && item.sourceUrl?.startsWith("https://"))).toBe(true);
     expect(coverage.some(item => ["North America", "United Kingdom", "South Africa", "Nigeria", "Jamaica"].includes(item.territory))).toBe(true);
-    expect(blocks[0]?.value).toMatch(/No track-specific cultural-fit hypothesis is assigned/i);
+    expect(blocks[0]?.value).toMatch(/No track-specific genre- or language-led scene-fit hypothesis is established/i);
     expect(blocks[0]?.value).not.toMatch(/predicted cultural fit|observed audience locations|demand ranking/i);
     expect(blocks[0]?.value).not.toMatch(/momentum|breakout|audience size|weak demand/i);
   });
@@ -239,8 +303,36 @@ describe("Page 4 A&R recommendations and regional map", () => {
     });
     expect(blocks[0]?.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
     expect(blocks[0]?.marketVisuals?.some(item => item.kind === "RESEARCH_COVERAGE" && item.sourceUrl?.startsWith("https://"))).toBe(true);
-    expect(blocks[0]?.value).toMatch(/No track-specific cultural-fit hypothesis is assigned|No attributable territory or audience-performance telemetry was supplied/);
+    expect(blocks[0]?.value).toMatch(/No track-specific genre- or language-led scene-fit hypothesis is established|No attributable territory or audience-performance telemetry was supplied/);
     expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed|ranked market/i);
+  });
+
+  it("does not turn model-generated artist identity into regional market evidence", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      ...(fullAudioFixture as any),
+      evidence: {
+        ...(fullAudioFixture as any).evidence,
+        fixture: false, genre: "Pop", language: "", languages: [],
+        artistProfile: {}, artistDevelopmentContext: {}, artistMarketContext: {}, artistMarketPositioning: {},
+        externalResearch: { status: "unavailable", items: [], limitations: [] },
+      },
+      assessment: {
+        ...(fullAudioFixture as any).assessment,
+        artistProfile: { nationality: "Nigerian", countryOfOrigin: "Nigeria" },
+        artistDevelopmentContext: { nationality: "Nigerian", language: "Yoruba", careerStage: "emerging" },
+        artistMarketPositioning: { country: "Nigeria", language: "Yoruba" },
+        artistMarketContext: { artistIdentity: "Nigerian", languages: ["Yoruba"] },
+      },
+      sonicDna: { ...(fullAudioFixture as any).sonicDna, genreContext: [], languages: [] },
+      marketObservations: [],
+    });
+    expect(blocks[0]?.marketVisuals?.some(item =>
+      item.kind === "PREDICTED_CULTURAL_FIT" && /Nigeria|West Africa/i.test(item.territory)
+    )).toBe(false);
+    expect(blocks[0]?.marketVisuals?.some(item =>
+      item.basis?.some(value => /artist identity supplied|language supplied/i.test(value))
+    )).toBe(false);
+    expect(blocks[1]?.value).not.toMatch(/Nigerian|Yoruba|career stage emerging/i);
   });
 
   it("uses Afro-soul genre alone to propose a source-backed scene hypothesis, not audience demand", () => {
@@ -274,7 +366,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(blocks[1]?.value).toMatch(/REGIONAL RESEARCH LEADS: West Africa \/ Language-led context; match basis: language supplied: yoruba/i);
   });
 
-  it("uses supplied artist cultural background as an additional cultural-fit signal", () => {
+  it("uses supplied artist cultural background as an artist-origin research context", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
       evidence: {
@@ -290,9 +382,10 @@ describe("Page 4 A&R recommendations and regional map", () => {
       },
       marketObservations: [],
     });
-    expect(blocks[0]?.marketVisuals?.some(item => /Nigeria|West Africa/i.test(item.territory))).toBe(true);
-    expect(blocks[0]?.value).toMatch(/artist/i);
-    expect(blocks[1]?.value).toMatch(/Nigeria \/ Artist-origin context; match basis: artist identity supplied: nigerian/i);
+    expect(blocks[0]?.marketVisuals?.some(item => item.kind === "RESEARCH_COVERAGE" && /Nigeria|West Africa/i.test(item.territory))).toBe(true);
+    expect(blocks[0]?.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT" && /Nigeria|West Africa/i.test(item.territory))).toBe(false);
+    expect(blocks[0]?.value).toMatch(/Artist-context markers are research anchors only/i);
+    expect(blocks[1]?.value).toMatch(/Nigeria \/ Artist-context research anchor; match basis: artist identity supplied: nigerian/i);
   });
 
   it("uses supplied artist identity without inferring language from audio or overriding genre", () => {
@@ -312,11 +405,93 @@ describe("Page 4 A&R recommendations and regional map", () => {
       },
       marketObservations: [],
     });
-    const predictedTerritories = blocks[0]?.marketVisuals?.filter(item => item.kind === "PREDICTED_CULTURAL_FIT").map(item => item.territory) ?? [];
-    expect(predictedTerritories.some(item => /Nigeria|West Africa/i.test(item))).toBe(true);
-    expect(predictedTerritories.some(item => /North America|United Kingdom|South Korea/i.test(item))).toBe(false);
-    expect(blocks[1]?.value).toMatch(/REGIONAL RESEARCH LEADS: West Africa \/ Artist-origin context; match basis: artist identity supplied: nigerian/i);
+    const originMarkers = blocks[0]?.marketVisuals?.filter(item => item.kind === "RESEARCH_COVERAGE") ?? [];
+    expect(originMarkers.some(item => /Nigeria|West Africa/i.test(item.territory))).toBe(true);
+    expect(blocks[0]?.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT" && /Nigeria|West Africa/i.test(item.territory))).toBe(false);
+    expect(blocks[1]?.value).toMatch(/REGIONAL RESEARCH LEADS: West Africa \/ Artist-context research anchor; match basis: artist identity supplied: nigerian/i);
     expect(blocks[0]?.marketVisuals?.find(item => /Nigeria/i.test(item.territory))?.basis?.some(item => /artist identity supplied: nigerian/i.test(item))).toBe(true);
+    expect(blocks[0]?.value).toMatch(/Artist-context markers are research anchors only/i);
+  });
+
+  it("uses a sourced artist profile as origin context without mislabelling it as regional fit or audience demand", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      generatedAt: "2026-12-23T12:00:00.000Z",
+      evidence: {
+        fixture: false,
+        artist: "Michael Jackson",
+        title: "Human Nature",
+        genre: "Pop",
+        externalResearch: {
+          status: "partial",
+          items: [{
+            source: "wikipedia",
+            sourceName: "Wikipedia",
+            sourceUrl: "https://en.wikipedia.org/wiki/Michael_Jackson",
+            title: "Michael Jackson",
+            summary: "Michael Jackson was an American singer, songwriter and dancer.",
+            sourceQuality: "secondary",
+            confidence: 0.62,
+            use: "context_only",
+            researchScope: "artist_context",
+          }],
+        },
+      },
+      sonicDna: { genreClassification: { primaryGenre: "Pop" } },
+      assessment: {},
+      marketObservations: [],
+    });
+    const block = blocks.find(item => item.label === "REGIONAL MARKET MAP")!;
+    const recommendations = blocks.find(item => item.label === "A&R RECOMMENDATIONS")!;
+
+    const originMarker = block.marketVisuals?.find(item => item.territory === "United States");
+    expect(originMarker?.kind).toBe("RESEARCH_COVERAGE");
+    expect(originMarker?.basis?.join(" ")).toMatch(/Artist-context research anchor|artist identity supplied: american/i);
+    expect(originMarker?.basis?.join(" ")).toContain("https://en.wikipedia.org/wiki/Michael_Jackson");
+    expect(originMarker?.basis?.join(" ")).toMatch(/Artist-profile source quality: secondary/i);
+    expect(block.marketVisuals?.some(item => item.territory === "United States" && item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
+    expect(block.value).toMatch(/Artist-context markers are research anchors only/i);
+    expect(block.value).toMatch(/audience reach, growth and territory performance are not inferred/i);
+    expect(recommendations.value).toMatch(/ARTIST-CONTEXT RESEARCH ANCHORS/i);
+    expect(recommendations.value).not.toMatch(/REGIONAL SCENE-FIT HYPOTHESES:.*Kenya/i);
+    expect(recommendations.value).not.toMatch(/proposed genre\/scene research leads.*Kenya/i);
+  });
+
+  it("creates a source-backed artist-context marker when no curated country profile exists", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      generatedAt: "2026-12-23T12:00:00.000Z",
+      evidence: {
+        fixture: false,
+        artist: "Test Artist",
+        title: "Test Recording",
+        genre: "Pop",
+        externalResearch: {
+          status: "partial",
+          items: [{
+            source: "wikipedia",
+            sourceName: "Wikipedia",
+            sourceUrl: "https://en.wikipedia.org/wiki/Test_Artist",
+            title: "Test Artist",
+            summary: "Test Artist is a Kenyan singer-songwriter.",
+            sourceQuality: "secondary",
+            confidence: 0.62,
+            use: "context_only",
+            researchScope: "artist_context",
+          }],
+        },
+      },
+      sonicDna: { genreClassification: { primaryGenre: "Pop" } },
+      assessment: {},
+      marketObservations: [],
+    });
+    const block = blocks.find(item => item.label === "REGIONAL MARKET MAP")!;
+    const recommendations = blocks.find(item => item.label === "A&R RECOMMENDATIONS")!;
+
+    const marker = block.marketVisuals?.find(item => item.territory === "Kenya");
+    expect(marker?.kind).toBe("RESEARCH_COVERAGE");
+    expect(marker?.sourceUrl).toBe("https://en.wikipedia.org/wiki/Test_Artist");
+    expect(marker?.basis?.join(" ")).toMatch(/artist identity from artist profile source: kenyan/i);
+    expect(block.value).toMatch(/Artist-context markers are research anchors only/i);
+    expect(block.value).toMatch(/audience reach, growth and territory performance are not inferred/i);
   });
 
   it("recognizes language and artist identity supplied through explicit profile fields", () => {
@@ -476,8 +651,8 @@ describe("Page 4 A&R recommendations and regional map", () => {
       .find(block => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
     expect(recommendations).toContain("RECORDING-LED CREATIVE OPPORTUNITY:");
     expect(recommendations).toContain("canonical section and transition map on page 3");
-    expect(recommendations).not.toMatch(/Intro\\s+00:00|Verse 1\\s+00:18|Chorus 1\\s+00:54|Outro\\s+02:42/i);
-    expect(recommendations).toMatch(/provisional|human listening review/i);
+    expect(recommendations).not.toMatch(/Intro\\s+00:00|Verse 1\\s+00:18|Chorus 1\\s+00:54|Outro\\s+02:42|Verse-to-Chorus|first mapped (?:Verse|Chorus)/i);
+    expect(recommendations).toMatch(/musical role labels remain unassigned|role labels are withheld|human listening review/i);
     expect(recommendations).toContain("PLAYLIST STRATEGY:");
     expect(recommendations).toContain("CONTENT CONCEPTS: No visual concept is approved");
     expect(recommendations).not.toMatch(/confirmed hook|a memorable melody is established|proven audience demand|demonstrated playlist traction/i);
@@ -513,7 +688,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     };
     const recommendations = buildPredictiveOutlookBlocks(input)
       .find(block => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
-    expect(recommendations).toContain("5 candidate regions");
+    expect(recommendations).toContain("5 signal-derived section boundaries");
     expect(recommendations).toContain("00:12");
     expect(recommendations).not.toMatch(/Section [1-5] 00:/);
     expect(recommendations).toMatch(/song-form roles are not established|roles remain unclassified/i);
@@ -564,11 +739,16 @@ describe("Page 4 A&R recommendations and regional map", () => {
           { label: "Verse 4", startSeconds: 65, endSeconds: 95, provenance: "MACHINE_INFERRED" },
         ] } },
       },
-      vocalAndSectionPageData: { arrangementAnalysis: { sections: [
-        { label: "Verse 1", startSeconds: 12, endSeconds: 38, provenance: "MACHINE_INFERRED" },
-        { label: "Chorus 1", startSeconds: 38, endSeconds: 70, provenance: "MACHINE_INFERRED" },
-        { label: "Verse 2", startSeconds: 70, endSeconds: 100, provenance: "MACHINE_INFERRED" },
-      ] } },
+      vocalAndSectionPageData: { arrangementAnalysis: {
+        sections: [
+          { label: "Section 1", startSeconds: 12, endSeconds: 38, provenance: "MACHINE_INFERRED" },
+          { label: "Section 2", startSeconds: 38, endSeconds: 70, provenance: "MACHINE_INFERRED" },
+          { label: "Section 3", startSeconds: 70, endSeconds: 100, provenance: "MACHINE_INFERRED" },
+        ],
+        transitions: [
+          { timestampSeconds: 38, fromLabel: "Section 1", toLabel: "Section 2" },
+        ],
+      } },
       assessment: {},
       marketObservations: [],
     });
@@ -576,6 +756,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(recommendations).toContain("canonical section and transition map on page 3");
     expect(recommendations).not.toContain("Verse 4");
     expect(recommendations).toContain("00:38");
+    expect(recommendations).toContain("00:38 (Section 1 → Section 2)");
   });
 
   it("rebuilds missing Page 4 blocks from the current report input instead of discarding track evidence", async () => {
@@ -628,18 +809,35 @@ describe("regional research source attribution", () => {
     expect(mbalax?.sourceTitle).toMatch(/Mbalax.*Popular Music in Senegal/i);
     expect(mbalax?.sourceUrl).toBe("https://revistas.usp.br/sankofa/en/article/view/119064");
   });
+
+  it("does not reuse unrelated regional sources or turn broad Pop into a North American market hypothesis", () => {
+    const reference = (id: string) => CURATED_REGIONAL_CONTEXT_REFERENCES.find(item => item.id === id);
+    expect(reference("central-africa-soukous-rumba")).toMatchObject({
+      matchTerms: ["congolese rumba", "rumba congolaise"],
+      genreLane: "Congolese Rumba",
+      sourceUrl: "https://ich.unesco.org/en/RL/congolese-rumba-01711",
+    });
+    expect(reference("nigeria-juju-apala")?.sourceUrl).toBe("https://doi.org/10.1080/18125980.2018.1554980");
+    expect(reference("nigeria-afrobeats")?.sourceUrl).toBe("https://doi.org/10.1080/07494467.2020.1753475");
+    expect(reference("cameroon-makossa-bikutsi")?.sourceUrl).toBe("https://doi.org/10.1093/afraf/adi007");
+    expect(reference("north-africa-rai")?.sourceUrl).toBe("https://ich.unesco.org/en/RL/rai-popular-folk-song-of-algeria-01894");
+    expect(reference("north-africa-rai")?.context).toMatch(/Algeria-specific/i);
+    expect(reference("zimbabwe-chimurenga")?.sourceUrl).toBe("https://iupress.org/9780253018038/african-music-power-and-being-in-colonial-zimbabwe/");
+    expect(reference("cote-divoire-zouglou-coupe-decale")?.sourceUrl).toContain("journals.codesria.org");
+    expect(reference("north-america-mainstream-pop-lineage")).toBeUndefined();
+  });
 });
 
 describe("regional atlas evidence legend", () => {
   it("does not let broad research coverage hide source-backed hypotheses or observed activity", () => {
     expect(regionalAtlasSubtitle({ coverage: 8, proposed: 1, observed: 0 }))
-      .toMatch(/SOURCE-BACKED CULTURAL-FIT HYPOTHESES.*GLOBAL RESEARCH COVERAGE.*NOT OBSERVED AUDIENCE ACTIVITY/i);
+      .toMatch(/SOURCE-BACKED TEST-MARKET HYPOTHESES.*GLOBAL RESEARCH COVERAGE.*NOT OBSERVED AUDIENCE ACTIVITY/i);
     expect(regionalAtlasSubtitle({ coverage: 8, proposed: 0, observed: 0 }))
       .toMatch(/NO TRACK-SPECIFIC TARGET MARKETS ESTABLISHED.*GLOBAL RESEARCH COVERAGE ONLY/i);
     expect(regionalAtlasSubtitle({ coverage: 0, proposed: 0, observed: 2 }))
       .toMatch(/OBSERVED MARKET RECORDS/i);
     expect(regionalAtlasSubtitle({ coverage: 2, proposed: 1, observed: 2 }))
-      .toMatch(/SOURCE-BACKED CULTURAL FIT.*OBSERVED ACTIVITY SHOWN SEPARATELY.*RESEARCH COVERAGE/i);
+      .toMatch(/SOURCE-BACKED TEST-MARKET HYPOTHESES.*OBSERVED ACTIVITY SHOWN SEPARATELY.*RESEARCH COVERAGE/i);
   });
 });
 

@@ -35,7 +35,7 @@ describe("stored audit report input recovery", () => {
           conflicts: [],
           reconciledFields: ["artist", "title", "album"],
         } },
-        { event_type: "catalog_ingestion", status: "recognized", payload: { provider: "tidal", catalogId: "1781812" } },
+        { event_type: "catalog_ingestion", status: "recognized", payload: { provider: "tidal", catalogId: "1781812", releaseDate: "1982-11-30" } },
         { event_type: "catalog_ingestion", status: "unavailable", payload: { provider: "spotify", reason: "Spotify API returned HTTP 403 Forbidden" } },
         { event_type: "catalog_ingestion", status: "unavailable", payload: { provider: "musicbrainz", reason: "MusicBrainz ISRC lookup failed with HTTP 503" } },
         { event_type: "recognition", status: "unmatched", payload: { evidenceClass: null } },
@@ -57,7 +57,7 @@ describe("stored audit report input recovery", () => {
       artist: "Michael Jackson",
       title: "Human Nature",
       releaseDate: "1982-11-30",
-      releaseDateStatus: "DETERMINED",
+      releaseDateStatus: "UNVERIFIED",
       releaseContext: "POST_RELEASE",
       evidenceStatus: "verified",
       metadataSourcesUnavailable: ["spotify", "musicbrainz"],
@@ -83,13 +83,101 @@ describe("stored audit report input recovery", () => {
       ]),
     });
 
-    expect(input?.marketPlacement.commercialStrategy.releaseDateVerdict).toBe("DETERMINED");
+    expect(input?.marketPlacement.commercialStrategy.releaseDateVerdict).toBe("UNDETERMINED");
     expect(input?.vocalAndSectionPageData).toEqual({ sections: [] });
     expect((input?.assessment as unknown as Record<string, unknown>)?.humanVocalReview).toEqual(review);
   });
 
+  it("recovers the strongest track-level catalogue event when the job snapshot contains only an ISRC lookup", () => {
+    const events = [
+      {
+        event_type: "catalog_ingestion", status: "recognized", created_at: "2026-12-23T12:30:12.605Z",
+        payload: {
+          platform: "tidal", catalogId: "1781812",
+          fields: { artist: "Michael Jackson", title: "Human Nature", album: "Thriller", releaseDate: "1982-11-30", isrc: "USSM19902992", label: "Sony Music" },
+          raw: { title: "Human Nature" },
+        },
+      },
+      {
+        event_type: "catalog_ingestion", status: "recognized", created_at: "2026-12-23T12:30:13.127Z",
+        payload: {
+          platform: "apple_music", catalogId: "269573405",
+          fields: { artist: "Michael Jackson", title: "Human Nature", album: "Thriller", releaseDate: "1982-11-29", genre: "Pop" },
+          raw: { artistName: "Michael Jackson", trackName: "Human Nature", collectionName: "Thriller" },
+        },
+      },
+      {
+        event_type: "catalog_ingestion", status: "unavailable", created_at: "2026-12-23T12:32:09.752Z",
+        payload: { platform: "spotify", catalogId: "USSM19902992", lookupType: "isrc", raw: { lookupType: "isrc" } },
+      },
+    ];
+    const input = buildStoredAuditReportInput({
+      job: {
+        id: "job-isrc-overwrite",
+        source_type: "dsp_link",
+        catalog_url: "https://tidal.com/browse/track/1781812",
+        catalog_platform: "spotify",
+        catalog_id: "USSM19902992",
+        catalog_metadata: { lookupType: "isrc", providerStatus: "unavailable" },
+      },
+      sonicDna: null,
+      assessment: { assessment: { executiveSummary: "Stored assessment." } },
+      events,
+    });
+    expect(input?.evidence.catalogMetadata).toMatchObject({
+      artist: "Michael Jackson",
+      title: "Human Nature",
+      album: "Thriller",
+      releaseDate: "1982-11-29",
+      genres: ["Pop"],
+      platform: "apple_music",
+      catalogId: "269573405",
+      provider: "apple_music",
+      evidenceStatus: "recognized",
+    });
+    expect(input?.evidence).toMatchObject({ artist: "Michael Jackson", title: "Human Nature", album: "Thriller" });
+    expect(input?.evidence.metadataSourcesChecked).toEqual(["tidal", "apple_music", "spotify"]);
+    expect(input?.evidence.metadataSourcesUnavailable).toContain("spotify");
+  });
+
+  it("prefers a recognized track-level event over a later partial snapshot", () => {
+    const input = buildStoredAuditReportInput({
+      job: {
+        id: "job-partial-overwrite",
+        source_type: "dsp_link",
+        catalog_platform: "spotify",
+        catalog_id: "partial-track",
+        catalog_metadata: { artist: "Michael Jackson", title: "Partial track result" },
+      },
+      sonicDna: null,
+      assessment: { assessment: { executiveSummary: "Stored assessment." } },
+      events: [
+        {
+          event_type: "catalog_ingestion", status: "recognized", created_at: "2026-12-23T12:30:12.000Z",
+          payload: {
+            provider: "tidal", platform: "tidal", catalogId: "1781812",
+            fields: { artist: "Michael Jackson", title: "Human Nature", album: "Thriller", releaseDate: "1982-11-30" },
+            raw: { title: "Human Nature" },
+          },
+        },
+        {
+          event_type: "catalog_ingestion", status: "partial", created_at: "2026-12-23T12:30:14.000Z",
+          payload: {
+            provider: "spotify", platform: "spotify", catalogId: "partial-track",
+            fields: { artist: "Michael Jackson", title: "Partial track result" },
+            raw: { title: "Partial track result" },
+          },
+        },
+      ],
+    });
+    expect(input?.evidence.catalogMetadata).toMatchObject({
+      platform: "tidal", catalogId: "1781812", evidenceStatus: "recognized",
+      title: "Human Nature", album: "Thriller",
+    });
+  });
+
   it("uses source-attributed release dates for lifecycle without requiring exact DSP date consensus", () => {
-    const build = (reconciledFields: string[]) => buildStoredAuditReportInput({
+    const build = (reconciledFields: string[], includeSecondProvider = false) => buildStoredAuditReportInput({
       job: {
         id: "job-release-date",
         source_type: "master_audio",
@@ -98,34 +186,48 @@ describe("stored audit report input recovery", () => {
       },
       sonicDna: { raw_features: {} },
       assessment: { assessment: { executiveSummary: "Stored assessment." } },
-      events: [{
-        event_type: "evidence_reconciliation",
-        status: "reconciled",
-        payload: {
-          identity: {
-            releaseDate: "1982-11-30",
-            fieldProvenance: { releaseDate: "tidal" },
-          },
-          reconciledFields,
-          conflicts: [],
-          releaseContextDifferences: [],
+      events: [
+        {
+          event_type: "catalog_ingestion", status: "recognized", created_at: "2026-12-05T19:00:00.000Z",
+          payload: { provider: "tidal", platform: "tidal", catalogId: "tidal-1", fields: { releaseDate: "1982-11-30" } },
         },
-      }],
+        ...(includeSecondProvider ? [{
+          event_type: "catalog_ingestion", status: "recognized", created_at: "2026-12-05T19:01:00.000Z",
+          payload: { provider: "apple_music", platform: "apple_music", catalogId: "apple-1", fields: { releaseDate: "1982-11-30" } },
+        }] : []),
+        {
+          event_type: "evidence_reconciliation",
+          status: "reconciled",
+          payload: {
+            identity: {
+              releaseDate: "1982-11-30",
+              fieldProvenance: { releaseDate: "tidal" },
+            },
+            reconciledFields,
+            conflicts: [],
+            releaseContextDifferences: [],
+          },
+        },
+      ],
     });
 
     const dateOnly = build(["artist", "title", "album"]);
     expect(dateOnly?.evidence).toMatchObject({
-      releaseDateStatus: "DETERMINED",
-      releaseContext: "POST_RELEASE",
+      releaseDateStatus: "UNVERIFIED",
+      releaseContext: "PRE_RELEASE",
     });
-    expect(dateOnly?.marketPlacement.commercialStrategy.releaseDateVerdict).toBe("DETERMINED");
+    expect(dateOnly?.marketPlacement.commercialStrategy).toMatchObject({
+      releaseDateVerdict: "UNDETERMINED",
+      releaseLifecycle: "PRE_RELEASE",
+    });
 
-    const independentlyReconciled = build(["artist", "title", "album", "releaseDate"]);
+    const independentlyReconciled = build(["artist", "title", "album", "releaseDate"], true);
     expect(independentlyReconciled?.evidence).toMatchObject({
       releaseDateStatus: "DETERMINED",
-      releaseContext: "POST_RELEASE",
+      releaseContext: "PRE_RELEASE",
     });
     expect(independentlyReconciled?.marketPlacement.commercialStrategy.releaseDateVerdict).toBe("DETERMINED");
+    expect(independentlyReconciled?.marketPlacement.commercialStrategy.releaseLifecycle).toBe("PRE_RELEASE");
   });
 
   it("recovers top-level persisted vocal-arrangement analysis, including abstained sections and energy evidence", () => {
@@ -177,7 +279,7 @@ describe("stored audit report input recovery", () => {
         { event_type: "human_listening_review", status: "saved", payload: { revision: 2, submittedAt: "2026-12-09T12:05:00.000Z", review } },
       ],
     });
-    expect(input?.evidence.humanListeningReview).toMatchObject({ ...review, revision: 2 });
+    expect(input?.evidence.humanListeningReview).toMatchObject({ ...review, auditId: "job-reviewed", revision: 2, submittedAt: "2026-12-09T12:05:00.000Z" });
   });
 
   it("does not fabricate a report when the persisted A&R assessment is missing", () => {
@@ -233,6 +335,11 @@ it("replays immutable report inputs and refuses changed sonic DNA", () => {
       sourceType: "master_audio",
       artist: "Snapshot Artist",
       title: "Snapshot Track",
+      catalogMetadata: { lookupType: "isrc", providerStatus: "unavailable" },
+      metadataSources: [
+        { platform: "tidal", catalogId: "1781812", artist: "Snapshot Artist", title: "Snapshot Track", album: "Snapshot Album", evidenceStatus: "recognized" },
+        { platform: "apple_music", catalogId: "269573405", artist: "Snapshot Artist", title: "Snapshot Track", album: "Snapshot Album", evidenceStatus: "recognized" },
+      ],
       reconciliation: { evidenceStatus: "partial", fieldStatus: { isrc: "single_source" } },
       externalResearch: { status: "unavailable", limitations: ["No verified audience telemetry."] },
       playlistDiscovery: { status: "unavailable", candidates: [] },
@@ -257,6 +364,21 @@ it("replays immutable report inputs and refuses changed sonic DNA", () => {
   } as any;
   const snapshot = compactStoredReportReplayInput(reportInput);
   const events = [{
+    event_type: "catalog_ingestion",
+    status: "recognized",
+    created_at: "2026-12-20T14:10:00.000Z",
+    payload: { platform: "tidal", catalogId: "1781812", fields: { artist: "Snapshot Artist", title: "Snapshot Track" } },
+  }, {
+    event_type: "catalog_ingestion",
+    status: "recognized",
+    created_at: "2026-12-20T14:11:00.000Z",
+    payload: { platform: "apple_music", catalogId: "269573405", fields: { artist: "Snapshot Artist", title: "Snapshot Track" } },
+  }, {
+    event_type: "catalog_ingestion",
+    status: "unavailable",
+    created_at: "2026-12-20T14:11:30.000Z",
+    payload: { platform: "spotify", catalogId: "USSM19902992", lookupType: "isrc", raw: { lookupType: "isrc" } },
+  }, {
     event_type: "report_generated",
     status: "completed",
     created_at: "2026-12-20T14:12:27.000Z",
@@ -292,7 +414,16 @@ it("replays immutable report inputs and refuses changed sonic DNA", () => {
   expect(result?.evidence).toMatchObject({
     artist: "Snapshot Artist",
     reportInputRecovery: "PERSISTED_REPORT_INPUT_SNAPSHOT_WITH_NEW_REVIEWS",
+    catalogMetadata: {
+      platform: "apple_music", catalogId: "269573405",
+      artist: "Snapshot Artist", title: "Snapshot Track",
+      evidenceStatus: "recognized",
+    },
   });
+  expect(result?.evidence.metadataSources).toEqual(expect.arrayContaining([
+    expect.objectContaining({ platform: "tidal", provider: "tidal", evidenceStatus: "recognized" }),
+    expect.objectContaining({ platform: "apple_music", provider: "apple_music", evidenceStatus: "recognized" }),
+  ]));
   expect(result?.assessment.executiveSummary).toBe("Snapshot assessment, not the current mutable database value.");
   expect(result?.marketPlacement).toMatchObject({ version: "snapshot-market-plan" });
   expect(result?.evidence.humanListeningReview).toMatchObject({ reviewerRole: "A&R reviewer" });
@@ -309,6 +440,17 @@ it("replays immutable report inputs and refuses changed sonic DNA", () => {
     events,
   });
   expect(changed).toBeNull();
+
+  const mismatchedEvents = events.map(event => event.event_type === "report_generated"
+    ? { ...event, payload: { tier: "full", reportInput: { ...snapshot, auditId: "different-job" } } }
+    : event);
+  const mismatchedAudit = buildStoredAuditReportInput({
+    job: { id: "job-snapshot", source_type: "master_audio", completed_at: "2026-12-20T14:12:27.000Z" },
+    sonicDna: storedDna,
+    assessment: null,
+    events: mismatchedEvents,
+  });
+  expect(mismatchedAudit).toBeNull();
 });
 
 it("continues to replay legacy immutable report snapshot version 2.0.0", () => {

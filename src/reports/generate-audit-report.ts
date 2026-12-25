@@ -2,7 +2,7 @@ import { PDFDocument, rgb, type PDFFont, type PDFPage } from "@cantoo/pdf-lib";
 import type { ArAssessment } from "../providers/groq/client.js";
 import type { MarketObservation } from "../intelligence/predictive-trend-engine.js";
 import { loadReportFonts } from "./fonts.js";
-import { hasReportableKeyCandidates, isReliableKey, isReliableTempo, hasMultipleTuningWindows, sanitizeAssessmentForEvidence, isReportableSwotItem } from "./evidence-guardrails.js";
+import { hasReportableKeyCandidates, isReliableKey, isReliableTempo, hasMultipleTuningWindows, sanitizeAssessmentForEvidence } from "./evidence-guardrails.js";
 import { buildStrengthRiskChartRows, chartPanelHeight, chartPanelLayoutErrors, countEvidenceLayers, drawChartPanel, type ChartPanelInput, type ChartRow } from "./charts.js";
 import { hasSubmittedMasterAudio } from "../audio/master-audio-evidence.js";
 import type { RealMasterAuditContract } from "../audio/real-master-contract.js";
@@ -12,7 +12,7 @@ import type { VocalArrangementAnalysis } from "../audio/vocal-arrangement-analys
 import { sanitizePublicReportLine, sanitizePublicReportText } from "./v2/public-language.js";
 import { buildReconciledArIntelligence, hasExecutableCampaignBrief } from "./v2/reconciled-ar-intelligence.js";
 import { adaptReportV2 } from "./v2/adapters.js";
-import { buildStrengthRiskSummary, buildSwotSmartSections } from "./v2/render.js";
+import { buildStrengthRiskSummary, buildSwotSmartLines, buildSwotSmartSections } from "./v2/render.js";
 
 export function strengthRiskChartDisclosure():string{
  return "Counts evidence-backed inferences across Strengths, Weaknesses, Opportunities and Threats. Proposed opportunities and generic fallback statements are not counted; the category counts are not a severity score or target number.";
@@ -60,6 +60,28 @@ const isValidVerificationDate=(value:unknown):boolean=>
  && Number.isFinite(Date.parse(value));
 const val=(v:unknown,fallback="Not supplied")=>text(v)||fallback;
 const metric=(v:unknown,decimals:number,fallback="Not supplied")=>typeof v==="number"&&Number.isFinite(v)?v.toFixed(decimals):val(v,fallback);
+
+export function catalogPopularityEvidenceLine(evidence: Record<string, unknown>): string {
+ const raw = evidence.catalogPopularity;
+ const score = typeof raw === "number" && Number.isFinite(raw) ? raw
+  : typeof raw === "string" && raw.trim() && Number.isFinite(Number(raw)) ? Number(raw) : null;
+ if (score === null) {
+  return "Provider catalogue-popularity field: unavailable. No popularity, audience or demand estimate is inferred.";
+ }
+ const scale = text(evidence.catalogPopularityScale);
+ const scaleLabel = scale === "0_1" ? "0–1 provider scale"
+  : scale === "0_100" ? "0–100 provider scale" : "provider scale not specified";
+ const fieldProvenance = evidence.fieldProvenance && typeof evidence.fieldProvenance === "object" && !Array.isArray(evidence.fieldProvenance)
+  ? evidence.fieldProvenance as Record<string, unknown> : {};
+ const rawProvider = text(evidence.platform) ?? text(evidence.catalogPopularitySource)
+  ?? text(fieldProvenance.catalogPopularity) ?? "DSP provider";
+ const provider = rawProvider.toLowerCase() === "tidal" ? "TIDAL"
+  : rawProvider.toLowerCase() === "apple_music" ? "Apple Music"
+  : rawProvider.toLowerCase() === "spotify" ? "Spotify"
+  : rawProvider.replace(/[_-]+/g, " ").replace(/(^|[ _-])([a-z])/g, (_match, prefix, letter) => prefix + letter.toUpperCase());
+ return provider + " catalogue-popularity field: " + score.toFixed(scale === "0_100" ? 1 : 3)
+  + " (" + scaleLabel + "). Provider-specific catalogue metadata only; not streams, listeners, audience share, playlist reach, demand or campaign performance.";
+}
 const EXTERNAL_ID_LABELS:Record<string,string>={spotify:"Spotify",apple_music:"Apple Music",tidal:"TIDAL",deezer:"Deezer",youtube_music:"YouTube Music",audiomack:"Audiomack",audd:"AudD",musicbrainz:"MusicBrainz"};
 function externalIdentifierValue(value:unknown):string[]{
  const scalar=(candidate:unknown):string|null=>{
@@ -297,11 +319,6 @@ function normalizeRmsEnvelopeWording(value:string):string {
 }
 export function reportableAssessmentItems(items:string[]):string[] {
  return items.map(professionalEvidenceLanguage).map((item)=>item.trim()).filter(Boolean);
-}
-function publicSwotItems(items:unknown):string[] {
- const values=Array.isArray(items)?items:[];
- return [...new Set(reconciledAssessmentItems(values.map(item=>sanitizePublicReportLine(String(item??""))).filter(Boolean))
-  .filter(isReportableSwotItem))].slice(0,10);
 }
 export function reconciledAssessmentItems(items:string[]):string[] {
  return reportableAssessmentItems(items.map(item=>String(item??"").trim()).filter(item=>
@@ -613,7 +630,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    {label:"Vocal-band energy",value:vocalBandEnergy,rationale:"Signal-derived proxy; not proof of human vocals"}
   ],shows:"Direct master-signal measurements and a signal-derived vocal-band proxy where an uploaded master is present.",cantShow:"Mastering quality, delivery compliance, vocal identity or audience response.",evidenceRefs:["sonicDna"]}];
  }
- if(title==="Strengths, risks and actions"||title==="Strengths and creative leverage"){
+ if(title==="Strengths, risks and actions"||title==="Strengths and creative leverage"||title==="SWOT analysis"){
   const swot=buildSwotSmartSections(i,a as unknown as Record<string,unknown>);
   const rows=swot.map(section=>({label:section.label[0]+section.label.slice(1).toLowerCase(),value:section.inferenceCount}));
   return [{title:"SWOT inference counts",kind:"swot",evidenceClass:"inferred",rows,
@@ -916,8 +933,7 @@ const curatorCampaignBody=[
  ...(playlistCandidateLines.length?["DSP playlist candidates aligned to the confirmed genre/adjacent lanes:",...playlistCandidateLines]:["No aligned DSP playlist candidates are currently available from the configured catalogue search APIs."]),
  playlistMoodSummary,
  (a.aAndRPositioning.rationale?.trim()||"No positioning rationale was supplied. Request artist-approved goals and creative proposition, then document the evidence behind any lane hypothesis.")]} ,
- {title:"Strengths and creative leverage",accent:"teal",body:publicSwotItems(a.strengths).length?publicSwotItems(a.strengths):["No creative strength is asserted without a human listening finding. Complete a time-coded review of hook, performance, arrangement and production before documenting a strength."]},
- {title:"Risks and diligence",accent:"coral",body:publicSwotItems(a.risks).length?publicSwotItems(a.risks):["No specific creative weakness is inferred from spectral or catalogue data alone. Review vocal/instrument balance, mix translation, dynamics, rights and delivery, and document only observed issues."]},
+ {title:"SWOT analysis",accent:"teal",body:buildSwotSmartLines(i).filter(line=>!/^Days\\s+\\d+/i.test(line))},
  {title:"Evidence-derived scorecard",accent:"blue",body:[score("Tempo and lane fit",a.scorecard.tempoLaneFit),score("Rhythmic consistency",a.scorecard.rhythmicConsistency),score("RMS-envelope spread (internal proxy) and RMS signal level",a.scorecard.dynamicRangeLoudness),score("Metadata completeness",a.scorecard.metadataCompleteness),score("Release readiness",a.scorecard.releaseReadiness)]},
  {title:"Human listening checklist (unscored)",accent:"violet",body:a.humanListeningChecklist.length?a.humanListeningChecklist:["Complete a time-coded human listening review of the hook, vocal/instrument distinction, provisional section boundaries, transitions and ending; retain uncertain findings as provisional."]},
  {title:"Production and arrangement guidance",accent:"teal",body:!hasAudio
@@ -983,7 +999,7 @@ const curatorCampaignBody=[
  ]}]:[])
  ]:[]),
  {title:"Commercial evidence, measurement and decision gates",accent:"blue",body:[
-   "Catalog popularity: "+val(e.catalogPopularity),"Audience telemetry: "+val(e.audienceTelemetry),
+   catalogPopularityEvidenceLine(e),"Audience telemetry: "+val(e.audienceTelemetry),
    ...(hasArtistDevelopmentEvidence(e)?["DECISION RECORD",...(a.releaseStrategy.recommendation.trim()?[a.releaseStrategy.recommendation]:[]),...a.releaseStrategy.priorities.map((p,n)=>"Priority "+(n+1)+": "+p)]:["No artist-level release strategy is approved. Request the artist objectives, repertoire, rights status, target audience and resource plan before committing campaign activity."]),
    "Evidence gaps: "+a.evidenceGaps.join(" "),"Limitations: "+a.limitations.join(" ")
   ]}

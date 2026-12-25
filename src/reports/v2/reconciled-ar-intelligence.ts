@@ -1,5 +1,5 @@
 import { isReliableKey, isReliableTempo } from "../evidence-guardrails.js";
-import { resolveMarketingLifecycle } from "../../strategy/release-lifecycle.js";
+import { isReleaseDateIndependentlyReconciled, resolveMarketingLifecycle } from "../../strategy/release-lifecycle.js";
 export type ReleaseDateStatus = {
   verdict: "DETERMINED" | "UNVERIFIED";
   context: "POST-RELEASE" | "UPCOMING" | "SOURCE-REPORTED RELEASE DATE" | "RELEASE DATE NOT RECONCILED";
@@ -69,40 +69,47 @@ function verifiedCommercialEvidence(evidence: UnknownRecord): boolean {
 }
 function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): ReleaseDateStatus {
   const provenance = record(evidence.fieldProvenance);
-  const releaseDateProvenance = record(provenance.releaseDate);
+  const reconciliationIdentity = record(record(evidence.reconciliation).identity);
+  const releaseDateProvenance = record(provenance.releaseDate ?? record(reconciliationIdentity.fieldProvenance).releaseDate);
   const rawSource = text(evidence.releaseDateSource)
     ?? text(provenance.releaseDate)
     ?? text(releaseDateProvenance.source)
     ?? text(releaseDateProvenance.provider)
+    ?? text(record(reconciliationIdentity.fieldProvenance).releaseDate)
     ?? "";
-  const directAttribution = Boolean(rawSource)
-    && !/^(?:unknown|unavailable|unverified|not_supplied|reconciled_tracks|catalogue|catalog|source_returned)$/i.test(rawSource);
-  const sourceRecords = [...(Array.isArray(evidence.metadataSources) ? evidence.metadataSources : []),
-    ...(Array.isArray(evidence.catalogSources) ? evidence.catalogSources : [])].map(record);
+  const sourceRecords = [
+    ...(Array.isArray(evidence.metadataSources) ? evidence.metadataSources : []),
+    ...(Array.isArray(evidence.catalogSources) ? evidence.catalogSources : []),
+  ].map(record);
   const dateClaims = sourceRecords.flatMap(item => {
     const provider = text(item.platform) ?? text(item.provider) ?? text(item.source);
-    const date = (text(item.releaseDate) ?? text(record(item.metadata).releaseDate)
+    const date = (text(item.releaseDate) ?? text(record(item.fields).releaseDate) ?? text(record(item.metadata).releaseDate)
       ?? text(record(item.catalogMetadata).releaseDate) ?? "").slice(0, 10);
     return provider && validCalendarDate(date)
       && !/^(?:reconciled_tracks|catalogue|catalog|source_returned|unknown|unavailable)$/i.test(provider)
-      ? [{ provider, date, day: Date.parse(date + "T00:00:00.000Z") / 86_400_000 }]
+      ? [{ provider, date }]
       : [];
   });
-  const dateSpreadDays = dateClaims.length > 1
-    ? (Math.max(...dateClaims.map(item => item.day)) - Math.min(...dateClaims.map(item => item.day)))
-    : 0;
-  // DSP release/availability dates can differ by up to two calendar days because
-  // territory delivery and ingestion are not simultaneous. Keep each claim visible,
-  // but do not turn that small difference into an identity/version conflict.
-  const sourceClaimsUsable = dateClaims.length > 0 && dateSpreadDays <= 2;
-  const evidenceDate = text(evidence.releaseDate) && validCalendarDate(text(evidence.releaseDate)!) ? text(evidence.releaseDate)! : "";
-  const date = evidenceDate || dateClaims[0]?.date || "";
-  const evidenceDateDay = evidenceDate ? Date.parse(evidenceDate + "T00:00:00.000Z") / 86_400_000 : null;
-  const evidenceDateAligned = evidenceDateDay === null || !sourceClaimsUsable
-    || dateClaims.some(item => Math.abs(item.day - evidenceDateDay) <= 2);
-  const attributed = directAttribution || (sourceClaimsUsable && evidenceDateAligned);
-  const source = sourceClaimsUsable
-    ? [...new Map(dateClaims.map(item => [item.provider, item])).values()].map(item => {
+  const distinctDates = [...new Set(dateClaims.map(item => item.date))];
+  const reconciliation = record(evidence.reconciliation);
+  const releaseDateEvidence = record(record(reconciliation.fieldEvidence ?? evidence.fieldEvidence).releaseDate);
+  // Platform availability/territory differences are not automatically a
+  // canonical release-date conflict. Actual source-returned releaseDate claims
+  // are compared in dateClaims/distinctDates below; explicit reconciliation
+  // conflicts remain blocking.
+  const releaseDateConflictRows = (Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : [])
+    .map(record).filter(item =>
+      String(item.field ?? "").replace(/[^a-z]/gi, "").toLowerCase() === "releasedate");
+  const releaseDateStatuses = [releaseDateEvidence.verificationStatus, releaseDateEvidence.conflictStatus]
+    .map(value => String(value ?? "").toLowerCase());
+  const explicitSourceConflict = releaseDateConflictRows.length > 0
+    || releaseDateStatuses.some(status => ["source_difference", "conflict", "conflicted"].includes(status));
+  const rawEvidenceDate = text(evidence.releaseDate) ?? text(reconciliationIdentity.releaseDate);
+  const evidenceDate = rawEvidenceDate && validCalendarDate(rawEvidenceDate) ? rawEvidenceDate : "";
+  const dateConflict = explicitSourceConflict || distinctDates.length > 1
+    || (distinctDates.length === 1 && evidenceDate && distinctDates[0] !== evidenceDate);
+  const source = dateClaims.length
+    ? dateClaims.map(item => {
         const provider = item.provider.toLowerCase() === "apple_music" ? "Apple Music"
           : item.provider.toLowerCase() === "tidal" ? "TIDAL"
           : item.provider.replace(/[_-]+/g, " ").replace(/(^|[ _-])([a-z])/g, (_match, prefix, letter) => prefix + letter.toUpperCase());
@@ -112,8 +119,16 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
     : rawSource.toLowerCase() === "musicbrainz" ? "MusicBrainz"
     : rawSource.toLowerCase() === "id3" ? "ID3"
     : rawSource.replace(/[_-]+/g, " ").replace(/(^|[ _-])([a-z])/g, (_match, prefix, letter) => prefix + letter.toUpperCase());
-  if (!validCalendarDate(date) || !attributed || (dateClaims.length > 1 && dateSpreadDays > 2)) {
-    return { verdict: "UNVERIFIED", context: "RELEASE DATE NOT RECONCILED", date: "Date not reconciled", source: "Source not reconciled" };
+  const independentlyReconciled = !dateConflict && isReleaseDateIndependentlyReconciled(evidence);
+  if (dateConflict) {
+    return { verdict: "UNVERIFIED", context: "RELEASE DATE NOT RECONCILED", date: "Date not reconciled", source: source || "Source dates differ" };
+  }
+  const date = evidenceDate || dateClaims[0]?.date || "";
+  if (!validCalendarDate(date)) {
+    return { verdict: "UNVERIFIED", context: "RELEASE DATE NOT RECONCILED", date: "Date not reconciled", source: source || "Source not reconciled" };
+  }
+  if (!independentlyReconciled) {
+    return { verdict: "UNVERIFIED", context: "SOURCE-REPORTED RELEASE DATE", date, source: source || "Source not reconciled" };
   }
   const auditDate = typeof generatedAt === "string" ? generatedAt.slice(0, 10) : "";
   const auditValid = validCalendarDate(auditDate);
@@ -121,7 +136,7 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
     verdict: "DETERMINED",
     context: auditValid && date < auditDate ? "POST-RELEASE" : "UPCOMING",
     date,
-    source
+    source,
   };
 }
 function descriptor(profile: UnknownRecord, key: string): number | null {

@@ -388,6 +388,20 @@ describe("Phillo evidence guardrails", () => {
     expect(risks).toContain("Competing key readings:");
   });
 
+  it("rejects the production-style spectral-balance claim as an unsupported creative strength", () => {
+    const sanitized = sanitizeAssessmentForEvidence({
+      ...baseAssessment,
+      strengths: [
+        "ACOUSTIC PROFILE shows a well-balanced spectral distribution (mid-band energy 0.38, low-band 0.51) suitable for diverse playback environments.",
+      ],
+    }, {
+      provenance: "uploaded_audio_master",
+      rmsEnvelopeSpreadDb: 11,
+    }, { catalogSources: [] });
+
+    expect(sanitized.strengths).toEqual([]);
+  });
+
   it("preserves tempo and lane claims when tempo confidence and provider genre evidence are adequate", () => {
     const result = sanitizeAssessmentForEvidence(baseAssessment, {
       provenance: "uploaded_audio_master",
@@ -669,6 +683,32 @@ describe("Phillo evidence guardrails", () => {
     expect(result.verificationMethod).toContain("Release details remain subject to independent source reconciliation.");
   });
 
+  it("removes unreviewed verse-chorus claims from comparison methodology", () => {
+    const assessment = {
+      ...baseAssessment,
+      verificationMethod: "First, verify the recording identity. Second, examine the audio file for pop-typical structural markers (verse-chorus form, length ~4 min, stereo field, moderate loudness) which are present in OBSERVED data. This multi-source triangulation establishes the Pop lane with high confidence.",
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, {
+      vocalArrangementAnalysis: {
+        arrangementAnalysis: {
+          sections: [
+            { label: "Verse 1", startSeconds: 10, endSeconds: 40, status: "PROVISIONAL", confidence: 0.81 },
+            { label: "Chorus 1", startSeconds: 40, endSeconds: 70, status: "PROVISIONAL", confidence: 0.79 },
+          ],
+        },
+      },
+    }, {
+      artist: "Michael Jackson",
+      title: "Human Nature",
+      genre: "Pop",
+      reconciliation: { reconciledFields: ["artist", "title", "genre"] },
+    });
+    expect(result.verificationMethod).not.toMatch(/pop-typical structural markers|verse-chorus form/i);
+    expect(result.verificationMethod).toMatch(/musical role labels remain unassigned pending human listening review/i);
+    expect(result.verificationMethod).toMatch(/provisional Pop lane hypothesis/i);
+    expect(result.verificationMethod).not.toMatch(/establishing the Pop lane with high confidence/i);
+  });
+
   it("removes whole-recording and release-date claims when only artist, title and album are reconciled", () => {
     const assessment = {
       ...baseAssessment,
@@ -798,16 +838,26 @@ describe("executive report specificity guardrails", () => {
       externalResearch: { items: [{ sourceQuality: "secondary", use: "context_only", sourceUrl: "https://example.invalid" }] },
     }) as any;
     expect(result.promotionPlan).toMatchObject({
-      preRelease: "", releaseWindow: "", postRelease: "",
-      contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "",
+      preRelease: expect.stringContaining("No artist-approved pre-release brief"),
+      releaseWindow: expect.stringContaining("Release date and edition details"),
+      postRelease: expect.stringContaining("No artist-approved post-release campaign brief"),
+      contentIdeas: [], pitchingAngles: [], playlistCategories: [],
+      industryPractice: expect.stringContaining("No source record for a named label or partner"),
     });
     expect(result.executionPlan).toEqual({ days30: "", days60: "", days90: "" });
-    expect(result.releaseStrategy).toEqual({ recommendation: "", priorities: [] });
+    expect(result.releaseStrategy.recommendation).toContain("Do not approve external campaign activity");
+    expect(result.releaseStrategy.priorities).toEqual([]);
     expect(result.productionArrangementGuidance).toBe("");
     expect(result.industryPractice).toBe("");
-    expect(result.labelPartnerFit).toMatchObject({ partnerProfile: "", criteriaToDemonstrate: [], diligenceBeforeContact: "", industryPractice: "" });
+    expect(result.labelPartnerFit).toMatchObject({
+      partnerProfile: expect.stringContaining("not established from this recording alone"),
+      criteriaToDemonstrate: [],
+      diligenceBeforeContact: expect.stringContaining("Before contact, verify"),
+      industryPractice: expect.stringContaining("No source record for a named label or partner"),
+    });
     expect(result.referencesToVerify).toEqual([]);
-    expect(result.laneHypothesis).toBe("");
+    expect(result.laneHypothesis).toContain("Source-returned genre context");
+    expect(result.laneHypothesis).toContain("not independently reconciled genre consensus");
   });
 
   it("does not let model-generated artist context authenticate its own campaign template", () => {
@@ -821,9 +871,12 @@ describe("executive report specificity guardrails", () => {
     const result = sanitizeAssessmentForEvidence(assessment, null, {}) as any;
     expect(result.promotionPlan.contentIdeas).toEqual([]);
     expect(result.promotionPlan.pitchingAngles).toEqual([]);
+    expect(result.promotionPlan.playlistCategories).toEqual([]);
+    expect(result.promotionPlan.preRelease).toContain("No artist-approved pre-release brief");
+    expect(result.promotionPlan.postRelease).toContain("No artist-approved post-release campaign brief");
     expect(result.executionPlan).toEqual({ days30: "", days60: "", days90: "" });
-    expect(result.releaseStrategy).toEqual({ recommendation: "", priorities: [] });
-    expect(result.labelPartnerFit.partnerProfile).toBe("");
+    expect(result.releaseStrategy.recommendation).toContain("Do not approve external campaign activity");
+    expect(result.labelPartnerFit.partnerProfile).toContain("not established from this recording alone");
   });
 
   it("preserves campaign strategy when artist goals and audience context are actually supplied", () => {
@@ -985,6 +1038,24 @@ describe("deterministic timeline fallback preservation", () => {
     expect(result.executionPlan).toEqual(executionPlan);
   });
 
+  it("retains a complete, lifecycle-aligned model timeline as an evidence-gathering plan when A&R confidence is low", () => {
+    const executionPlan = {
+      days30: "Days 1–30 — Reconcile the existing catalogue entry against the submitted DSP link and document identity and rights gaps. Owner: A&R lead. Deliverables: source register. Evidence: provider records. Success measure: each gap has a next action. Deadline: Day 30. Dependencies: source access. Go / hold: hold external pitching until identity and rights are clear.",
+      days60: "Days 31–60 — Prepare a post-release catalogue review and rights-cleared content test brief using artist-approved objectives. Owner: Campaign lead. Deliverables: approved test brief. Evidence: artist approval and dated research. Success measure: actions have owners and source records. Deadline: Day 60. Dependencies: rights clearance. Go / hold: activate only approved assets.",
+      days90: "Days 61–90 — Review attributable engagement and documented partner responses; record missing analytics without estimating demand. Owner: A&R lead. Deliverables: outcome review. Evidence: authenticated analytics and outreach log. Success measure: every result is source-attributed. Deadline: Day 90. Dependencies: analytics access. Go / hold: scale only where evidence supports.",
+    };
+    const result = sanitizeAssessmentForEvidence({
+      ...structuredClone(baseAssessment),
+      confidence: 0.42,
+      executionPlan,
+      generationProvenance: { executionPlanSource: "model" },
+    }, { provenance: "provider_metadata" }, {
+      releaseLifecycle: "POST_RELEASE",
+      sourceCombination: "master_and_dsp",
+    });
+    expect(result.executionPlan).toEqual(executionPlan);
+  });
+
   it("does not preserve malformed deterministic phases or model-authored timelines", () => {
     const valid = {
       days30: "Days 1–30 — Reconcile recording identity and rights evidence, complete human listening review, and deliver a dated evidence register with unresolved fields clearly marked.",
@@ -1042,6 +1113,69 @@ describe("production evidence claim reconciliation", () => {
     expect(sanitized.executiveSummary).toContain("release date and identifiers remain subject to independent source review");
     expect(sanitized.strengths).toEqual([]);
   });
+
+  it("rejects reconciled evidence labels that include a conflicting release-date field", () => {
+    const assessment = {
+      ...structuredClone(baseAssessment),
+      evidenceLabels: [
+        {
+          label: "RECONCILED",
+          claim: "Title, artist, album, and release date are reconciled between Tidal and Apple Music.",
+          source: "metadata reconciliation report",
+        },
+        {
+          label: "RECONCILED",
+          claim: "Artist, title and album match across Tidal and Apple Music.",
+          source: "metadata reconciliation report",
+        },
+      ],
+    };
+    const sanitized = sanitizeAssessmentForEvidence(assessment, {
+      provenance: "uploaded_audio_master",
+      durationSeconds: 245,
+    }, {
+      artist: "Example Artist",
+      title: "Example Track",
+      album: "Example Album",
+      releaseDate: "2026-01-01",
+      reconciliation: {
+        reconciledFields: ["artist", "title", "album"],
+        releaseContextDifferences: [{ field: "releaseDate", values: ["2026-01-01", "2026-01-02"] }],
+      },
+    });
+
+    expect(sanitized.evidenceLabels).toHaveLength(1);
+    expect(sanitized.evidenceLabels[0].claim).toMatch(/Artist, title and album match/i);
+  });
+
+  it("does not describe a single-provider genre tag as an inferred audio-model confidence", () => {
+    const assessment = {
+      ...structuredClone(baseAssessment),
+      evidenceLabels: [{
+        label: "INFERRED",
+        claim: "Primary genre Pop with confidence 1 derived from Apple Music provider weight.",
+        source: "genre classification model (disabled)",
+      }],
+    };
+    const sanitized = sanitizeAssessmentForEvidence(assessment, {
+      provenance: "uploaded_audio_master",
+      durationSeconds: 245,
+      genreClassification: {
+        primaryGenre: "Pop",
+        confidence: 1,
+        abstained: false,
+        genres: [{ label: "Pop", confidence: 1, sources: ["apple_music"] }],
+        model: { status: "disabled", predictions: [] },
+      },
+    }, {
+      genre: "Pop",
+      fieldProvenance: { genre: "apple_music" },
+      sources: [{ provider: "apple_music", status: "recognized", evidenceClass: "RECOGNIZED" }],
+    });
+
+    expect(sanitized.evidenceLabels).toEqual([]);
+    expect(sanitized.laneHypothesis).not.toBe("");
+  });
 });
 
 describe("creative SWOT evidence scope", () => {
@@ -1053,4 +1187,65 @@ describe("creative SWOT evidence scope", () => {
   it("excludes technical measurement methodology from creative strengths", () => {
     expect(isReportableSwotItem("Acoustic feature profiling successfully measures spectral density and dynamic range parameters from the master recording.")).toBe(false);
   });
+
+  it("does not turn historical release chronology into a creative strength", () => {
+    expect(isReportableSwotItem("External research confirms this was the fifth single from its parent album, supporting cultural relevance.")).toBe(false);
+  });
 });
+
+describe("SWOT evidence-gap separation", () => {
+  it("moves unavailable measurements, commercial telemetry and secondary research out of creative risks", () => {
+    const tempoRisk = "TEMPO could not be extracted (tempoConfidence 0.06), creating uncertainty for rhythm-based placements or remix projects.";
+    const rightsRisk = "NO explicit rights or publishing split data beyond label Sony Music; missing performer/songwriter credits may impede clearance.";
+    const commercialRisk = "LIMITED commercial telemetry (no sales, streaming counts) means marketability and revenue forecasts are undetermined.";
+    const researchRisk = "EXTERNAL research is secondary and confidence-rated 0.62; lack of primary source verification introduces potential factual gaps.";
+    const sanitized = sanitizeAssessmentForEvidence({
+      ...baseAssessment,
+      risks: [tempoRisk, rightsRisk, commercialRisk, researchRisk],
+      evidenceGaps: [],
+    }, {
+      provenance: "uploaded_audio_master",
+      bpm: null,
+      tempoConfidence: 0.06,
+      rhythmFeatures: { status: "insufficient_evidence" },
+    }, { catalogSources: [] });
+
+    expect(sanitized.risks).toEqual([rightsRisk]);
+    expect(sanitized.evidenceGaps).toEqual([tempoRisk, commercialRisk, researchRisk]);
+    expect(isReportableSwotItem(tempoRisk)).toBe(false);
+    expect(isReportableSwotItem(commercialRisk)).toBe(false);
+    expect(isReportableSwotItem(researchRisk)).toBe(false);
+  });
+});
+
+
+  it("replaces withheld promotion and label-fit fields with useful evidence-gap guidance instead of blank sections", () => {
+    const result = sanitizeAssessmentForEvidence({
+      ...baseAssessment,
+      promotionPlan: {
+        preRelease: "",
+        releaseWindow: "",
+        postRelease: "",
+        contentIdeas: [],
+        pitchingAngles: [],
+        playlistCategories: [],
+        industryPractice: "",
+      },
+      labelPartnerFit: {
+        partnerProfile: "",
+        criteriaToDemonstrate: [],
+        diligenceBeforeContact: "",
+        industryPractice: "",
+      },
+    }, {
+      bpm: null,
+      tempoConfidence: 0,
+      genreClassification: { primaryGenre: null, abstained: true, model: { status: "disabled" } },
+    }, {});
+    expect(result.promotionPlan.preRelease.trim().length).toBeGreaterThan(40);
+    expect(result.promotionPlan.postRelease.trim().length).toBeGreaterThan(40);
+    expect(result.labelPartnerFit.partnerProfile).toMatch(/not established|cannot be assessed/i);
+    expect(result.labelPartnerFit.diligenceBeforeContact).toMatch(/before (?:contact|outreach)/i);
+    expect(result.labelPartnerFit.criteriaToDemonstrate).toEqual([]);
+    expect(result.promotionPlan.playlistCategories).toEqual([]);
+  });

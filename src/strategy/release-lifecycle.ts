@@ -19,9 +19,42 @@ const hasHttpUrl = (value: unknown): boolean =>
     ? /^https?:\/\//i.test(value.trim())
     : Array.isArray(value) && value.some(item => typeof item === "string" && /^https?:\/\//i.test(item.trim()));
 
-/** A source-attributed, valid DSP/distributor date is usable as release context.
- * DSP availability dates can legitimately differ by territory or ingestion delay.
- * Those differences are retained as platform-specific context, not identity conflicts.
+function hasTraceableCataloguePresence(sources: UnknownRecord[], identity: UnknownRecord): boolean {
+  const artist = text(identity.artist) ?? text(identity.canonicalArtist);
+  const title = text(identity.title) ?? text(identity.canonicalTitle);
+  if (!artist || !title) return false;
+  const expectedHosts: Record<string, string[]> = {
+    spotify: ["open.spotify.com", "spotify.com"],
+    applemusic: ["music.apple.com"],
+    tidal: ["tidal.com"],
+    deezer: ["deezer.com"],
+    amazonmusic: ["amazon.com", "amazon.co.uk", "amazon.de", "amazon.co.jp"],
+    youtubemusic: ["music.youtube.com", "youtube.com"],
+    musicbrainz: ["musicbrainz.org"],
+    discogs: ["discogs.com"],
+  };
+  return sources.some(source => {
+    const provider = (text(source.platform) ?? text(source.provider) ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const catalogId = text(source.catalogId) ?? text(source.catalog_id);
+    const canonicalUrl = text(source.canonicalUrl) ?? text(source.sourceUrl) ?? text(source.url);
+    const status = String(source.status ?? source.evidenceClass ?? "").toLowerCase();
+    if (!canonicalUrl || !["recognized", "matched", "cross_checked"].includes(status)) return false;
+    // Parse the HTTPS authority without depending on runtime URL globals in
+    // test/worker sandboxes. Reject credentials, malformed authorities and
+    // provider/domain mismatches before treating the record as release evidence.
+    const match = canonicalUrl.match(/^https:\/\/([^/?#]+)(?:[/?#]|$)/i);
+    if (!match || match[1].includes("@")) return false;
+    const hostname = match[1].replace(/:\d+$/, "").toLowerCase();
+    const providerHostMatches=(expectedHosts[provider] ?? []).some(host =>
+      hostname === host || hostname.endsWith("." + host));
+    const trackPath=/\/(?:track|song|recording)\/[^/?#]+/i.test(canonicalUrl);
+    return providerHostMatches && Boolean(catalogId || trackPath);
+  });
+}
+/** A release date is determined only when two independently identified provider
+ * records agree on the same valid calendar date. Availability-date differences
+ * remain platform context, but a single provider or a provenance label alone
+ * cannot establish the canonical release date.
  */
 export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): boolean {
   const evidence = record(evidenceValue);
@@ -34,13 +67,52 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
   const parsed = new Date(Date.UTC(year, month - 1, day));
   if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) return false;
 
-  const provenance = record(evidence.fieldProvenance).releaseDate
-    ?? record(identity.fieldProvenance).releaseDate
-    ?? evidence.releaseDateSource;
-  const source = typeof provenance === "string"
-    ? text(provenance)
-    : text(record(provenance).source) ?? text(record(provenance).provider);
-  return Boolean(source && !/^(?:unknown|unavailable|unverified|not[_ -]?supplied|reconciled_tracks|catalogue|catalog|source_returned)$/i.test(source));
+  const reconciliation = record(evidence.reconciliation);
+  const reconciledFields = Array.isArray(reconciliation.reconciledFields) ? reconciliation.reconciledFields : [];
+  const fieldEvidence = record(reconciliation.fieldEvidence ?? evidence.fieldEvidence);
+  const releaseDateEvidence = record(fieldEvidence.releaseDate);
+  // releaseContextDifferences may describe platform availability/territory
+  // dates rather than a canonical release-date conflict. Treat only explicit
+  // reconciliation conflicts as hard conflicts here; independently returned
+  // metadata/catalogue releaseDate values are compared below and still block
+  // determination when their actual dates disagree.
+  const conflictRows = (Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : []).map(record);
+  const hasDateConflict = conflictRows.some(item =>
+    String(item.field ?? "").replace(/[^a-z]/gi, "").toLowerCase() === "releasedate");
+  // Platform availability/territory differences are context, not canonical
+  // release-date claims. Conflicts are checked against source records and
+  // explicit reconciliation conflicts instead.
+  const sourceRecords = [
+    ...(Array.isArray(evidence.metadataSources) ? evidence.metadataSources : []),
+    ...(Array.isArray(evidence.catalogSources) ? evidence.catalogSources : []),
+  ].map(record);
+  const sourceDates = sourceRecords.map(item =>
+    (text(item.releaseDate) ?? text(record(item.fields).releaseDate) ?? text(record(item.metadata).releaseDate)
+      ?? text(record(item.catalogMetadata).releaseDate) ?? "").slice(0, 10))
+    .filter(value => /^\d{4}-\d{2}-\d{2}$/.test(value));
+  const distinctSourceDates = [...new Set(sourceDates)];
+  const sourceDateConflict = distinctSourceDates.length > 1
+    || (distinctSourceDates.length === 1 && distinctSourceDates[0] !== date.slice(0, 10));
+  const releaseDateStatuses = [releaseDateEvidence.verificationStatus, releaseDateEvidence.conflictStatus]
+    .map(value => String(value ?? "").toLowerCase());
+  if (hasDateConflict || sourceDateConflict || releaseDateStatuses.some(status =>
+    ["source_difference", "conflict", "conflicted"].includes(status))) return false;
+
+  const normalizeProvider = (value: unknown) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const agreeingProviders = new Set(sourceRecords.flatMap(item => {
+    const provider = normalizeProvider(item.provider ?? item.platform ?? item.source);
+    const status = String(item.status ?? item.evidenceStatus ?? item.evidence_status ?? item.evidenceClass ?? "").toLowerCase();
+    const catalogReference = String(item.catalogId ?? item.catalog_id ?? item.id ?? item.canonicalUrl ?? item.canonical_url ?? "").trim();
+    const itemDate = (text(item.releaseDate) ?? text(record(item.fields).releaseDate) ?? text(record(item.metadata).releaseDate)
+      ?? text(record(item.catalogMetadata).releaseDate) ?? "").slice(0, 10);
+    return provider && catalogReference && itemDate === date.slice(0, 10)
+      && ["recognized", "matched", "reconciled", "confirmed", "verified"].includes(status)
+      ? [provider] : [];
+  }));
+  // A source label, a persisted reconciledFields flag, or one catalogue record
+  // is attribution—not independent agreement. Require two distinct provider
+  // records returning the same valid calendar date; date conflicts remain blocking.
+  return agreeingProviders.size >= 2;
 }
 
 export function resolveMarketingLifecycle(input: {
@@ -59,8 +131,8 @@ export function resolveMarketingLifecycle(input: {
   const sourceCombination = text(evidence.sourceCombination);
   const intakeConfirmsDspLink = sourceCombination === "master_and_dsp" || sourceCombination === "dsp_only";
   const executionConfirmsDspLink = input.executionMode === "combined" || input.executionMode === "dsp_link";
-  // A reconciled historical release date establishes post-release context,
-  // independently of whether a DSP link was supplied at intake.
+  // Lifecycle is selected by the submitted DSP destination/intake mode only.
+  // A historical date or catalogue presence cannot substitute for a DSP link.
   const dspLinkSupplied = suppliedLinks || intakeConfirmsDspLink || executionConfirmsDspLink;
 
   const catalogSources = Array.isArray(evidence.catalogSources)
@@ -71,9 +143,13 @@ export function resolveMarketingLifecycle(input: {
     .map(source => text(source.platform) ?? text(source.provider) ?? "DSP")
     .filter((value): value is string => Boolean(value));
   const reconciliation = record(evidence.reconciliation);
+  const reconciledIdentity = { ...evidence, ...record(reconciliation.identity) };
   const reconciledFields = Array.isArray(reconciliation.reconciledFields)
     ? reconciliation.reconciledFields
     : [];
+  const identityFieldsReconciled = reconciledFields.includes("artist") && reconciledFields.includes("title");
+  const traceableCataloguePresence = identityFieldsReconciled
+    && hasTraceableCataloguePresence(catalogSources, reconciledIdentity);
   const releaseDate = text(evidence.releaseDate);
 
   // Validate ISO calendar dates before using them as lifecycle evidence.
@@ -100,8 +176,8 @@ export function resolveMarketingLifecycle(input: {
   );
   const isrcMatched = Boolean(text(evidence.isrc))
     && reconciledFields.includes("isrc")
-    && matchedProviders.length > 0;
-  const postRelease = dspLinkSupplied || historicalReleaseDateReconciled;
+    && traceableCataloguePresence;
+  const postRelease = dspLinkSupplied;
 
   if (!postRelease) {
     return {
@@ -109,7 +185,9 @@ export function resolveMarketingLifecycle(input: {
       identityConfidence: "NOT_APPLICABLE",
       dspLinkSupplied: false,
       matchedProviders: [],
-      nextGate: "Prepare a pre-release campaign; confirm the recording identity, distributor delivery, rights and release date before scheduling. An unverified historical date alone does not establish a released track.",
+      nextGate: releaseDateDetermined
+        ? "A source-reconciled release date is available, but no DSP link was supplied; keep the lifecycle pre-release and confirm the release destination, recording identity, rights and delivery before activation."
+        : "Prepare a pre-release campaign; confirm the recording identity, distributor delivery, rights and release date before scheduling. A source-reported historical date alone does not establish a released track.",
       releaseDateDetermined,
     };
   }
@@ -119,6 +197,8 @@ export function resolveMarketingLifecycle(input: {
     nextGate = "Use matched provider and ISRC evidence to guide post-release growth; verify each additional release field independently.";
   } else if (historicalReleaseDateReconciled && !dspLinkSupplied) {
     nextGate = "A source-attributed historical release date is available; use the post-release strategy branch while confirming live DSP availability and the exact recording version.";
+  } else if (traceableCataloguePresence && !dspLinkSupplied && !historicalReleaseDateReconciled) {
+    nextGate = "A recognized, source-linked catalogue record is available for the reconciled artist and title; use the post-release strategy branch while confirming the exact uploaded recording version and platform availability.";
   } else {
     nextGate = "A DSP link was supplied, so use the post-release strategy branch; verify the exact ISRC, artist, title and release-version mapping before making catalogue-specific claims. Retain platform-specific release and availability dates; normal DSP delivery or ingestion differences do not imply a different recording.";
   }

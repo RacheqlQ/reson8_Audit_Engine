@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { analyzeEnergyFirstArrangement, attachPerturbationDiagnostic, loadReferenceArrangementCorpus, matchReferenceArrangements, referenceBoundaryAffinity } from "../src/audio/energy-arrangement-analysis.js";
+import { analyzeEnergyFirstArrangement, attachPerturbationDiagnostic, hasIndependentChorusRoleEvidence, hasIndependentVerseRoleEvidence, loadReferenceArrangementCorpus, matchReferenceArrangements, referenceBoundaryAffinity } from "../src/audio/energy-arrangement-analysis.js";
 import type { AnalysisWindow } from "../src/audio/vocal-arrangement-analysis.js";
+import type { CanonicalSectionRole } from "../src/audio/energy-arrangement-analysis.js";
 
 function windowsForTrack(durationSeconds: number, energyByBlock: number[], blockSeconds = 12): AnalysisWindow[] {
   const output: AnalysisWindow[] = [];
@@ -22,6 +23,30 @@ function windowsForTrack(durationSeconds: number, energyByBlock: number[], block
 }
 
 describe("energy-first arrangement analysis", () => {
+  it("does not call a repeated lower-energy passage a Verse without an independently supported Chorus", () => {
+    const repeatedVerseCandidate = {
+      repeated: true, vocalCoverage: 0.48, relativeEnergy: 0.42,
+      boundaryNovelty: 0.51, independentlySupportedChorusPresent: false,
+    };
+    expect(hasIndependentVerseRoleEvidence(repeatedVerseCandidate)).toBe(false);
+    expect(hasIndependentVerseRoleEvidence({
+      ...repeatedVerseCandidate, independentlySupportedChorusPresent: true,
+    })).toBe(true);
+    expect(hasIndependentChorusRoleEvidence({
+      repeated: true, vocalCoverage: 0.48, relativeEnergy: 0.81,
+      vocalCoverageLift: 0.16, boundaryNovelty: 0.52,
+    })).toBe(true);
+  });
+  it("supports genre-neutral canonical and human-reviewed local song-form roles", () => {
+    const roles: CanonicalSectionRole[] = [
+      "Intro", "Verse", "Chorus", "Refrain", "Pre-Chorus", "Post-Chorus",
+      "Hook", "Instrumental", "Breakdown", "Build-up", "Drop", "Interlude",
+      "Solo", "Bridge", "Outro", "Repeated Motif", "Evolving Passage",
+      "Through-composed", "Unclassified", "Section",
+    ];
+    expect(roles).toHaveLength(20);
+  });
+
   it("loads and validates all ten source-documented JSON reference manifests", () => {
     const corpus = loadReferenceArrangementCorpus();
     expect(corpus).toHaveLength(10);
@@ -116,6 +141,25 @@ describe("energy-first arrangement analysis", () => {
     expect(roles).not.toContain("Chorus");
     const labels = result.sections.map(section => section.displayLabel);
     expect(new Set(labels).size).toBe(labels.length);
+  });
+
+  it("withholds Verse labels for repeated vocal-led passages when no chorus contrast is independently supported", () => {
+    const base = windowsForTrack(72, [-27, -19, -10, -19, -10, -26], 12);
+    const windows = base.map(window => {
+      const block = Math.floor(window.startSeconds / 12);
+      const pattern = block === 1 || block === 3 ? 1 : block === 2 || block === 4 ? 2 : block;
+      return {
+        ...window,
+        vocalActivity: true,
+        lowBandRatio: pattern === 1 ? .16 : pattern === 2 ? .28 : .12,
+        spectralCentroidHz: pattern === 1 ? 1050 : pattern === 2 ? 1750 : 800 + pattern * 100,
+        chroma: Array.from({ length: 12 }, (_, index) => pattern === 1 ? Math.sin(index + 1) : pattern === 2 ? Math.cos(index + 1) : .1 * index),
+        mfcc: Array.from({ length: 13 }, (_, index) => pattern === 1 ? index : pattern === 2 ? index * 1.7 : index * .2),
+        spectralContrast: Array.from({ length: 6 }, (_, index) => pattern === 1 ? index : pattern === 2 ? index + 2 : index * .2),
+      };
+    });
+    const result = analyzeEnergyFirstArrangement(windows, 72, []);
+    expect(result.sections.some(section => section.role === "Verse")).toBe(false);
   });
 
   it("recognizes a rising pre-chorus only when it hands into a repeated higher-energy chorus", () => {
@@ -536,6 +580,24 @@ describe("independent chorus role evidence", () => {
     expect(hasIndependentChorusRoleEvidence({
       repeated: false, vocalCoverage: 0.72, relativeEnergy: 0.82,
       vocalCoverageLift: 0.24, boundaryNovelty: 0.55,
+    })).toBe(false);
+  });
+});
+
+describe("independent verse role evidence", () => {
+  it("requires a repeated vocal-led passage and a separately supported chorus contrast", async () => {
+    const { hasIndependentVerseRoleEvidence } = await import("../src/audio/energy-arrangement-analysis.js");
+    expect(hasIndependentVerseRoleEvidence({
+      repeated: true, vocalCoverage: 0.55, relativeEnergy: 0.48,
+      boundaryNovelty: 0.5, independentlySupportedChorusPresent: true,
+    })).toBe(true);
+    expect(hasIndependentVerseRoleEvidence({
+      repeated: true, vocalCoverage: 0.55, relativeEnergy: 0.48,
+      boundaryNovelty: 0.5, independentlySupportedChorusPresent: false,
+    })).toBe(false);
+    expect(hasIndependentVerseRoleEvidence({
+      repeated: true, vocalCoverage: 0.55, relativeEnergy: 0.48,
+      boundaryNovelty: 0.1, independentlySupportedChorusPresent: true,
     })).toBe(false);
   });
 });

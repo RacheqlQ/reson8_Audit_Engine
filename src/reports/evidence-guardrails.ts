@@ -5,7 +5,7 @@ import { isReleaseDateIndependentlyReconciled } from "../strategy/release-lifecy
 import { hasSubmittedMasterAudio } from "../audio/master-audio-evidence.js";
 export { MIN_RELIABLE_KEY_CONFIDENCE, MIN_RELIABLE_TEMPO_CONFIDENCE };
 
-const SWOT_OUT_OF_SCOPE = /(?:\bBPM\b|tempo reading|musical key|key reading|tonal centre|LUFS|loudness|RMS|dBFS|true peak|sample rate|spectral|vocal-band|vocal-range activity|vocal feature detection|vocal presence|vocal-like activity|voice identity|singer count|stream(?:s|ing)? count|listener count|revenue|commercial metrics|\bISRC\b|\bUPC\b|territory audience|audience data|marketability(?:\s+(?:score|cannot be scored))?|release[- ]edition metadata|release[- ]date differences|catalogue metadata|recording[- ]identity)/i;
+const SWOT_OUT_OF_SCOPE = /(?:\bBPM\b|tempo reading|tempo.{0,50}(?:could not be extracted|not extracted|unavailable|uncertain)|musical key|key reading|tonal centre|LUFS|loudness|RMS|dBFS|true peak|sample rate|spectral|vocal-band|vocal-range activity|vocal feature detection|vocal presence|vocal-like activity|voice identity|singer count|stream(?:s|ing)? count|listener count|revenue|commercial metrics|commercial telemetry|secondary research|primary source verification|\bISRC\b|\bUPC\b|territory audience|audience data|marketability(?:\s+(?:score|cannot be scored))?|release[- ]edition metadata|release[- ]date differences|catalogue metadata|recording[- ]identity|\b(?:first|second|third|fourth|fifth|sixth|lead|final)\s+single\b)/i;
 
 /** True only for creative A&R observations suitable for the SWOT page. */
 export function isReportableSwotItem(value: unknown): boolean {
@@ -364,7 +364,7 @@ function sanitizeStemVerificationClaims<T extends Record<string, any>>(value: T,
     }
     if (Array.isArray(item)) return item.map(rewrite);
     if (item && typeof item === "object") {
-      return Object.fromEntries(Object.entries(item as Record<string, unknown>).map(([key, child]) => [key, rewrite(child)]));
+      return Object.fromEntries(Object.entries(item as Record<string, unknown>).map(([key, child]) => [key, key === "evidenceLabels" ? child : rewrite(child)]));
     }
     return item;
   };
@@ -440,7 +440,8 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
           .replace(/First,\s*confirm that both providers independently assign[^.!?]*primary genre[^.!?]*[.!?]?/gi, "")
           .replace(/[^.!?]*\bstrong platform consensus\b[^.!?]*[.!?]?/gi, "")
           // Genre-source disclosures belong in verificationMethod, never in creative strengths or risks.
-          .replace(/[^.!?]*(?:\bgenre\b|Apple Music|ID3|Deezer|Spotify|Tidal)[^.!?]*[.!?]?/gi, "");
+          .replace(/[^.!?]*\bgenre\b[^.!?]*(?:Apple Music|ID3|Deezer|Spotify|Tidal)[^.!?]*[.!?]?/gi, "")
+          .replace(/[^.!?]*(?:Apple Music|ID3|Deezer|Spotify|Tidal)[^.!?]*\bgenre\b[^.!?]*[.!?]?/gi, "");
       }
       return result;
     }
@@ -450,7 +451,16 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
     }
     return item;
   };
-  return rewrite(value) as T;
+  const sanitized = rewrite(value) as T;
+  if (hasConflict("releaseDate") && Array.isArray((sanitized as Record<string, any>).evidenceLabels)) {
+    (sanitized as Record<string, any>).evidenceLabels = (sanitized as Record<string, any>).evidenceLabels
+      .filter((entry: unknown) => {
+        if (!entry || typeof entry !== "object" || Array.isArray(entry)) return false;
+        const claim = (entry as Record<string, unknown>).claim;
+        return typeof claim !== "string" || !/\brelease date\b/i.test(claim);
+      });
+  }
+  return sanitized;
 }
 
 function provisionalTonalResolution(
@@ -552,6 +562,55 @@ function deduplicateAssessmentFindings(value:unknown):unknown{
  });
 }
 
+function validatedModelExecutionPlan(
+  assessment: Record<string, any>,
+  evidence?: Record<string, unknown> | null,
+): Record<string, string> | null {
+  const provenance = assessment.generationProvenance;
+  if (!provenance || typeof provenance !== "object" || provenance.executionPlanSource !== "model") return null;
+  const plan = assessment.executionPlan;
+  if (!plan || typeof plan !== "object" || Array.isArray(plan)) return null;
+  const phases = [
+    { key: "days30", prefix: /^Days 1[–-]30\s*[—:-]/i },
+    { key: "days60", prefix: /^Days 31[–-]60\s*[—:-]/i },
+    { key: "days90", prefix: /^Days 61[–-]90\s*[—:-]/i },
+  ] as const;
+  const normalized = new Set<string>();
+  const result: Record<string, string> = {};
+  const requiredGates = [
+    /\bowner:\s*\S/i,
+    /\bdeliverables?:\s*\S/i,
+    /\bevidence:\s*\S/i,
+    /\bsuccess measure:\s*\S/i,
+    /\bdeadline:\s*\S/i,
+    /\bdependencies:\s*\S/i,
+    /\bgo\s*\/\s*hold:\s*\S/i,
+  ];
+  const postRelease = String(evidence?.releaseLifecycle ?? "").toUpperCase() === "POST_RELEASE";
+  for (const phase of phases) {
+    const value = plan[phase.key];
+    if (typeof value !== "string" || value.trim().length < 24 || !phase.prefix.test(value.trim())
+      || requiredGates.some(pattern => !pattern.test(value))
+      || /\b(?:guaranteed streams|guaranteed placement|guaranteed audience|projected demand|will achieve commercial success)\b/i.test(value)) return null;
+    if (postRelease) {
+      const launchPhrases = [...value.matchAll(/\b(?:pre[- ]release readiness|pre[- ]release campaign|upcoming release|release[- ]window launch|release[- ]day rollout)\b/gi)];
+      const hasActiveLaunchWork = launchPhrases.some(match => {
+        const index = match.index ?? 0;
+        const precedingClause = value.slice(0, index).split(/[;.!?]/).pop() ?? "";
+        const following = value.slice(index + match[0].length, index + match[0].length + 48);
+        return !(/\b(?:no|not|never|without|closed|already|past|passed)\b/i.test(precedingClause)
+          || /^\s*(?:is\s+)?(?:not applicable|closed|not scheduled|not proposed|not required|not needed|already passed|has passed)\b/i.test(following));
+      });
+      if (hasActiveLaunchWork) return null;
+    }
+    const key = value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    if (normalized.has(key)) return null;
+    normalized.add(key);
+    result[phase.key] = value;
+  }
+  return result;
+}
+
 function validatedDeterministicFallbackPlan(assessment: Record<string, any>): Record<string, string> | null {
   const provenance = assessment.generationProvenance;
   if (!provenance || typeof provenance !== "object" || provenance.executionPlanSource !== "deterministic_fallback") return null;
@@ -586,6 +645,8 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   // can misread the final phase's explicit "do not estimate demand" disclaimer
   // as a positive commercial claim and remove an otherwise valid execution phase.
   const deterministicFallbackPlan = validatedDeterministicFallbackPlan(assessment);
+  const modelExecutionPlan = validatedModelExecutionPlan(assessment, evidence);
+  const validatedExecutionPlan = deterministicFallbackPlan ?? modelExecutionPlan;
   const reliableTempo = isReliableTempo(sonicDna as TempoEvidence);
   const classification = sonicDna?.genreClassification;
   const genre = classification && typeof classification === "object"
@@ -593,6 +654,10 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     : null;
   const sourceEvidence = evidence && typeof evidence === "object" ? evidence : {};
   const campaignContextAvailable=hasTrackSpecificCampaignContext(sourceEvidence);
+  const lifecycleValue=String(sourceEvidence.releaseLifecycle??"").toUpperCase();
+  const sourceCombination=String(sourceEvidence.sourceCombination??"").toLowerCase();
+  const postReleaseContext=lifecycleValue==="POST_RELEASE"||sourceCombination==="master_and_dsp"||sourceCombination==="dsp_only"
+    ||sourceEvidence.sourceType==="dsp_link"||sourceEvidence.sourceType==="combined";
   const fieldProvenance = sourceEvidence.fieldProvenance && typeof sourceEvidence.fieldProvenance === "object"
     ? sourceEvidence.fieldProvenance as Record<string, unknown> : {};
   const genreCandidates = Array.isArray(genre?.genres)
@@ -622,7 +687,10 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     && /^(?:user|user_supplied|operator|intake|artist_supplied)$/i.test(String(fieldProvenance.genre ?? sourceEvidence.genreSource ?? "")));
   const artistContextText=JSON.stringify([sourceEvidence.artistProfile,sourceEvidence.artistDevelopmentContext,sourceEvidence.artistMarketContext,sourceEvidence.artistMarketPositioning]).toLowerCase();
   const hasArtistSuppliedGenre=GENRE_TAXONOMY.some(item=>item.label.length>=4&&artistContextText.includes(item.label.toLowerCase()));
-  const hasAudioGenreClassification=Boolean(genre&&typeof genre.primaryGenre==="string"&&genre.primaryGenre.trim()&&genre.abstained!==true&&typeof genre.confidence==="number"&&Number.isFinite(genre.confidence)&&genre.confidence>=0.38&&findGenre(genre.primaryGenre));
+  const genreModel = genre?.model && typeof genre.model === "object" ? genre.model as Record<string, unknown> : {};
+  const hasAudioGenreClassification=Boolean(genre&&genreModel.status!=="disabled"
+    &&typeof genre.primaryGenre==="string"&&genre.primaryGenre.trim()&&genre.abstained!==true
+    &&typeof genre.confidence==="number"&&Number.isFinite(genre.confidence)&&genre.confidence>=0.38&&findGenre(genre.primaryGenre));
   const hasGenreEvidence = hasSourceReturnedGenre||hasUserSuppliedGenre||hasArtistSuppliedGenre||hasAudioGenreClassification;
   let result = stripUnsupportedClaims(assessment, !reliableTempo, !hasGenreEvidence, !hasVerifiedCommercialMetrics(evidence), !hasVocalAnalysis(sonicDna), !isReliableKey(sonicDna)) as T;
   const measuredLoudness = sonicDna?.loudnessLufs;
@@ -643,6 +711,29 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   const genreProviderValue=genreProvider;
   const recognizedGenreSource=Boolean(genreProviderValue&&sourceRows.some(row=>String(row.provider??row.platform??"").trim().toLowerCase()===genreProviderValue.toLowerCase()&&["recognized","matched","cross_checked"].includes(String(row.status??"").trim().toLowerCase())));
   const mutableAssessment=result as Record<string,any>;
+  const arrangementRoot=sonicDna?.vocalArrangementAnalysis&&typeof sonicDna.vocalArrangementAnalysis==="object"
+    ?sonicDna.vocalArrangementAnalysis as Record<string,unknown>:{};
+  const arrangementAnalysis=arrangementRoot.arrangementAnalysis&&typeof arrangementRoot.arrangementAnalysis==="object"
+    ?arrangementRoot.arrangementAnalysis as Record<string,unknown>:{};
+  const arrangementSections=Array.isArray(arrangementAnalysis.sections)
+    ?arrangementAnalysis.sections.filter((section):section is Record<string,unknown>=>Boolean(section&&typeof section==="object"&&!Array.isArray(section))):[];
+  const hasUnreviewedPopFormLabels=arrangementSections.some(section=>{
+    const label=String(section.role??section.displayLabel??section.label??"");
+    if(!/\b(?:verse|chorus)\b/i.test(label))return false;
+    const status=String(section.status??"").toUpperCase();
+    const reviewSource=String(section.humanReviewSource??"").toUpperCase();
+    const reviewAuditId=String(section.humanReviewAuditId??"").trim();
+    return !(status==="HUMAN_REVIEWED"&&reviewSource==="USER_REVIEW"&&reviewAuditId);
+  });
+  if(hasUnreviewedPopFormLabels&&typeof mutableAssessment.verificationMethod==="string"){
+    mutableAssessment.verificationMethod=mutableAssessment.verificationMethod
+      .replace(/pop-typical structural markers\s*\([^)]*\)/gi,"neutral section-boundary evidence")
+      .replace(/\bverse[- ]chorus form\b/gi,"unclassified section structure")
+      .replace(/This multi-source triangulation establishes the ([^.!?]+) lane with high confidence\./gi,"This supports only a provisional $1 lane hypothesis pending independent listening review.");
+    if(!/musical role labels remain unassigned pending human listening review/i.test(mutableAssessment.verificationMethod)){
+      mutableAssessment.verificationMethod+=" Musical role labels remain unassigned pending human listening review.";
+    }
+  }
   // Remove unsupported conflicting genre labels from model-generated prose when
   // a catalogue provider has returned a different recording genre.
   if (hasGenreEvidence && sourceGenre && Array.isArray(sonicDna?.genreContext)) {
@@ -654,7 +745,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       if (typeof value === "string") {
         return conflictingTags.reduce((current, tag) => {
           const escaped = tag.split("").map(char => "\\^$.*+?()[]{}|".includes(char) ? "\\" + char : char).join("");
-          return current.replace(new RegExp("\\b" + escaped + "\\b", "gi"), sourceGenre + " (source-returned genre)");
+          return current.replace(new RegExp("\b" + escaped + "\b", "gi"), sourceGenre + " (source-returned genre)");
         }, value);
       }
       if (Array.isArray(value)) return value.map(replaceClaims);
@@ -670,7 +761,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   const artistProfileSupplied=[sourceEvidence.artistProfile,sourceEvidence.artistDevelopmentContext,sourceEvidence.artistMarketContext,sourceEvidence.artistMarketPositioning]
     .some(value=>value!==undefined&&value!==null&&((typeof value==="string"&&value.trim().length>0)||(typeof value==="object"&&Object.keys(value as Record<string,unknown>).length>0)));
   if(typeof mutableAssessment.creativeIdentity==="string"
-    &&/\\b(?:historically|historical|catalog(?:ue)? collaborations?|collaborat(?:ion|ions|ed)|artist legacy|career-defining|influential catalogue|in the tradition of|in the style of)\\b/i.test(mutableAssessment.creativeIdentity)
+    &&/\b(?:historically|historical|catalog(?:ue)? collaborations?|collaborat(?:ion|ions|ed)|artist legacy|career-defining|influential catalogue|in the tradition of|in the style of)\b/i.test(mutableAssessment.creativeIdentity)
     &&!artistProfileSupplied){
     // A recording audit cannot substantiate an artist-history or catalogue-collaboration claim.
     mutableAssessment.creativeIdentity="";
@@ -693,11 +784,21 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       ?mutableAssessment.promotionPlan as Record<string,unknown>:{};
     mutableAssessment.promotionPlan={
       ...promotion,
-      preRelease:retainEvidenceBackedGapCopy(promotion.preRelease),
-      releaseWindow:retainEvidenceBackedGapCopy(promotion.releaseWindow),
-      postRelease:retainEvidenceBackedGapCopy(promotion.postRelease),
+      preRelease:postReleaseContext
+        ? "Pre-release work is not applicable because this recording is already released; no pre-release activity is recommended."
+        : retainEvidenceBackedGapCopy(promotion.preRelease)
+          || "No artist-approved pre-release brief or release details were supplied; confirm whether a future release is planned and document the objective before proposing pre-release activity.",
+      releaseWindow:postReleaseContext
+        ? "Retrospective audit only: review actual delivery history and dated release-window records; do not schedule a new original-release campaign."
+        : retainEvidenceBackedGapCopy(promotion.releaseWindow)
+          || "Release date and edition details remain unresolved or were not supplied; reconcile the source records before scheduling any release-window activity.",
+      postRelease:postReleaseContext
+        ? "No artist-approved post-release campaign brief or audience objective was supplied; obtain the current objective, approved assets and platform-native performance data before proposing a post-release content refresh or audience-development activity."
+        : retainEvidenceBackedGapCopy(promotion.postRelease)
+          || "No artist-approved post-release campaign brief or audience objective was supplied; obtain the objective, approved assets and platform-native performance data before recommending activation or scale.",
       contentIdeas:[],pitchingAngles:[],playlistCategories:[],
-      industryPractice:retainEvidenceBackedGapCopy(promotion.industryPractice),
+      industryPractice:retainEvidenceBackedGapCopy(promotion.industryPractice)
+        || "No source record for a named label or partner was supplied; verify its current published criteria before making partner-specific claims.",
     };
     const execution=mutableAssessment.executionPlan&&typeof mutableAssessment.executionPlan==="object"&&!Array.isArray(mutableAssessment.executionPlan)
       ?mutableAssessment.executionPlan as Record<string,unknown>:{};
@@ -714,14 +815,27 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     const release=mutableAssessment.releaseStrategy&&typeof mutableAssessment.releaseStrategy==="object"&&!Array.isArray(mutableAssessment.releaseStrategy)
       ?mutableAssessment.releaseStrategy as Record<string,unknown>:{};
     mutableAssessment.releaseStrategy={
-      recommendation:retainEvidenceBackedGapCopy(release.recommendation),
+      recommendation:retainEvidenceBackedGapCopy(release.recommendation)
+        || "Do not approve external campaign activity until recording identity, release version, rights clearance and the artist-approved objective have been documented; keep each unresolved item visible as a decision gate.",
       priorities:Array.isArray(release.priorities)?release.priorities.filter(isEvidenceBackedGapText):[],
     };
     const labelFit=mutableAssessment.labelPartnerFit&&typeof mutableAssessment.labelPartnerFit==="object"&&!Array.isArray(mutableAssessment.labelPartnerFit)
       ?mutableAssessment.labelPartnerFit as Record<string,unknown>:{};
-    mutableAssessment.labelPartnerFit={...labelFit,partnerProfile:"",criteriaToDemonstrate:[],diligenceBeforeContact:"",industryPractice:""};
+    mutableAssessment.labelPartnerFit={
+      ...labelFit,
+      partnerProfile:retainEvidenceBackedGapCopy(labelFit.partnerProfile)
+        || "Label or partner fit is not established from this recording alone; compare the artist-approved profile, repertoire and objectives against a named partner's current catalogue before recommending contact.",
+      criteriaToDemonstrate:Array.isArray(labelFit.criteriaToDemonstrate)?labelFit.criteriaToDemonstrate.filter(isEvidenceBackedGapText):[],
+      diligenceBeforeContact:retainEvidenceBackedGapCopy(labelFit.diligenceBeforeContact)
+        || "Before contact, verify the exact recording identity and release version, artist-approved objectives, master and composition rights, credits, and the named partner's current submission requirements.",
+      industryPractice:retainEvidenceBackedGapCopy(labelFit.industryPractice)
+        || "No source record for a named label or partner was supplied; verify its current published criteria before making partner-specific industry-practice claims.",
+    };
     if (typeof mutableAssessment.industryPractice !== "string") mutableAssessment.industryPractice="";
-    mutableAssessment.laneHypothesis=retainEvidenceBackedGapCopy(mutableAssessment.laneHypothesis);
+    const retainedLaneHypothesis=retainEvidenceBackedGapCopy(mutableAssessment.laneHypothesis);
+    mutableAssessment.laneHypothesis=retainedLaneHypothesis || (hasSourceReturnedGenre
+      ? "Source-returned genre context: "+sourceGenre+" ("+genreProvider+"). This is a provisional catalogue cue, not independently reconciled genre consensus or proven regional scene fit."
+      : "No independently supported creative lane is established; complete a human listening review and confirm artist-approved positioning before making a lane recommendation.");
     mutableAssessment.referencesToVerify=Array.isArray(mutableAssessment.referencesToVerify)?mutableAssessment.referencesToVerify.filter(isEvidenceBackedGapText):[];
   }
   if(Array.isArray(mutableAssessment.strengths))mutableAssessment.strengths=deduplicateAssessmentFindings(mutableAssessment.strengths);
@@ -759,6 +873,20 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   }
 
   const mutable = result as Record<string, any>;
+  if (Array.isArray(mutable.risks)) {
+    const evidenceLimitations = mutable.risks.filter((risk: unknown): risk is string =>
+      typeof risk === "string" && (
+        /\b(?:tempo|key|vocal)\b.{0,90}\b(?:could not be extracted|not extracted|unavailable|unresolved|not determined)\b/i.test(risk)
+        || /\b(?:limited|no|missing|unavailable)\b.{0,70}\b(?:commercial|audience|streaming|sales|playlist|market)\s+(?:telemetry|data|metrics|counts)\b/i.test(risk)
+        || /\b(?:secondary research|lack of primary source verification|not independently verified)\b/i.test(risk)
+      ));
+    if (evidenceLimitations.length) {
+      mutable.risks = mutable.risks.filter((risk: unknown) => typeof risk === "string" && !evidenceLimitations.includes(risk));
+      const existingGaps = Array.isArray(mutable.evidenceGaps)
+        ? mutable.evidenceGaps.filter((gap: unknown): gap is string => typeof gap === "string" && gap.trim().length > 0) : [];
+      mutable.evidenceGaps = [...new Set([...existingGaps, ...evidenceLimitations])];
+    }
+  }
   // Listening checklist entries are human review prompts, not asserted findings.
   // Preserve the supplied prompts even when their wording mentions listeners,
   // replay or lane concepts that the claim sanitizer correctly suppresses elsewhere.
@@ -960,6 +1088,20 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       if (!hasUploadedAudioMaster && record.label === "OBSERVED") return false;
       if (record.source === "synthetic_audio_fixture") return false;
       const claim = typeof record.claim === "string" ? record.claim : "";
+      const source = typeof record.source === "string" ? record.source : "";
+      if (claim.trim().length < 8 || source.trim().length < 2) return false;
+      if (!hasAudioGenreClassification && record.label === "INFERRED" && /\bgenre\b/i.test(claim)) return false;
+      if (record.label === "RECONCILED") {
+        const fieldPatterns: Array<[string, RegExp]> = [
+          ["artist", /\bartist\b/i], ["title", /\btitle\b/i], ["album", /\balbum\b/i],
+          ["releaseDate", /\brelease[ -]date\b/i], ["isrc", /\bisrc\b/i],
+          ["upc", /\b(?:upc|ean)\b/i], ["label", /\blabel\b/i],
+        ];
+        const claimedFields = fieldPatterns.filter(([, pattern]) => pattern.test(claim)).map(([field]) => field);
+        if (claimedFields.length
+            ? claimedFields.some(field => !reconciledFields.includes(field) || hasIdentityConflict(field))
+            : !identityFullyReconciled) return false;
+      }
       if (!reliableTempo && /\b(?:tempo|bpm|beats per minute)\b/i.test(claim)) return false;
       if (!isReliableKey(sonicDna as Record<string, unknown> | null | undefined) && /\b(?:key|mode|major|minor|tonic)\b/i.test(claim)) return false;
       if (!hasVocalAnalysis(sonicDna) && /\b(?:vocal|instrumental|singing|singer|voice)\b/i.test(claim)) return false;
@@ -967,8 +1109,49 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       return true;
     });
   }
+  const originalEvidenceLabels = Array.isArray(assessment.evidenceLabels) ? assessment.evidenceLabels : [];
+  const identityReconciliation = sourceEvidence.reconciliation && typeof sourceEvidence.reconciliation === "object"
+    ? sourceEvidence.reconciliation as Record<string, unknown> : {};
+  const supportedReconciledFields = Array.isArray(identityReconciliation.reconciledFields)
+    ? identityReconciliation.reconciledFields.filter((field): field is string => typeof field === "string") : [];
+  const identityConflictRecords = [
+    ...(Array.isArray(identityReconciliation.conflicts) ? identityReconciliation.conflicts : []),
+    ...(Array.isArray(identityReconciliation.releaseContextDifferences) ? identityReconciliation.releaseContextDifferences : []),
+  ].filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object" && !Array.isArray(item)));
+  const hasEvidenceFieldConflict = (field: string) => identityConflictRecords.some(item =>
+    String(item.field ?? "").replace(/[^a-z]/gi, "").toLowerCase() === field.toLowerCase());
+  const fieldPatterns: Array<[string, RegExp]> = [
+    ["artist", /\bartist\b/i], ["title", /\btitle\b/i], ["album", /\balbum\b/i],
+    ["releaseDate", /\brelease[ -]date\b/i], ["isrc", /\bisrc\b/i],
+    ["upc", /\b(?:upc|ean)\b/i], ["label", /\blabel\b/i],
+  ];
+  const reconciledEvidenceLabels = originalEvidenceLabels.filter((entry: unknown) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return false;
+    const label = entry as Record<string, unknown>;
+    if (label.label !== "RECONCILED" || typeof label.claim !== "string" || typeof label.source !== "string") return false;
+    const claimedFields = fieldPatterns.filter(([, pattern]) => pattern.test(label.claim as string)).map(([field]) => field);
+    return claimedFields.length > 0 && claimedFields.every(field =>
+      supportedReconciledFields.includes(field) && !hasEvidenceFieldConflict(field));
+  });
+  if (reconciledEvidenceLabels.length) {
+    const current = Array.isArray(mutable.evidenceLabels) ? mutable.evidenceLabels : [];
+    const existingKeys = new Set(current.map((entry: unknown) => {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) return "";
+      const item = entry as Record<string, unknown>;
+      return String(item.claim ?? "") + "|" + String(item.source ?? "");
+    }));
+    mutable.evidenceLabels = [...current, ...reconciledEvidenceLabels.filter((entry: unknown) => {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) return false;
+      const item = entry as Record<string, unknown>;
+      return !existingKeys.has(String(item.claim ?? "") + "|" + String(item.source ?? ""));
+    })];
+  }
   if (!hasGenreEvidence && typeof mutable.laneHypothesis === "string") {
     mutable.laneHypothesis = "";
+  }
+  else if (hasSourceReturnedGenre && typeof mutable.laneHypothesis === "string" && !mutable.laneHypothesis.trim()) {
+    mutable.laneHypothesis = "Source-returned genre cue: " + sourceGenre
+      + ". This is a catalogue descriptor from one provider, not an audio-model confidence or cross-platform consensus.";
   }
   if (!hasVerifiedCommercialMetrics(evidence) && mutable.commercialRead) {
     mutable.commercialRead = {
@@ -1028,7 +1211,9 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       ...mutable.labelPartnerFit, partnerProfile: "", criteriaToDemonstrate: [],
       diligenceBeforeContact: "", industryPractice: "",
     };
-    if (mutable.executionPlan) mutable.executionPlan = { days30: "", days60: "", days90: "" };
+    if (mutable.executionPlan) mutable.executionPlan = validatedExecutionPlan
+      ? { ...validatedExecutionPlan }
+      : { days30: "", days60: "", days90: "" };
     if (typeof mutable.productionArrangementGuidance === "string") mutable.productionArrangementGuidance = "";
     if (Array.isArray(mutable.listeningChecks)) mutable.listeningChecks = [];
   }
@@ -1045,10 +1230,20 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       priorities: Array.isArray(mutable.releaseStrategy.priorities) ? mutable.releaseStrategy.priorities.filter(isEvidenceBackedGapText) : [],
     };
     if (mutable.promotionPlan) mutable.promotionPlan = {
-      ...mutable.promotionPlan, preRelease: retainEvidenceBackedGapCopy(mutable.promotionPlan.preRelease),
-      releaseWindow: retainEvidenceBackedGapCopy(mutable.promotionPlan.releaseWindow),
-      postRelease: retainEvidenceBackedGapCopy(mutable.promotionPlan.postRelease),
-      contentIdeas: [], pitchingAngles: [], playlistCategories: [], industryPractice: "",
+      ...mutable.promotionPlan,
+      preRelease: postReleaseContext
+        ? "Pre-release work is not applicable because this recording is already released; no pre-release activity is recommended."
+        : retainEvidenceBackedGapCopy(mutable.promotionPlan.preRelease),
+      releaseWindow: postReleaseContext
+        ? "Retrospective audit only: review actual delivery history and dated release-window records; do not schedule a new original-release campaign."
+        : retainEvidenceBackedGapCopy(mutable.promotionPlan.releaseWindow),
+      postRelease: retainEvidenceBackedGapCopy(mutable.promotionPlan.postRelease)
+        || (postReleaseContext
+          ? "No artist-approved post-release campaign brief or audience objective was supplied; obtain the current objective, approved assets and platform-native performance data before proposing a post-release content refresh or audience-development activity."
+          : ""),
+      contentIdeas: [], pitchingAngles: [], playlistCategories: [],
+      industryPractice: retainEvidenceBackedGapCopy(mutable.promotionPlan.industryPractice)
+        || "No source record for a named label or partner was supplied; verify its current published criteria before making partner-specific claims.",
     };
     const executionGenerationProvenance = mutable.generationProvenance && typeof mutable.generationProvenance === "object"
       ? mutable.generationProvenance as Record<string, unknown> : {};
@@ -1056,7 +1251,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     // The deterministic timeline is already an evidence-gap plan, not an
     // unsupported model campaign. Preserve its three distinct phases even
     // when no uploaded master or campaign brief exists.
-    if (mutable.executionPlan && !hasDeterministicTimeline) mutable.executionPlan = {
+    if (mutable.executionPlan && !hasDeterministicTimeline && !modelExecutionPlan) mutable.executionPlan = {
       days30: retainEvidenceBackedGapCopy(mutable.executionPlan.days30),
       days60: retainEvidenceBackedGapCopy(mutable.executionPlan.days60),
       days90: retainEvidenceBackedGapCopy(mutable.executionPlan.days90),
@@ -1123,10 +1318,11 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     if(typeof reviewed.industryPractice==="string"&&keyConflict.test(reviewed.industryPractice))reviewed.industryPractice="";
     if(Array.isArray(reviewed.listeningChecks))reviewed.listeningChecks=reviewed.listeningChecks.filter(item=>typeof item!=="string"||!keyConflict.test(item));
   }
-  if (deterministicFallbackPlan) {
-    // Restore only the three distinct, phase-labelled and evidence-gated fallback
-    // actions. Model-authored timelines remain subject to narrative sanitization.
-    (result as Record<string, any>).executionPlan = { ...deterministicFallbackPlan };
+  if (validatedExecutionPlan) {
+    // Preserve only three distinct phases with all seven execution gates.
+    // Provider output has already passed local schema, word-count and lifecycle checks;
+    // this operational plan remains useful even when creative A&R confidence is low.
+    (result as Record<string, any>).executionPlan = { ...validatedExecutionPlan };
   }
   return result;
 }

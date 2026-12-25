@@ -72,6 +72,7 @@ describe("complete reviewer-facing SWOT content", () => {
     expect(sections[0].items.length).toBeGreaterThan(0);
     expect(sections[1].items.length).toBeGreaterThan(0);
      expect(sections[2].items).toEqual([]);
+     expect(sections[2].disclosure).toMatch(/Action:|not established|not available|human review|evidence/i);
      expect(sections[3].items.length).toBeGreaterThan(0);
      expect(buildSwotSmartLines(input)[2]).toMatch(/Action:/i);
      expect(buildSwotSmartLines(input)[3]).toMatch(/THREATS:.*release package.*rights, credits and version identity/i);
@@ -215,7 +216,7 @@ describe("cover and identity reconciliation consistency", () => {
     input.evidence.releaseDate = "1982-11-30";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
     input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
-    expect(buildCoverReleaseDateLabel(input)).toBe("1982-11-30");
+    expect(buildCoverReleaseDateLabel(input)).toBe("Release date pending");
   });
 });
 
@@ -235,7 +236,9 @@ describe("Page 3 arrangement evidence gate", () => {
       { label: "Verse 1", startSeconds: 8, endSeconds: 16, confidence: 0.68, status: "PROVISIONAL", provisional: true },
       { label: "Chorus 1", startSeconds: 16, endSeconds: 24, confidence: 0.75, status: "PROVISIONAL", provisional: true },
     ];
-    expect(getReportableArrangementSequence(sections).map(section => section.label)).toEqual(["Intro", "Verse 1", "Chorus 1"]);
+    const reportable=getReportableArrangementSequence(sections);
+    expect(reportable.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3"]);
+    expect(reportable.map(section => section.candidateRole)).toEqual(["Intro", "Verse 1", "Chorus 1"]);
   });
 });
 
@@ -305,7 +308,7 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       { label: "2", startSeconds: 0, endSeconds: 8, ...testSectionEvidence },
       { label: "3", startSeconds: 8, endSeconds: 16, ...testSectionEvidence },
       { label: "Verse 1", startSeconds: 16, endSeconds: 32, ...testSectionEvidence },
-    ]).map(section => section.label)).toEqual(["Section 1", "Section 2", "Verse 1"]);
+    ]).map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3"]);
   });
 
   it("never restores a low-confidence song-form label from a stale displayLabel", () => {
@@ -324,7 +327,8 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       { label: "Chorus", startSeconds: 16, endSeconds: 32, repeat_group: "chorus", repeat_index: 1, ...testSectionEvidence },
       { label: "Chorus", startSeconds: 32, endSeconds: 48, repeat_group: "chorus", repeat_index: 2, ...testSectionEvidence },
     ]);
-    expect(sections.map(section => section.label)).toEqual(["Verse 1", "Chorus 1", "Chorus 2"]);
+    expect(sections.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3"]);
+    expect(sections.map(section => section.candidateRole)).toEqual(["Verse 1", "Chorus 1", "Chorus 2"]);
     expect(sections).toHaveLength(3);
   });
 
@@ -334,7 +338,8 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       { label: "Final Chorus", startSeconds: 8, endSeconds: 32, ...testSectionEvidence },
       { label: "Outro", startSeconds: 32, endSeconds: 40, ...testSectionEvidence },
     ]);
-    expect(sections.map(section => section.label)).toEqual(["Intro", "Chorus", "Outro"]);
+    expect(sections.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3"]);
+    expect(sections.map(section => section.candidateRole)).toEqual(["Intro", "Chorus", "Outro"]);
   });
 
   it("keeps a machine Pre-Chorus label only when the next section is Chorus or Final Chorus", () => {
@@ -344,8 +349,9 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       { label: "Bridge", startSeconds: 24, endSeconds: 36, ...testSectionEvidence },
       { label: "Outro", startSeconds: 36, endSeconds: 48, ...testSectionEvidence },
     ]);
-    expect(sections.map(section => section.label)).toEqual(["Verse 1", "Section 2", "Bridge", "Section 4"]);
-    expect(sections[1]).toMatchObject({ status: "ABSTAINED", abstained: true });
+    expect(sections.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3", "Section 4"]);
+    expect(sections.map(section => section.candidateRole)).toEqual(["Verse 1", "Pre-Chorus", "Bridge", "Outro"]);
+    expect(sections[1]).toMatchObject({ status: "ABSTAINED", abstained: true, candidateRoleStatus: "ABSTAINED" });
   });
 
   it("does not override a human-reviewed Pre-Chorus label when a reviewer has confirmed it", () => {
@@ -362,7 +368,8 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       { label: "Hook", startSeconds: 0, endSeconds: 12, ...testSectionEvidence },
       { label: "Ostinato", startSeconds: 12, endSeconds: 28, ...testSectionEvidence },
     ]);
-    expect(sections.map(section => section.label)).toEqual(["Hook", "Ostinato"]);
+    expect(sections.map(section => section.label)).toEqual(["Section 1", "Section 2"]);
+    expect(sections.map(section => section.candidateRole)).toEqual(["Hook", "Ostinato"]);
   });
 
   it("preserves overlapping source boundaries and flags both affected sections for review", () => {
@@ -384,7 +391,8 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       { label: "Bridge", startSeconds: 24, endSeconds: 36, ...testSectionEvidence },
       { label: "Outro", startSeconds: 36, endSeconds: 48, ...testSectionEvidence },
     ]);
-    expect(sections.map(section => section.label)).toEqual(["Chorus 1", "Chorus 2", "Bridge", "Section 4"]);
+    expect(sections.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3", "Section 4"]);
+    expect(sections.map(section => section.candidateRole)).toEqual(["Chorus 1", "Chorus 2", "Bridge", "Outro"]);
   });
 
   it("keeps Final Chorus only for a repeated chorus in the terminal position", () => {
@@ -395,7 +403,8 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       { label: "Final Chorus", startSeconds: 40, endSeconds: 56, ...testSectionEvidence },
       { label: "Outro", startSeconds: 56, endSeconds: 64, ...testSectionEvidence },
     ]);
-    expect(sections.map(section => section.label)).toEqual(["Verse 1", "Chorus 1", "Bridge", "Final Chorus", "Outro"]);
+    expect(sections.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3", "Section 4", "Section 5"]);
+    expect(sections.map(section => section.candidateRole)).toEqual(["Verse 1", "Chorus 1", "Bridge", "Final Chorus", "Outro"]);
   });
 
   it("distinguishes human-reviewed, provisional and abstained section labels on Page 3", () => {
@@ -404,10 +413,14 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
     })).toBe("HUMAN REVIEWED");
     expect(buildArrangementSectionStatusLabel({
       status: "PROVISIONAL", confidence: 0.72,
-    })).toBe("PROV 72%");
+    })).toBe("ROLE HYPOTHESIS 72%");
     expect(buildArrangementSectionStatusLabel({
       status: "ABSTAINED", abstained: true, confidence: 0.25,
-    })).toBe("UNCLASSIFIED");
+    })).toBe("ROLE UNASSIGNED");
+    expect(buildArrangementSectionStatusLabel({
+      status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW",
+      humanReviewAuditId: "review-1", abstained: true,
+    })).toBe("REVIEWED · ROLE UNASSIGNED");
   });
 
   it("formats vocal interval labels with a stable mm:ss separator", () => {
@@ -494,11 +507,15 @@ describe("Page 3 canonical arrangement evidence", () => {
         detectedTransitions: [],
       },
     };
-    const page3 = buildPage3ArrangementEvidence(input).sections.map(section => section.label);
-    const page7 = buildArrangementGuidanceSummary(input);
-    expect(page3).toEqual(["Intro", "Section 2", "Verse 1"]);
-    expect(page7).toContain("Intro, Section 2, Verse 1");
-    expect(page7).not.toContain("Chorus");
+    const sections=buildPage3ArrangementEvidence(input).sections;
+    const page3=sections.map(section=>section.label);
+    const page7=buildArrangementGuidanceSummary(input);
+    expect(page3).toEqual(["Section 1", "Section 2", "Section 3"]);
+    expect(sections.map(section=>section.candidateRole)).toEqual(["Intro", "Chorus", "Verse 1"]);
+    expect(page7).toContain("Section 1, Section 2, Section 3");
+    expect(page7).toContain("Section 1 may be Intro");
+    expect(page7).toContain("Section 3 may be Verse");
+    expect(page7).not.toContain("Section 2 may be Chorus");
   });
 
   it("preserves human-reviewed section labels independently of machine confidence thresholds", () => {
@@ -525,8 +542,11 @@ describe("Page 3 canonical arrangement evidence", () => {
     };
     const sections = buildPage3ArrangementEvidence(input).sections;
     expect(sections.map(section => section.label)).toEqual(["Hook", "Vamp", "Outro"]);
+    expect(sections.every(section => section.status === "HUMAN_REVIEWED")).toBe(true);
+    expect(sections.every(section => section.abstained === false && section.provisional === false)).toBe(true);
     expect(sections[1]).toMatchObject({ localSongFormExtension: true, localExtensionReviewRequired: false });
     expect(sections.every(section => section.status === "HUMAN_REVIEWED")).toBe(true);
+    expect(sections.every(section => section.abstained === false && section.provisional === false)).toBe(true);
   });
 
   it("preserves human-reviewed roles in legacy inferredSections as well as canonical sections", () => {
@@ -569,8 +589,14 @@ describe("Page 3 canonical arrangement evidence", () => {
       },
     };
     const sections = buildPage3ArrangementEvidence(input).sections;
-    const vamp = sections.find(section => section.label === "Vamp");
-    expect(vamp).toMatchObject({ status: "REVIEW_REQUIRED", localExtensionReviewRequired: true });
+    const vamp = sections.find(section => section.candidateRole === "Vamp");
+    expect(vamp).toMatchObject({
+      label: "Section 2",
+      candidateRole: "Vamp",
+      status: "REVIEW_REQUIRED",
+      localSongFormExtension: true,
+      localExtensionReviewRequired: true,
+    });
     expect(buildArrangementSectionStatusLabel(vamp)).toBe("LOCAL REVIEW");
     expect(buildArrangementGuidanceSummary(input)).toMatch(/local song-form term.*listening review/i);
     expect(buildSectionArrangementRecommendations(input).join(" ")).toMatch(/local song-form term retained for review/i);
@@ -594,7 +620,7 @@ describe("Page 3 canonical arrangement evidence", () => {
     ]);
     expect(sections.map(section => section.boundaryConflict)).toEqual([true, true, undefined]);
     expect(buildArrangementGuidanceSummary(input)).toMatch(/overlapping section boundaries.*listening review/i);
-    expect(buildSectionArrangementRecommendations(input).join(" ")).toMatch(/overlapping boundary retained.*before making section-specific edits/i);
+    expect(buildSectionArrangementRecommendations(input).join(" ")).toMatch(/overlapping section boundaries are retained for listening review/i);
   });
 
   it("keeps annotated repeated chorus occurrences distinct and chronologically numbered on Page 3", () => {
@@ -614,10 +640,13 @@ describe("Page 3 canonical arrangement evidence", () => {
     };
     const sections = buildPage3ArrangementEvidence(input).sections;
     expect(sections.map(section => section.label)).toEqual([
+      "Section 1", "Section 2", "Section 3", "Section 4", "Section 5", "Section 6",
+    ]);
+    expect(sections.map(section => section.candidateRole)).toEqual([
       "Verse 1", "Chorus 1", "Chorus 2", "Bridge", "Final Chorus", "Outro",
     ]);
     expect(sections).toHaveLength(6);
-    expect(buildArrangementGuidanceSummary(input)).toContain("Verse 1, Chorus 1, Chorus 2, Bridge, Final Chorus, Outro");
+    expect(buildArrangementGuidanceSummary(input)).toContain("Section 1, Section 2, Section 3, Section 4, Section 5, Section 6");
   });
 });
 
@@ -691,8 +720,11 @@ describe("Page 8 dual energy contour model", () => {
     };
     const model = reportV2Render.buildPage8EnergyContourModel(input);
     expect(model.original.available).toBe(true);
-    expect(model.suggested.sections.map(section => section.label)).toEqual(["Intro", "Section 3", "Chorus 1"]);
+    expect(model.suggested.sections.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3"]);
+    expect(model.suggested.sections.map(section => section.candidateRole)).toEqual(["Intro", undefined, "Chorus 1"]);
     expect(model.summary).toContain("Section 3");
+    expect(model.summary).toContain("Section 1 may be Intro");
+    expect(model.summary).toContain("Section 3 may be Chorus 1");
     expect(model.summary).not.toContain("no reliably labelled sections");
   });
 
@@ -736,11 +768,11 @@ describe("Page 8 dual energy contour model", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.evidence.reconciliation = {
       ...(input.evidence.reconciliation ?? {}),
-      releaseContextDifferences: [
+      conflicts: [
         { field: "releaseDate", values: ["1982-11-30", "1982-11-29"] },
       ],
     };
-    expect(buildCoverReleaseDateLabel(input)).toBe("2025-08-24");
+    expect(buildCoverReleaseDateLabel(input)).toBe("Release date conflict");
   });
 
   it("keeps signal-only vocal diagnostics out of creative SWOT while retaining them in cadence analysis", () => {
@@ -916,10 +948,11 @@ describe("Page 8 dual energy contour model", () => {
     const model = reportV2Render.buildPage8EnergyContourModel(input);
     expect(model.suggested.available).toBe(true);
     expect(model.suggested.points).toHaveLength(201);
-    expect(model.summary).toContain("First chorus arrives at 60.00s");
-    expect(model.summary).toContain("Nearest tentative beat grid anchor: 60.00s");
+    expect(model.summary).toContain("No human-reviewed Verse or Chorus role is available");
+    expect(model.summary).not.toContain("First chorus arrives at 60.00s");
+    expect(model.summary).not.toContain("Nearest tentative beat grid anchor: 60.00s");
     expect(model.suggested.sections.map((section: any) => section.label)).toEqual([
-      "Intro", "Verse 1", "Chorus 1", "Verse 2",
+      "Section 1", "Section 2", "Section 3", "Section 4",
     ]);
   });
 
@@ -943,10 +976,10 @@ describe("Page 8 dual energy contour model", () => {
     };
     const model = reportV2Render.buildPage8EnergyContourModel(input);
     expect(model.suggested.sections.map((section: any) => section.label))
-      .toEqual(["Intro", "Verse 1", "Section 3", "Chorus 1"]);
+      .toEqual(["Section 1", "Section 2", "Section 3", "Section 4"]);
     expect(model.transitions.transitions).toHaveLength(3);
     expect(model.transitions.transitions[1]).toMatchObject({
-      fromLabel: "Verse 1",
+      fromLabel: "Section 2",
       toLabel: "Section 3",
     });
   });
@@ -970,7 +1003,7 @@ describe("Page 8 dual energy contour model", () => {
     expect(model.original.available).toBe(false);
     expect(model.original.points).toEqual([]);
     expect(model.suggested.sections.map((section: any) => section.label))
-      .toEqual(["Intro", "Verse 1", "Chorus"]);
+      .toEqual(["Section 1", "Section 2", "Section 3"]);
     expect(model.suggested.sections).toHaveLength(3);
   });
 
@@ -1127,19 +1160,12 @@ describe("evidence-led proposed arrangement contour", () => {
     expect(model.suggested.rhythmBasis).toBe("TENTATIVE_BEAT_GRID");
     expect(model.suggested.points).toHaveLength(201);
     expect(model.suggested.sections.map(section => section.label)).toEqual([
-      "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Bridge", "Final Chorus", "Outro",
+      "Section 1", "Section 2", "Section 3", "Section 4", "Section 5", "Section 6", "Section 7", "Section 8",
     ]);
-    const firstChorus = model.suggested.sections.find(section => section.label === "Chorus 1")!;
-    const finalChorus = model.suggested.sections.find(section => section.label === "Final Chorus")!;
-    expect(firstChorus.ruleFired).toMatch(/^CHORUS_ENTRY_LIFT(?: \+ FIRST_CHORUS_HOOK_REVIEW)?$/);
-    expect(firstChorus.energy - firstChorus.measuredEnergy).toBeGreaterThan(0);
-    expect(firstChorus.adjustment).toBeLessThanOrEqual(0.32);
-    expect(firstChorus.energy).toBeLessThanOrEqual(5);
-    expect(firstChorus.recommendation).toContain("tentative beat grid");
-    expect(finalChorus.ruleFired).toBe("FINAL_CHORUS_PAYOFF");
-    expect(finalChorus.energy - finalChorus.measuredEnergy).toBeGreaterThanOrEqual(0.35);
-    expect(model.summary).toContain("Chorus 1:");
-    expect(model.summary).toContain("Final Chorus:");
+    expect(model.suggested.sections.every(section => section.adjustment === 0)).toBe(true);
+    expect(model.suggested.sections.every(section => section.ruleFired === "MEASURED_ENERGY_PRESERVED")).toBe(true);
+    expect(model.summary).toMatch(/role-specific adjustments are withheld|human listening review/i);
+    expect(model.summary).not.toMatch(/Chorus 1:|Final Chorus:/);
   });
 
   it("uses a neutral flat contour when no measured RMS series is available", () => {
@@ -1315,6 +1341,9 @@ describe("Phillo signal and cover rendering regressions", () => {
 
   it("keeps signed loudness and abstains on weak arrangement roles", () => {
     const input = structuredClone(philloAuditInput) as any;
+    // Exercise the no-review path independently of the separately tested,
+    // exact-identity legacy Phillo listening review.
+    input.auditId = "phillo-no-human-review-fixture";
     const loudness = reportV2Render.metricBlock(adaptReportV2(input), input)
       .find(block => block.label === "LOUDNESS / SIGNAL")?.value ?? "";
     expect(loudness).toMatch(/^-11\.4 LUFS/);
@@ -1324,11 +1353,10 @@ describe("Phillo signal and cover rendering regressions", () => {
     expect(input.vocalAndSectionPageData.inferredSections.every((section: any) =>
       section.label.startsWith("Section ") && section.status === "ABSTAINED" && section.confidence === 0.25
     )).toBe(true);
-    expect(reportV2Render.mergedVocalArrangementSource(input).humanArrangementReview)
-      .toMatchObject({ status: "CONFIRMED", scope: "terminal_sections" });
+    expect(reportV2Render.mergedVocalArrangementSource(input).humanArrangementReview).toBeUndefined();
     const positioning = reportV2Render.buildMandatoryArAnswerLines(input).join(" ");
-    expect(positioning).toMatch(/Final Chorus (?:→|->) Outro/);
-    expect(positioning).toContain("20 blocks remain unclassified");
+    expect(positioning).not.toMatch(/Final Chorus (?:→|->) Outro/);
+    expect(positioning).toContain("24 blocks remain unclassified");
     expect(positioning).toMatch(/human listening review/i);
     expect(positioning).not.toMatch(/Intro 0:02|T1 0:02|0:03-0:03/);
     expect(positioning).not.toMatch(/Intro 0:02|T1 0:02|0:03-0:03/);
@@ -1340,6 +1368,69 @@ describe("Phillo signal and cover rendering regressions", () => {
 });
 
 describe("arrangement section normalization", () => {
+  it("preserves a human rejection as an abstained neutral interval with review provenance", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.auditId = "review-reject-test";
+    input.sonicDna = { ...input.sonicDna, durationSeconds: 20 };
+    input.vocalAndSectionPageData = {
+      arrangementAnalysis: { status: "AVAILABLE", sections: [
+        { id: "S1", label: "Chorus", startSeconds: 0, endSeconds: 10, status: "PROVISIONAL", provisional: true, confidence: 0.62 },
+        { id: "S2", label: "Section 2", startSeconds: 10, endSeconds: 20, status: "ABSTAINED", abstained: true, confidence: 0.25 },
+      ] },
+      inferredSections: [],
+    };
+    input.evidence.humanListeningReview = {
+      auditId: input.auditId,
+      reviewer: "human_listener", submittedAt: "2026-12-23T12:00:00.000Z", revision: 2,
+      decisions: [{
+        id: "decision-reject", category: "section", decision: "reject",
+        automatedLabel: "Chorus", startSeconds: 0, endSeconds: 10,
+        note: "The repeated pattern does not establish a chorus role.",
+      }],
+    };
+    const sections = reportV2Render.buildPage3ArrangementEvidence(input).sections;
+    expect(sections[0]).toMatchObject({
+      label: "Section 1", status: "HUMAN_REVIEWED", abstained: true, provisional: true,
+      humanReviewAuditId: "review-reject-test", humanReviewDecisionId: "decision-reject",
+      startSeconds: 0, endSeconds: 10,
+    });
+    expect(sections[1]).toMatchObject({ label: "Section 2", status: "ABSTAINED", startSeconds: 10, endSeconds: 20 });
+  });
+  it("applies human corrections only to reviewed intervals and preserves unrelated sections", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.auditId = "review-scope-test";
+    input.sonicDna = { ...input.sonicDna, durationSeconds: 50 };
+    input.vocalAndSectionPageData = {
+      arrangementAnalysis: { status: "AVAILABLE", sections: [
+        { id: "S1", label: "Section 1", startSeconds: 0, endSeconds: 10, status: "ABSTAINED", abstained: true, confidence: 0.25 },
+        { id: "S2", label: "Section 2", startSeconds: 10, endSeconds: 20, status: "ABSTAINED", abstained: true, confidence: 0.25 },
+        { id: "S3", label: "Section 3", startSeconds: 20, endSeconds: 30, status: "ABSTAINED", abstained: true, confidence: 0.25 },
+        { id: "S4", label: "Section 4", startSeconds: 30, endSeconds: 40, status: "ABSTAINED", abstained: true, confidence: 0.25 },
+        { id: "S5", label: "Section 5", startSeconds: 40, endSeconds: 50, status: "ABSTAINED", abstained: true, confidence: 0.25 },
+      ] },
+      inferredSections: [],
+    };
+    input.evidence.humanListeningReview = {
+      auditId: input.auditId,
+      reviewer: "human_listener", submittedAt: "2026-12-23T12:00:00.000Z", revision: 1,
+      decisions: [
+        { id: "decision-refrain", category: "section", decision: "correct", automatedLabel: "Section 2", correctedLabel: "Refrain", startSeconds: 10, endSeconds: 20, note: "The repeated passage functions as a refrain." },
+        { id: "decision-final", category: "section", decision: "correct", automatedLabel: "Section 4", correctedLabel: "Final Chorus", startSeconds: 30, endSeconds: 40, note: "Human listener confirmed the final repeated section." },
+        { id: "decision-outro", category: "section", decision: "correct", automatedLabel: "Section 5", correctedLabel: "Outro", startSeconds: 40, endSeconds: 50, note: "Human listener confirmed the closing passage." },
+      ],
+    };
+    const sections = reportV2Render.buildPage3ArrangementEvidence(input).sections;
+    expect(sections).toHaveLength(5);
+    expect(sections[0]).toMatchObject({ label: "Section 1", status: "ABSTAINED", startSeconds: 0, endSeconds: 10 });
+    expect(sections[1]).toMatchObject({
+      label: "Refrain", status: "HUMAN_REVIEWED", humanReviewAuditId: "review-scope-test",
+      humanReviewDecisionId: "decision-refrain", startSeconds: 10, endSeconds: 20,
+    });
+    expect(sections[2]).toMatchObject({ label: "Section 3", status: "ABSTAINED", startSeconds: 20, endSeconds: 30 });
+    expect(sections[3]).toMatchObject({ label: "Final Chorus", status: "HUMAN_REVIEWED", startSeconds: 30, endSeconds: 40 });
+    expect(sections[4]).toMatchObject({ label: "Outro", status: "HUMAN_REVIEWED", startSeconds: 40, endSeconds: 50 });
+  });
+
   it("preserves overlapping source boundaries, flags conflicts and merges adjacent duplicate labels", () => {
     const sections = reportV2Render.normalizeArrangementSections([
       { index: 1, label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true, ...testSectionEvidence },
@@ -1348,10 +1439,11 @@ describe("arrangement section normalization", () => {
       { index: 4, label: "Chorus", startSeconds: 29, endSeconds: 45, provisional: true, ...testSectionEvidence },
     ]);
     expect(sections.map(({ label, startSeconds, endSeconds }) => ({ label, startSeconds, endSeconds }))).toEqual([
-      { label: "Intro", startSeconds: 0, endSeconds: 10 },
-      { label: "Verse 1", startSeconds: 8, endSeconds: 30 },
-      { label: "Chorus", startSeconds: 29, endSeconds: 45 },
+      { label: "Section 1", startSeconds: 0, endSeconds: 10 },
+      { label: "Section 2", startSeconds: 8, endSeconds: 30 },
+      { label: "Section 3", startSeconds: 29, endSeconds: 45 },
     ]);
+    expect(sections.map(section => section.candidateRole)).toEqual(["Intro", "Verse 1", "Chorus"]);
     expect(sections.map(section => section.boundaryReviewRequired)).toEqual([true, true, true]);
   });
 
@@ -1366,6 +1458,9 @@ describe("arrangement section normalization", () => {
       { label: "Final Chorus", startSeconds: 88, endSeconds: 104, provisional: true, ...testSectionEvidence },
     ]);
     expect(sections.map(section => section.label)).toEqual([
+      "Section 1", "Section 2", "Section 3", "Section 4", "Section 5", "Section 6", "Section 7",
+    ]);
+    expect(sections.map(section => section.candidateRole)).toEqual([
       "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Verse 3", "Final Chorus",
     ]);
   });
@@ -1572,6 +1667,10 @@ describe("v2 decision and date framing", () => {
     input.evidence.releaseDate = "2025-06-01";
     input.evidence.dspLink = "https://open.spotify.com/track/lifecycle-fixture";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
+    input.evidence.metadataSources = [
+      { platform: "apple_music", catalogId: "apple-generated-date", releaseDate: "2025-06-01", evidenceStatus: "recognized" },
+      { platform: "tidal", catalogId: "tidal-generated-date", releaseDate: "2025-06-01", evidenceStatus: "recognized" },
+    ];
     input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
     expect(buildReleaseFramingLine(input)).toContain("Target release date");
     input.generatedAt = "2025-12-01T00:00:00.000Z";
@@ -1655,6 +1754,10 @@ describe("reader-facing A&R report editorial standard", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.releaseDate = "1982-11-30";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
+    input.evidence.metadataSources = [
+      { platform: "apple_music", catalogId: "apple-editorial-date", releaseDate: "1982-11-30", evidenceStatus: "recognized" },
+      { platform: "tidal", catalogId: "tidal-editorial-date", releaseDate: "1982-11-30", evidenceStatus: "recognized" },
+    ];
     input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
     const cover = buildCoverReleaseDateLabel(input);
     const framing = buildReleaseFramingLine(input);
@@ -1920,8 +2023,8 @@ describe("DSP playlist matrix evidence provenance", () => {
   });
 });
 
-describe("canonical arrangement labels in the report adapter", () => {
-  it("uses chronological Verse and Chorus occurrence numbers in the report adapter", () => {
+describe("canonical arrangement boundaries in the report adapter", () => {
+  it("keeps unreviewed role hypotheses separate from chronological boundary labels", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.vocalAndSectionPageData = {
       arrangementAnalysis: {
@@ -1935,8 +2038,12 @@ describe("canonical arrangement labels in the report adapter", () => {
     };
     const adapted = adaptReportV2(input);
     expect(adapted.structure?.map(section => section.label)).toEqual([
+      "Section 1", "Section 2", "Section 3", "Section 4",
+    ]);
+    expect(adapted.structure?.map(section => section.candidateRole)).toEqual([
       "Intro", "Verse 1", "Chorus 1", "Verse 2",
     ]);
+    expect(adapted.structure?.every(section => section.roleEvidenceComplete === false)).toBe(true);
   });
 });
 
@@ -2412,7 +2519,7 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     expect(swotSmart).not.toContain("T1 0:18");
     expect(swotSmart).not.toContain("Full-mix vocal-band activity was detected across 34.2% of the recording");
     expect(reportV2Render.buildVocalCadenceSummaryLine(input)).toContain("34.2%");
-    expect(reportV2Render.buildMandatoryArAnswerLines(input)[1]).toContain("Normalized macro arrangement: Intro, Verse 1, Chorus");
+    expect(reportV2Render.buildMandatoryArAnswerLines(input)[1]).toContain("4 blocks remain unclassified");
     expect(reportV2Render.buildMandatoryArAnswerLines(input)[1]).not.toContain(", Outro");
     const sample = await PDFDocument.load(await generateAuditReportV2(input, "sample"));
     const full = await PDFDocument.load(await generateAuditReportV2(input, "full"));
@@ -2469,7 +2576,7 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     ];
     input.vocalAndSectionPageData = {};
     const arrangementLine = reportV2Render.buildMandatoryArAnswerLines(input)[1];
-    expect(arrangementLine).toContain("Normalized macro arrangement: Intro, Verse 1, Chorus 1, Final Chorus");
+    expect(arrangementLine).toContain("4 blocks remain unclassified");
     expect(arrangementLine).not.toContain("block remains unclassified.");
     const vocalLine = reportV2Render.buildVocalCadenceSummaryLine(input);
     expect(vocalLine).toContain("Vocal-range activity detected across 34.0%");
@@ -2646,12 +2753,17 @@ describe("v2 report structure and release framing regressions", () => {
   it("requires field-level release-date reconciliation even when a catalogue record is recognized", () => {
     const input = structuredClone(philloAuditInput) as any;
     const pending = reportV2Render.buildReleaseDateStatus(input);
-    expect(pending.verdict).toBe("DETERMINED");
-    expect(reportV2Render.buildCoverReleaseDateLabel(input)).toBe("2025-08-24");
+    expect(pending.verdict).toBe("UNVERIFIED");
+    expect(reportV2Render.buildCoverReleaseDateLabel(input)).toBe("Release date pending");
     input.evidence.reconciliation = {
       ...(input.evidence.reconciliation ?? {}),
       reconciledFields: ["releaseDate"],
     };
+    expect(reportV2Render.buildReleaseDateStatus(input).verdict).toBe("UNVERIFIED");
+    input.evidence.metadataSources = [
+      { platform: "apple_music", catalogId: "apple-date-1", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+      { platform: "tidal", catalogId: "tidal-date-1", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+    ];
     const determined = reportV2Render.buildReleaseDateStatus(input);
     expect(determined.verdict).toBe("DETERMINED");
     expect(determined.context).toBe("POST-RELEASE");
@@ -2665,6 +2777,10 @@ describe("v2 report structure and release framing regressions", () => {
     input.evidence.releaseDate = "2025-08-24";
     input.generatedAt = "2026-11-21T00:00:00.000Z";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
+    input.evidence.metadataSources = [
+      { platform: "apple_music", catalogId: "apple-date-2", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+      { platform: "tidal", catalogId: "tidal-date-2", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+    ];
     input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
     const status = reportV2Render.buildReleaseDateStatus(input);
     expect(status.verdict).toBe("DETERMINED");
@@ -2680,6 +2796,10 @@ describe("v2 final-page and executive report contracts", () => {
     input.evidence.dspLink = "https://open.spotify.com/track/executive-summary-fixture";
     input.evidence.releaseDate = "2025-08-24";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
+    input.evidence.metadataSources = [
+      { platform: "apple_music", catalogId: "apple-date-3", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+      { platform: "tidal", catalogId: "tidal-date-3", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+    ];
     input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
     input.generatedAt = "2026-11-21T00:00:00.000Z";
     input.assessment.executiveSummary = "Executive summary not supplied.";
@@ -2694,9 +2814,13 @@ describe("v2 final-page and executive report contracts", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.releaseDate = "2025-08-24";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
+    input.evidence.metadataSources = [
+      { platform: "apple_music", catalogId: "apple-date-4", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+      { platform: "tidal", catalogId: "tidal-date-4", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+    ];
     input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
     const release = buildIdentityReconciliationRows(input).find((row: any) => row.field === "Release date");
-    expect(release).toMatchObject({ value: "2025-08-24", status: "DETERMINED", source: "Apple Music" });
+    expect(release).toMatchObject({ value: "2025-08-24", status: "DETERMINED", source: "Apple Music + Tidal (platform-reported dates)" });
   });
 
   it("omits the temporary A&R Notes worksheet while retaining substantive report sections", () => {
@@ -3251,7 +3375,7 @@ describe("public report status language", () => {
       status: "ABSTAINED",
     }]);
     expect(sections).toHaveLength(1);
-    expect(sections[0]?.label).toBe("Section 2");
+    expect(sections[0]?.label).toBe("Section 1");
   });
 
   it("shows measured RMS when integrated loudness is unavailable", () => {
@@ -3412,9 +3536,12 @@ describe("Human Nature report correction regressions", () => {
       { label: "Bridge", startSeconds: 70, endSeconds: 80, provisional: true, ...testSectionEvidence },
     ]);
     expect(sections.map(section => section.label)).toEqual([
+      "Section 1", "Section 2", "Section 3", "Section 4", "Section 5", "Section 6", "Section 7",
+    ]);
+    expect(sections.map(section => section.candidateRole)).toEqual([
       "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Verse 3", "Bridge",
     ]);
-    expect(sections.find(section => section.label === "Verse 3")?.endSeconds).toBe(70);
+    expect(sections.find(section => section.candidateRole === "Verse 3")?.endSeconds).toBe(70);
   });
 
   it("does not promote a provisional key to confirmed in the arrangement proposal", () => {
@@ -3478,8 +3605,8 @@ describe("Human Nature report correction regressions", () => {
 
     const swot = buildSwotSmartLines(input);
     expect(swot.map(line => line.split(":")[0])).toEqual(["STRENGTHS","WEAKNESSES","OPPORTUNITIES","THREATS","NEXT ACTIONS"]);
-    expect(swot.join(" ")).toMatch(/S1 —/);
-    expect(swot.join(" ")).toMatch(/W1 —/);
+    expect(swot.join(" ")).toMatch(/STRENGTHS: Creative strength is not asserted/i);
+    expect(swot.join(" ")).toMatch(/WEAKNESSES: Creative weakness is not inferred/i);
   });
 
   it("describes sync suitability separately from rights clearance instead of calling creative fit blocked", () => {
@@ -3527,7 +3654,7 @@ describe("Human Nature A&R report regressions", () => {
     expect(lines).toContain("Rights clearance");
   });
 
-  it("uses Human Nature reference energy priors without replacing uploaded section boundaries", () => {
+  it("keeps unreviewed Human Nature role hypotheses separate from measured boundaries and uses no reference-song priors", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.evidence = { ...input.evidence, artist: "Michael Jackson", title: "Human Nature", genre: "Pop", rightsClearanceVerified: false };
     input.sonicDna = { ...input.sonicDna, durationSeconds: 248 };
@@ -3543,19 +3670,23 @@ describe("Human Nature A&R report regressions", () => {
     };
     const model = reportV2Render.buildPage8EnergyContourModel(input);
     const expectedSections = [
-      ["Intro", 0, 37],
-      ["Chorus 1", 37, 53],
+      ["Section 1", 0, 37],
+      ["Section 2", 37, 53],
       ["Section 3", 53, 61],
-      ["Verse 1", 61, 84],
+      ["Section 4", 61, 84],
     ];
     expect(adaptReportV2(input).structure?.map(section => [section.label, section.startSeconds, section.endSeconds])).toEqual(expectedSections);
     expect(reportV2Render.buildPage3ArrangementEvidence(input).sections.map(section => [section.label, section.startSeconds, section.endSeconds])).toEqual(expectedSections);
     expect(model.suggested.sections.map(section => [section.label, section.startSeconds, section.endSeconds])).toEqual(expectedSections);
-    expect(model.summary).toContain("role-level energy priors from the exact artist/title match");
-    expect(model.summary).not.toMatch(/(?:reference|arrangement[- ]library).{0,32}(?:timestamps?|timecodes?|section boundaries)|(?:timestamps?|timecodes?|section boundaries).{0,32}(?:from|in|supplied by) (?:the )?(?:reference|arrangement[- ]library)/i);
+    expect(model.suggested.sections.map(section => section.candidateRole)).toEqual(["Intro", "Chorus 1", undefined, "Verse 1"]);
+    expect(model.suggested.sections.every(section => section.adjustment === 0)).toBe(true);
+    expect(model.summary).toMatch(/section-aware editorial energy target/i);
+    expect(model.summary).toMatch(/human listening review/i);
+    expect(model.summary).not.toMatch(/reference-song|role-level energy priors|exact artist\/title match/i);
+    expect(model.suggested.sections.map(section => section.ruleFired).join(" ")).not.toContain("REFERENCE_ARRANGEMENT_ENERGY_PRIOR");
   });
 
-  it("does not scale the 4:08 reference timestamps onto a different master edit", () => {
+  it("does not import reference-song labels or timestamps into a different master edit", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.evidence = { ...input.evidence, artist: "Michael Jackson", title: "Human Nature" };
     input.vocalAndSectionPageData = {};
@@ -3564,7 +3695,7 @@ describe("Human Nature A&R report regressions", () => {
         { label: "Verse 1", startSeconds: 14, endSeconds: 48, ...testSectionEvidence },
         { label: "Chorus 1", startSeconds: 48, endSeconds: 68, ...testSectionEvidence }] };
     const adapted = adaptReportV2(input);
-    expect(adapted.structure?.map(section => section.label)).toEqual(["Intro", "Verse 1", "Chorus 1"]);
+    expect(adapted.structure?.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3"]);
     expect(adapted.structure?.map(section => [section.startSeconds, section.endSeconds])).toEqual([[0, 14], [14, 48], [48, 68]]);
   });
 });
@@ -3631,13 +3762,22 @@ describe("full-report cross-page consistency regressions", () => {
 
   it("requires identity, release, rights, genre and human-listening evidence before post-release activation", () => {
     const input = structuredClone(fullAudioFixture) as any;
+    input.auditId = "post-release-ready-fixture";
     input.generatedAt = "2026-11-09T00:00:00.000Z";
     input.evidence.dspLink = "https://open.spotify.com/track/post-release-ready-fixture";
     input.evidence.isrc = "USFIX2600001";
-    input.evidence.catalogSources = [{ status: "recognized", platform: "Apple Music" }];
+    input.evidence.catalogSources = [{
+      status: "recognized", platform: "apple_music", catalogId: "post-release-ready-fixture",
+      canonicalUrl: "https://music.apple.com/us/song/post-release-ready-fixture",
+    }];
     input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), releaseDate: "apple_music" };
+    input.evidence.metadataSources = [
+      { platform: "apple_music", catalogId: "post-ready-apple", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+      { platform: "tidal", catalogId: "post-ready-tidal", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+    ];
+    input.evidence.releaseDate = "2025-08-24";
     input.evidence.reconciliation = {
-      reconciledFields: ["isrc", "genre", "releaseDate"],
+      reconciledFields: ["artist", "title", "isrc", "genre", "releaseDate"],
       conflicts: [],
       releaseContextDifferences: [],
     };
@@ -3646,9 +3786,10 @@ describe("full-report cross-page consistency regressions", () => {
     input.evidence.releaseStatusVerified = true;
     input.evidence.masterApprovalVerified = true;
     input.evidence.humanListeningReview = {
+      auditId: input.auditId,
       reviewer: "human_listener",
       overallNotes: "Full master reviewed and hook timestamps confirmed.",
-      decisions: [{ timeSeconds: 32, category: "hook", decision: "approved" }],
+      decisions: [{ timeSeconds: 32, startSeconds: 32, endSeconds: 45, category: "section", decision: "confirm", automatedLabel: "Chorus" }],
     };
     expect(isPostReleaseCampaignReady(input)).toBe(true);
     input.evidence.rightsClearanceVerified = false;
@@ -3828,7 +3969,7 @@ describe("full-report cross-page consistency regressions", () => {
       },
     };
     const checks = reportV2Render.buildHumanListeningChecks(input).join(" ");
-    expect(checks).toContain("Verse 1");
+    expect(checks).toContain("Section 2");
     expect(checks).not.toMatch(/Intro, Verse, Chorus, Bridge and Outro/i);
   });
 
@@ -3989,17 +4130,19 @@ describe("timestamped human section corrections", () => {
   it("applies a ranged section correction to the matching arrangement interval without rewriting measured boundaries", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.auditId = "human-review-overlay-test";
-    input.evidence = { ...input.evidence, humanListeningReview: { decisions: [
+    input.evidence = { ...input.evidence, humanListeningReview: { auditId: input.auditId, decisions: [
       { timeSeconds: 77, startSeconds: 77, endSeconds: 104, category: "section", decision: "correct", automatedLabel: "Verse 2", correctedLabel: "Pre-Chorus", note: "Build and harmonic lift." },
     ] } };
+    const correctedIntervals = [
+      { label: "Verse 1", startSeconds: 18, endSeconds: 57, provisional: true, ...testSectionEvidence },
+      { label: "Verse 2", startSeconds: 76, endSeconds: 105, provisional: true, ...testSectionEvidence },
+      { label: "Chorus", startSeconds: 105, endSeconds: 130, provisional: true, ...testSectionEvidence },
+    ];
     input.vocalAndSectionPageData = {
       ...input.vocalAndSectionPageData,
       humanArrangementReview: undefined,
-      inferredSections: [
-        { label: "Verse 1", startSeconds: 18, endSeconds: 57, provisional: true, ...testSectionEvidence },
-        { label: "Verse 2", startSeconds: 76, endSeconds: 105, provisional: true, ...testSectionEvidence },
-        { label: "Chorus", startSeconds: 105, endSeconds: 130, provisional: true, ...testSectionEvidence },
-      ],
+      arrangementAnalysis: { ...input.vocalAndSectionPageData.arrangementAnalysis, sections: correctedIntervals },
+      inferredSections: correctedIntervals,
     };
     input.sonicDna = { ...input.sonicDna, vocalArrangementAnalysis: {
       ...input.sonicDna.vocalArrangementAnalysis,
@@ -4016,7 +4159,9 @@ describe("timestamped human section corrections", () => {
     expect(sections.find((section: any) => section.label === "Pre-Chorus")).toMatchObject({
       startSeconds: 76, endSeconds: 105,
     });
-    expect(sections.find((section: any) => section.startSeconds === 105)?.label).toBe("Chorus");
+    expect(sections.find((section: any) => section.startSeconds === 105)).toMatchObject({
+      label: "Section 3", candidateRole: "Chorus",
+    });
   });
 
   it("does not promote rejected or point-only section annotations into arrangement labels", () => {
@@ -4056,18 +4201,95 @@ describe("timestamped human section corrections", () => {
     } };
     const sections = reportV2Render.buildPage3ArrangementEvidence(input).sections;
     expect(sections.find((section: any) => section.startSeconds === 76)).toMatchObject({
-      label: "Verse 2",
+      label: "Section 2",
+      candidateRole: "Verse 2",
     });
     expect(sections.find((section: any) => section.startSeconds === 76)?.status).not.toBe("HUMAN_REVIEWED");
   });
 });
 
-describe("Phillo human-reviewed arrangement ending and Page 8 editorial contour", () => {
-  it("retains the stored user review when the inferred timeline ends slightly before the master tail", () => {
+describe("persisted human arrangement decisions and Page 8 editorial contour", () => {
+  it("applies persisted interval-scoped human decisions when the inferred timeline ends slightly before the master tail", () => {
     const input = structuredClone(philloAuditInput) as any;
+    const duration = Number(input.sonicDna.durationSeconds ?? input.sonicDna.vocalArrangementAnalysis.durationSeconds);
+    const firstReviewedStart = duration - 33;
+    const secondReviewedStart = duration - 13;
+    input.auditId = "review-test-audit";
+    input.vocalAndSectionPageData = {
+      ...input.vocalAndSectionPageData,
+      inferredSections: [
+        { label: "Section 1", startSeconds: 0, endSeconds: firstReviewedStart, ...testSectionEvidence },
+        { label: "Section 2", startSeconds: firstReviewedStart, endSeconds: secondReviewedStart, ...testSectionEvidence },
+        { label: "Section 3", startSeconds: secondReviewedStart, endSeconds: duration - 0.2, ...testSectionEvidence },
+      ],
+    };
+    input.evidence.humanListeningReview = {
+      auditId: input.auditId,
+      reviewer: "human_listener", submittedAt: "2026-12-23T12:00:00.000Z", revision: 1,
+      decisions: [
+        { id: "decision-1", category: "section", decision: "correct", automatedLabel: "Section 2", correctedLabel: "Final Chorus", startSeconds: firstReviewedStart, endSeconds: secondReviewedStart, note: "Human listener confirmed the final repeated section." },
+        { id: "decision-2", category: "section", decision: "correct", automatedLabel: "Section 3", correctedLabel: "Outro", startSeconds: secondReviewedStart, endSeconds: duration - 0.2, note: "Human listener confirmed the closing passage." },
+      ],
+    };
+    const source = reportV2Render.mergedVocalArrangementSource(input);
+    expect(source.humanArrangementReview).toMatchObject({
+      auditId: "review-test-audit", source: "USER_REVIEW", status: "CONFIRMED", scope: "section_intervals",
+      reviewer: "human_listener", revision: 1,
+    });
     const checks = reportV2Render.buildHumanListeningChecks(input).join(" ");
-    expect(checks).toMatch(/Final Chorus.*Outro.*user listening review/i);
+    expect(checks).toMatch(/Final Chorus.*Outro.*human listening review/i);
   });
+  it("retains only the exact legacy Phillo human review when audit identity and duration match", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.auditId = "d2790023-0b4d-431b-a00a-3d7b484ebf33";
+    input.vocalAndSectionPageData = { ...input.vocalAndSectionPageData, humanArrangementReview: undefined };
+    const review = reportV2Render.mergedVocalArrangementSource(input).humanArrangementReview;
+    expect(review).toMatchObject({
+      auditId: input.auditId, source: "USER_REVIEW", status: "CONFIRMED", scope: "terminal_sections",
+      sections: [
+        { label: "Final Chorus", startSeconds: 159.289, endSeconds: 179.397 },
+        { label: "Outro", startSeconds: 179.397, endSeconds: 192.037 },
+      ],
+    });
+
+    const wrongAudit = structuredClone(input) as any;
+    wrongAudit.auditId = "another-audit";
+    expect(reportV2Render.mergedVocalArrangementSource(wrongAudit).humanArrangementReview).toBeUndefined();
+
+    const wrongDuration = structuredClone(input) as any;
+    wrongDuration.sonicDna.durationSeconds = 210;
+    expect(reportV2Render.mergedVocalArrangementSource(wrongDuration).humanArrangementReview).toBeUndefined();
+  });
+
+  it("does not apply a listening review whose audit ID belongs to another job", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.auditId = "review-owner-audit";
+    input.evidence.humanListeningReview = {
+      auditId: "different-audit",
+      reviewer: "human_listener",
+      decisions: [{
+        id: "foreign-review",
+        category: "section",
+        decision: "correct",
+        automatedLabel: "Section 2",
+        correctedLabel: "Final Chorus",
+        startSeconds: 159.289,
+        endSeconds: 179.397,
+      }],
+    };
+    input.vocalAndSectionPageData = {
+      ...input.vocalAndSectionPageData,
+      humanArrangementReview: {
+        auditId: "different-audit", source: "USER_REVIEW", status: "CONFIRMED",
+        scope: "terminal_sections", sections: [
+          { label: "Final Chorus", startSeconds: 159.289, endSeconds: 179.397 },
+          { label: "Outro", startSeconds: 179.397, endSeconds: 192.037 },
+        ],
+      },
+    };
+    expect(reportV2Render.mergedVocalArrangementSource(input).humanArrangementReview).toBeUndefined();
+  });
+
   it("uses the supplied human listening review for Final Chorus -> Outro without changing the reviewed boundaries", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.auditId = "d2790023-0b4d-431b-a00a-3d7b484ebf33";
@@ -4146,7 +4368,7 @@ describe("Phillo human-reviewed arrangement ending and Page 8 editorial contour"
     const reviewedOutro = model.suggested.sections.find((section: any) => section.label === "Outro");
     expect(reviewedFinalChorus?.adjustment).toBeGreaterThan(0);
     expect(reviewedOutro?.adjustment).toBeLessThan(0);
-    expect(model.summary).toMatch(/role-aware editorial energy target/i);
+    expect(model.summary).toMatch(/section-aware editorial energy target/i);
     expect(model.summary).toMatch(/not measured/i);
     expect(model.summary).not.toContain("available..");
 
@@ -4399,8 +4621,8 @@ it("propagates the reviewed Phillo ending into Page 4 and Page 7 arrangement cop
 
 it("marks the Final Chorus to Outro transition as human-reviewed, not DSP-classified", () => {
   const sections = [
-    { label: "Final Chorus", startSeconds: 159.289, endSeconds: 179.397, status: "HUMAN_REVIEWED", confidence: 1, ruleFired: "USER_LISTENING_REVIEW", reason: "User listening review." },
-    { label: "Outro", startSeconds: 179.397, endSeconds: 192.037, status: "HUMAN_REVIEWED", confidence: 1, ruleFired: "USER_LISTENING_REVIEW", reason: "User listening review." },
+    { label: "Final Chorus", startSeconds: 159.289, endSeconds: 179.397, status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", humanReviewAuditId: "review-1", confidence: 1, ruleFired: "USER_LISTENING_REVIEW", reason: "User listening review." },
+    { label: "Outro", startSeconds: 179.397, endSeconds: 192.037, status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", humanReviewAuditId: "review-1", confidence: 1, ruleFired: "USER_LISTENING_REVIEW", reason: "User listening review." },
   ];
   const transitions = normalizeTransitions([
     { timestampSeconds: 179.397, fromLabel: "Final Chorus", toLabel: "Verse 3", ruleFired: "ENERGY_TRANSITION", evidenceRef: "fixture:transition:6", reason: "Measured transition." },
@@ -4441,8 +4663,8 @@ it("does not apply the Phillo listening override to a same-ID fixture with a dif
     ],
   };
   const model = reportV2Render.buildPage8EnergyContourModel(input);
-  expect(model.suggested.sections.map(section => section.label)).toEqual(["Intro", "Verse 1", "Chorus"]);
-  expect(model.summary).not.toMatch(/human listening review/i);
+  expect(model.suggested.sections.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3"]);
+  expect(model.summary).toMatch(/human listening review/i);
 });
 
 it("keeps Phillo positioning strategic, evidence-bounded and deliverable-led", () => {
@@ -4498,6 +4720,17 @@ describe("executive A&R report page architecture", () => {
       "30 / 60 / 90-day execution plan",
     ]);
     expect(titles.join(" ")).not.toMatch(/Predictive A&R|Regional Micro-Trend Outlook|NOT GENERATED/i);
+  });
+
+  it("explains empty SWOT quadrants without manufacturing findings", () => {
+    const sections = buildSwotSmartSections(editorialInput);
+    expect(sections).toHaveLength(4);
+    for (const section of sections) {
+      expect(section.inferenceCount).toBe(0);
+      expect(section.items).toEqual([]);
+      expect(section.disclosure).toMatch(/not asserted|not inferred|not established|not available|human review|human listening|evidence/i);
+      expect(section.disclosure).toMatch(/Action:/i);
+    }
   });
 });
 

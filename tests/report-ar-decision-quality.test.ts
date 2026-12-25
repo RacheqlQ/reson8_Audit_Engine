@@ -15,10 +15,10 @@ describe("A&R report decision quality", () => {
     };
 
     const swot = buildSwotSmartLines(input).join(" ");
-    expect(swot).toContain("STRENGTHS: S1");
-    expect(swot).toContain("WEAKNESSES: W1");
-    expect(swot).toContain("OPPORTUNITIES: O1");
-    expect(swot).toContain("THREATS: T1");
+    expect(swot).toMatch(/STRENGTHS: Creative strength is not asserted/i);
+    expect(swot).toMatch(/WEAKNESSES: Creative weakness is not inferred/i);
+    expect(swot).toMatch(/OPPORTUNITIES: Opportunity is not inferred/i);
+    expect(swot).toMatch(/THREATS: Threats are not asserted/i);
     expect(swot).not.toContain("NOT GENERATED");
 
     const playlistResearch = buildPlaylistArchetypesLine(input);

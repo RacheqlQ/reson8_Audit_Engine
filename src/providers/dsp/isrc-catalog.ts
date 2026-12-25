@@ -77,6 +77,7 @@ function musicBrainzMetadata(
     sonicProfile: null,
     raw: {
       provider: "musicbrainz",
+      lookupType: "isrc",
       matchedRecordingCount: recordings.length,
       recordings,
       tags: recording?.tags ?? [],
@@ -130,7 +131,12 @@ export async function collectIsrcCatalogMetadata(
       const track = await new SpotifyClient().getTrackByIsrc(isrc, signal);
       if (track) {
         const sourceUrl = `https://api.spotify.com/v1/search?q=isrc%3A${encodeURIComponent(isrc)}&type=track`;
-        const source = { ...normalizeSpotifyTrack(sourceUrl, track), retrievedAt: new Date().toISOString() };
+        const normalized = normalizeSpotifyTrack(sourceUrl, track);
+        const source = {
+          ...normalized,
+          raw: { ...(normalized.raw ?? {}), lookupType: "isrc" },
+          retrievedAt: new Date().toISOString(),
+        };
         metadata.push(source);
         outcomes.push({ provider: "spotify", status: source.evidenceStatus, reason: "Spotify returned a track for the supplied ISRC." });
       } else {

@@ -153,7 +153,7 @@ describe("zero-cost reconciled A&R intelligence", () => {
     expect(actions.join(" ")).not.toContain("Specific:");
     const intelligence = buildReconciledArIntelligence(input);
     expect(intelligence.smartActions).toHaveLength(4);
-    expect(intelligence.smartActions[2].specific).toMatch(/hold.*pitches|pitches.*on hold/i);
+    expect(intelligence.smartActions[2].specific).toMatch(/keep distributor delivery and DSP-pitch submission on hold/i);
     input.marketPlacement = { commercialStrategy: { marketVerdict: "PROPOSED", releaseLifecycle: "PRE_RELEASE" } };
     const businessPlan = buildCommercialStrategyLines(input).join(" ");
     expect(businessPlan).toContain("marketability and campaign performance are not scored");
@@ -170,10 +170,15 @@ describe("zero-cost reconciled A&R intelligence", () => {
     input.evidence.reconciliation.reconciledFields = ["releaseDate"];
     expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("UNVERIFIED");
     input.evidence.fieldProvenance.releaseDate = "apple_music";
+    expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("UNVERIFIED");
+    input.evidence.metadataSources = [
+      { platform: "apple_music", catalogId: "apple-release-1", releaseDate: "1982-11-30", evidenceStatus: "recognized" },
+      { platform: "tidal", catalogId: "tidal-release-1", releaseDate: "1982-11-30", evidenceStatus: "recognized" },
+    ];
     expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("DETERMINED");
   });
 
-  it("accepts one- or two-day DSP release-date offsets while retaining source attribution", () => {
+  it("keeps even a one-day DSP release-date difference unresolved and preserves both source claims", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.generatedAt = "2026-12-04T00:00:00.000Z";
     input.evidence.releaseDate = "1982-11-30";
@@ -183,12 +188,11 @@ describe("zero-cost reconciled A&R intelligence", () => {
       { provider: "tidal", releaseDate: "1982-11-29" },
     ];
     const result = buildReconciledArIntelligence(input).releaseDate;
-    expect(result.verdict).toBe("DETERMINED");
-    expect(result.context).toBe("POST-RELEASE");
-    expect(result.date).toBe("1982-11-30");
+    expect(result.verdict).toBe("UNVERIFIED");
+    expect(result.context).toBe("RELEASE DATE NOT RECONCILED");
+    expect(result.date).toBe("Date not reconciled");
     expect(result.source).toContain("Apple Music (1982-11-30)");
     expect(result.source).toContain("TIDAL (1982-11-29)");
-    expect(result.source).not.toMatch(/Apple Music \\+ TIDAL/);
 
     input.evidence.metadataSources[1].releaseDate = "1982-12-04";
     expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("UNVERIFIED");
@@ -403,5 +407,24 @@ describe("audio-led A&R interpretation without commercial telemetry", () => {
     expect(answer).toMatch(/hypothesis|proposed|research direction/i);
     expect(answer).toMatch(/not evidence of demand|do not infer demand/i);
     expect(answer).not.toMatch(/established audience|confirmed audience segment|market leader/i);
+  });
+});
+
+
+describe("release-date reconciliation versus platform availability context", () => {
+  it("keeps availability-only differences separate from two agreeing release-date records", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.releaseDate = "2025-08-24";
+    input.evidence.fieldProvenance = { releaseDate: "apple_music" };
+    input.evidence.reconciliation = {
+      reconciledFields: ["releaseDate"],
+      releaseContextDifferences: [{ field: "releaseDate", values: ["2025-08-24", "2025-08-25"] }],
+    };
+    input.evidence.metadataSources = [
+      { platform: "apple_music", catalogId: "apple-availability", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+      { platform: "tidal", catalogId: "tidal-availability", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+    ];
+    input.evidence.catalogSources = [];
+    expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("DETERMINED");
   });
 });

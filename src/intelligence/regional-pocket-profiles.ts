@@ -415,17 +415,17 @@ export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContex
     territory: "Côte d’Ivoire and relevant Ivorian diaspora contexts",
     genreLane: "Zouglou / Coupé-Décalé",
     context: "Zouglou and Coupé-Décalé are documented within Ivorian popular music history and social expression. Check lyrical language, local references and diaspora context before selecting a territory test.",
-    sourceTitle: "John Collins — West African Popular Music, CODESRIA",
-    sourceUrl: "https://books.codesria.org/index.php/pub/en/catalog/book/553"
+    sourceTitle: "CODESRIA — Le Coupé-Décalé en Côte d’Ivoire : sens et enjeux d’un succès musical",
+    sourceUrl: "https://journals.codesria.org/index.php/asr/fr/article/download/3674/3415/5645"
   },
   {
     id: "central-africa-soukous-rumba",
-    matchTerms: ["soukous", "congolese rumba", "ndombolo"],
+    matchTerms: ["congolese rumba", "rumba congolaise"],
     territory: "Democratic Republic of the Congo and Central African diaspora contexts",
-    genreLane: "Congolese Rumba / Soukous / Ndombolo",
-    context: "Congolese rumba and soukous are established Central African popular music traditions. Verify language, guitar and dance lineage, artist ties and local partner access before proposing a test.",
-    sourceTitle: "Yale University Library — African Music Research Guide: Popular & Contemporary Genres; Cambridge University Press — The early history of West African highlife music",
-    sourceUrl: "https://guides.library.yale.edu/c.php?g=1530563&p=11465532"
+    genreLane: "Congolese Rumba",
+    context: "UNESCO documents Congolese rumba in urban areas of the Democratic Republic of the Congo and the Republic of the Congo, including transmission through neighbourhood clubs and community training. Treat this as cultural research context, not current demand; do not infer Soukous or Ndombolo fit from this source alone.",
+    sourceTitle: "UNESCO — Congolese rumba, Representative List of the Intangible Cultural Heritage of Humanity (2021)",
+    sourceUrl: "https://ich.unesco.org/en/RL/congolese-rumba-01711"
   },
   {
     id: "nigeria-lagos-afrobeats",
@@ -446,8 +446,8 @@ export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContex
     territory: "West Africa",
     genreLane: "Contemporary Afrobeats",
     context: "Afrobeats is a broad contemporary popular-music category with Nigerian and wider West African associations. Do not conflate it with the distinct historical genre Afrobeat; language, artist identity and local listening review must narrow any territory hypothesis.",
-    sourceTitle: "Yale University Library — African Music Research Guide: Popular & Contemporary Genres; De Gruyter — Meaning construction in Nigerian multilingual hip hop",
-    sourceUrl: "https://www.degruyterbrill.com/document/doi/10.1515/lass-2023-0021/html"
+    sourceTitle: "Emmanuel Adeniyi — Nigerian Afrobeats and Religious Stereotypes: Pushing the Boundaries of a Music Genre Beyond the Locus of Libertinism, Contemporary Music Review (2020)",
+    sourceUrl: "https://doi.org/10.1080/07494467.2020.1753475"
   },
   {
     id: "nigeria-juju-apala",
@@ -455,8 +455,8 @@ export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContex
     territory: "Western Nigeria",
     genreLane: "Juju / Apala / Fuji",
     context: "Juju, Apala and Fuji are documented popular music traditions associated with western Nigeria. A match should be reviewed against the track's actual rhythmic, vocal and language characteristics by a knowledgeable local listener.",
-    sourceTitle: "John Collins — The early history of West African highlife music, Cambridge University Press",
-    sourceUrl: "https://www.cambridge.org/core/journals/popular-music/article/abs/early-history-of-west-african-highlife-music/7F7BCD547E98493360371B805687D34D"
+    sourceTitle: "Yussuf & Olúbòmẹhìn — Traditional Music and the Expression of Yoruba Socio-cultural Values: A Historical Analysis, Muziki (2018)",
+    sourceUrl: "https://doi.org/10.1080/18125980.2018.1554980"
   },
   {
     id: "kenya-benga",
@@ -473,17 +473,17 @@ export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContex
     territory: "Cameroon",
     genreLane: "Makossa / Bikutsi",
     context: "Makossa and Bikutsi are documented within Cameroonian popular music histories. Confirm language, regional identity and the specific tradition with local expertise before proposing a campaign test.",
-    sourceTitle: "John Collins — The early history of West African highlife music, Cambridge University Press",
-    sourceUrl: "https://www.cambridge.org/core/journals/popular-music/article/abs/early-history-of-west-african-highlife-music/7F7BCD547E98493360371B805687D34D"
+    sourceTitle: "Nyamnjoh & Fokwang — Entertaining Repression: Music and Politics in Post-Colonial Cameroon, African Affairs (2005)",
+    sourceUrl: "https://doi.org/10.1093/afraf/adi007"
   },
   {
     id: "north-africa-rai",
     matchTerms: ["rai"],
     territory: "North Africa, with particular attention to Algeria",
     genreLane: "Rai",
-    context: "Rai is documented as a North African popular music tradition. The broad regional label is not a substitute for country, language and cultural review; verify local context before selecting an activation.",
-    sourceTitle: "John Collins — The early history of West African highlife music, Cambridge University Press",
-    sourceUrl: "https://www.cambridge.org/core/journals/popular-music/article/abs/early-history-of-west-african-highlife-music/7F7BCD547E98493360371B805687D34D"
+    context: "UNESCO's inscription documents Raï as a popular folk song of Algeria, including vernacular Arabic performance and social commentary. Treat the match as Algeria-specific cultural research; do not generalise it to all North Africa or infer current audience demand.",
+    sourceTitle: "UNESCO — Raï, popular folk song of Algeria, Intangible Cultural Heritage (2022)",
+    sourceUrl: "https://ich.unesco.org/en/RL/rai-popular-folk-song-of-algeria-01894"
   },
   {
     id: "zimbabwe-chimurenga",
@@ -491,8 +491,8 @@ export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContex
     territory: "Zimbabwe",
     genreLane: "Chimurenga",
     context: "Chimurenga is documented as a Zimbabwean popular music tradition. Treat it as a specific cultural lineage rather than a generic southern African sound; language and local review remain essential.",
-    sourceTitle: "John Collins — The early history of West African highlife music, Cambridge University Press",
-    sourceUrl: "https://www.cambridge.org/core/journals/popular-music/article/abs/early-history-of-west-african-highlife-music/7F7BCD547E98493360371B805687D34D"
+    sourceTitle: "Mhoze Chikowero — African Music, Power, and Being in Colonial Zimbabwe, Indiana University Press (2015)",
+    sourceUrl: "https://iupress.org/9780253018038/african-music-power-and-being-in-colonial-zimbabwe/"
   },
   {
     id: "tanzania-bongo-flava",
@@ -524,18 +524,20 @@ export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContex
     sourceTitle: "Cambridge University Press — What’s behind the ‘K’? Common audio features of Korean popular music",
     sourceUrl: "https://www.cambridge.org/core/journals/popular-music/article/whats-behind-the-k-common-audio-features-of-korean-popular-music-before-and-after-the-rise-of-kpop/E0A20BDA5FD01DD9FB6F65BC7A6EE172"
   },
-{
-    id: "north-america-mainstream-pop-lineage",
-    matchTerms: ["pop", "popular music"],
-    territory: "North America",
-    genreLane: "Mainstream Pop / American popular-music lineage",
-    context: "American popular music is a documented source stream in the development of modern popular music, shaped by African-American, European-American and Latin-American traditions. Treat North America as a historical-cultural research reference for a broad Pop descriptor, not evidence of this track's audience, demand or campaign suitability.",
-    sourceTitle: "U.S. Department of State — Streams of Tradition: The Sources of Popular Music",
-    sourceUrl: "https://www.govinfo.gov/content/pkg/GOVPUB-S20-PURL-gpo1267/pdf/GOVPUB-S20-PURL-gpo1267.pdf"
+  {
+    id: "united-states-artist-origin-context",
+    matchTerms: [],
+    artistMatchTerms: ["american", "united states", "u.s."],
+    territory: "United States",
+    genreLane: "Artist-context research anchor",
+    context: "An artist profile that explicitly identifies a United States connection can anchor further local-scene research. The Library of Congress documents U.S. popular-song history and commercial distribution; neither source establishes this recording's audience, genre fit or demand.",
+    sourceTitle: "Library of Congress — Popular Songs of the Day",
+    sourceUrl: "https://www.loc.gov/collections/songs-of-america/articles-and-essays/musical-styles/popular-songs-of-the-day/"
   },
   {
     id: "united-kingdom-mainstream-pop-lineage",
     matchTerms: ["pop", "popular music"],
+    artistMatchTerms: ["british", "united kingdom", "uk"],
     territory: "United Kingdom",
     genreLane: "Mainstream Pop / British popular-song lineage",
     context: "British popular-song history includes the music-hall and ballad traditions and has developed in continuing exchange with American popular music. Treat the United Kingdom as a historical-cultural research reference for a broad Pop descriptor, not evidence of this track's audience, demand or campaign suitability.",

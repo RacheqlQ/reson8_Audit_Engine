@@ -8,7 +8,7 @@ const metadata = {
   platform: "spotify", sourceUrl: "https://open.spotify.com/track/abc",
   canonicalUrl: "https://open.spotify.com/track/abc", catalogId: "abc",
   artist: "Master Artist", title: "Master Song", album: "Album",
-  releaseDate: null, isrc: "US-ABC-12-34567", upc: null,
+  releaseDate: "2026-01-15", isrc: "US-ABC-12-34567", upc: null,
   catalogPopularity: 42, catalogPopularityScale: "0_100", label: "Label",
   genre: "Alt R&B", artworkUrl: null, previewUrl: "https://example.com/preview.mp3",
   externalIds: { spotify: "abc" }, raw: {}, evidenceStatus: "recognized", retrievedAt: "2026-11-19T12:00:00.000Z",
@@ -31,6 +31,7 @@ describe("combined master and DSP processing", () => {
       catalogPopularity: null,
       catalogPopularityScale: null,
       externalIds: { musicbrainz: "recording-mbid" },
+      releaseDate: "2026-01-16",
       raw: { provider: "musicbrainz" },
     };
 
@@ -83,6 +84,10 @@ describe("combined master and DSP processing", () => {
       generateAssessment: async (input) => {
         events.push("assessment");
         assessmentInput = input;
+        expect(input.evidence).toMatchObject({
+          releaseLifecycle: "POST_RELEASE",
+          releaseDateDetermined: false,
+        });
         expect(input.evidence.externalResearch).toMatchObject({
           status: "available",
           items: [expect.objectContaining({ source: "wikipedia", use: "context_only" })],
@@ -93,13 +98,17 @@ describe("combined master and DSP processing", () => {
       generateReport: async (input, tier) => {
         reportInputs.push(input);
         events.push("generated-"+tier);
-        expect(input.evidence).toMatchObject({ sourceCombination: "master_and_dsp", artist: "Master Artist", title: "Master Song" });
+        expect(input.evidence).toMatchObject({ sourceCombination: "master_and_dsp", artist: "Master Artist", title: "Master Song", releaseLifecycle: "POST_RELEASE" });
         expect(input.evidence.canonicalEvidence).toMatchObject({
           schemaVersion: "1.0.0",
           auditId: "combined-1",
           sourceEvidence: { sourceCombination: "master_and_dsp" },
           assessmentEvidence: { sourceCombination: "master_and_dsp" },
-          reconciliation: { reconciledFields: expect.any(Array) },
+          reconciliation: {
+            status: "partial",
+            reconciledFields: expect.any(Array),
+            releaseContextDifferences: expect.arrayContaining([expect.objectContaining({ field: "releaseDate" })]),
+          },
         });
         expect(input.evidence.canonicalEvidence.assessmentEvidence).toBe(assessmentInput.evidence);
         expect(input.evidence.canonicalEvidence.identityFieldProvenance).toEqual(assessmentInput.evidence.identity.fieldProvenance);

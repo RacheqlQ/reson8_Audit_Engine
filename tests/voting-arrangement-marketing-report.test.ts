@@ -86,6 +86,10 @@ describe("voting-backed confirmation and report consistency", () => {
     input.evidence.dspLink = "https://open.spotify.com/track/fixture";
     input.evidence.sourceCombination = "master_and_dsp";
     input.evidence.releaseDate = "2026-10-01";
+    input.evidence.metadataSources = [
+      { platform: "apple_music", catalogId: "apple-marketing-date", releaseDate: "2026-10-01", evidenceStatus: "recognized" },
+      { platform: "tidal", catalogId: "tidal-marketing-date", releaseDate: "2026-10-01", evidenceStatus: "recognized" },
+    ];
     input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), releaseDate: "apple_music" };
     input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
     const result = buildReconciledArIntelligence(input);
@@ -137,7 +141,7 @@ describe("voting-backed confirmation and report consistency", () => {
 
 
 describe("DSP-driven release lifecycle decision tree", () => {
-  it("selects POST_RELEASE from a source-attributed reconciled historical date without claiming a DSP link was supplied", () => {
+  it("keeps a master-only audit PRE_RELEASE when only a source-reported historical date is present", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.fixture = false;
     input.generatedAt = "2026-12-04T12:00:00.000Z";
@@ -152,21 +156,22 @@ describe("DSP-driven release lifecycle decision tree", () => {
     delete input.evidence.catalogUrl;
     delete input.evidence.catalogUrls;
     delete input.evidence.catalogSources;
+    input.evidence.metadataSources = [];
     delete input.evidence.sourceCombination;
 
     const result = buildReconciledArIntelligence(input);
-    expect(result.releaseDate.verdict).toBe("DETERMINED");
-    expect(result.marketingContext.lifecycle).toBe("POST_RELEASE");
+    expect(result.releaseDate.verdict).toBe("UNVERIFIED");
+    expect(result.releaseDate.context).toBe("SOURCE-REPORTED RELEASE DATE");
+    expect(result.marketingContext.lifecycle).toBe("PRE_RELEASE");
     expect(result.marketingContext.dspLinkSupplied).toBe(false);
-    expect(result.smartActions[2].specific).toMatch(/post-release|reactivation|released track|catalogue/i);
-    expect(result.smartActions[2].specific).not.toMatch(/pre-release|prepare for launch/i);
-    expect(result.answers[4].answer).toMatch(/POST[-_]RELEASE/);
+    expect(result.smartActions[2].specific).toMatch(/keep distributor delivery and DSP-pitch submission on hold/i);
+    expect(result.answers[4].answer).toMatch(/PRE[-_]RELEASE/);
     expect(result.swot.find(item => item.category === "Opportunities")?.items.join(" ")).not.toMatch(/curator re-pitch|target playlist|audience outcome|post-release activation/i);
-    expect(buildExecutiveSummary(input)).toMatch(/Release context: post-release/);
-    expect(buildExecutiveSummary(input)).not.toMatch(/pre-release distribution|submit before release/i);
+    expect(buildExecutiveSummary(input)).toMatch(/Release context: pre-release/);
+    expect(buildExecutiveSummary(input)).not.toMatch(/post-release strategy/i);
     input.assessment = { ...(input.assessment ?? {}), releaseStrategy: { recommendation: "" }, evidenceGaps: [] };
-    expect(buildNextActionLine(input)).toMatch(/bring the track back to listeners|post-release|released track/i);
-    expect(buildNextActionLine(input)).not.toMatch(/pre-release|submit suitable playlist pitches before release/i);
+    expect(buildNextActionLine(input)).toMatch(/pre-release|prepare/i);
+    expect(buildNextActionLine(input)).not.toMatch(/post-release|bring the track back to listeners/i);
   });
 
   it("selects POST_RELEASE when a DSP link is supplied even if identity and release date are unreconciled", () => {
@@ -200,6 +205,10 @@ describe("DSP-driven release lifecycle decision tree", () => {
     input.evidence.dspLink = "https://open.spotify.com/track/upcoming-fixture";
     input.evidence.releaseDate = "2027-06-01";
     input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), releaseDate: "distributor_record" };
+    input.evidence.metadataSources = [
+      { platform: "apple_music", catalogId: "apple-upcoming", releaseDate: "2027-06-01", evidenceStatus: "recognized" },
+      { platform: "tidal", catalogId: "tidal-upcoming", releaseDate: "2027-06-01", evidenceStatus: "recognized" },
+    ];
     input.evidence.reconciliation = { reconciledFields: ["releaseDate"], conflicts: [] };
     input.evidence.isrc = null;
     input.evidence.catalogSources = [];
@@ -219,14 +228,15 @@ describe("DSP-driven release lifecycle decision tree", () => {
     delete input.evidence.catalogUrl;
     delete input.evidence.catalogUrls;
     input.evidence.catalogSources = [{ platform: "Spotify", status: "recognized" }];
+    input.evidence.metadataSources = [];
     input.evidence.sourceCombination = "master_only";
     input.evidence.releaseDate = "2026-10-01";
     input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), releaseDate: "distributor_record" };
     input.evidence.reconciliation = { reconciledFields: ["releaseDate"], conflicts: [] };
 
     const result = buildReconciledArIntelligence(input);
-    expect(result.releaseDate.context).toBe("POST-RELEASE");
-    expect(result.marketingContext.lifecycle).toBe("POST_RELEASE");
+    expect(result.releaseDate.context).toBe("SOURCE-REPORTED RELEASE DATE");
+    expect(result.marketingContext.lifecycle).toBe("PRE_RELEASE");
     expect(result.marketingContext.dspLinkSupplied).toBe(false);
   });
 

@@ -16,24 +16,28 @@ describe("shared marketing lifecycle resolver", () => {
     expect(result.identityConfidence).toBe("NOT_APPLICABLE");
   });
 
-  it("uses a reconciled historical release date for lifecycle without claiming a DSP link was supplied", () => {
+  it("keeps a master-only lifecycle pre-release even when the release date is independently reconciled", () => {
     const result = resolveMarketingLifecycle({
       evidence: {
         releaseDate: "2025-08-24",
         releaseDateSource: "Apple Music",
         fieldProvenance: { releaseDate: "Apple Music" },
+        catalogSources: [
+          { platform: "apple_music", catalogId: "apple-1", releaseDate: "2025-08-24", status: "recognized" },
+          { platform: "tidal", catalogId: "tidal-1", releaseDate: "2025-08-24", status: "recognized" },
+        ],
         reconciliation: { reconciledFields: ["releaseDate"] },
       },
       generatedAt: "2026-12-15T05:00:00.000Z",
       executionMode: "master",
     });
-    expect(result.lifecycle).toBe("POST_RELEASE");
+    expect(result.lifecycle).toBe("PRE_RELEASE");
     expect(result.dspLinkSupplied).toBe(false);
-    expect(result.nextGate).toMatch(/source-attributed historical release date/i);
-    expect(result.nextGate).toMatch(/confirming live DSP availability/i);
+    expect(result.releaseDateDetermined).toBe(true);
+    expect(result.nextGate).toMatch(/no DSP link was supplied/i);
   });
 
-  it("uses a source-attributed date from one recognized catalogue even without multi-provider date agreement", () => {
+  it("does not determine a release date from one recognized catalogue alone", () => {
     const result = resolveMarketingLifecycle({
       evidence: {
         releaseDate: "2025-08-24",
@@ -45,18 +49,20 @@ describe("shared marketing lifecycle resolver", () => {
       generatedAt: "2026-12-15T05:00:00.000Z",
       executionMode: "master",
     });
-    expect(result.lifecycle).toBe("POST_RELEASE");
+    expect(result.lifecycle).toBe("PRE_RELEASE");
     expect(result.dspLinkSupplied).toBe(false);
-    expect(result.releaseDateDetermined).toBe(true);
-    expect(result.nextGate).toMatch(/source-attributed historical release date/i);
+    expect(result.releaseDateDetermined).toBe(false);
   });
 
-  it("accepts a source-attributed release date when DSP availability dates differ by one day", () => {
+  it("requires independent release-date agreement even when DSP availability dates differ by one day", () => {
     const result = resolveMarketingLifecycle({
       evidence: {
         releaseDate: "2025-08-24",
         fieldProvenance: { releaseDate: "apple_music" },
-        catalogSources: [{ platform: "apple_music", status: "recognized" }],
+        catalogSources: [
+          { platform: "apple_music", catalogId: "apple-1", status: "recognized", releaseDate: "2025-08-24" },
+          { platform: "tidal", catalogId: "tidal-1", status: "recognized", releaseDate: "2025-08-24" },
+        ],
         catalogMetadata: { releaseDate: "2025-08-24T12:00:00Z" },
         reconciliation: {
           reconciledFields: ["releaseDate"],
@@ -66,9 +72,78 @@ describe("shared marketing lifecycle resolver", () => {
       generatedAt: "2026-12-15T05:00:00.000Z",
       executionMode: "master",
     });
-    expect(result.lifecycle).toBe("POST_RELEASE");
+    expect(result.lifecycle).toBe("PRE_RELEASE");
     expect(result.dspLinkSupplied).toBe(false);
     expect(result.releaseDateDetermined).toBe(true);
+  });
+
+  it("does not treat catalogue presence as a supplied DSP link", () => {
+    const result = resolveMarketingLifecycle({
+      evidence: {
+        reconciliation: {
+          identity: { artist: "Example Artist", title: "Released Track" },
+          reconciledFields: ["artist", "title"],
+        },
+        catalogSources: [{
+          platform: "apple_music",
+          catalogId: "1834560222",
+          canonicalUrl: "https://music.apple.com/us/album/released-track/1834560222",
+          status: "recognized",
+        }],
+      },
+      executionMode: "master",
+    });
+    expect(result.lifecycle).toBe("PRE_RELEASE");
+    expect(result.dspLinkSupplied).toBe(false);
+    expect(result.nextGate).toMatch(/pre-release campaign/i);
+  });
+
+  it("requires reconciled artist and title fields before a catalogue record changes lifecycle", () => {
+    const result = resolveMarketingLifecycle({
+      evidence: {
+        reconciliation: {
+          identity: { artist: "Example Artist", title: "Unreleased Track" },
+          reconciledFields: ["artist"],
+        },
+        catalogSources: [{
+          platform: "apple_music",
+          catalogId: "1834560222",
+          canonicalUrl: "https://music.apple.com/us/album/unreleased-track/1834560222",
+          status: "recognized",
+        }],
+      },
+      executionMode: "master",
+    });
+    expect(result.lifecycle).toBe("PRE_RELEASE");
+  });
+
+  it("does not infer catalogue presence from a generic search source or a mismatched provider domain", () => {
+    const genericSearch = resolveMarketingLifecycle({
+      evidence: {
+        reconciliation: { identity: { artist: "Example Artist", title: "Unreleased Track" } },
+        catalogSources: [{
+          platform: "search",
+          catalogId: "123",
+          canonicalUrl: "https://example.com/track/123",
+          status: "recognized",
+        }],
+      },
+      executionMode: "master",
+    });
+    const mismatchedProvider = resolveMarketingLifecycle({
+      evidence: {
+        reconciliation: { identity: { artist: "Example Artist", title: "Unreleased Track" } },
+        catalogSources: [{
+          platform: "spotify",
+          catalogId: "123",
+          canonicalUrl: "https://example.com/track/123",
+          status: "recognized",
+        }],
+      },
+      executionMode: "master",
+    });
+    expect(genericSearch.lifecycle).toBe("PRE_RELEASE");
+    expect(mismatchedProvider.lifecycle).toBe("PRE_RELEASE");
   });
 
   it("rejects impossible calendar dates even when source-attributed and marked reconciled", () => {
@@ -90,12 +165,17 @@ describe("shared marketing lifecycle resolver", () => {
       evidence: {
         releaseDate: "2024-02-29",
         releaseDateSource: "Apple Music",
+        catalogSources: [
+          { platform: "apple_music", catalogId: "apple-leap", releaseDate: "2024-02-29", status: "recognized" },
+          { platform: "tidal", catalogId: "tidal-leap", releaseDate: "2024-02-29", status: "recognized" },
+        ],
         reconciliation: { reconciledFields: ["releaseDate"] },
       },
       generatedAt: "2026-12-15T05:00:00.000Z",
       executionMode: "master",
     });
-    expect(result.lifecycle).toBe("POST_RELEASE");
+    expect(result.lifecycle).toBe("PRE_RELEASE");
+    expect(result.releaseDateDetermined).toBe(true);
   });
 
   it("does not infer a released lifecycle from an unverified historical date", () => {
@@ -107,11 +187,36 @@ describe("shared marketing lifecycle resolver", () => {
     expect(result.lifecycle).toBe("PRE_RELEASE");
   });
 
+  it("does not infer a released lifecycle from conflicting source-attributed release dates", () => {
+    const result = resolveMarketingLifecycle({
+      evidence: {
+        releaseDate: "1982-11-30",
+        fieldProvenance: { releaseDate: "tidal" },
+        metadataSources: [
+          { provider: "tidal", releaseDate: "1982-11-30" },
+          { provider: "apple_music", releaseDate: "1982-11-29" },
+        ],
+        reconciliation: {
+          reconciledFields: ["artist", "title"],
+          releaseContextDifferences: [{ field: "releaseDate", values: ["1982-11-30", "1982-11-29"] }],
+        },
+      },
+      generatedAt: "2026-12-15T05:00:00.000Z",
+      executionMode: "master",
+    });
+    expect(result.lifecycle).toBe("PRE_RELEASE");
+    expect(result.releaseDateDetermined).toBe(false);
+  });
+
   it("keeps a reconciled future release date in PRE_RELEASE", () => {
     const result = resolveMarketingLifecycle({
       evidence: {
         releaseDate: "2027-01-20",
         releaseDateSource: "Distributor",
+        catalogSources: [
+          { platform: "apple_music", catalogId: "apple-future", releaseDate: "2027-01-20", status: "recognized" },
+          { platform: "tidal", catalogId: "tidal-future", releaseDate: "2027-01-20", status: "recognized" },
+        ],
         reconciliation: { reconciledFields: ["releaseDate"] },
       },
       generatedAt: "2026-12-15T05:00:00.000Z",
@@ -119,6 +224,7 @@ describe("shared marketing lifecycle resolver", () => {
     });
     expect(result.lifecycle).toBe("PRE_RELEASE");
     expect(result.dspLinkSupplied).toBe(false);
+    expect(result.releaseDateDetermined).toBe(true);
   });
 
   it("selects POST_RELEASE from an explicit DSP URL even when identity is unresolved", () => {
@@ -139,13 +245,19 @@ describe("shared marketing lifecycle resolver", () => {
     expect(result.identityConfidence).toBe("UNVERIFIED");
   });
 
-  it("marks identity MATCHED only when ISRC is reconciled to a recognized provider", () => {
+  it("marks identity MATCHED only when ISRC and recording identity are reconciled to a source-linked catalogue record", () => {
     const result = resolveMarketingLifecycle({
       evidence: {
         sourceCombination: "master_and_dsp",
         isrc: "USAAA2600001",
-        reconciliation: { reconciledFields: ["isrc"] },
-        catalogSources: [{ platform: "Spotify", status: "matched" }],
+        reconciliation: {
+          identity: { artist: "Example Artist", title: "Released Track" },
+          reconciledFields: ["artist", "title", "isrc"],
+        },
+        catalogSources: [{
+          platform: "Spotify", status: "matched", catalogId: "example-track",
+          canonicalUrl: "https://open.spotify.com/track/example-track",
+        }],
       },
     });
     expect(result.lifecycle).toBe("POST_RELEASE");

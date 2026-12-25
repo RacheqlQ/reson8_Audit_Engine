@@ -5,11 +5,13 @@ import {
 } from "../../intelligence/predictive-trend-engine.js";
 import { CURATED_REGIONAL_CONTEXT_REFERENCES, INITIAL_REGIONAL_POCKET_COVERAGE } from "../../intelligence/regional-pocket-profiles.js";
 import { isReliableTempo, sanitizeAssessmentForEvidence } from "../evidence-guardrails.js";
+import { isRelevantExternalResearchItem } from "../../providers/research/web-research.js";
+import { legacyHumanArrangementReviewForAudit } from "./human-arrangement-reviews.js";
 
 type RecordValue = Record<string, unknown>;
 export type RegionalMarketVisual = { territory: string; city?: string; cityPoint?: readonly [number, number]; metric: string; status: string; kind?: "OBSERVED" | "PREDICTED_CULTURAL_FIT" | "RESEARCH_COVERAGE"; growthRate: number | null; acceleration: number | null; concentrationShare: number | null; observationCount: number; basis?: string[]; sourceTitle?: string; sourceUrl?: string };
 type OutlookBlock = { label: string; value: string; provenance: string; marketVisuals?: RegionalMarketVisual[] };
-type PredictiveOutlookInput = { generatedAt: string; sonicDna: unknown; evidence?: unknown; assessment?: unknown; tonalResolution?: unknown; vocalAndSectionPageData?: unknown; marketObservations?: readonly MarketObservation[] };
+type PredictiveOutlookInput = { generatedAt: string; auditId?: string; sonicDna: unknown; evidence?: unknown; assessment?: unknown; tonalResolution?: unknown; vocalAndSectionPageData?: unknown; marketObservations?: readonly MarketObservation[] };
 const record = (value: unknown): RecordValue =>
   value && typeof value === "object" && !Array.isArray(value) ? value as RecordValue : {};
 const array = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
@@ -97,11 +99,23 @@ function measuredAudioFeatures(input: {
   const sonic = record(input.sonicDna);
   const rhythm = record(sonic.rhythmFeatures);
   const vocal = record(sonic.vocalFeatures);
-  const arrangement = record(sonic.vocalArrangementAnalysis ?? input.vocalAndSectionPageData);
-  const arrangementAnalysis = record(arrangement.arrangementAnalysis);
-  const sections = array(arrangementAnalysis.sections).length
+  const pageArrangement = record(input.vocalAndSectionPageData);
+  const persistedArrangement = record(sonic.vocalArrangementAnalysis);
+  // A page-level projection is authoritative when present: report pages must
+  // not independently resurrect stale nested role hypotheses after Page 3 has
+  // separated roles from measured boundaries. Merge other feature fields, but
+  // retain an explicitly supplied empty canonical section map as authoritative.
+  const arrangement = { ...persistedArrangement, ...pageArrangement };
+  const hasPageCanonicalArrangement = pageArrangement.arrangementAnalysis !== undefined
+    && pageArrangement.arrangementAnalysis !== null;
+  const arrangementAnalysis = hasPageCanonicalArrangement
+    ? record(pageArrangement.arrangementAnalysis)
+    : record(persistedArrangement.arrangementAnalysis);
+  const sections = hasPageCanonicalArrangement
     ? array(arrangementAnalysis.sections)
-    : array(arrangement.inferredSections);
+    : array(arrangementAnalysis.sections).length
+      ? array(arrangementAnalysis.sections)
+      : array(arrangement.inferredSections);
   const energy = array(sonic.energyOverTime);
   const duration = finite(sonic.durationSeconds) ? sonic.durationSeconds : 0;
   const features: SonicFeatureVector = {};
@@ -175,8 +189,8 @@ function canonicalizeCreativeIdentityTonalClaims(value:string,input:{tonalResolu
 function artistPositioningBlock(input: { evidence?: unknown; assessment?: unknown; sonicDna?: unknown }): string {
   const evidence = record(input.evidence);
   const assessment = record(input.assessment);
-  const artist = record(evidence.artistDevelopmentContext ?? assessment.artistDevelopmentContext);
-  const artistMarket = record(evidence.artistMarketContext ?? assessment.artistMarketPositioning);
+  const artist = record(evidence.artistDevelopmentContext);
+  const artistMarket = record(evidence.artistMarketContext ?? evidence.artistMarketPositioning);
   const positioning = record(assessment.aAndRPositioning);
   const audio = record(input.sonicDna);
   const genreClassification = record(audio.genreClassification);
@@ -246,11 +260,60 @@ function releaseMaturityLine(evidence: unknown, generatedAt: string): string {
   return "RELEASE MATURITY: CATALOGUE WINDOW — " + days + " days since the supplied release date. Assess current catalogue activity separately from launch-week performance.";
 }
 
+const ARTIST_DEMONYM_COUNTRIES: Array<[string, string]> = [
+  ["american", "United States"], ["british", "United Kingdom"], ["english", "United Kingdom"],
+  ["scottish", "United Kingdom"], ["welsh", "United Kingdom"],
+  ["nigerian", "Nigeria"], ["ghanaian", "Ghana"], ["south african", "South Africa"],
+  ["jamaican", "Jamaica"], ["canadian", "Canada"], ["australian", "Australia"],
+  ["new zealander", "New Zealand"], ["japanese", "Japan"], ["south korean", "South Korea"],
+  ["indian", "India"], ["pakistani", "Pakistan"],
+  ["bangladeshi", "Bangladesh"], ["brazilian", "Brazil"], ["mexican", "Mexico"],
+  ["colombian", "Colombia"], ["argentinian", "Argentina"], ["french", "France"],
+  ["german", "Germany"], ["dutch", "Netherlands"], ["swedish", "Sweden"],
+  ["norwegian", "Norway"], ["danish", "Denmark"], ["spanish", "Spain"],
+  ["italian", "Italy"], ["portuguese", "Portugal"], ["turkish", "Turkey"],
+  ["kenyan", "Kenya"], ["ugandan", "Uganda"], ["tanzanian", "Tanzania"],
+  ["senegalese", "Senegal"], ["ivorian", "Côte d'Ivoire"], ["malian", "Mali"],
+  ["zimbabwean", "Zimbabwe"], ["ethiopian", "Ethiopia"], ["moroccan", "Morocco"],
+  ["egyptian", "Egypt"], ["lebanese", "Lebanon"], ["iranian", "Iran"],
+  ["iraqi", "Iraq"], ["israeli", "Israel"], ["russian", "Russia"],
+  ["ukrainian", "Ukraine"], ["polish", "Poland"], ["greek", "Greece"],
+  ["filipino", "Philippines"], ["indonesian", "Indonesia"], ["chinese", "China"],
+  ["taiwanese", "Taiwan"], ["sri lankan", "Sri Lanka"], ["nepalese", "Nepal"],
+  ["cameroonian", "Cameroon"],
+  ["algerian", "Algeria"], ["tunisian", "Tunisia"], ["peruvian", "Peru"],
+  ["chilean", "Chile"], ["cuban", "Cuba"], ["puerto rican", "Puerto Rico"],
+];
+
+function extractArtistOriginContexts(items: unknown[]): Array<{
+  territory: string; demonym: string; title: string; url: string; summary: string; sourceQuality: string;
+}> {
+  const results: Array<{ territory: string; demonym: string; title: string; url: string; summary: string; sourceQuality: string }> = [];
+  const normalizeText = (value: unknown) => clean(value).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  for (const item of items) {
+    const value = record(item);
+    const summary = clean(value.summary);
+    const title = clean(value.title);
+    const url = clean(value.sourceUrl);
+    if (!summary || !title || !url.startsWith("https://")) continue;
+    const searchable = " " + normalizeText(summary.slice(0, 360)) + " ";
+    for (const [demonym, territory] of ARTIST_DEMONYM_COUNTRIES) {
+      const term = " " + normalizeText(demonym) + " ";
+      if (!searchable.includes(term)) continue;
+      if (results.some(result => result.territory === territory)) continue;
+      results.push({
+        territory, demonym, title, url, summary,
+        sourceQuality: clean(value.sourceQuality) || "secondary",
+      });
+    }
+  }
+  return results;
+}
+
 function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, assessment?: unknown) {
   if (record(evidence).fixture === true) return [];
   const dna = record(sonicDna);
   const evidenceRecord = record(evidence);
-  const assessmentRecord = record(assessment);
   const normalize = (value: unknown) => clean(value).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const explicitTags = (...values: unknown[]) => values.flatMap((value) =>
     Array.isArray(value) ? value : typeof value === "string" ? [value] : []
@@ -277,13 +340,22 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
   // Sonic-DNA language and lyricLanguage fields are deliberately excluded:
   // inferred lyric content is not a valid market-positioning or report input.
   const artistContext = {
-    ...record(assessmentRecord.artistProfile), ...record(assessmentRecord.artistDevelopmentContext),
     ...record(evidenceRecord.artistProfile), ...record(evidenceRecord.artistDevelopmentContext),
   };
   const artistMarket = {
-    ...record(assessmentRecord.artistMarketPositioning), ...record(assessmentRecord.artistMarketContext),
     ...record(evidenceRecord.artistMarketPositioning), ...record(evidenceRecord.artistMarketContext),
   };
+  const externalResearch = record(evidenceRecord.externalResearch);
+  const artistResearchItems = Array.isArray(externalResearch.items)
+    ? externalResearch.items.filter(item => record(item).researchScope === "artist_context") : [];
+  const genreResearchItems = Array.isArray(externalResearch.items)
+    ? externalResearch.items.filter(item => record(item).researchScope === "genre_scene") : [];
+  const artistResearchText = artistResearchItems.map(item => {
+    const value = record(item);
+    return clean(value.title) + " " + clean(value.summary);
+  });
+  const sourceBackedArtistOrigins = extractArtistOriginContexts(artistResearchItems);
+
   const languageTags = explicitTags(
     evidenceRecord.languages,
     evidenceRecord.languageTags,
@@ -305,6 +377,7 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
     artistMarket.artistIdentity,
     evidenceRecord.artistNationality, evidenceRecord.artistOrigin, evidenceRecord.artistCountry,
     evidenceRecord.artistCulturalBackground, evidenceRecord.artistHeritage, evidenceRecord.artistIdentity,
+    ...artistResearchText,
   );
   const matches = (terms: readonly string[], tags: string[]) => terms.some((term) => {
     const normalized = normalize(term);
@@ -315,7 +388,7 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
     return tags.some(tag => (" " + tag + " ").includes(" " + normalized + " ") ||
       (" " + normalized + " ").includes(" " + tag + " "));
   });
-  return CURATED_REGIONAL_CONTEXT_REFERENCES.flatMap((reference) => {
+  const matchedReferences = CURATED_REGIONAL_CONTEXT_REFERENCES.flatMap((reference) => {
     const matchedBy: string[] = [];
     if (matches(reference.matchTerms, genreTags)) matchedBy.push("genre");
     if (reference.languageMatchTerms?.length && matches(reference.languageMatchTerms, languageTags)) matchedBy.push("language");
@@ -331,17 +404,61 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
       ...(reference.languageMatchTerms ?? []).filter(term => matches([term], languageTags)),
       ...(reference.artistMatchTerms ?? []).filter(term => matches([term], artistIdentityTags)),
     ][0];
+    const matchedArtistResearch = artistResearchItems.find(item => {
+      const value = record(item);
+      return matches(reference.artistMatchTerms ?? [], [normalize(clean(value.title) + " " + clean(value.summary))]);
+    });
+    const matchedArtistResearchRecord = record(matchedArtistResearch);
+    const matchedGenreResearch = genreResearchItems.find(item => {
+      const value = record(item);
+      const researchText = normalize(clean(value.title) + " " + clean(value.summary));
+      const genreMatch = matches(reference.matchTerms ?? [], [researchText]);
+      const territoryTerms = [reference.territory]
+        .map(value => normalize(clean(value))).filter(Boolean);
+      return genreMatch && territoryTerms.some(term => researchText.includes(term));
+    });
+    const matchedGenreResearchRecord = record(matchedGenreResearch);
     return [{
       ...reference,
       genreLane: genreMatched ? reference.genreLane
         : matchedBy.includes("language") && matchedBy.includes("artist identity")
           ? "Language and artist-origin context"
-          : matchedBy.includes("language") ? "Language-led context" : "Artist-origin context",
+          : matchedBy.includes("language") ? "Language-led context" : "Artist-context research anchor",
       city: undefined,
       cityPoint: undefined,
       matchBasis: matchedBy.join(" + ") + " supplied: " + matchedTerm,
+      ...(matchedArtistResearch ? {
+        artistContextSourceTitle: clean(matchedArtistResearchRecord.title),
+        artistContextSourceUrl: clean(matchedArtistResearchRecord.sourceUrl),
+        artistContextSourceSummary: clean(matchedArtistResearchRecord.summary),
+        artistContextSourceQuality: clean(matchedArtistResearchRecord.sourceQuality) || "secondary",
+      } : {}),
+      ...(matchedGenreResearch ? {
+        genreSceneSourceTitle: clean(matchedGenreResearchRecord.title),
+        genreSceneSourceUrl: clean(matchedGenreResearchRecord.sourceUrl),
+        genreSceneSourceSummary: clean(matchedGenreResearchRecord.summary),
+      } : {}),
     }];
   });
+  const dynamicArtistOrigins = sourceBackedArtistOrigins
+    .filter(origin => !matchedReferences.some(reference =>
+      reference.territory === origin.territory && /artist identity/i.test(reference.matchBasis)))
+    .map(origin => ({
+      id: "artist-origin-" + origin.territory.toLowerCase().replaceAll(" ", "-"),
+      territory: origin.territory,
+      genreLane: "Artist-context research anchor",
+      context: "The matched artist profile explicitly describes the artist with this country-related context. It is a research anchor only, not evidence of local scene fit, audience demand or commercial performance.",
+      sourceTitle: origin.title,
+      sourceUrl: origin.url,
+      matchTerms: [],
+      artistMatchTerms: [],
+      matchBasis: "artist identity from artist profile source: " + origin.demonym,
+      artistContextSourceTitle: origin.title,
+      artistContextSourceUrl: origin.url,
+      artistContextSourceSummary: origin.summary,
+      artistContextSourceQuality: origin.sourceQuality,
+    }));
+  return [...matchedReferences, ...dynamicArtistOrigins];
 }
 
 function conditionalRegionalHypotheses(sonicDna: unknown, evidence: unknown, assessment?: unknown): string[] {
@@ -355,8 +472,16 @@ function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResul
   const releaseLine = releaseMaturityLine(context.evidence, context.generatedAt);
   const hypotheses = conditionalRegionalHypotheses(context.sonicDna, context.evidence, context.assessment);
   const externalResearch = record(record(context.evidence).externalResearch);
+  const evidenceRecord = record(context.evidence);
+  const sonicDnaRecord = record(context.sonicDna);
+  const researchScope = {
+    artist: clean(evidenceRecord.artist) || clean(evidenceRecord.artistName),
+    title: clean(evidenceRecord.title) || clean(evidenceRecord.trackTitle),
+    genre: clean(evidenceRecord.genre) || clean(record(sonicDnaRecord.genreClassification).primaryGenre),
+  };
   const externalItems = array(externalResearch.items).map(record).filter(item =>
     typeof item.title === "string" && typeof item.sourceUrl === "string" && /^https:\/\//i.test(item.sourceUrl)
+      && isRelevantExternalResearchItem(item, researchScope)
   ).slice(0, 4);
   const externalResearchLines = externalItems.length
     ? ["EXTERNAL RESEARCH CONTEXT (CONTEXT ONLY; NOT AUDIENCE OR DEMAND EVIDENCE):",
@@ -441,18 +566,16 @@ function formatTrackTimestamp(seconds: number): string {
 }
 
 function recordingLedCreativeOpportunity(input: {
+  auditId?: string;
   evidence?: unknown;
   sonicDna?: unknown;
   vocalAndSectionPageData?: unknown;
 }): string {
-  if (record(input.evidence).fixture === true) return "";
+  const evidence=record(input.evidence);
+  if (evidence.fixture === true) return "";
   const audio = record(input.sonicDna);
   const durationSeconds = audio.durationSeconds;
   if (audio.provenance !== "uploaded_audio_master" || typeof durationSeconds !== "number" || !finite(durationSeconds) || durationSeconds < 12) return "";
-  // Page 3's persisted page-level projection has the same precedence as
-  // mergedVocalArrangementSource in render.ts. Do not let Page 4 independently
-  // fall back to a stale nested arrangement map when a newer page projection
-  // exists: that was producing different Verse/Chorus boundaries on one PDF.
   const persisted = record(audio.vocalArrangementAnalysis);
   const arrangement = {
     ...record(audio.vocalFeatures),
@@ -460,49 +583,166 @@ function recordingLedCreativeOpportunity(input: {
     ...record(persisted.vocalAndSectionPageData),
     ...record(input.vocalAndSectionPageData),
   };
-  const analysis = record(arrangement.arrangementAnalysis ?? persisted.arrangementAnalysis);
-  const sections = array(analysis.sections).length
-    ? array(analysis.sections)
-    : array(arrangement.inferredSections).length
-      ? array(arrangement.inferredSections)
-      : array(persisted.inferredSections);
-  const usable = sections.map(record).filter(section =>
-    typeof (section.label ?? section.displayLabel ?? section.role) === "string" &&
+  const pageArrangement=record(record(input.vocalAndSectionPageData).arrangementAnalysis);
+  const pageCanonicalMapPresent=Array.isArray(pageArrangement.sections);
+  const pageCanonicalSections=array(pageArrangement.sections);
+  const pageInferredSections=array(record(input.vocalAndSectionPageData).inferredSections);
+  const pageSectionProjection=pageCanonicalMapPresent?pageCanonicalSections:pageInferredSections;
+  const hasPageSectionProjection=pageCanonicalMapPresent||pageInferredSections.length>0;
+  const pageTransitions=pageCanonicalMapPresent
+    ?(Array.isArray(pageArrangement.transitions)?pageArrangement.transitions:[])
+    :pageInferredSections.length>0
+      ?(Array.isArray(record(input.vocalAndSectionPageData).detectedTransitions)?record(input.vocalAndSectionPageData).detectedTransitions:[])
+      :(Array.isArray(pageArrangement.transitions)?pageArrangement.transitions:[]);
+  const analysis=hasPageSectionProjection
+    ?{...record(persisted.arrangementAnalysis),...pageArrangement,
+      sections:pageSectionProjection,transitions:pageTransitions}
+    :record(arrangement.arrangementAnalysis??persisted.arrangementAnalysis);
+  const sections = hasPageSectionProjection
+    ? pageSectionProjection
+    : array(analysis.sections).length
+      ? array(analysis.sections)
+      : array(arrangement.inferredSections).length
+        ? array(arrangement.inferredSections)
+        : array(persisted.inferredSections);
+  const transitions = array(analysis.transitions).map(record).filter(transition =>
+    finite(transition.timestampSeconds??transition.timeSeconds??transition.timeSec)
+  ).sort((left,right)=>Number(left.timestampSeconds??left.timeSeconds??left.timeSec)-Number(right.timestampSeconds??right.timeSeconds??right.timeSec));
+  const usable:RecordValue[] = sections.map(record).map((section):RecordValue=>({
+    ...section,
+    startSeconds:section.startSeconds??section.startSec,
+    endSeconds:section.endSeconds??section.endSec,
+  })).filter(section =>
+    typeof (section.label ?? section.displayLabel ?? section.role ?? section.candidateRole) === "string" &&
     finite(section.startSeconds) && finite(section.endSeconds) &&
     section.startSeconds >= 0 && section.endSeconds > section.startSeconds &&
     section.endSeconds <= durationSeconds + 1
   ).sort((left, right) => Number(left.startSeconds) - Number(right.startSeconds));
   if (!usable.length) return "";
-  const roleLabel = (section: RecordValue) => clean(section.label ?? section.displayLabel ?? section.role);
-  const semanticSections = usable.filter(section => !/^section\s*\d+$/i.test(roleLabel(section)));
-  const sequence = semanticSections.slice(0, 8).map(section =>
-    roleLabel(section) + " " + formatTrackTimestamp(Number(section.startSeconds)) +
-    "–" + formatTrackTimestamp(Number(section.endSeconds))
+  const auditId=clean(input.auditId);
+  const suppliedReview=record(arrangement.humanArrangementReview);
+  const suppliedReviewValid=suppliedReview.source==="USER_REVIEW"&&suppliedReview.status==="CONFIRMED"&&
+    !!auditId&&suppliedReview.auditId===auditId&&["terminal_sections","section_intervals"].includes(String(suppliedReview.scope??""));
+  const listeningReview=record(evidence.humanListeningReview);
+  const listeningReviewBelongsToAudit=!!auditId&&clean(listeningReview.auditId)===auditId;
+  const eventSections=listeningReviewBelongsToAudit?array(listeningReview.decisions).map(record)
+    .filter(item=>item.category==="section"&&["confirm","correct","reject"].includes(String(item.decision??"").toLowerCase())
+      &&finite(item.startSeconds)&&finite(item.endSeconds)&&Number(item.endSeconds)>Number(item.startSeconds))
+    .map(item=>({
+      label:String(item.decision).toLowerCase()==="reject"?"Section":
+        String(item.decision).toLowerCase()==="correct"?clean(item.correctedLabel):clean(item.automatedLabel),
+      startSeconds:Number(item.startSeconds),endSeconds:Number(item.endSeconds),
+      decision:String(item.decision).toLowerCase(),decisionId:clean(item.id??item.decisionId??item.markerId),
+      note:clean(item.note),automatedLabel:clean(item.automatedLabel),correctedLabel:clean(item.correctedLabel),
+    })).filter(section=>section.decision==="reject"||!!section.label):[];
+  const eventReview=eventSections.length?{
+    auditId,source:"USER_REVIEW",status:"CONFIRMED",scope:"section_intervals",
+    reason:"Human listening decisions apply only to their recorded time ranges; all other measured intervals remain neutral.",
+    sections:eventSections,
+  }:null;
+  const legacyReview=auditId?legacyHumanArrangementReviewForAudit(
+    auditId,clean(evidence.artist??evidence.artistName),clean(evidence.title??evidence.trackTitle),durationSeconds
+  ):null;
+  const review=eventReview??(suppliedReviewValid?suppliedReview:legacyReview);
+  const reviewSections=review&&review.source==="USER_REVIEW"&&review.status==="CONFIRMED"&&review.auditId===auditId
+    ?array(review.sections).map(record).filter(section=>
+      typeof section.label==="string"&&finite(section.startSeconds)&&finite(section.endSeconds)&&Number(section.endSeconds)>Number(section.startSeconds)
+    ):[];
+
+  const canonicalSections:RecordValue[]=usable.map((section,index)=>{
+    const start=Number(section.startSeconds),end=Number(section.endSeconds);
+    const match=reviewSections.map(candidate=>{
+      const candidateStart=Number(candidate.startSeconds),candidateEnd=Number(candidate.endSeconds);
+      const overlap=Math.max(0,Math.min(end,candidateEnd)-Math.max(start,candidateStart));
+      const coverage=overlap/Math.max(end-start,candidateEnd-candidateStart);
+      const exact=Math.abs(start-candidateStart)<=3&&Math.abs(end-candidateEnd)<=3;
+      return {candidate,coverage,exact};
+    }).filter(item=>item.exact||item.coverage>=0.7)
+      .sort((a,b)=>Number(b.exact)-Number(a.exact)||b.coverage-a.coverage)[0]?.candidate;
+    if(match){
+      const rejected=String(match.decision??"").toLowerCase()==="reject"||String(match.label??"")==="Section";
+      const reviewedLabel=rejected?"Section":clean(match.label);
+      return {...section,label:reviewedLabel,displayLabel:reviewedLabel,status:"HUMAN_REVIEWED",
+        humanReviewSource:"USER_REVIEW",humanReviewAuditId:auditId,
+        ...(match.decisionId?{humanReviewDecisionId:match.decisionId}:{}),
+        reason:clean(match.note)||"Section role supplied by human listening review.",
+        abstained:rejected,provisional:rejected,confidence:rejected?0.25:1};
+    }
+    const alreadyReviewed=String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
+      section.humanReviewSource==="USER_REVIEW"&&!!auditId&&clean(section.humanReviewAuditId)===auditId;
+    if(alreadyReviewed)return {...section};
+    const roleHypothesis=clean(section.candidateRole??section.role??section.displayLabel??section.label);
+    const neutralLabel="Section "+(index+1);
+    return {...section,label:neutralLabel,displayLabel:neutralLabel,
+      ...(roleHypothesis&&!/^(?:section(?:\s+\d+)?|unknown(?:\s+\d+)?|unclassified)$/i.test(roleHypothesis)?{candidateRole:roleHypothesis}:{}),
+      status:String(section.status??"PROVISIONAL"),roleStatus:"UNASSIGNED"};
+  });
+  // Match Page 3's chronological role occurrence policy without promoting
+  // these machine hypotheses into public section labels.
+  let verseOccurrence=0,chorusOccurrence=0;
+  for(const section of canonicalSections){
+    if(String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
+      section.humanReviewSource==="USER_REVIEW"&&clean(section.humanReviewAuditId)===auditId)continue;
+    const candidate=clean(section.candidateRole);
+    if(/^verse(?:\s+\d+)?$/i.test(candidate)){
+      verseOccurrence++;
+      section.candidateRole="Verse "+verseOccurrence;
+      if(verseOccurrence>3)section.candidateRoleStatus="ABSTAINED";
+    }else if(/^chorus(?:\s+\d+)?$/i.test(candidate)){
+      chorusOccurrence++;
+      section.candidateRole="Chorus "+chorusOccurrence;
+    }
+  }
+  // Keep the Page 4 candidate-role sequence consistent with the report's
+  // chronological occurrence policy. These remain hypotheses, not labels.
+    const roleLabel=(section:RecordValue)=>clean(section.label??section.displayLabel??section.role);
+  const humanReviewedSections=canonicalSections.filter(section=>
+    String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
+    section.humanReviewSource==="USER_REVIEW"&&!!auditId&&clean(section.humanReviewAuditId)===auditId&&
+    section.abstained!==true
   );
-  const firstChorus = semanticSections.find(section => /chorus/i.test(roleLabel(section)));
-  const firstVerse = semanticSections.find(section => /verse/i.test(roleLabel(section)));
-  const allHumanReviewed = usable.every(section => /human|reviewed|confirmed/i.test(clean(section.provenance ?? section.labelSource ?? section.source)));
-  const confidenceNote = allHumanReviewed
-    ? "The supplied section annotations are marked human-reviewed."
-    : "Treat these machine-derived section roles as provisional and confirm each boundary by listening.";
-  const transitionNote = firstVerse && firstChorus
-    ? "The first mapped Verse-to-Chorus transition begins at " + formatTrackTimestamp(Number(firstChorus.startSeconds)) +
-      "; audition the lead-in and the first 10–15 seconds after that boundary before selecting a campaign excerpt or proposing an edit."
-    : firstChorus
-      ? "The first mapped Chorus begins at " + formatTrackTimestamp(Number(firstChorus.startSeconds)) +
+  const reviewedSequence=humanReviewedSections.slice(0,8).map(section=>
+    roleLabel(section)+" "+formatTrackTimestamp(Number(section.startSeconds))+
+    "–"+formatTrackTimestamp(Number(section.endSeconds))
+  );
+  const firstChorus=humanReviewedSections.find(section=>/chorus/i.test(roleLabel(section)));
+  const firstVerse=humanReviewedSections.find(section=>/verse/i.test(roleLabel(section)));
+  const roleHypotheses=canonicalSections.filter(section=>
+    typeof section.candidateRole==="string"&&String(section.candidateRole).trim()&&
+    String(section.candidateRoleStatus??"").toUpperCase()!=="ABSTAINED"&&
+    !(String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&section.abstained===true)
+  );
+  const boundarySummary="The uploaded-master analysis maps "+canonicalSections.length+" signal-derived section boundaries at "+
+    canonicalSections.slice(0,8).map(section=>formatTrackTimestamp(Number(section.startSeconds))).join(", ")+
+    (canonicalSections.length>8?" and additional boundary points":"")+". These timestamps identify boundaries, not musical roles.";
+  const hypothesisSummary=roleHypotheses.length
+    ?" Provisional model role hypotheses (not confirmed): "+roleHypotheses.map(section=>String(section.label)+" may be "+String(section.candidateRole)).join("; ")+"."
+    :"";
+  const reviewSummary=reviewedSequence.length
+    ?"User listening review confirms these role labels: "+reviewedSequence.join(" · ")+". All other boundaries remain neutral."
+    :"No musical role labels are human-reviewed; musical role labels remain unassigned pending listening review, and song-form roles are not established; section numbers identify boundaries only.";
+  const canonicalTransitions=canonicalSections.slice(1).map((section,index)=>({
+    timestampSeconds:Number(section.startSeconds),
+    fromLabel:roleLabel(canonicalSections[index]!),
+    toLabel:roleLabel(section),
+  }));
+  const transitionSummary=canonicalTransitions.length
+    ?"Canonical section transitions from the Page 3 arrangement: "+canonicalTransitions.slice(0,8).map(transition=>
+      formatTrackTimestamp(transition.timestampSeconds)+" ("+clean(transition.fromLabel)+" → "+clean(transition.toLabel)+")"
+    ).join("; ")+"."
+    :"No canonical transition cues are available; review phrase changes against the full recording.";
+  const transitionNote=firstVerse&&firstChorus
+    ?"The first human-reviewed Verse-to-Chorus transition begins at "+formatTrackTimestamp(Number(firstChorus.startSeconds))+
+      "; audition the lead-in and opening passage before selecting an excerpt."
+    :firstChorus
+      ?"The first human-reviewed Chorus begins at "+formatTrackTimestamp(Number(firstChorus.startSeconds))+
         "; audition its lead-in and opening passage before selecting an excerpt."
-      : "No Chorus role is established in the supplied section map; identify the strongest repeatable musical moment by listening rather than relabelling another section as a hook.";
-  const structureSummary = sequence.length
-    ? "The uploaded-master analysis maps these candidate song-form regions: " + sequence.join(" · ") + "."
-    : "The uploaded-master analysis separates " + usable.length + " candidate regions at " +
-      usable.slice(0, 8).map(section => formatTrackTimestamp(Number(section.startSeconds))).join(", ") +
-      (usable.length > 8 ? " and additional boundaries" : "") +
-      "; song-form roles are not established, so do not label these regions Verse, Chorus or Hook without listening review.";
-  const actionableReview = sequence.length
-    ? transitionNote
-    : "These are timestamped candidate boundaries only; no Verse, Chorus, Bridge or Outro role is assigned without corroborating evidence.";
-  return "RECORDING-LED CREATIVE OPPORTUNITY: Use the canonical section and transition map on page 3 as the single reference for song-form labels and boundaries. " +
-    (sequence.length ? confidenceNote + " " + actionableReview : structureSummary + " " + actionableReview) +
+      :"No human-reviewed Verse or Chorus role is available; do not infer a hand-off between sections or select a hook from section position alone.";
+  const actionableReview=humanReviewedSections.length
+    ?"Use only the reviewed role labels for section-specific edits; review the remaining neutral boundaries before selecting an excerpt."
+    :"Do not infer Verse, Chorus, Bridge, Intro or Outro from section position; complete listening review before section-specific edits or excerpt selection.";
+  return "RECORDING-LED CREATIVE OPPORTUNITY: Use the canonical section and transition map on page 3 as the single reference; role names appear as hypotheses unless user listening review confirms them. "+
+    boundarySummary+hypothesisSummary+" "+transitionSummary+" "+reviewSummary+" "+transitionNote+" "+actionableReview+
     " Select an excerpt only after listening review; this does not establish lyrical meaning, melody quality, hook memorability or audience response.";
 }
 
@@ -521,6 +761,9 @@ function recommendationsBlock(
   const externalResearchItems=array(externalResearch.items).map(record).filter(item =>
     typeof item.title==="string"&&typeof item.sourceUrl==="string"&&/^https:\/\//i.test(item.sourceUrl)
   ).slice(0,4);
+  const sceneFitReferences = culturalReferences.filter(reference => /(?:genre|language)/i.test(reference.matchBasis));
+  const artistContextReferences = culturalReferences.filter(reference =>
+    /artist (?:identity|profile)/i.test(reference.matchBasis) && !/(?:genre|language)/i.test(reference.matchBasis));
   const creativeIdentity=fixture?"":canonicalizeCreativeIdentityTonalClaims(clean(assessment.creativeIdentity),input);
   const recordingOpportunity=recordingLedCreativeOpportunity(input);
   const normalizeCopy=(value:string)=>value.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
@@ -556,7 +799,7 @@ function recommendationsBlock(
     evidence.visualDirection,campaignBrief.visualDirection,campaignBrief.visualReferences,campaignBrief.approvedAssets];
   const hasApprovedVisualContext=visualContextValues.some(value=>typeof value==="string"?value.trim().length>=12:Array.isArray(value)?value.length>0:Boolean(value&&typeof value==="object"&&Object.keys(value as Record<string,unknown>).length>0));
   const contentIdeas=hasApprovedVisualContext?array(promotion.contentIdeas).map(clean).filter(value=>trackSpecificCopy(value)&&!/fixture|synthetic test/i.test(value)).slice(0,3):[];
-  const career=fixture?{}:record(evidence.artistDevelopmentContext??assessment.artistDevelopmentContext);
+  const career=fixture?{}:record(evidence.artistDevelopmentContext);
   const artistGoals=array(career.artistGoals??career.goals??evidence.artistGoals).map(clean).filter(Boolean).slice(0,3);
   const careerStage=clean(career.careerStage??evidence.careerStage);
   const repertoire=array(career.repertoire??evidence.repertoire)
@@ -605,14 +848,21 @@ function recommendationsBlock(
   }else{
     lines.push("SCOPE LIMIT: This review covers a single recording; artist story, career stage, live capability and deal readiness are not established without an approved artist profile and wider repertoire.");
   }
-  if(culturalReferences.length)lines.push("REGIONAL RESEARCH LEADS: "+culturalReferences.slice(0,5).map(reference=>reference.territory+" / "+reference.genreLane+"; match basis: "+reference.matchBasis+"; source: "+reference.sourceTitle).join(" | ")+". These are proposed genre/scene research leads, not demand rankings or claims about the artist's existing audience.");
-  else if(suppliedGenre||audioGenre)lines.push("REGIONAL SCENE RESEARCH: Use the recording's "+(suppliedGenre?"supplied genre cue "+suppliedGenre:"provisional audio genre cue "+audioGenre)+" and measured musical characteristics to investigate relevant local scenes, media, radio, live circuits and genre communities. No territory is ranked from genre alone; language, artist origin and existing fanbase are not hard gates, and audience demand is not inferred.");
-  else lines.push("REGIONAL RESEARCH: No sufficiently specific genre cue or approved artist-market context is available to identify a defensible regional scene lead. No audience demand or territory priority is inferred."); 
+  if(sceneFitReferences.length)lines.push("REGIONAL RESEARCH LEADS: "+sceneFitReferences.slice(0,5).map(reference=>reference.territory+" / "+reference.genreLane+"; match basis: "+reference.matchBasis+"; source: "+reference.sourceTitle).join(" | ")+". These are proposed scene-fit hypotheses from source-backed genre/language context, not observed audience demand, existing fanbase or market rankings; validate local fit and a measurable low-risk test before activation.");
+  else if(suppliedGenre||audioGenre)lines.push("REGIONAL SCENE RESEARCH: Use the recording's "+(suppliedGenre?"supplied genre cue "+suppliedGenre:"provisional audio genre cue "+audioGenre)+" and measured musical characteristics to investigate relevant local scenes, media, radio, live circuits and genre communities. No territory is ranked from genre alone; language, artist context and existing fanbase are not hard gates, and audience demand is not inferred.");
+  else lines.push("REGIONAL RESEARCH: No sufficiently specific genre cue or approved artist-market context is available to identify a defensible regional scene lead. No audience demand or territory priority is inferred.");
+  if(artistContextReferences.length){
+   const anchors=artistContextReferences.slice(0,5).map(reference=>reference.territory+" / "+reference.genreLane+"; match basis: "+reference.matchBasis+"; source: "+reference.sourceTitle).join(" | ");
+   lines.push("REGIONAL RESEARCH LEADS: "+anchors+". ARTIST-CONTEXT RESEARCH ANCHORS: "+anchors+". These markers help scope further research only; they do not establish local scene fit, cultural affinity, audience demand or commercial performance.");
+  } 
   if(externalResearchItems.length)lines.push("EXTERNAL RESEARCH CONTEXT (DATED SOURCES; CONTEXT ONLY, NOT AUDIENCE EVIDENCE): "+externalResearchItems.map(item=>clean(item.sourceName)+" — "+clean(item.title)+(clean(item.summary)?": "+clean(item.summary):"")+" Source: "+clean(item.sourceUrl)+(clean(item.retrievedAt)?" (retrieved "+clean(item.retrievedAt).slice(0,10)+")":"")).join(" | ")+".");
   if(rightsGates.length)lines.push("RIGHTS / DELIVERY FINDINGS: "+rightsGates.join(" "));
   else lines.push("RIGHTS / DELIVERY: Confirm master and composition ownership, splits, sample clearance and delivery permissions before external pitching or distribution.");
   if(!hasApprovedVisualContext)lines.push("VISUAL DIRECTION: Request an artist-approved visual identity, references and asset permissions before artwork or campaign production.");
-  if(!promotion.preRelease&&!promotion.releaseWindow&&!promotion.postRelease)lines.push("ROLL-OUT: Keep activation on hold until the campaign brief, rights approvals, asset schedule and accountable release-team owners are approved.");
+  const hasCurrentCampaignBrief=Boolean(record(evidence.currentCampaignBrief??evidence.campaignBrief).objective
+    ??record(evidence.currentCampaignBrief??evidence.campaignBrief).objectives
+    ??record(evidence.currentCampaignBrief??evidence.campaignBrief).goal);
+  if(!hasCurrentCampaignBrief)lines.push("ROLL-OUT: Keep activation on hold until the campaign brief, rights approvals, asset schedule and accountable release-team owners are approved.");
   if(partnerCriteria.length)lines.push("PARTNER READINESS CRITERIA: "+partnerCriteria.join(" "));
   return lines.join("\n");
 }
@@ -640,19 +890,56 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     marketObservations: input.marketObservations ?? [],
   });
   const regionalReferences = matchedRegionalContextReferences(input.sonicDna, input.evidence, input.assessment);
+  const evidenceRecord=record(input.evidence),audioRecord=record(input.sonicDna);
+  const mapResearchItems=array(record(evidenceRecord.externalResearch).items).map(record).filter(item =>
+    typeof item.title==="string"&&typeof item.sourceUrl==="string"&&/^https:\/\//i.test(item.sourceUrl)
+  );
+  const normalizedNeedle=(value:string)=>value.normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+  const recordingContextItems=mapResearchItems.filter(item=>{
+    const scope=clean(item.researchScope);
+    const pageTitle=normalizedNeedle(clean(item.title));
+    const artist=normalizedNeedle(clean(evidenceRecord.artist));
+    const title=normalizedNeedle(clean(evidenceRecord.title));
+    return isRelevantExternalResearchItem(item,{
+      artist:clean(evidenceRecord.artist)||null,
+      title:clean(evidenceRecord.title)||null,
+      genre:clean(evidenceRecord.genre)||clean(record(audioRecord.genreClassification).primaryGenre)||null,
+    })&&(scope==="recording_context"||(Boolean(artist&&title)&&pageTitle.includes(artist)&&pageTitle.includes(title)));
+  }).slice(0,2);
   const referencesByTerritory = new Map<string, typeof regionalReferences>();
   for (const reference of regionalReferences) {
     const existing = referencesByTerritory.get(reference.territory) ?? [];
     existing.push(reference);
     referencesByTerritory.set(reference.territory, existing);
   }
-  const mapReferences = [...referencesByTerritory.entries()].map(([territory, references]) => ({
-    ...references[0],
-    territory,
-    genreLane: [...new Set(references.map(reference => reference.genreLane))].join(" / "),
-    matchBasis: [...new Set(references.map(reference => reference.matchBasis))].join("; "),
-    context: [...new Set(references.map(reference => reference.context))].join(" "),
-  }));
+  const mapReferences = [...referencesByTerritory.entries()].map(([territory, references]) => {
+    const artistSource = references.find(reference => "artistContextSourceUrl" in reference && Boolean(reference.artistContextSourceUrl));
+    const artistSummary = artistSource && "artistContextSourceSummary" in artistSource ? clean(artistSource.artistContextSourceSummary) : "";
+    const artistSourceTitle = artistSource && "artistContextSourceTitle" in artistSource ? clean(artistSource.artistContextSourceTitle) : "";
+    const artistSourceUrl = artistSource && "artistContextSourceUrl" in artistSource ? clean(artistSource.artistContextSourceUrl) : "";
+    const artistSourceQuality = artistSource && "artistContextSourceQuality" in artistSource ? clean(artistSource.artistContextSourceQuality) : "";
+    const genreSource = references.find(reference => "genreSceneSourceUrl" in reference && Boolean(reference.genreSceneSourceUrl));
+    const genreSourceTitle = genreSource && "genreSceneSourceTitle" in genreSource ? clean(genreSource.genreSceneSourceTitle) : "";
+    const genreSourceUrl = genreSource && "genreSceneSourceUrl" in genreSource ? clean(genreSource.genreSceneSourceUrl) : "";
+    const genreSummary = genreSource && "genreSceneSourceSummary" in genreSource ? clean(genreSource.genreSceneSourceSummary) : "";
+    const context = [...new Set(references.map(reference => reference.context))].join(" ")
+      + (artistSummary ? " Artist-profile source context: " + artistSummary : "")
+      + (artistSourceTitle && artistSourceUrl ? " Artist-profile source: " + artistSourceTitle + " (" + artistSourceUrl + ")." : "")
+      + (artistSourceQuality ? " Artist-profile source quality: " + artistSourceQuality + "." : "")
+      + (genreSummary ? " Genre-scene research source context: " + genreSummary : "")
+      + (genreSourceTitle && genreSourceUrl ? " Genre-scene research source: " + genreSourceTitle + " (" + genreSourceUrl + ")." : "");
+    return {
+      ...references[0],
+      territory,
+      genreLane: [...new Set(references.map(reference => reference.genreLane))].join(" / "),
+      matchBasis: [...new Set(references.map(reference => reference.matchBasis))].join("; "),
+      context,
+    };
+  });
+  const sceneFitReferences = mapReferences.filter(reference => /(?:genre|language)/i.test(reference.matchBasis));
+  const artistOriginReferences = mapReferences.filter(reference =>
+    /artist (?:identity|profile)/i.test(reference.matchBasis) && !/(?:genre|language)/i.test(reference.matchBasis));
+  const artistOriginTerritories = new Set(artistOriginReferences.map(reference => reference.territory));
   const multiRegionCoverageAliases: Record<string, string[]> = {
     "Europe, East Asia and South Africa": ["Europe", "East Asia", "South Africa"],
     "United Kingdom, North America and Africa": ["United Kingdom", "North America", "Africa"],
@@ -681,7 +968,7 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
   const prioritizedKeys = new Set(prioritizedCoverage.map(reference => reference.territory + "|" + (reference.city ?? "")));
   const researchCoverage = record(input.evidence).fixture === true ? [] : [...prioritizedCoverage, ...coverageReferences.filter(reference =>
     !prioritizedKeys.has(reference.territory + "|" + (reference.city ?? ""))
-  )].slice(0, 16);
+  )].filter(reference => !artistOriginTerritories.has(reference.territory)).slice(0, 16);
   const visuals: RegionalMarketVisual[] = [
     ...result.marketMomentum.slice(0, 8).map(item => ({
       territory: item.territory,
@@ -694,19 +981,27 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
       concentrationShare: item.regionalConcentrationShare,
       observationCount: item.observationCount,
     })),
-    ...mapReferences.map(reference => ({
-      territory: reference.territory,
-      metric: "cultural_context",
-      status: "PREDICTED_CULTURAL_FIT",
-      kind: "PREDICTED_CULTURAL_FIT" as const,
-      growthRate: null,
-      acceleration: null,
-      concentrationShare: null,
-      observationCount: 0,
-      basis: [reference.genreLane, reference.matchBasis, reference.context],
-      sourceTitle: reference.sourceTitle,
-      sourceUrl: reference.sourceUrl,
-    })),
+    ...mapReferences.map(reference => {
+      const hasSceneFitEvidence = /(?:genre|language)/i.test(reference.matchBasis);
+      const visualKind: RegionalMarketVisual["kind"] = hasSceneFitEvidence ? "PREDICTED_CULTURAL_FIT" : "RESEARCH_COVERAGE";
+      return {
+        territory: reference.territory,
+        metric: "cultural_context",
+        status: hasSceneFitEvidence ? "PREDICTED_CULTURAL_FIT" : "RESEARCH_COVERAGE",
+        kind: visualKind,
+        growthRate: null,
+        acceleration: null,
+        concentrationShare: null,
+        observationCount: 0,
+        basis: [reference.genreLane, reference.matchBasis, reference.context,
+          hasSceneFitEvidence ? "Strategic scene-fit hypothesis only; not audience demand."
+            : "Artist-origin research context only; not a market-fit or audience-demand signal."],
+        sourceTitle: !hasSceneFitEvidence && "artistContextSourceTitle" in reference
+          ? clean(reference.artistContextSourceTitle) || reference.sourceTitle : reference.sourceTitle,
+        sourceUrl: !hasSceneFitEvidence && "artistContextSourceUrl" in reference
+          ? clean(reference.artistContextSourceUrl) || reference.sourceUrl : reference.sourceUrl,
+      };
+    }),
     ...researchCoverage.map(({ reference, territory, city }) => ({
       territory,
       ...(city ? { city } : {}),
@@ -722,16 +1017,26 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
       sourceUrl: reference.sourceUrl,
     })),
   ];
-  const culturalBasis=[...new Set(mapReferences.map(reference=>reference.matchBasis))];
+  const culturalBasis=[...new Set(sceneFitReferences.map(reference=>reference.matchBasis))];
+  const recordingResearchDisclosure=recordingContextItems.length
+    ? "Recording-specific secondary research context: "+recordingContextItems.map(item=>{
+        const summary=clean(item.summary),retrievedAt=clean(item.retrievedAt);
+        return clean(item.title)+(summary?": "+summary:"")+" Source: "+clean(item.sourceUrl)+(retrievedAt?" (retrieved "+retrievedAt.slice(0,10)+")":"");
+      }).join(" | ")+". This is contextual reference material, not audio evidence, audience demand or performance data."
+    : "";
   const mapDisclosure=visuals.length ? [
     "The global atlas includes clickable, source-backed cultural research references; grey coverage markers show where documented context is available, not where this recording has proven audience fit.",
-    mapReferences.length
-      ? "Track-specific cultural-fit hypotheses are separately marked and use explicitly supplied "+culturalBasis.join("; ")+". "
-      : "No track-specific cultural-fit hypothesis is assigned because independent artist identity or language evidence did not qualify a source match. ",
+    sceneFitReferences.length
+      ? "Track-specific scene-fit hypotheses are separately marked and use explicitly supplied "+culturalBasis.join("; ")+". "
+      : "No track-specific genre- or language-led scene-fit hypothesis is established from the current evidence. ",
+    artistOriginReferences.length
+      ? "Artist-context markers are research anchors only; they do not establish local scene fit, audience demand or commercial performance."
+      : "",
+    recordingResearchDisclosure,
     result.marketMomentum.some(item=>item.status==="OBSERVED")
       ? "Observed market records are shown separately; they are not inferred from cultural references."
       : "No attributable territory or audience-performance telemetry was supplied; audience reach, growth and territory performance are not inferred.",
-  ].join(" ") : "No track-specific regional observations or qualified cultural-context matches are available. Request artist-approved origin, language and scene context, then collect current source-backed research; no audience reach or territory performance is inferred.";
+  ].filter(Boolean).join(" ") : "No track-specific regional observations or qualified cultural-context matches are available. Request artist-approved origin, language and scene context, then collect current source-backed research; no audience reach or territory performance is inferred.";
   return [
     {
       label: "REGIONAL MARKET MAP",

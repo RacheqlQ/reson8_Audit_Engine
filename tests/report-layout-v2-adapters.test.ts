@@ -251,9 +251,10 @@ describe("v2 read-only evidence adapters", () => {
 
     const data = adaptReportV2(input);
     expect(data.structure?.map(section => [section.label, section.startSeconds, section.endSeconds])).toEqual([
-      ["Intro", 0, 12],
+      ["Section 1", 0, 12],
       ["Section 2", 12, 36],
     ]);
+    expect(data.structure?.map(section => section.candidateRole)).toEqual(["Intro", undefined]);
   });
 
   it("keeps DSP release-date variants as context rather than recording identity conflicts", () => {
@@ -274,6 +275,9 @@ describe("v2 read-only evidence adapters", () => {
 
   it("prints each DSP release date beside its originating platform", () => {
     const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.fixture = false;
+    input.evidence.sources = ["apple_music", "tidal"];
+    input.evidence.metadataSourcesChecked = ["apple_music", "tidal"];
     input.evidence.releaseDate = "1982-11-30";
     input.evidence.releaseDateSource = "Apple Music";
     input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), releaseDate: "Apple Music" };
@@ -287,7 +291,7 @@ describe("v2 read-only evidence adapters", () => {
       releaseContextDifferences: [{ field: "releaseDate", values: ["1982-11-30", "1982-11-29"] }],
     };
     const row = buildIdentityReconciliationRows(input).find(item => item.field === "Release date");
-    expect(row?.status).toBe("DETERMINED");
+    expect(row?.status).toBe("UNVERIFIED");
     expect(row?.value).toContain("Apple Music: 1982-11-30");
     expect(row?.value).toContain("Tidal: 1982-11-29");
   });

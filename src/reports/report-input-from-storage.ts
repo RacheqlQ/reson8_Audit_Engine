@@ -13,6 +13,94 @@ const array = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 const string = (value: unknown): string => typeof value === "string" ? value : "";
 const unique = (values: string[]): string[] => [...new Set(values.filter(Boolean))];
 
+function catalogEventLookupType(event: StoredEvent): string {
+  const payload = record(event.payload);
+  return (string(payload.lookupType) || string(record(payload.raw).lookupType)).toLowerCase();
+}
+
+function catalogEventHasTrackIdentity(event: StoredEvent): boolean {
+  const payload = record(event.payload);
+  const fields = record(payload.fields);
+  const raw = record(payload.raw);
+  const attributes = record(record(raw.data).attributes);
+  return Boolean(
+    string(fields.title) || string(fields.artist) ||
+    string(raw.title) || string(raw.trackName) || string(raw.artistName) ||
+    string(attributes.title)
+  );
+}
+
+function catalogMetadataFromEvent(event: StoredEvent): JsonRecord {
+  const payload = record(event.payload);
+  const fields = record(payload.fields);
+  const raw = record(payload.raw);
+  const attributes = record(record(raw.data).attributes);
+  const genre = string(fields.genre);
+  return {
+    ...raw,
+    ...fields,
+    artist: string(fields.artist) || string(raw.artist) || string(raw.artistName),
+    title: string(fields.title) || string(raw.title) || string(raw.trackName) || string(attributes.title),
+    album: string(fields.album) || string(raw.album) || string(raw.collectionName),
+    releaseDate: string(fields.releaseDate) || string(raw.releaseDate),
+    isrc: string(fields.isrc) || string(raw.isrc),
+    upc: string(fields.upc) || string(raw.upc) || string(raw.barcode),
+    label: string(fields.label) || string(raw.label),
+    genres: array(fields.genres).length ? array(fields.genres) : genre ? [genre] : array(raw.genres),
+    platform: string(payload.platform),
+    catalogId: string(payload.catalogId),
+    provider: string(payload.provider) || string(payload.platform),
+    evidenceStatus: string(event.status),
+    raw,
+    fields,
+  };
+}
+
+function bestCatalogMetadataFromSnapshotSources(sources: unknown[], events: StoredEvent[]): JsonRecord | null {
+  const candidates = sources.map((value, index) => {
+    const source = record(value);
+    const raw = record(source.raw);
+    const platform = string(source.platform);
+    const catalogId = string(source.catalogId);
+    const matchingEvents = events.filter(candidate => {
+      const payload = record(candidate.payload);
+      return platform && catalogId && string(payload.platform) === platform && string(payload.catalogId) === catalogId;
+    }).sort((left, right) => {
+      const rank = (status: string) => status === "recognized" ? 2 : status === "partial" ? 1 : 0;
+      const rankDifference = rank(string(right.status).toLowerCase()) - rank(string(left.status).toLowerCase());
+      return rankDifference ||
+        (Date.parse(string(right.created_at)) || 0) - (Date.parse(string(left.created_at)) || 0);
+    });
+    const event = matchingEvents[0];
+    const lookupType = (string(source.lookupType) || string(raw.lookupType) || (event ? catalogEventLookupType(event) : "")).toLowerCase();
+    const status = (event ? string(event.status) : string(source.evidenceStatus) || string(source.status)).toLowerCase();
+    const evidenceClass = string(source.evidenceClass).toUpperCase();
+    const recognized = status === "recognized" || evidenceClass === "RECOGNIZED";
+    const partial = status === "partial" || evidenceClass === "PARTIAL";
+    const hasTrackIdentity = Boolean(string(source.title) || string(source.artist) || string(source.trackName) || string(source.artistName));
+    return { source, event, index, lookupType, status: recognized ? "recognized" : partial ? "partial" : status, hasTrackIdentity };
+  }).filter(candidate =>
+    candidate.lookupType !== "isrc" && candidate.hasTrackIdentity &&
+    (candidate.status === "recognized" || candidate.status === "partial")
+  );
+  candidates.sort((left, right) => {
+    const rank = (value: string) => value === "recognized" ? 2 : value === "partial" ? 1 : 0;
+    const rankDifference = rank(right.status) - rank(left.status);
+    if (rankDifference) return rankDifference;
+    const leftTime = Date.parse(string(left.event?.created_at)) || 0;
+    const rightTime = Date.parse(string(right.event?.created_at)) || 0;
+    return rightTime - leftTime || left.index - right.index;
+  });
+  const selected = candidates[0];
+  if (!selected) return null;
+  return {
+    ...selected.source,
+    provider: string(selected.source.provider) || string(selected.source.platform),
+    evidenceStatus: selected.status,
+    raw: record(selected.source.raw),
+  };
+}
+
 function stableJson(value: unknown): string {
   if (value === null || value === undefined) return "null";
   if (typeof value === "number" && !Number.isFinite(value)) return "null";
@@ -131,6 +219,8 @@ export function buildStoredAuditReportInput(input: {
     && Object.keys(record(record(event.payload).reportInput)).length > 0
   );
   const storedReportInput = record(record(storedFullReportEvent?.payload).reportInput);
+  const snapshotAuditId = string(storedReportInput.auditId);
+  if (snapshotAuditId && snapshotAuditId !== string(job.id)) return null;
   const storedReportEvidence = record(storedReportInput.evidence);
   if (!Object.keys(assessment).length && !Object.keys(record(storedReportInput.assessment)).length) return null;
   const storedExternalResearch = record(storedReportEvidence.externalResearch);
@@ -142,15 +232,27 @@ export function buildStoredAuditReportInput(input: {
   const reconciliation = eventPayload("evidence_reconciliation");
   const identity = record(reconciliation.identity);
   const humanKeyReview = parseHumanKeyReview(eventPayload("human_key_review"));
-  const listeningReviewPayload = eventPayload("human_listening_review");
-  const humanListeningReview = record(listeningReviewPayload.review);
+  const humanListeningReviewEvent = latest("human_listening_review");
+  const listeningReviewPayload = record(humanListeningReviewEvent?.payload);
+  const listeningReviewRecord = record(listeningReviewPayload.review);
+  const humanListeningReview = Object.keys(listeningReviewRecord).length ? {
+    ...listeningReviewRecord,
+    auditId: string(listeningReviewRecord.auditId) || string(job.id),
+    submittedAt: string(listeningReviewPayload.submittedAt) || string(humanListeningReviewEvent?.created_at),
+    revision: typeof listeningReviewPayload.revision === "number"
+      ? listeningReviewPayload.revision : listeningReviewRecord.revision,
+  } : {};
   const submittedLinks = array(eventPayload("catalog_links_submitted").submittedLinks)
     .filter((value): value is string => typeof value === "string");
   const catalogEvents = events.filter((event) => event.event_type === "catalog_ingestion");
-  const metadataSources: JsonRecord[] = catalogEvents.map((event) => ({
-    ...record(event.payload),
-    status: string(event.status) || "recorded",
-  }));
+  const metadataSources: JsonRecord[] = catalogEvents.map((event) => {
+    const payload = record(event.payload);
+    return {
+      ...payload,
+      provider: string(payload.provider) || string(payload.platform),
+      status: string(event.status) || "recorded",
+    };
+  });
   const providers = unique(metadataSources.map((source) => string(source.provider)));
   const unavailableProviders = unique(metadataSources
     .filter((source) => ["unavailable", "failed", "error"].includes(string(source.status).toLowerCase()))
@@ -165,19 +267,63 @@ export function buildStoredAuditReportInput(input: {
     hasMaster ? (hasDspLinks ? "combined" : "master") : "dsp_link";
   const generatedAt = string(job.completed_at) || string(job.updated_at) ||
     string(latest("report_generated")?.created_at) || new Date().toISOString();
-  const catalogMetadata = record(job.catalog_metadata);
+  const catalogMetadataSnapshot = record(job.catalog_metadata);
+  const snapshotRaw = record(catalogMetadataSnapshot.raw);
+  const snapshotAttributes = record(record(snapshotRaw.data).attributes);
+  const snapshotLookupType = (string(catalogMetadataSnapshot.lookupType) || string(snapshotRaw.lookupType)).toLowerCase();
+  const snapshotHasTrackIdentity = Boolean(
+    string(catalogMetadataSnapshot.title) || string(catalogMetadataSnapshot.artist) ||
+    string(catalogMetadataSnapshot.trackName) || string(catalogMetadataSnapshot.artistName) ||
+    string(snapshotAttributes.title)
+  );
+  const trackLevelCatalogEvents = catalogEvents.filter(event =>
+    ["recognized", "partial"].includes(string(event.status).toLowerCase()) &&
+    catalogEventLookupType(event) !== "isrc" &&
+    catalogEventHasTrackIdentity(event)
+  );
+  const newestFirst = (left: StoredEvent, right: StoredEvent) =>
+    (Date.parse(string(right.created_at)) || 0) - (Date.parse(string(left.created_at)) || 0);
+  const bestRecognizedCatalogEvent = trackLevelCatalogEvents
+    .filter(event => string(event.status).toLowerCase() === "recognized")
+    .sort(newestFirst)[0];
+  const bestPartialCatalogEvent = trackLevelCatalogEvents
+    .filter(event => string(event.status).toLowerCase() === "partial")
+    .sort(newestFirst)[0];
+  const hasSnapshotPointer = Boolean(string(job.catalog_platform) || string(job.catalog_id));
+  const snapshotCatalogEvent = hasSnapshotPointer ? trackLevelCatalogEvents
+    .filter(event => {
+      const payload = record(event.payload);
+      return (!string(job.catalog_platform) || string(payload.platform) === string(job.catalog_platform)) &&
+        (!string(job.catalog_id) || string(payload.catalogId) === string(job.catalog_id));
+    })
+    .sort((left, right) => {
+      const rank = (status: string) => status === "recognized" ? 2 : status === "partial" ? 1 : 0;
+      const rankDifference = rank(string(right.status).toLowerCase()) - rank(string(left.status).toLowerCase());
+      return rankDifference || newestFirst(left, right);
+    })[0] : undefined;
+  const snapshotEventStatus = string(snapshotCatalogEvent?.status).toLowerCase();
+  const selectedCatalogEvent = snapshotEventStatus === "recognized"
+    ? snapshotCatalogEvent
+    : bestRecognizedCatalogEvent ?? snapshotCatalogEvent ?? bestPartialCatalogEvent;
+  const recoverCatalogMetadata = Boolean(
+    snapshotCatalogEvent || snapshotLookupType === "isrc" || !snapshotHasTrackIdentity
+  );
+  const catalogMetadata = recoverCatalogMetadata && selectedCatalogEvent
+    ? catalogMetadataFromEvent(selectedCatalogEvent)
+    : catalogMetadataSnapshot;
   const releaseDate = string(identity.releaseDate) || string(catalogMetadata.releaseDate);
   const releaseDateDetermined = isReleaseDateIndependentlyReconciled({
     releaseDate,
     fieldProvenance: identity.fieldProvenance,
     identity,
     reconciliation,
+    metadataSources,
+    catalogSources: metadataSources,
   });
-  const releaseTimestamp = releaseDateDetermined ? Date.parse(releaseDate) : Number.NaN;
-  const generatedTimestamp = Date.parse(generatedAt);
-  const releaseContext = Number.isFinite(releaseTimestamp) && Number.isFinite(generatedTimestamp)
-    ? (releaseTimestamp <= generatedTimestamp ? "POST_RELEASE" : "PRE_RELEASE")
-    : "NOT_DETERMINED";
+  // The stored lifecycle follows the submitted DSP destination, not whether
+  // the historical date has independently reconciled. A date can remain
+  // UNVERIFIED while a submitted DSP link still establishes POST_RELEASE.
+  const releaseContext = hasDspLinks ? "POST_RELEASE" : "PRE_RELEASE";
 
   const rawFeatures = record(dna?.raw_features);
   const harmonicFeatures = record(dna?.harmonic_features ?? rawFeatures.harmonicFeatures);
@@ -292,6 +438,49 @@ export function buildStoredAuditReportInput(input: {
     ) return null;
     const snapshotEvidence = { ...record(storedReportInput.evidence) };
     const snapshotAssessment = record(storedReportInput.assessment);
+    const snapshotMetadataSources = array(snapshotEvidence.metadataSources).map(value => {
+      const source = record(value);
+      const platform = string(source.platform);
+      const catalogId = string(source.catalogId);
+      const matchingEvents = catalogEvents.filter(event => {
+        const payload = record(event.payload);
+        return platform && catalogId && string(payload.platform) === platform && string(payload.catalogId) === catalogId;
+      }).sort((left, right) => {
+        const rank = (status: string) => status === "recognized" ? 2 : status === "partial" ? 1 : 0;
+        const rankDifference = rank(string(right.status).toLowerCase()) - rank(string(left.status).toLowerCase());
+        return rankDifference ||
+          (Date.parse(string(right.created_at)) || 0) - (Date.parse(string(left.created_at)) || 0);
+      });
+      const matchingEvent = matchingEvents[0];
+      return {
+        ...source,
+        provider: string(source.provider) || platform,
+        ...(matchingEvent ? { evidenceStatus: string(matchingEvent.status) } : {}),
+      };
+    });
+    if (snapshotMetadataSources.length) snapshotEvidence.metadataSources = snapshotMetadataSources;
+    const snapshotCatalogMetadata = record(snapshotEvidence.catalogMetadata);
+    const snapshotCatalogLookupType = (
+      string(snapshotCatalogMetadata.lookupType) || string(record(snapshotCatalogMetadata.raw).lookupType)
+    ).toLowerCase();
+    const snapshotCatalogHasTrackIdentity = Boolean(
+      string(snapshotCatalogMetadata.title) || string(snapshotCatalogMetadata.artist) ||
+      string(snapshotCatalogMetadata.trackName) || string(snapshotCatalogMetadata.artistName)
+    );
+    const snapshotCatalogStatus = string(snapshotCatalogMetadata.evidenceStatus).toLowerCase();
+    const snapshotCatalogRecoveryNeeded = snapshotCatalogLookupType === "isrc" ||
+      !snapshotCatalogHasTrackIdentity || snapshotCatalogStatus === "partial";
+    if (snapshotCatalogRecoveryNeeded) {
+      const recoveredCatalogMetadata = bestCatalogMetadataFromSnapshotSources(
+        array(snapshotEvidence.metadataSources), catalogEvents,
+      );
+      if (recoveredCatalogMetadata) {
+        snapshotEvidence.catalogMetadata = recoveredCatalogMetadata;
+        if (!string(snapshotEvidence.artist)) snapshotEvidence.artist = string(recoveredCatalogMetadata.artist);
+        if (!string(snapshotEvidence.title)) snapshotEvidence.title = string(recoveredCatalogMetadata.title);
+        if (!string(snapshotEvidence.album)) snapshotEvidence.album = string(recoveredCatalogMetadata.album);
+      }
+    }
     if (!Object.keys(snapshotEvidence).length || !Object.keys(snapshotAssessment).length) return null;
     // A review submitted after the stored report timestamp is a new input
     // for the next report version; never rewrite the original snapshot.
@@ -300,9 +489,16 @@ export function buildStoredAuditReportInput(input: {
       .filter(event => event.event_type === type && Number.isFinite(Date.parse(string(event.created_at))) &&
         Date.parse(string(event.created_at)) > snapshotGeneratedAt)
       .sort((left, right) => Date.parse(string(right.created_at)) - Date.parse(string(left.created_at)))[0] ?? {};
-    const listeningReviewPayload = record(eventAfterSnapshot("human_listening_review").payload);
+    const listeningReviewEvent = eventAfterSnapshot("human_listening_review");
+    const listeningReviewPayload = record(listeningReviewEvent.payload);
     const humanListeningReview = record(listeningReviewPayload.review);
-    if (Object.keys(humanListeningReview).length) snapshotEvidence.humanListeningReview = humanListeningReview;
+    if (Object.keys(humanListeningReview).length) snapshotEvidence.humanListeningReview = {
+      ...humanListeningReview,
+      auditId: string(humanListeningReview.auditId) || string(job.id),
+      submittedAt: string(listeningReviewPayload.submittedAt) || string(listeningReviewEvent.created_at),
+      revision: typeof listeningReviewPayload.revision === "number"
+        ? listeningReviewPayload.revision : humanListeningReview.revision,
+    };
     const humanKeyReview = parseHumanKeyReview(eventAfterSnapshot("human_key_review").payload);
     const hasNewReviews = Object.keys(humanListeningReview).length > 0 || Boolean(humanKeyReview);
     const snapshotMode = string(storedReportInput.executionMode);

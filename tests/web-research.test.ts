@@ -1,9 +1,37 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { researchArtistAndRelease } from "../src/providers/research/web-research.js";
+import { isRelevantExternalResearchItem, researchArtistAndRelease } from "../src/providers/research/web-research.js";
 
 afterEach(() => vi.restoreAllMocks());
 
 describe("A&R external research", () => {
+  it("rejects stale cached dictionary pages that match only the track title, not the artist", () => {
+    const dictionaryPage = {
+      source: "wikipedia", sourceName: "Wikipedia",
+      sourceUrl: "https://en.wikipedia.org/wiki/Human_nature",
+      title: "Human nature",
+      summary: "Human nature comprises fundamental dispositions and characteristics, including ways of thinking, feeling and acting.",
+      sourceQuality: "secondary", confidence: 0.62,
+      retrievedAt: "2026-12-23T12:32:13.897Z", use: "context_only",
+    };
+    expect(isRelevantExternalResearchItem(dictionaryPage, {
+      artist: "Michael Jackson", title: "Human Nature", genre: null,
+    })).toBe(false);
+  });
+
+  it("retains cached recording context only when both artist and track title are supported", () => {
+    const recordingPage = {
+      source: "wikipedia", sourceName: "Wikipedia",
+      sourceUrl: "https://en.wikipedia.org/wiki/Human_Nature_(Michael_Jackson_song)",
+      title: "Human Nature (Michael Jackson song)",
+      summary: "Human Nature is a song performed by Michael Jackson and appears on Thriller.",
+      sourceQuality: "secondary", confidence: 0.62,
+      retrievedAt: "2026-12-23T12:32:13.897Z", use: "context_only",
+    };
+    expect(isRelevantExternalResearchItem(recordingPage, {
+      artist: "Michael Jackson", title: "Human Nature", genre: null,
+    })).toBe(true);
+  });
+
   it("retrieves bounded Wikimedia context with canonical source URLs and quality labels", async () => {
     const fetcher = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({
@@ -13,7 +41,7 @@ describe("A&R external research", () => {
         title: "Test Artist", extract: "A concise, sourced artist biography.", content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Test_Artist" } },
       }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({
-        title: "Example Song", extract: "A concise track-context summary.", content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Example_Song" } },
+        title: "Example Song", extract: "A concise track-context summary for Test Artist's recording.", content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Example_Song" } },
       }), { status: 200 }));
 
     const result = await researchArtistAndRelease({
@@ -32,6 +60,69 @@ describe("A&R external research", () => {
     });
     expect(result.items.every(item => item.retrievedAt && item.confidence > 0 && item.confidence <= 1)).toBe(true);
     expect(JSON.stringify(result)).not.toContain("Artist background");
+  });
+
+  it("rejects same-title dictionary results and separately retrieves artist context", async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        query: { search: [
+          { title: "Human Nature (Michael Jackson song)" },
+          { title: "Human nature" },
+        ] },
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        title: "Human Nature (Michael Jackson song)",
+        extract: "Human Nature is a song by Michael Jackson from the Thriller album.",
+        content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Human_Nature_(Michael_Jackson_song)" } },
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        title: "Human nature",
+        extract: "Human nature comprises the fundamental dispositions and characteristics of people.",
+        content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Human_nature" } },
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        query: { search: [{ title: "Michael Jackson" }] },
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        title: "Michael Jackson",
+        extract: "Michael Jackson was an American singer, songwriter and dancer.",
+        content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Michael_Jackson" } },
+      }), { status: 200 }));
+
+    const result = await researchArtistAndRelease({
+      artist: "Michael Jackson", title: "Human Nature",
+      fetcher: fetcher as typeof fetch, lastFmApiKey: "",
+    });
+
+    expect(result.items).toHaveLength(2);
+    expect(result.items.some(item => item.researchScope === "recording_context"
+      && item.sourceUrl === "https://en.wikipedia.org/wiki/Human_Nature_(Michael_Jackson_song)")).toBe(true);
+    expect(result.items.some(item => item.researchScope === "artist_context"
+      && item.sourceUrl === "https://en.wikipedia.org/wiki/Michael_Jackson")).toBe(true);
+    expect(result.items.some(item => item.sourceUrl.endsWith("/Human_nature"))).toBe(false);
+  });
+
+  it("revalidates legacy cached pages against the current artist and recording identity", () => {
+    const identity = { artist: "Michael Jackson", title: "Human Nature", genre: "Pop" };
+    const matchedSong = {
+      source: "wikipedia", sourceUrl: "https://en.wikipedia.org/wiki/Human_Nature_(Michael_Jackson_song)",
+      title: "Human Nature (Michael Jackson song)",
+      summary: "Human Nature is a song performed by Michael Jackson.",
+    };
+    const artistProfile = {
+      source: "wikipedia", sourceUrl: "https://en.wikipedia.org/wiki/Michael_Jackson",
+      title: "Michael Jackson", summary: "Michael Jackson was an American singer and songwriter.",
+    };
+    const dictionary = {
+      source: "wikipedia", sourceUrl: "https://en.wikipedia.org/wiki/Human_nature",
+      title: "Human nature", summary: "Human nature comprises the fundamental dispositions of people.",
+    };
+    expect(isRelevantExternalResearchItem(matchedSong, identity)).toBe(true);
+    expect(isRelevantExternalResearchItem(artistProfile, identity)).toBe(true);
+    expect(isRelevantExternalResearchItem(dictionary, identity)).toBe(false);
+    expect(isRelevantExternalResearchItem({
+      ...matchedSong, sourceUrl: "https://example.com/Human_Nature_(Michael_Jackson_song)",
+    }, identity)).toBe(false);
   });
 
   it("returns an explicit unavailable state rather than inventing research when sources fail", async () => {
@@ -109,6 +200,7 @@ describe("A&R external research", () => {
     expect(result.status).toBe("available");
     expect(result.query.genre).toBe("Amapiano");
     expect(result.items.some(item => item.sourceUrl === "https://en.wikipedia.org/wiki/Amapiano")).toBe(true);
+    expect(result.items.some(item => item.researchScope === "genre_scene")).toBe(true);
     expect(result.items.every(item => item.use === "context_only")).toBe(true);
   });
 
