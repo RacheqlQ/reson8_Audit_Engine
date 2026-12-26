@@ -1768,7 +1768,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       throw new Error("PROVIDER_PROMPT_BUDGET_EXCEEDED: " + providerName + " section payload cannot fit within the shared request budget");
     }
     requestBody[tokenField] = completionTokenBudget;
-    console.info(JSON.stringify({ provider: providerName, event: "request_budget", group: groupName, estimatedInputTokens, enforcedInputTokens, maxCompletionTokens: completionTokenBudget, sectionOutputBudget, maxTotalTokens: sharedTotalBudgetApplies ? maxTotalTokens : null, estimatedTotalTokens: estimatedInputTokens + completionTokenBudget, enforcedTotalTokens: enforcedInputTokens + completionTokenBudget }));
+    console.info(JSON.stringify({ provider: providerName, event: "request_budget", group: groupName, estimatedInputTokens, enforcedInputTokens, inputBudgetSource: usageCalibratedInputTokens !== null ? "provider_usage" : "conservative_estimator", maxCompletionTokens: completionTokenBudget, sectionOutputBudget, maxTotalTokens: sharedTotalBudgetApplies ? maxTotalTokens : null, estimatedTotalTokens: estimatedInputTokens + completionTokenBudget, enforcedTotalTokens: enforcedInputTokens + completionTokenBudget }));
 
     let response: Response | null = null;
     let tokenReservation: Awaited<ReturnType<typeof sharedGroqTokenLimiter.acquire>> | null = null;
