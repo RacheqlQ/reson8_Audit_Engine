@@ -790,7 +790,10 @@ function compactEvidenceForGroq(evidence: Record<string, unknown>, group: string
           .map((key) => {
             const rawValue = record[key];
             if (["evidence-score", "narrative"].includes(group) && ["value", "normalizedValue"].includes(key) && typeof rawValue === "string") {
-              return [key, rawValue.slice(0, 64)];
+              // The evidence-score model needs the source-attributed value, not a
+              // repeated long-form provider description. Keep a stable identifier
+              // prefix while leaving the complete canonical value in persisted evidence.
+              return [key, rawValue.slice(0, group === "evidence-score" ? 40 : 64)];
             }
             // Provider/status labels are identifiers, not prose. Bound verbose
             // provider annotations without clipping URLs or canonical field values.
@@ -807,7 +810,9 @@ function compactEvidenceForGroq(evidence: Record<string, unknown>, group: string
   // Preserve reconciliation outcomes and conflicts, but bound optional provider
   // commentary. Identity values and source names remain available to the model.
   for (const key of ["identity", "reconciliation", "genreClassification", "masterAudio", "sourceCombination"]) {
-    if (projected[key] !== undefined) projected[key] = compactPromptValue(projected[key]);
+    if (projected[key] !== undefined) projected[key] = group === "evidence-score"
+      ? compactEvidenceScoreValue(projected[key], 0, 48, 4)
+      : compactPromptValue(projected[key]);
   }
 
   if (group === "evidence-score") {
@@ -1285,24 +1290,30 @@ function compactSonicDnaForGroq(sonicDna: Record<string, unknown> | null, group:
         status: raw.status,
         provenance: Object.fromEntries(provenanceKeys.filter(key => rawProvenance[key] !== undefined)
           .map(key => [key, rawProvenance[key]])),
-        descriptors: raw.descriptors && typeof raw.descriptors === "object" && !Array.isArray(raw.descriptors)
-          ? Object.fromEntries(Object.entries(raw.descriptors as Record<string, unknown>).map(([name, descriptor]) => {
-            if (!descriptor || typeof descriptor !== "object" || Array.isArray(descriptor)) return [name, compactPromptValue(descriptor)];
-            const measured = descriptor as Record<string, unknown>;
-            return [name, Object.fromEntries(["median", "p10", "p90", "unit", "method"].filter(key => measured[key] !== undefined)
-              .map(key => [key, measured[key]]))];
-          }))
-          : compactPromptValue(raw.descriptors),
-        predictions: raw.predictions && typeof raw.predictions === "object" && !Array.isArray(raw.predictions)
-          ? Object.fromEntries(Object.entries(raw.predictions as Record<string, unknown>).map(([name, prediction]) => {
-            if (!prediction || typeof prediction !== "object" || Array.isArray(prediction)) return [name, compactPromptValue(prediction)];
-            const result = { ...(prediction as Record<string, unknown>) };
-            delete result.method;
-            delete result.probability;
-            return [name, compactPromptValue(result)];
-          }))
-          : compactPromptValue(raw.predictions),
-        abstentionReasons: compactEvidenceScoreValue(raw.abstentionReasons, 0, 72, 3),
+        // Evidence scoring already receives the canonical top-level measured
+        // scalars. Descriptor distributions and heuristic predictions duplicate
+        // those values and are not score inputs; keep only profile provenance and
+        // abstention reasons so a large uploaded master cannot crowd out the scorecard.
+        ...(group === "evidence-score" ? {} : {
+          descriptors: raw.descriptors && typeof raw.descriptors === "object" && !Array.isArray(raw.descriptors)
+            ? Object.fromEntries(Object.entries(raw.descriptors as Record<string, unknown>).map(([name, descriptor]) => {
+              if (!descriptor || typeof descriptor !== "object" || Array.isArray(descriptor)) return [name, compactPromptValue(descriptor)];
+              const measured = descriptor as Record<string, unknown>;
+              return [name, Object.fromEntries(["median", "p10", "p90", "unit", "method"].filter(key => measured[key] !== undefined)
+                .map(key => [key, measured[key]]))];
+            }))
+            : compactPromptValue(raw.descriptors),
+          predictions: raw.predictions && typeof raw.predictions === "object" && !Array.isArray(raw.predictions)
+            ? Object.fromEntries(Object.entries(raw.predictions as Record<string, unknown>).map(([name, prediction]) => {
+              if (!prediction || typeof prediction !== "object" || Array.isArray(prediction)) return [name, compactPromptValue(prediction)];
+              const result = { ...(prediction as Record<string, unknown>) };
+              delete result.method;
+              delete result.probability;
+              return [name, compactPromptValue(result)];
+            }))
+            : compactPromptValue(raw.predictions),
+        }),
+        abstentionReasons: compactEvidenceScoreValue(raw.abstentionReasons, 0, 48, 2),
       };
     }
 
