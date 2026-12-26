@@ -1683,7 +1683,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       });
       estimatedInputTokens = compacted.after;
       let compactionPass = 1 + compacted.deepCompactionPasses;
-      if (["evidence-score", "positioning"].includes(groupName) && estimatedInputTokens > targetInputTokens) {
+      if (["evidence-score", "positioning"].includes(groupName) && estimatedInputTokens > compactionTargetInputTokens) {
         const payload = JSON.parse(messages[1].content) as Record<string, unknown>;
         // These sections can share canonical source facts; tighten repeated provider
         // commentary and descriptive audio context while retaining source/status labels.
