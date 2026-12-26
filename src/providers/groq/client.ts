@@ -788,11 +788,10 @@ function compactEvidenceForGroq(evidence: Record<string, unknown>, group: string
         return [field, Object.fromEntries(retained.filter((key) => record[key] !== undefined)
           .map((key) => {
             const rawValue = record[key];
-            if (["evidence-score", "narrative"].includes(group) && ["value", "normalizedValue"].includes(key) && typeof rawValue === "string") {
-              // The evidence-score model needs the source-attributed value, not a
-              // repeated long-form provider description. Keep a stable identifier
-              // prefix while leaving the complete canonical value in persisted evidence.
-              return [key, rawValue.slice(0, group === "evidence-score" ? 40 : 64)];
+            if (group === "narrative" && ["value", "normalizedValue"].includes(key) && typeof rawValue === "string") {
+              // Narrative benefits from compact source values; evidence-score keeps
+              // source/status provenance and reads canonical values from identity.
+              return [key, rawValue.slice(0, 64)];
             }
             // Provider/status labels are identifiers, not prose. Bound verbose
             // provider annotations without clipping URLs or canonical field values.
