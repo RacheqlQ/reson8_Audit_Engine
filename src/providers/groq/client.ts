@@ -1640,15 +1640,32 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     // The same estimator is used by preflight, diagnostics and regression tests
     // so no provider request can bypass the configured total-token ceiling.
     let estimatedInputTokens = estimatePromptInputTokens(messages, requestBody.response_format);
+    let usageCalibratedInputTokens: number | null = null;
     const sectionOutputBudget = adaptiveCompletionTokenBudget;
     const sharedTotalBudgetApplies = providerName === "groq" || providerName === "gemini";
     const maxTotalTokens = providerName === "groq" ? MAX_GROQ_TOTAL_TOKENS : MAX_GEMINI_TOTAL_TOKENS;
     const targetInputTokens = maxTotalTokens
       - Math.max(MIN_COMPLETION_TOKENS, sectionOutputBudget)
       - (groupName === "narrative" && attempt === 0 ? NARRATIVE_INITIAL_HEADROOM_TOKENS : 0);
-    if (sharedTotalBudgetApplies && (estimatedInputTokens > targetInputTokens || groupName === "narrative")) {
+    // Once this provider has reported prompt usage for the same section, translate
+    // the real-token target into the conservative byte-estimator's scale. This
+    // prevents the estimator's roughly 2x production overcount from destructively
+    // compacting source evidence before the measured-usage retry can reclaim headroom.
+    let compactionTargetInputTokens = targetInputTokens;
+    if ((providerName === "groq" || providerName === "gemini")
+        && truncationRecoveryPending
+        && lastReportedPromptTokens !== null && lastReportedPromptBytes !== null) {
+      const currentBytes = new TextEncoder().encode(JSON.stringify({
+        messages, response_format: requestBody.response_format,
+      })).length;
+      const conservativeEstimate = estimatePromptInputTokens(messages, requestBody.response_format);
+      const calibratedEstimate = Math.max(lastReportedPromptTokens,
+        Math.ceil((currentBytes / Math.max(1, lastReportedPromptBytes)) * lastReportedPromptTokens * 1.2 + 128));
+      compactionTargetInputTokens = Math.ceil(targetInputTokens * conservativeEstimate / calibratedEstimate);
+    }
+    if (sharedTotalBudgetApplies && (estimatedInputTokens > compactionTargetInputTokens || groupName === "narrative")) {
       const before = estimatedInputTokens;
-      const compacted = compactProviderPromptForBudget(messages, requestBody.response_format, groupName, targetInputTokens, {
+      const compacted = compactProviderPromptForBudget(messages, requestBody.response_format, groupName, compactionTargetInputTokens, {
         rawCorrection: lastError,
         // A large uploaded-master Sonic DNA projection can exceed the shared
         // budget even on the FIRST request (measured: release section at 5,763
@@ -1667,7 +1684,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       });
       estimatedInputTokens = compacted.after;
       let compactionPass = 1 + compacted.deepCompactionPasses;
-      if (["evidence-score", "positioning"].includes(groupName) && estimatedInputTokens > targetInputTokens) {
+      if (["evidence-score", "positioning"].includes(groupName) && estimatedInputTokens > compactionTargetInputTokens) {
         const payload = JSON.parse(messages[1].content) as Record<string, unknown>;
         // These sections can share canonical source facts; tighten repeated provider
         // commentary and descriptive audio context while retaining source/status labels.
@@ -1699,35 +1716,33 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         estimatedInputTokensAfter: estimatedInputTokens, targetInputTokens,
         reservedCompletionTokens: Math.max(MIN_COMPLETION_TOKENS, sectionOutputBudget),
         maxTotalTokens: maxTotalTokens, compactionPass,
+        compactionTargetEstimateTokens: compactionTargetInputTokens,
       }));
     }
     const serializedPromptBytes = new TextEncoder().encode(JSON.stringify({
       messages, response_format: requestBody.response_format,
     })).length;
     if ((providerName === "groq" || providerName === "gemini")
+        && truncationRecoveryPending
         && lastReportedPromptTokens !== null && lastReportedPromptBytes !== null) {
-      const usageCalibratedEstimate = Math.ceil(
-        (serializedPromptBytes / Math.max(1, lastReportedPromptBytes)) * lastReportedPromptTokens * 1.08,
-      );
-      estimatedInputTokens = Math.min(estimatedInputTokens, usageCalibratedEstimate);
+      // Provider-reported prompt usage is authoritative for this model and
+      // endpoint. Scale it by the current serialized request size, then add a
+      // 20% safety margin plus fixed framing allowance. Keep the observed token
+      // count as a hard floor; never reserve less than the provider actually used.
+      usageCalibratedInputTokens = Math.max(lastReportedPromptTokens, Math.ceil(
+        (serializedPromptBytes / Math.max(1, lastReportedPromptBytes)) * lastReportedPromptTokens * 1.2 + 128,
+      ));
+      estimatedInputTokens = usageCalibratedInputTokens;
     }
-    // The provider-specific total-token ceiling is defined against the conservative production
-    // estimator (serialized bytes / 2 + 256 framing tokens). Provider usage
-    // telemetry is useful for diagnostics but must never be used to reserve
-    // LESS input headroom than that estimator requires; doing so allowed
-    // estimatedInput + completion to exceed the provider-specific ceiling on large evidence payloads.
-    // Once Groq or Gemini has reported prompt usage for this exact request shape,
-    // use the usage-calibrated projection (25% safety margin + 128 framing tokens)
-    // for subsequent retries. The first request remains on the conservative
-    // byte-based estimate; no provider request can exceed the configured ceiling.
-    // Usage-calibrated estimates remain useful for diagnostics and retry sizing,
-    // but budget enforcement always reserves at least the conservative serialized
-    // prompt estimate. This prevents a low provider usage report from overbooking
-    // completion tokens against a larger request body.
-    const enforcedInputTokens = Math.max(
-      estimatePromptInputTokens(messages, requestBody.response_format),
-      estimatedInputTokens,
-    );
+    // First requests use the conservative serialized-byte estimate. Once this
+    // provider reports actual prompt usage, subsequent retries use that measured
+    // usage scaled to the current request size with a 20% safety margin and 128
+    // framing tokens. The observed prompt count is a hard floor, and the final
+    // input + completion reservation is still checked against the same 8,000-token
+    // ceiling before dispatch.
+    const enforcedInputTokens = usageCalibratedInputTokens !== null
+      ? usageCalibratedInputTokens
+      : estimatePromptInputTokens(messages, requestBody.response_format);
     completionTokenBudget = sharedTotalBudgetApplies
       ? Math.min(adaptiveCompletionTokenBudget, maxTotalTokens - enforcedInputTokens)
       : adaptiveCompletionTokenBudget;
@@ -1755,7 +1770,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       throw new Error("PROVIDER_PROMPT_BUDGET_EXCEEDED: " + providerName + " section payload cannot fit within the shared request budget");
     }
     requestBody[tokenField] = completionTokenBudget;
-    console.info(JSON.stringify({ provider: providerName, event: "request_budget", group: groupName, estimatedInputTokens, enforcedInputTokens, maxCompletionTokens: completionTokenBudget, sectionOutputBudget, maxTotalTokens: sharedTotalBudgetApplies ? maxTotalTokens : null, estimatedTotalTokens: estimatedInputTokens + completionTokenBudget, enforcedTotalTokens: enforcedInputTokens + completionTokenBudget }));
+    console.info(JSON.stringify({ provider: providerName, event: "request_budget", group: groupName, estimatedInputTokens, enforcedInputTokens, inputBudgetSource: usageCalibratedInputTokens !== null ? "provider_usage" : "conservative_estimator", maxCompletionTokens: completionTokenBudget, sectionOutputBudget, maxTotalTokens: sharedTotalBudgetApplies ? maxTotalTokens : null, estimatedTotalTokens: estimatedInputTokens + completionTokenBudget, enforcedTotalTokens: enforcedInputTokens + completionTokenBudget }));
 
     let response: Response | null = null;
     let tokenReservation: Awaited<ReturnType<typeof sharedGroqTokenLimiter.acquire>> | null = null;
@@ -1765,10 +1780,14 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       tokenReservation = null;
       if (process.env.NODE_ENV !== "test") {
         if (providerName === "groq") {
-          const reservationTokens = usageCalibratorFor(providerName, model).estimateReservation(enforcedInputTokens, completionTokenBudget);
+          const reservationTokens = usageCalibratedInputTokens !== null
+            ? enforcedInputTokens + completionTokenBudget
+            : usageCalibratorFor(providerName, model).estimateReservation(enforcedInputTokens, completionTokenBudget);
           tokenReservation = await sharedGroqTokenLimiter.acquire(reservationTokens, sleepImpl, signal);
         } else if (providerName === "gemini") {
-          const reservationTokens = usageCalibratorFor(providerName, model).estimateReservation(enforcedInputTokens, completionTokenBudget);
+          const reservationTokens = usageCalibratedInputTokens !== null
+            ? enforcedInputTokens + completionTokenBudget
+            : usageCalibratorFor(providerName, model).estimateReservation(enforcedInputTokens, completionTokenBudget);
           tokenReservation = await sharedGeminiTokenLimiter.acquire(reservationTokens, sleepImpl, signal);
         }
       }
@@ -2100,7 +2119,10 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
             maxCompletionTokens,
             Math.max(completionTokenBudget + MIN_COMPLETION_TOKENS, Math.ceil(completionTokenBudget * 1.5)),
           );
-          adaptiveCompletionTokenBudget = Math.max(completionTokenBudget, nextBudget);
+          // Preserve the intended section allowance (often 1,500 tokens for
+          // evidence-score). The clipped first-send allowance reflects only the
+          // conservative prompt estimate, not the section's actual output need.
+          adaptiveCompletionTokenBudget = Math.max(adaptiveCompletionTokenBudget, completionTokenBudget, nextBudget);
         } else if (providerName === "gemini") {
           // The helper above has already raised this Gemini section to its bounded
           // ceiling. Remember the target so repeated truncation fails fast instead

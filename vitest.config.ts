@@ -4,10 +4,10 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts"],
-    // Keep CPU-heavy PCM analysis tests from competing with dozens of
-    // simultaneously spawned workers on hosted CI runners. This preserves
-    // the normal per-test timeout and all assertions.
-    maxWorkers: 4,
+    // Cloudflare Workers Builds has a smaller memory/CPU envelope than a
+    // typical local 4-core runner. Two workers prevent abrupt runner
+    // termination during the full audio/PDF suite without skipping tests.
+    maxWorkers: 2,
     // Several fixtures analyse minutes of PCM synchronously in-process and
     // render multi-page PDFs. On a 4-CPU local runner the two heaviest files
     // need up to ~25 s each when isolated and exceeded the 30 s guard under

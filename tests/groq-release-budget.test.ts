@@ -281,4 +281,46 @@ describe("provider recovery regressions from production job 75cdf2a2", () => {
     expect(evidenceBudgets[1].estimatedInputTokens).toBeLessThan(evidenceBudgets[0].estimatedInputTokens);
     expect(evidenceBudgets[1].enforcedInputTokens + evidenceBudgets[1].maxCompletionTokens).toBeLessThanOrEqual(8000);
   });
+  it("uses measured prompt usage and preserves the full evidence-score completion allowance after truncation", async () => {
+    const evidenceBudgets: Array<Record<string, any>> = [];
+    const budgetLogs: string[] = [];
+    const infoSpy = vi.spyOn(console, "info").mockImplementation((...args) => { budgetLogs.push(String(args[0])); });
+    let evidenceScoreCalls = 0;
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      if (payload.sectionGroup === "evidence-score") {
+        evidenceBudgets.push(body);
+        evidenceScoreCalls++;
+        if (evidenceScoreCalls === 1) {
+          return new Response(JSON.stringify({
+            choices: [{ finish_reason: "length", message: { content: "" } }],
+            usage: { prompt_tokens: 500, completion_tokens: body.max_completion_tokens, total_tokens: 500 + body.max_completion_tokens },
+          }), { status: 200 });
+        }
+      }
+      return new Response(JSON.stringify({
+        choices: [{ finish_reason: "stop", message: { content: JSON.stringify(section(payload.sectionGroup)) } }],
+        usage: { prompt_tokens: 500, completion_tokens: 300, total_tokens: 800 },
+      }), { status: 200 });
+    });
+    try {
+      await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+        .assess({ evidence: { artist: "Fixture", title: "Measured prompt recovery" }, sonicDna: null });
+    } finally {
+      infoSpy.mockRestore();
+    }
+    expect(evidenceBudgets.length).toBeGreaterThanOrEqual(2);
+    expect(evidenceBudgets[1].max_completion_tokens).toBeGreaterThan(evidenceBudgets[0].max_completion_tokens);
+    expect(evidenceBudgets[1].max_completion_tokens).toBeGreaterThanOrEqual(1500);
+    const requests = budgetLogs
+      .map(line => { try { return JSON.parse(line); } catch { return null; } })
+      .filter(item => item?.event === "request_budget" && item?.provider === "groq" && item?.group === "evidence-score");
+    expect(requests.length).toBeGreaterThanOrEqual(2);
+    expect(requests[1].inputBudgetSource).toBe("provider_usage");
+    expect(requests[1].enforcedInputTokens).toBeLessThan(requests[0].enforcedInputTokens);
+    expect(requests[1].enforcedInputTokens).toBeGreaterThanOrEqual(500);
+    expect(requests[1].enforcedInputTokens + requests[1].maxCompletionTokens).toBeLessThanOrEqual(8000);
+  });
+
 });
