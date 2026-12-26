@@ -1020,7 +1020,7 @@ describe("evidence-score prompt budget compaction", () => {
       rhythmFeatures: { status: "measured", method: "beat-grid-v1" },
       harmonicFeatures: { status: "measured", method: "chroma-v1" },
     });
-    expect(requests[0].payload.sonicDna.vocalArrangementAnalysis.segments).toHaveLength(4);
+    expect(requests[0].payload.sonicDna).not.toHaveProperty("vocalArrangementAnalysis");
     expect(requests[0].payload.sonicDna.rhythmFeatures).not.toHaveProperty("onsetEnvelope");
     expect(requests[0].payload.sonicDna.harmonicFeatures).not.toHaveProperty("segmentChroma");
     expect(requests[0].payload.sonicDna).not.toHaveProperty("acousticFeatureProfile");
