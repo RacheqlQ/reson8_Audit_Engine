@@ -185,6 +185,9 @@ describe("Groq release prompt budget regression", () => {
     const narrative = requests.find(request => request.group === "narrative");
     const developmentRelease = requests.find(request => request.group === "release");
     const labelFit = requests.find(request => request.group === "label-fit");
+    expect(labelFit).toBeDefined();
+    expect(new TextEncoder().encode(labelFit?.body.messages[0].content ?? "").length).toBeLessThan(6000);
+    expect(labelFit?.body.max_completion_tokens).toBeGreaterThanOrEqual(900);
     for (const request of [narrative, labelFit]) {
       expect(request).toBeDefined();
       expect(request?.body.messages[0].content).toMatch(/A\s*&\s*R DEVELOPMENT PLAYBOOK/i);
