@@ -6,7 +6,13 @@ set -euo pipefail
 source .github/scripts/bootstrap-ci-userland.sh
 bootstrap_ci_userland
 
-npm test -- --silent
+# Cloudflare Workers Builds terminates long-running build commands without a
+# useful test summary. Shard the complete Vitest suite into four independent
+# invocations; every test still runs, and a slow shard cannot hide its result.
+for shard in 1/4 2/4 3/4 4/4; do
+  echo "Running complete Vitest suite shard $shard"
+  npm test -- --silent --shard="$shard"
+done
 npm run build
 npm run evaluate:audio
 
