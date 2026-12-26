@@ -102,6 +102,7 @@ describe("Groq release prompt budget regression", () => {
     };
     const requests: Array<{ group: string; body: Record<string, any>; payload: Record<string, any> }> = [];
     let rejectedPositioningOnce = false;
+    let rejectedLabelFitOnce = false;
     const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body));
       const payload = JSON.parse(body.messages[1].content);
@@ -111,6 +112,18 @@ describe("Groq release prompt budget regression", () => {
         return new Response(JSON.stringify({
           error: { code: "json_validate_failed", message: "The supplied response did not satisfy the structured-output contract." },
         }), { status: 400 });
+      }
+      if (payload.sectionGroup === "label-fit" && !rejectedLabelFitOnce) {
+        rejectedLabelFitOnce = true;
+        const incomplete = section("label-fit");
+        const labelPartnerFit = incomplete.labelPartnerFit as Record<string, unknown>;
+        labelPartnerFit.partnerProfile = "Too short";
+        labelPartnerFit.diligenceBeforeContact = "Too short";
+        labelPartnerFit.industryPractice = "Too short";
+        return new Response(JSON.stringify({
+          choices: [{ finish_reason: "stop", message: { content: JSON.stringify(incomplete) } }],
+          usage: { prompt_tokens: 3253, completion_tokens: 353, total_tokens: 3606 },
+        }), { status: 200 });
       }
       return new Response(JSON.stringify({
         choices: [{ finish_reason: "stop", message: { content: JSON.stringify(section(payload.sectionGroup)) } }],
@@ -135,7 +148,7 @@ describe("Groq release prompt budget regression", () => {
       }, sonicDna });
 
     expect(result.assessmentVersion).toBe("3.0");
-    expect(requests.map(request => request.group).sort()).toEqual([...groups, "positioning"].sort());
+    expect(requests.map(request => request.group).sort()).toEqual([...groups, "positioning", "label-fit"].sort());
     const release = requests.find(request => request.group === "release");
     expect(release).toBeDefined();
     const promotion = requests.find(request => request.group === "promotion");
@@ -185,6 +198,13 @@ describe("Groq release prompt budget regression", () => {
     const narrative = requests.find(request => request.group === "narrative");
     const developmentRelease = requests.find(request => request.group === "release");
     const labelFit = requests.find(request => request.group === "label-fit");
+    const labelFitAttempts = requests.filter(request => request.group === "label-fit");
+    expect(labelFit).toBeDefined();
+    expect(labelFitAttempts).toHaveLength(2);
+    for (const attempt of labelFitAttempts) {
+      expect(new TextEncoder().encode(attempt.body.messages[0].content ?? "").length).toBeLessThan(6000);
+      expect(attempt.body.max_completion_tokens).toBeGreaterThanOrEqual(900);
+    }
     for (const request of [narrative, labelFit]) {
       expect(request).toBeDefined();
       expect(request?.body.messages[0].content).toMatch(/A\s*&\s*R DEVELOPMENT PLAYBOOK/i);
