@@ -332,12 +332,15 @@ describe("GroqClient section groups",()=>{
    moodTags:["Moderate Energy"], genreContext:["Contemporary R&B"],
    limitations:["Tempo confidence is provisional pending listening review."],
    tonalResolution:{status:"CONFIRMED",tonic:"A",mode:"minor"},
-   vocalArrangementAnalysis:{status:"analyzed",sections:[{label:"verse",startSeconds:0,endSeconds:12}]},
-   acousticFeatureProfile:{predictions:{energy:{status:"provisional",score:62}}},
    vocalFeatures:{status:"analyzed",activity:0.7},
    dynamicRangeDb:8.2, sampleRate:44100,
   });
   expect(evidence.sonicDna).not.toHaveProperty("privateRawWaveform");
+  // Large acoustic descriptor distributions and arrangement timelines remain in
+  // canonical Sonic DNA, but are not duplicated into the evidence-score prompt.
+  expect(evidence.sonicDna).not.toHaveProperty("acousticFeatureProfile");
+  expect(evidence.sonicDna).not.toHaveProperty("vocalArrangementAnalysis");
+  expect(evidence.sonicDna.vocalFeatures).toMatchObject({status:"analyzed",activity:0.7});
   expect(evidence.catalogMetadata).toEqual(catalogMetadata);
   const release=byGroup.get("release") as Record<string,any>;
   // Release strategy must use artist/release/rights evidence, never audio diagnostics.
@@ -1986,6 +1989,7 @@ describe("shared Groq and Gemini request token budget", () => {
 
     const evidence = {
       artist: "Budget Fixture",
+      identity: { artist: "Budget Fixture", isrc: "USAAA2600001" },
       sourceProviders: ["musicbrainz", "audd", "lastfm"],
       fieldProvenance: Object.fromEntries(Array.from({ length: 80 }, (_, index) => ["field" + index, {
         source: "musicbrainz", provider: "musicbrainz", status: "recognized", confidence: 0.9,
@@ -2043,7 +2047,7 @@ describe("shared Groq and Gemini request token budget", () => {
     // the score prompt uses source/status provenance and the compact identity record.
     expect(evidenceScorePayload.evidence.fieldProvenance.field0).not.toHaveProperty("value");
     expect(evidenceScorePayload.evidence.fieldProvenance.field0).not.toHaveProperty("normalizedValue");
-    expect(evidenceScorePayload.evidence.identity).toMatchObject({ artist: "Fixture Artist", isrc: "USAAA2600001" });
+    expect(evidenceScorePayload.evidence.identity).toMatchObject({ artist: "Budget Fixture", isrc: "USAAA2600001" });
     expect(evidenceScorePayload.evidence.fieldProvenance.field79).toBeUndefined();
     expect(evidenceScorePayload.catalogMetadata).toBeNull();
     expect(evidenceScorePayload.sonicDna).not.toHaveProperty("acousticFeatureProfile");
