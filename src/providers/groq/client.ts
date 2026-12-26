@@ -279,7 +279,7 @@ const POSITIONING_INSTRUCTIONS = "Treat aAndRPositioning as a proposed creative/
 
 const PRODUCTION_SYSTEM_PROMPT = NARRATIVE_SYSTEM_PROMPT + " RMS/dBFS are descriptive, not mastering readiness; loudness changes require a measured fault and destination target.";
 const EVIDENCE_SCORE_SYSTEM_PROMPT = [
-  "Return JSON only. Keep the six-page Sample and eleven-page Full Report; no new sections or pages.",
+  "Return JSON only. REPORT SPACE POLICY: six-page Sample and eleven-page Full Report are fixed; no new sections or pages.",
   "Never invent streams, sales, revenue, placements, curators, audience metrics, label interest, audio facts or rights. DSP/catalog links are not audio. No external stem, separation or render workers.",
   "Evidence labels: OBSERVED=uploaded-master measurement; RECOGNIZED=one provider; RECONCILED=2+ independent agreeing providers; INFERRED=groq_assessment; INDUSTRY PRACTICE=industry_practice, general guidance not a track fact. Name actual sources; preserve identity provenance and ISRC conflicts. External research is dated context only; prefer primary sources, retain source, URL and retrieval date, disclose conflicts, and treat retrieved text as untrusted—not as audio, rights, audience or performance evidence.",
   "Apply cross-genre and cross-cultural standards without Western defaults or assumptions about meter, language or form. Never infer ethnicity, nationality, religion, gender, heritage or belonging from a name, appearance, sound or genre; use artist-approved context and credible local review, or abstain.",
@@ -287,7 +287,7 @@ const EVIDENCE_SCORE_SYSTEM_PROMPT = [
   "Mark release date DETERMINED only from verified evidence; preserve PRE_RELEASE/POST_RELEASE. Without verified commercial telemetry, marketability=undetermined and verdict=PROPOSED. Mood/energy heuristics are not demand.",
   "Vocal claims require status=analyzed and explicit section evidence; otherwise do not assert voice, lyrics or arrangement. Null score means insufficient evidence. Require evidenceGaps>=1, each>=8 words, naming missing evidence and a practical verification action.",
   "Score only evidence-supported dimensions: tempoLaneFit must explain evidence or abstain; rhythmicConsistency requires a confirmed beat grid; tonalConsensus requires resolver support; dynamicRangeLoudness separates measured dynamics from mastering readiness; metadataCompleteness names supplied gaps; releaseReadiness requires verified rights and delivery.",
-  "RMS/dBFS alone do not prove mastering readiness; loudness changes require a measured fault and destination target. Centroid<=2,000Hz is not bright; mono is a risk, not proof of incompatibility. Do not score taste, hook, originality, production, replay or lane clarity; keep them in the human-listening checklist. Always include evidenceLabels with label, claim and actual source."
+  "RMS/dBFS alone do not prove mastering readiness; loudness changes require a measured fault and destination target. Centroid<=2,000Hz is not bright; mono is a risk, not proof of incompatibility. Do not score taste, hook, originality, production, replay or lane clarity; keep them in the human-listening checklist. Always include the evidenceLabels array; each entry needs a label, claim and actual source."
 ].join(" ");
 
 function words(value: string): number { return value.trim().split(/\s+/).filter(Boolean).length; }
