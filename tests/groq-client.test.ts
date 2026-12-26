@@ -821,7 +821,7 @@ describe("GroqClient section groups",()=>{
   expect(narrative.payload.evidence.fieldProvenance.field0).not.toHaveProperty("detail");
   const evidenceScore=requests.find(request=>request.group==="evidence-score")!;
   expect(evidenceScore.payload.sonicDna).not.toHaveProperty("vocalArrangementAnalysis");
-  expect(evidenceScore.payload.sonicDna.vocalFeatures).toHaveProperty("status", "analyzed");
+  expect(evidenceScore.payload.sonicDna).toMatchObject({ bpm: 95, key: "A", mode: "minor" });
  });
 
 });
