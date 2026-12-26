@@ -1653,6 +1653,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     // compacting source evidence before the measured-usage retry can reclaim headroom.
     let compactionTargetInputTokens = targetInputTokens;
     if ((providerName === "groq" || providerName === "gemini")
+        && truncationRecoveryPending
         && lastReportedPromptTokens !== null && lastReportedPromptBytes !== null) {
       const currentBytes = new TextEncoder().encode(JSON.stringify({
         messages, response_format: requestBody.response_format,
@@ -1722,6 +1723,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       messages, response_format: requestBody.response_format,
     })).length;
     if ((providerName === "groq" || providerName === "gemini")
+        && truncationRecoveryPending
         && lastReportedPromptTokens !== null && lastReportedPromptBytes !== null) {
       // Provider-reported prompt usage is authoritative for this model and
       // endpoint. Scale it by the current serialized request size, then add a
