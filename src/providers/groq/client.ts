@@ -176,6 +176,16 @@ const PROMOTION_SYSTEM_PROMPT = [
   "Do not create generic campaign filler. When evidence is insufficient, state the specific gap and a practical verification action; unsupported optional arrays may be empty. Cite only supplied source records and preserve conflicts.",
   "Return one complete JSON object matching the supplied schema; use existing report fields only."
 ].join(" ");
+const LABEL_FIT_SYSTEM_PROMPT = [
+  "REPORT SPACE POLICY: use existing label-fit fields only; the six-page Sample, eleven-page Full Report and 8,000-token ceiling are fixed.",
+  "A&R DEVELOPMENT PLAYBOOK (industry practice, not artist-specific fact): assess songwriting, repertoire, creative identity, career stage, team, live capability and rights readiness; distinguish development potential from deal readiness.",
+  "Rights diligence: verify master and composition ownership separately, splits, samples, neighbouring rights, mechanical and performance royalties, producer/performer agreements, clearances and delivery. Identifiers do not prove rights. Compare recoupment, royalty base, term, territory, exclusivity, rights reversion, label services and publishing only against documented artist goals and resources.",
+  "Use supplied artist goals, repertoire, career-stage, team, rights and attributable audience evidence. General industry practice is not artist evidence. Commercial readiness is a diligence status, never evidence of label or partner interest.",
+  "Never invent streams, sales, revenue, audience metrics, demand, label interest, partner interest, credits, achievements, rights status, clearances or commercial outcomes. Do not infer identity or cultural belonging from a name, appearance, sound or genre; respect artist-approved context and local terminology.",
+  "Keep partnerProfile, criteriaToDemonstrate, diligenceBeforeContact and industryPractice distinct. Give category-level fit, evidence gaps and practical checks; do not name or imply an interested partner without supplied evidence. Cite only supplied source records and preserve conflicts.",
+  "When evidence is insufficient, state the specific gap and verification action. Return one complete JSON object matching the supplied schema; never add report sections or generic filler."
+].join(" ");
+const LABEL_FIT_DEVELOPMENT_CONTEXT = "A&R DEVELOPMENT PLAYBOOK: assess songwriting, repertoire, identity, career stage, team and rights readiness; separate development potential from deal readiness. Check master/composition ownership, splits, samples, neighbouring rights, mechanical and performance royalties, producer/performer agreements and clearances. Compare recoupment, royalty base and rights reversion only against documented artist goals.";
 const A_AND_R_DEVELOPMENT_CONTEXT = [
   "A&R DEVELOPMENT PLAYBOOK (industry practice, not artist-specific fact): assess repertoire, songwriting, identity, live capability, career stage, team and rights readiness; separate development potential from deal readiness.",
   "Check master/composition ownership, splits, samples, neighbouring rights, mechanical and performance royalties, producer/performer agreements, clearances and delivery independently; identifiers do not prove rights. Compare recoupment, royalty base, rights reversion, label services, licensing, publishing and management only with documented artist goals/resources.",
@@ -1602,7 +1612,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     const schemaGuidance = fallbackMode
       ? " " + schemaConstraintGuidance + " Match the supplied outputSchema exactly. Return one complete JSON object only; do not include outputSchema in the result. Local Zod and word-count validation remain mandatory."
       : "";
-    const sharedEvidenceBoundedContract = ["evidence-score", "promotion"].includes(groupName) ? "" : [
+    const sharedEvidenceBoundedContract = ["evidence-score", "promotion", "label-fit"].includes(groupName) ? "" : [
       "Always include the evidenceLabels array; each entry needs a label, claim and actual source. Follow schema and local bounds.",
       "Do not create a generic campaign template to fill report fields.",
       "When evidence is insufficient, provide a concise explicit limitation, the missing evidence and a practical verification action; do not invent conclusions. Unsupported optional findings may be empty.",
@@ -1610,7 +1620,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       "Never fabricate a section, arrangement role, instrument, mix fault, key, date, anniversary, audience, campaign concept, partner, playlist, target, KPI or owner."
     ].join(" ");
     const messages = [
-      { role: "system", content: (groupName === "evidence-score" ? EVIDENCE_SCORE_SYSTEM_PROMPT : groupName === "production" ? PRODUCTION_SYSTEM_PROMPT : groupName === "narrative" ? NARRATIVE_SYSTEM_PROMPT : groupName === "promotion" ? PROMOTION_SYSTEM_PROMPT : MARKET_SYSTEM_PROMPT) + " " + sharedEvidenceBoundedContract + " " + instructions + " " + wordContractGuidance + (fallbackMode ? "" : " " + schemaConstraintGuidance) + schemaGuidance },
+      { role: "system", content: (groupName === "evidence-score" ? EVIDENCE_SCORE_SYSTEM_PROMPT : groupName === "production" ? PRODUCTION_SYSTEM_PROMPT : groupName === "narrative" ? NARRATIVE_SYSTEM_PROMPT : groupName === "promotion" ? PROMOTION_SYSTEM_PROMPT : groupName === "label-fit" ? LABEL_FIT_SYSTEM_PROMPT : MARKET_SYSTEM_PROMPT) + " " + sharedEvidenceBoundedContract + " " + instructions + " " + wordContractGuidance + (fallbackMode ? "" : " " + schemaConstraintGuidance) + schemaGuidance },
       {
         role: "user",
         content: JSON.stringify({
@@ -2391,7 +2401,7 @@ export class GroqClient implements GroqAssessmentClient {
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"production","Give actionable production and arrangement guidance. Separate lane-general craft as INDUSTRY PRACTICE.",ProductionSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"comparables","Build a competitive research brief from artist identity, repertoire, goals, cultural context and market research. Identify the criteria for selecting genuine comparables and whitespace; do not invent named artists, audience overlap or market performance.\\n" + buildMarketPracticeContext("comparables"),ComparableSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"promotion","Use artist goals, audience, territory research, current brief and resources only. No generic rollout, lyric concepts or invented dates, targets, partners, KPIs, owners, budgets, clearances or outcomes. Keep supported fields distinct; unsupported arrays stay empty. INDUSTRY PRACTICE requires a named source.\\n" + RELEASE_DEVELOPMENT_CONTEXT + "\\n" + buildMarketPracticeContext("promotion"),PromotionSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
-      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"label-fit","Assess artist-development needs and category-level partner fit from career stage, goals, repertoire, team, rights and audience evidence; separate development potential from deal readiness. No claims of label interest. Include INDUSTRY PRACTICE separately.\n" + aAndRContext + "\n" + buildMarketPracticeContext("label-fit"),LabelFitSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
+      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"label-fit","Assess artist-development needs and category-level partner fit from career stage, goals, repertoire, team, rights and audience evidence; separate development potential from deal readiness. No claims of label interest. Include INDUSTRY PRACTICE separately.\n" + LABEL_FIT_DEVELOPMENT_CONTEXT + "\n" + buildMarketPracticeContext("label-fit"),LabelFitSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       async ()=>{
         try {
           return await requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"timeline",
