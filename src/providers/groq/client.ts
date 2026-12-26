@@ -1778,10 +1778,14 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       tokenReservation = null;
       if (process.env.NODE_ENV !== "test") {
         if (providerName === "groq") {
-          const reservationTokens = usageCalibratorFor(providerName, model).estimateReservation(enforcedInputTokens, completionTokenBudget);
+          const reservationTokens = usageCalibratedInputTokens !== null
+            ? enforcedInputTokens + completionTokenBudget
+            : usageCalibratorFor(providerName, model).estimateReservation(enforcedInputTokens, completionTokenBudget);
           tokenReservation = await sharedGroqTokenLimiter.acquire(reservationTokens, sleepImpl, signal);
         } else if (providerName === "gemini") {
-          const reservationTokens = usageCalibratorFor(providerName, model).estimateReservation(enforcedInputTokens, completionTokenBudget);
+          const reservationTokens = usageCalibratedInputTokens !== null
+            ? enforcedInputTokens + completionTokenBudget
+            : usageCalibratorFor(providerName, model).estimateReservation(enforcedInputTokens, completionTokenBudget);
           tokenReservation = await sharedGeminiTokenLimiter.acquire(reservationTokens, sleepImpl, signal);
         }
       }
