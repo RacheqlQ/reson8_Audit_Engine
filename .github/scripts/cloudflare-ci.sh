@@ -6,7 +6,7 @@ set -euo pipefail
 source .github/scripts/bootstrap-ci-userland.sh
 bootstrap_ci_userland
 
-npm test
+npm test -- --silent=passed-only
 npm run build
 npm run evaluate:audio
 
