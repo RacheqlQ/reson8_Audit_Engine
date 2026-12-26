@@ -1732,19 +1732,12 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       ));
       estimatedInputTokens = usageCalibratedInputTokens;
     }
-    // The provider-specific total-token ceiling is defined against the conservative production
-    // estimator (serialized bytes / 2 + 256 framing tokens). Provider usage
-    // telemetry is useful for diagnostics but must never be used to reserve
-    // LESS input headroom than that estimator requires; doing so allowed
-    // estimatedInput + completion to exceed the provider-specific ceiling on large evidence payloads.
-    // Once Groq or Gemini has reported prompt usage for this exact request shape,
-    // use the usage-calibrated projection (25% safety margin + 128 framing tokens)
-    // for subsequent retries. The first request remains on the conservative
-    // byte-based estimate; no provider request can exceed the configured ceiling.
-    // Usage-calibrated estimates remain useful for diagnostics and retry sizing,
-    // but budget enforcement always reserves at least the conservative serialized
-    // prompt estimate. This prevents a low provider usage report from overbooking
-    // completion tokens against a larger request body.
+    // First requests use the conservative serialized-byte estimate. Once this
+    // provider reports actual prompt usage, subsequent retries use that measured
+    // usage scaled to the current request size with a 20% safety margin and 128
+    // framing tokens. The observed prompt count is a hard floor, and the final
+    // input + completion reservation is still checked against the same 8,000-token
+    // ceiling before dispatch.
     const enforcedInputTokens = usageCalibratedInputTokens !== null
       ? usageCalibratedInputTokens
       : estimatePromptInputTokens(messages, requestBody.response_format);
