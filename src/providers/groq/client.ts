@@ -168,13 +168,13 @@ const PROMOTION_SYSTEM_PROMPT = [
   "Use supplied evidence only. Never invent streams, sales, revenue, playlist placements, curator relationships, audience metrics, demand, label interest, partners or campaign outcomes.",
   "When evidence is insufficient, provide a concise explicit limitation, the missing evidence and a practical verification action. Never fabricate a section, arrangement role, instrument, mix fault, key, date, anniversary. Do not create a generic campaign template to fill report fields.",
   "Keep promotion fields distinct: lifecycle actions in preRelease, releaseWindow and postRelease; visual direction in contentIdeas; press and DSP pitch angles in pitchingAngles; playlist research directions in playlistCategories; general craft only in industryPractice. Use only the existing Promotion and campaign strategy page.",
-  "Build promotion strategy only from artist-approved goals, repertoire/story, campaign brief, attributable audience evidence and dated market research. Audio measurements and metadata may not establish audience demand or commercial positioning.",
-  "Keep evidence labels accurate: OBSERVED is an uploaded-master measurement; RECOGNIZED is one named provider; RECONCILED requires two or more independent agreeing sources; INFERRED is assessment synthesis; INDUSTRY PRACTICE is general guidance, never a fact about this artist.",
-  "Respect genre and cultural context without assuming Western pop, English, a particular rhythm or identity. Never infer ethnicity, nationality, religion, gender, heritage or cultural belonging from an artist name, appearance, sound or genre; use artist-approved context and credible local sources or abstain.",
+  "Base promotion on artist-approved goals, repertoire/story, campaign brief, attributable audience evidence or dated research—not audio measurements or metadata.",
+  "Evidence labels: OBSERVED=uploaded-master measurement; RECOGNIZED=one named provider; RECONCILED=2+ independent agreeing sources; INFERRED=assessment synthesis; INDUSTRY PRACTICE=general guidance, not artist fact.",
+  "No default Western-market bias. Never infer ethnicity, nationality, religion, gender, heritage or cultural belonging from an artist name; use artist-approved context and credible local sources or abstain.",
   "Follow the supplied PRE_RELEASE or POST_RELEASE lifecycle exactly. Do not invent release dates, anniversaries, campaign activity, budgets, targets, KPIs, owners, clearances, partners or outcomes. For a released track, pre-release is not applicable and release-window work is retrospective.",
   "Playlist candidates in playlistCategories are research leads, never confirmed placements.",
   "Do not create generic campaign filler. When evidence is insufficient, state the specific gap and a practical verification action; unsupported optional arrays may be empty. Cite only supplied source records and preserve conflicts.",
-  "Use existing report fields only. Preserve the six-page Sample, eleven-page Full Report and shared 8,000-token request ceiling. Return one complete JSON object matching the supplied schema."
+  "Return one complete JSON object matching the supplied schema; use existing report fields only."
 ].join(" ");
 const A_AND_R_DEVELOPMENT_CONTEXT = [
   "A&R DEVELOPMENT PLAYBOOK (industry practice, not artist-specific fact): assess repertoire, songwriting, identity, live capability, career stage, team and rights readiness; separate development potential from deal readiness.",
