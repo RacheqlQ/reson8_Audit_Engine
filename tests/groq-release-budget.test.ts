@@ -203,12 +203,19 @@ describe("Groq release prompt budget regression", () => {
     const evidenceScore = requests.find(request => request.group === "evidence-score");
     expect(evidenceScore?.payload.sonicDna).toHaveProperty("rhythmFeatures");
     expect(evidenceScore?.payload.sonicDna).toHaveProperty("harmonicFeatures");
-    expect(evidenceScore?.payload.sonicDna.vocalArrangementAnalysis.segments).toHaveLength(4);
-    expect(evidenceScore?.payload.sonicDna.acousticFeatureProfile).not.toHaveProperty("descriptors");
-    expect(evidenceScore?.payload.sonicDna.acousticFeatureProfile.predictions).toMatchObject({
+    // The score prompt keeps compact rhythm/harmonic evidence and scalar
+    // measurements; full acoustic distributions and vocal timelines stay in
+    // canonical Sonic DNA and are not serialized a second time.
+    expect(evidenceScore?.payload.sonicDna).not.toHaveProperty("vocalArrangementAnalysis");
+    expect(evidenceScore?.payload.sonicDna).not.toHaveProperty("acousticFeatureProfile");
+    const positioning = requests.find(request => request.group === "positioning");
+    expect(positioning?.payload.sonicDna.acousticFeatureProfile.descriptors).toBeDefined();
+    expect(positioning?.payload.sonicDna.acousticFeatureProfile).not.toHaveProperty("predictions");
+    expect(sonicDna.acousticFeatureProfile.predictions).toMatchObject({
       mood: { status: "provisional", labels: ["warm", "reflective"] },
       energy: { status: "provisional", label: "moderate", score: 62 },
     });
+    expect(sonicDna.vocalArrangementAnalysis.segments).toHaveLength(128);
   });
 });
 
