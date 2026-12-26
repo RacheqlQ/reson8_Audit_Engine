@@ -1196,7 +1196,12 @@ function compactSonicDnaForGroq(sonicDna: Record<string, unknown> | null, group:
     // Evidence-score consumes canonical scalar measurements and compact rhythm/harmonic summaries.
     // The full acoustic descriptor distribution and vocal arrangement timeline remain persisted
     // in Sonic DNA for reporting, but repeating them here adds tokens without changing scorecard inputs.
-    "evidence-score": ["acousticFeatureProfile", "vocalFeatures", "vocalArrangementAnalysis", "rhythmFeatures", "harmonicFeatures", "dynamicRangeDb", "rmsLevelDbfs", "rmsEnergy", "loudnessLufs", "loudnessRangeLu", "truePeakDbfs", "spectralCentroidHz", "spectralBandwidthHz", "spectralRolloffHz", "zeroCrossingRate", "sampleRate", "channels", "durationSeconds", "loudnessFeatures"],
+    // The evidence-score section consumes confirmed tempo/rhythm/tonal
+    // evidence, scalar dynamics, metadata and vocal-analysis status. Full
+    // acoustic distributions and arrangement timelines are preserved in the
+    // canonical Sonic DNA and supplied to the production section, not repeated
+    // here as duplicate prompt payload.
+    "evidence-score": ["vocalFeatures", "rhythmFeatures", "harmonicFeatures", "dynamicRangeDb", "rmsLevelDbfs", "rmsEnergy", "loudnessLufs", "loudnessRangeLu", "truePeakDbfs", "spectralCentroidHz", "spectralBandwidthHz", "spectralRolloffHz", "zeroCrossingRate", "sampleRate", "channels", "durationSeconds", "loudnessFeatures"],
     production: ["acousticFeatureProfile", "vocalFeatures", "vocalArrangementAnalysis", "rhythmFeatures", "harmonicFeatures", "dynamicRangeDb", "rmsLevelDbfs", "rmsEnergy", "loudnessLufs", "loudnessRangeLu", "truePeakDbfs", "spectralCentroidHz", "spectralBandwidthHz", "spectralRolloffHz", "zeroCrossingRate", "sampleRate", "channels", "durationSeconds", "loudnessFeatures", "audioProperties"],
     comparables: [],
     promotion: ["acousticFeatureProfile"],
