@@ -208,9 +208,9 @@ describe("Groq release prompt budget regression", () => {
     // canonical Sonic DNA and are not serialized a second time.
     expect(evidenceScore?.payload.sonicDna).not.toHaveProperty("vocalArrangementAnalysis");
     expect(evidenceScore?.payload.sonicDna).not.toHaveProperty("acousticFeatureProfile");
-    const positioning = requests.find(request => request.group === "positioning");
-    expect(positioning?.payload.sonicDna.acousticFeatureProfile.descriptors).toBeDefined();
-    expect(positioning?.payload.sonicDna.acousticFeatureProfile).not.toHaveProperty("predictions");
+    const positioningPayload = requests.find(request => request.group === "positioning");
+    expect(positioningPayload?.payload.sonicDna.acousticFeatureProfile.descriptors).toBeDefined();
+    expect(positioningPayload?.payload.sonicDna.acousticFeatureProfile).not.toHaveProperty("predictions");
     expect(sonicDna.acousticFeatureProfile.predictions).toMatchObject({
       mood: { status: "provisional", labels: ["warm", "reflective"] },
       energy: { status: "provisional", label: "moderate", score: 62 },
