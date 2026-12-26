@@ -2036,9 +2036,14 @@ describe("shared Groq and Gemini request token budget", () => {
 
     const evidenceScorePayload = evidenceScorePromptPayloads[0];
     expect(Object.keys(evidenceScorePayload.evidence.fieldProvenance)).toHaveLength(12);
-    expect(evidenceScorePayload.evidence.fieldProvenance.field0.value.length).toBeLessThanOrEqual(64);
-    expect(evidenceScorePayload.evidence.fieldProvenance.field0).toHaveProperty("normalizedValue");
-    expect(evidenceScorePayload.evidence.fieldProvenance.field0).toHaveProperty("source", "musicbrainz");
+    expect(evidenceScorePayload.evidence.fieldProvenance.field0).toMatchObject({
+      source: "musicbrainz", status: "recognized", confidence: 0.9, evidenceClass: "RECOGNIZED",
+    });
+    // Full raw/normalized values remain in the persisted canonical evidence;
+    // the score prompt uses source/status provenance and the compact identity record.
+    expect(evidenceScorePayload.evidence.fieldProvenance.field0).not.toHaveProperty("value");
+    expect(evidenceScorePayload.evidence.fieldProvenance.field0).not.toHaveProperty("normalizedValue");
+    expect(evidenceScorePayload.evidence.identity).toMatchObject({ artist: "Fixture Artist", isrc: "USAAA2600001" });
     expect(evidenceScorePayload.evidence.fieldProvenance.field79).toBeUndefined();
     expect(evidenceScorePayload.catalogMetadata).toBeNull();
     expect(evidenceScorePayload.sonicDna.acousticFeatureProfile.descriptors).toBeUndefined();
