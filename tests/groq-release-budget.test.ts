@@ -138,6 +138,11 @@ describe("Groq release prompt budget regression", () => {
     expect(requests.map(request => request.group).sort()).toEqual([...groups, "positioning"].sort());
     const release = requests.find(request => request.group === "release");
     expect(release).toBeDefined();
+    const promotion = requests.find(request => request.group === "promotion");
+    expect(promotion).toBeDefined();
+    expect(promotion?.body.messages[0].content).toContain("Keep promotion fields distinct");
+    expect(promotion?.body.messages[0].content).not.toContain("A&R DEVELOPMENT PLAYBOOK");
+    expect(new TextEncoder().encode(promotion?.body.messages[0].content ?? "").length).toBeLessThan(7000);
     for (const request of requests) {
       const serialized = new TextEncoder().encode(JSON.stringify({
         messages: request.body.messages,
