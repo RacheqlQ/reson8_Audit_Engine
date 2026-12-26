@@ -929,6 +929,102 @@ describe("narrative prompt budget compaction",()=>{
 
 
 describe("evidence-score prompt budget compaction", () => {
+  it("admits a production-sized uploaded-master assessment without dropping score inputs", async () => {
+    const detail = "Provider-returned source commentary that is intentionally verbose and must not displace canonical measurements. ".repeat(12);
+    const evidence = {
+      auditType: "full_a_and_r", artist: "Fixture Artist", title: "Large uploaded-master fixture",
+      sourceProviders: ["musicbrainz", "spotify", "apple_music", "youtube"],
+      fieldProvenance: Object.fromEntries(Array.from({ length: 48 }, (_, index) => ["field" + index, {
+        source: ["musicbrainz", "spotify", "apple_music"][index % 3], provider: "catalogue",
+        status: "recognized", confidence: 0.82, evidenceClass: "RECOGNIZED",
+        value: ("normalized identity value " + index + " ").repeat(8),
+        normalizedValue: ("canonical field value " + index + " ").repeat(8),
+        detail, rawPayload: detail,
+      }])),
+      identity: { artist: "Fixture Artist", title: "Large uploaded-master fixture", isrc: "USAAA2600001", matchStatus: "reconciled" },
+      reconciliation: { status: "partial", matchedFields: ["artist", "title", "isrc"], conflicts: Array.from({ length: 40 }, (_, index) => "Conflict " + index + ": " + detail) },
+      genreClassification: { primaryGenre: "Afrobeats", genres: ["Afrobeats", "Alternative R&B"], abstained: false },
+      commercialEvidence: { verified: false, reason: detail },
+      rightsStatus: { status: "unverified", notes: detail },
+      deliveryStatus: { status: "unverified", notes: detail },
+      releaseStatus: { status: "released", releaseDate: "2026-10-18" },
+    };
+    const descriptors = Object.fromEntries(Array.from({ length: 48 }, (_, index) => ["descriptor" + index, {
+      median: index / 100, p10: 0, p90: 1, unit: "normalized", method: "windowed_fft",
+    }]));
+    const sonicDna = {
+      provenance: "uploaded_audio_master", evidenceClass: "OBSERVED", analysisVersion: "sonic-dna-v1",
+      sourceProviders: ["essentia"], confidence: 0.82, warnings: Array(24).fill(detail), limitations: [detail],
+      bpm: 96, tempoConfidence: 0.91, key: "A minor", mode: "minor", moodTags: ["warm", "reflective"],
+      genreTags: ["Afrobeats"], durationSeconds: 210, sampleRate: 48000, channels: 2,
+      rmsEnergy: 0.16, rmsLevelDbfs: -18.7, loudnessLufs: -14.9, loudnessRangeLu: 4.1,
+      dynamicRangeDb: 11.2, truePeakDbfs: -1.1, spectralCentroidHz: 1800,
+      spectralBandwidthHz: 2400, spectralRolloffHz: 7200, zeroCrossingRate: 0.08,
+      tonalResolution: { status: "CONFIRMED", tonic: "A", mode: "minor", confidence: 0.88, voteConsensus: 0.82 },
+      rhythmFeatures: {
+        status: "measured", method: "beat-grid-v1", confidence: 0.82, beatGridStatus: "confirmed",
+        candidateScores: Array.from({ length: 128 }, (_, index) => ({ bpm: 90 + index / 10, score: 0.8 })),
+        onsetEnvelope: Array(4096).fill(0.2), beatTimesSeconds: Array.from({ length: 512 }, (_, index) => index * 0.5),
+      },
+      harmonicFeatures: {
+        status: "measured", method: "chroma-v1", confidence: 0.8,
+        topCandidates: Array.from({ length: 24 }, (_, index) => ({ key: "key-" + index, score: 0.8 })),
+        segmentChroma: Array.from({ length: 128 }, () => Array(12).fill(0.1)),
+      },
+      acousticFeatureProfile: {
+        status: "measured",
+        provenance: { featureVersion: "acoustic-profile-v1", algorithm: "windowed-radix2-fft", windowCount: 128, sourceAudioSha256: "a".repeat(64) },
+        descriptors,
+        windowSummaries: Array.from({ length: 128 }, (_, index) => ({ startSeconds: index * 1.5, endSeconds: (index + 1) * 1.5, rmsDbfs: -18, spectralCentroidHz: 1800 + index, spectralFlatness: 0.2 })),
+        predictions: { mood: { status: "provisional", labels: ["warm", "reflective"], scores: { warm: 80, reflective: 70 } }, energy: { status: "provisional", score: 54 } },
+        abstentionReasons: [detail],
+      },
+      vocalFeatures: {
+        status: "analyzed", method: "vocal-analysis-v1", voicePresence: "likely_present",
+        vocalStemRmsDbfs: -18.4, vocalEnergyShare: 0.12, vocalActivityRatio: 0.35, activeDurationSeconds: 42,
+        activitySegments: Array.from({ length: 128 }, (_, index) => ({ startSeconds: index, endSeconds: index + 1, meanLevelDbfs: -19, description: detail })),
+        pitchSegments: Array.from({ length: 128 }, (_, index) => ({ startSeconds: index, endSeconds: index + 1, medianHz: 220 + index, confidence: 0.82 })),
+        limitations: [detail],
+      },
+      vocalArrangementAnalysis: {
+        status: "analyzed", method: "vocal-arrangement-v1",
+        segments: Array.from({ length: 128 }, (_, index) => ({ startSeconds: index * 1.5, endSeconds: (index + 1) * 1.5, role: index % 2 ? "lead" : "backing", confidence: 0.8, description: detail })),
+        sections: Array.from({ length: 24 }, (_, index) => ({ label: "section-" + index, startSeconds: index * 8, endSeconds: (index + 1) * 8 })),
+      },
+    };
+    const requests: Array<{ payload: Record<string, any>; estimate: number; completion: number }> = [];
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      if (payload.sectionGroup === "evidence-score") {
+        requests.push({
+          payload,
+          estimate: Math.ceil(new TextEncoder().encode(JSON.stringify({ messages: body.messages, response_format: body.response_format })).length / 2) + 256,
+          completion: body.max_completion_tokens ?? body.max_tokens,
+        });
+      }
+      return new Response(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(p(payload.sectionGroup)) } }] }), { status: 200 });
+    });
+
+    await expect(new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence, sonicDna })).resolves.toBeDefined();
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0].estimate).toBeLessThanOrEqual(6500);
+    expect(requests[0].estimate + requests[0].completion).toBeLessThanOrEqual(8000);
+    expect(requests[0].completion).toBeGreaterThanOrEqual(256);
+    expect(requests[0].payload.sonicDna).toMatchObject({
+      bpm: 96, tempoConfidence: 0.91, key: "A minor", dynamicRangeDb: 11.2,
+      vocalFeatures: { status: "analyzed", voicePresence: "likely_present" },
+      rhythmFeatures: { status: "measured", method: "beat-grid-v1" },
+      harmonicFeatures: { status: "measured", method: "chroma-v1" },
+    });
+    expect(requests[0].payload.sonicDna.vocalArrangementAnalysis.segments).toHaveLength(4);
+    expect(requests[0].payload.sonicDna.rhythmFeatures).not.toHaveProperty("onsetEnvelope");
+    expect(requests[0].payload.sonicDna.harmonicFeatures).not.toHaveProperty("segmentChroma");
+    expect(requests[0].payload.sonicDna.acousticFeatureProfile).not.toHaveProperty("windowSummaries");
+    expect(requests[0].payload.sonicDna.acousticFeatureProfile).not.toHaveProperty("predictions");
+  });
   it("fits all three previously failing large-context profiles within Gemini's 8,000-token total budget", async () => {
     const profiles = [
       { name: "prior-5991", provenance: 14, conflicts: 12, segments: 24 },
