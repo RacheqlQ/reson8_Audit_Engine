@@ -1586,7 +1586,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     const schemaGuidance = fallbackMode
       ? " " + schemaConstraintGuidance + " Match the supplied outputSchema exactly. Return one complete JSON object only; do not include outputSchema in the result. Local Zod and word-count validation remain mandatory."
       : "";
-      const sharedEvidenceBoundedContract = groupName === "evidence-score" ? "" : [
+    const sharedEvidenceBoundedContract = groupName === "evidence-score" ? "" : [
       "Always include the evidenceLabels array; each entry needs a label, claim and actual source. Follow schema and local bounds.",
       "Do not create a generic campaign template to fill report fields.",
       "When evidence is insufficient, provide a concise explicit limitation, the missing evidence and a practical verification action; do not invent conclusions. Unsupported optional findings may be empty.",
