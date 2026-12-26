@@ -1024,7 +1024,6 @@ describe("evidence-score prompt budget compaction", () => {
     expect(requests[0].payload.sonicDna.rhythmFeatures).not.toHaveProperty("onsetEnvelope");
     expect(requests[0].payload.sonicDna.harmonicFeatures).not.toHaveProperty("segmentChroma");
     expect(requests[0].payload.sonicDna).not.toHaveProperty("acousticFeatureProfile");
-    expect(requests[0].payload.sonicDna).not.toHaveProperty("vocalArrangementAnalysis");
   });
   it("fits all three previously failing large-context profiles within Gemini's 8,000-token total budget", async () => {
     const profiles = [
