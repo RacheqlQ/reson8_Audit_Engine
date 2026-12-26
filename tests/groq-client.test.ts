@@ -820,7 +820,8 @@ describe("GroqClient section groups",()=>{
   expect(Object.keys(narrative.payload.evidence.fieldProvenance)).toHaveLength(12);
   expect(narrative.payload.evidence.fieldProvenance.field0).not.toHaveProperty("detail");
   const evidenceScore=requests.find(request=>request.group==="evidence-score")!;
-  expect(evidenceScore.payload.sonicDna.vocalArrangementAnalysis.segments).toHaveLength(4);
+  expect(evidenceScore.payload.sonicDna).not.toHaveProperty("vocalArrangementAnalysis");
+  expect(evidenceScore.payload.sonicDna.vocalFeatures).toHaveProperty("status", "analyzed");
  });
 
 });
@@ -1022,8 +1023,8 @@ describe("evidence-score prompt budget compaction", () => {
     expect(requests[0].payload.sonicDna.vocalArrangementAnalysis.segments).toHaveLength(4);
     expect(requests[0].payload.sonicDna.rhythmFeatures).not.toHaveProperty("onsetEnvelope");
     expect(requests[0].payload.sonicDna.harmonicFeatures).not.toHaveProperty("segmentChroma");
-    expect(requests[0].payload.sonicDna.acousticFeatureProfile).not.toHaveProperty("windowSummaries");
-    expect(requests[0].payload.sonicDna.acousticFeatureProfile).not.toHaveProperty("predictions");
+    expect(requests[0].payload.sonicDna).not.toHaveProperty("acousticFeatureProfile");
+    expect(requests[0].payload.sonicDna).not.toHaveProperty("vocalArrangementAnalysis");
   });
   it("fits all three previously failing large-context profiles within Gemini's 8,000-token total budget", async () => {
     const profiles = [
@@ -2046,7 +2047,8 @@ describe("shared Groq and Gemini request token budget", () => {
     expect(evidenceScorePayload.evidence.identity).toMatchObject({ artist: "Fixture Artist", isrc: "USAAA2600001" });
     expect(evidenceScorePayload.evidence.fieldProvenance.field79).toBeUndefined();
     expect(evidenceScorePayload.catalogMetadata).toBeNull();
-    expect(evidenceScorePayload.sonicDna.acousticFeatureProfile.descriptors).toBeUndefined();
+    expect(evidenceScorePayload.sonicDna).not.toHaveProperty("acousticFeatureProfile");
+    expect(evidenceScorePayload.sonicDna).not.toHaveProperty("vocalArrangementAnalysis");
     expect(evidenceScorePayload.sonicDna.rhythmFeatures.stability).toBe(0.8);
     expect(evidenceScorePayload.sonicDna.rhythmFeatures.beatTimesSeconds).toBeUndefined();
     expect(evidenceScorePayload.sonicDna.harmonicFeatures.tonalClarity).toBe(0.7);
