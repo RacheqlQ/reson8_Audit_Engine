@@ -3271,10 +3271,17 @@ export function buildRecordingIdentityCoverageLine(input: AuditReportInput): str
 }
 
 export function buildCampaignIdentityDisclosure(input: AuditReportInput): string {
- const unresolved=buildIdentityReconciliationRows(input).filter(row=>
+ const rows=buildIdentityReconciliationRows(input);
+ const unresolved=rows.filter(row=>
   CAMPAIGN_IDENTITY_FIELDS.has(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status)
  );
- return unresolved.length ? "Release details remain subject to independent source review." : "";
+ if(!unresolved.length)return "";
+ const releaseDate=rows.find(row=>row.field==="Release date");
+ const appleCanonicalDate=releaseDate&&/Apple Music canonical/i.test(releaseDate.source)
+  &&/^\\d{4}-\\d{2}-\\d{2}$/.test(releaseDate.value)?releaseDate.value:"";
+ return appleCanonicalDate
+  ?"Apple Music lists the canonical release date as "+appleCanonicalDate+". Other release identity fields remain subject to independent source review."
+  :"Release details remain subject to independent source review.";
 }
 
 export function buildGenreReconciliationDisclosure(input: AuditReportInput): string {
