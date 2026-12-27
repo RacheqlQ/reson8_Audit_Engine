@@ -27,9 +27,9 @@ describe("Page 4 A&R recommendations and regional map", () => {
   it("does not expose unreviewed Intro, Verse or Chorus hypotheses in the A&R narrative", () => {
     const sectionData = {
       inferredSections: [
-        { label: "Intro", startSeconds: 0, endSeconds: 37, confidence: 0.8, status: "PROVISIONAL" },
-        { label: "Verse 1", startSeconds: 37, endSeconds: 84, confidence: 0.8, status: "PROVISIONAL" },
-        { label: "Chorus 1", startSeconds: 84, endSeconds: 112, confidence: 0.8, status: "PROVISIONAL" },
+        { label: "Section 1", candidateRole: "Intro", startSeconds: 0, endSeconds: 37, confidence: 0.8, status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", humanReviewAuditId: "review-1" },
+        { label: "Section 2", candidateRole: "Verse 1", startSeconds: 37, endSeconds: 84, confidence: 0.8, status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", humanReviewAuditId: "review-1" },
+        { label: "Section 3", candidateRole: "Chorus 1", startSeconds: 84, endSeconds: 112, confidence: 0.8, status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", humanReviewAuditId: "review-1" },
       ],
       detectedTransitions: [],
     };
