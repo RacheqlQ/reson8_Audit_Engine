@@ -692,8 +692,8 @@ describe("Phillo evidence guardrails", () => {
       vocalArrangementAnalysis: {
         arrangementAnalysis: {
           sections: [
-            { label: "Verse 1", startSeconds: 10, endSeconds: 40, status: "PROVISIONAL", confidence: 0.81 },
-            { label: "Chorus 1", startSeconds: 40, endSeconds: 70, status: "PROVISIONAL", confidence: 0.79 },
+            { role: "Unassigned", label: "Section 1", candidateRole: "Verse 1", startSeconds: 10, endSeconds: 40, status: "PROVISIONAL", confidence: 0.81 },
+            { role: "Unassigned", label: "Section 2", candidateRole: "Chorus 1", startSeconds: 40, endSeconds: 70, status: "PROVISIONAL", confidence: 0.79 },
           ],
         },
       },
