@@ -31,6 +31,7 @@ describe("Human Nature executive-summary / identity-page consistency", () => {
     const safeClaims = sanitizeExecutiveSummaryIdentityClaims(unsafeClaims, input);
     expect(safeClaims).not.toMatch(/\balbum\s+(?:is|was|has been)\s+confirmed|\bISRC\s+(?:is|was|has been)\s+reconciled|\bUPC\s+(?:is|was|has been)\s+confirmed|fully matched metadata/i);
     expect(safeClaims).not.toContain("The release date is determined.");
+    expect(safeClaims).toContain("Apple Music lists the canonical release date as 1982-11-29.");
     expect(safeClaims).toMatch(/recording identity needs a final check/i);
   });
 });
