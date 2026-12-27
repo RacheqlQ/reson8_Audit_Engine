@@ -844,6 +844,28 @@ function recommendationsBlock(
   }else{
     lines.push("SCOPE LIMIT: This review covers a single recording; artist story, career stage, live capability and deal readiness are not established without an approved artist profile and wider repertoire.");
   }
+  if(artistContextReferences.length){
+    lines.push("ARTIST-CONTEXT RESEARCH ANCHORS: "+artistContextReferences.slice(0,2).map(reference =>
+      reference.territory+" / "+reference.genreLane+"; match basis: "+reference.matchBasis
+    ).join("; ")+". These are research anchors only, not evidence of local scene fit or audience demand.");
+  }
+  if(culturalReferences.length){
+    lines.push("REGIONAL RESEARCH LEADS: "+culturalReferences.slice(0,3).map(reference =>
+      reference.territory+" / "+reference.genreLane+"; match basis: "+reference.matchBasis
+    ).join("; ")+". Proposed investigation prompts only; not a demand ranking.");
+  }
+  const externalResearch=record(evidence.externalResearch);
+  const researchScope={artist:clean(evidence.artist)||clean(evidence.artistName),title:clean(evidence.title)||clean(evidence.trackTitle),genre:suppliedGenre||audioGenre};
+  const compactExternalResearch=array(externalResearch.items).map(record).filter(item =>
+    typeof item.title==="string"&&typeof item.sourceUrl==="string"&&/^https:\/\//i.test(item.sourceUrl)
+      &&isRelevantExternalResearchItem(item,researchScope)
+  ).slice(0,2);
+  if(compactExternalResearch.length){
+    lines.push("EXTERNAL RESEARCH CONTEXT (CONTEXT ONLY; NOT AUDIENCE OR DEMAND EVIDENCE): "+
+      compactExternalResearch.map(item=>clean(item.sourceName)+" — "+clean(item.title)+
+        (clean(item.retrievedAt)?" (retrieved "+clean(item.retrievedAt).slice(0,10)+")":"")+
+        " ["+clean(item.sourceUrl)+"]").join("; ")+".");
+  }
   if(sceneFitReferences.length||artistContextReferences.length){
     lines.push("REGIONAL RESEARCH ACTION: Use the dated, source-linked research leads shown in the regional map as investigation prompts only. Validate local relevance with artist-approved context and a measurable low-risk test; the markers do not establish audience demand, fanbase or market ranking.");
   }else if(suppliedGenre||audioGenre){
