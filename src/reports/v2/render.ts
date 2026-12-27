@@ -3278,7 +3278,7 @@ export function buildCampaignIdentityDisclosure(input: AuditReportInput): string
  if(!unresolved.length)return "";
  const releaseDate=rows.find(row=>row.field==="Release date");
  const appleCanonicalDate=releaseDate&&/Apple Music canonical/i.test(releaseDate.source)
-  &&/^\\d{4}-\\d{2}-\\d{2}$/.test(releaseDate.value)?releaseDate.value:"";
+  &&/^\d{4}-\d{2}-\d{2}$/.test(releaseDate.value)?releaseDate.value:"";
  return appleCanonicalDate
   ?"Apple Music lists the canonical release date as "+appleCanonicalDate+". Other release identity fields remain subject to independent source review."
   :"Release details remain subject to independent source review.";
