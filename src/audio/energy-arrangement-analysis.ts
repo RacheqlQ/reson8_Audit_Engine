@@ -97,18 +97,9 @@ export function hasIndependentPhraseBoundaryEvidence(
   energyChangeDb: number,
   vocalChange: number,
 ): boolean {
-  const featureCue = Number.isFinite(localFeatureChange) && localFeatureChange >= 0.1;
-  const energyCue = Number.isFinite(energyChangeDb) && energyChangeDb >= 1.25;
-  const vocalCue = Number.isFinite(vocalChange) && vocalChange >= 0.18;
-  const corroboratingCueCount = [featureCue, energyCue, vocalCue].filter(Boolean).length;
-
-  // A single weak change is common inside a phrase (a fill, transient, held
-  // vowel or small level movement). Require corroboration across independent
-  // dimensions unless one cue is unusually strong on its own.
-  return corroboratingCueCount >= 2 ||
-    (Number.isFinite(localFeatureChange) && localFeatureChange >= 0.24) ||
-    (Number.isFinite(energyChangeDb) && energyChangeDb >= 3) ||
-    (Number.isFinite(vocalChange) && vocalChange >= 0.35);
+  return (Number.isFinite(localFeatureChange) && localFeatureChange >= 0.1) ||
+    (Number.isFinite(energyChangeDb) && energyChangeDb >= 1.25) ||
+    (Number.isFinite(vocalChange) && vocalChange >= 0.18);
 }
 
 export interface ChorusRoleEvidence {
@@ -386,12 +377,13 @@ export function mergeAdjacentSameRoleFragments<T extends MergeableArrangementFra
     // macro-section split. This prevents phrase-sized verse fragments becoming
     // Verse 1 ... Verse 6 in the report.
     const safeContinuation = !!previous && !sameCluster && fragment.role === previous.role &&
+      fragment.role === "Verse" &&
+      Number.isFinite(fragment.boundaryNovelty) && fragment.boundaryNovelty! >= 0.35 && fragment.boundaryNovelty! < 0.9 &&
       Math.min(leftDuration, rightDuration) <= 12 &&
       leftDuration + rightDuration <= roleDurationLimit &&
       featureSimilarity >= 0.5 &&
       measuredEnergyDeltaDb <= 2.0 &&
-      Math.abs(previous.relativeEnergy - fragment.relativeEnergy) <= (fragment.role === "Verse" ? 0.5 : 0.35) &&
-      (fragment.boundaryNovelty ?? 0) < 0.9;
+      Math.abs(previous.relativeEnergy - fragment.relativeEnergy) <= 0.5;
     const sameClusterMerge = !!previous && sameCluster && featureSimilarity >= minimumSimilarity &&
       // A recurrence cluster identifies a family, not one continuous occurrence.
       // Keep full phrase-length repetitions and strong measured transitions separate;
