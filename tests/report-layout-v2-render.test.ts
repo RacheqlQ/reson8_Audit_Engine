@@ -1479,7 +1479,7 @@ import { chartEvidenceIntegrityErrors } from "../src/reports/charts.js";
 describe("Phillo report prose normalization", () => {
   it("labels unreviewed arrangement role hypotheses explicitly", () => {
     expect(sanitizePublicReportLine("ROLE UNASSIGNED · hypothesis: Intro"))
-      .toBe("Section · candidate role (unconfirmed): Intro");
+      .toBe("Section · candidate role (pending): Intro");
   });
 
   it("uses complete card copy and removes internal vocal-analysis jargon", () => {
