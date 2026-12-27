@@ -3797,9 +3797,9 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
   const releaseDateRecords=(key==="releaseDate"?arr(e.metadataSources).length?arr(e.metadataSources):arr(e.catalogSources):[]).map(value=>rec(value));
   const releaseDateClaims=releaseDateRecords.flatMap(item=>{
    const rawProvider=str(item.platform??item.provider,"");
-   const provider=/^tidal$/i.test(rawProvider)?"TIDAL":/^apple_music$/i.test(rawProvider)?"Apple Music":rawProvider.replace(/_/g," ").replace(/\\b\\w/g,letter=>letter.toUpperCase());
+   const provider=/^tidal$/i.test(rawProvider)?"TIDAL":/^apple_music$/i.test(rawProvider)?"Apple Music":rawProvider.replace(/_/g," ").replace(/\b\w/g,letter=>letter.toUpperCase());
    const date=str(item.releaseDate??rec(item.fields).releaseDate??rec(item.metadata).releaseDate??rec(item.catalogMetadata).releaseDate,"").slice(0,10);
-   return provider&&/^\\d{4}-\\d{2}-\\d{2}$/.test(date)?[provider+": "+date]:[];
+   return provider&&/^\d{4}-\d{2}-\d{2}$/.test(date)?[provider+": "+date]:[];
   });
   const distinctReleaseDateValues=[...new Set(releaseDateClaims.map(claim=>claim.slice(claim.lastIndexOf(": ")+2)))];
   const releaseDateDetermined=key==="releaseDate"&&buildReleaseDateStatus(input).verdict==="DETERMINED";
