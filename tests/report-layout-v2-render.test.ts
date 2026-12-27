@@ -2142,6 +2142,13 @@ describe("v2 evidence-led commercial strategy separation", () => {
     expect(commercialLines.join(" ")).not.toMatch(/streams:\s*\d+|listeners:\s*\d+|revenue:\s*\$?\d+/i);
     expect(reportV2Render.buildReportSectionTitles(input,"full")).not.toContain("Label and partner fit");
     expect(reportV2Render.buildReportSectionTitles(input,"full")).toContain("Release recommendation and evidence summary");
+    const outlook = buildPredictiveOutlookBlocks(input);
+    expect(outlook[0]?.value).toContain("Recording context research 1");
+    expect(outlook[1]?.value).toContain("RECORDING STRENGTHS");
+    expect(outlook[1]?.value).toContain("DEVELOPMENT POINTS");
+    expect(outlook[1]?.value).toContain("RIGHTS / DELIVERY FINDINGS");
+    expect(outlook[1]?.value).not.toContain("Recording context research 1");
+
     const sample = await generateAuditReportV2(input, "sample");
     const full = await generateAuditReportV2(input, "full");
     expect((await PDFDocument.load(sample)).getPageCount()).toBe(6);
