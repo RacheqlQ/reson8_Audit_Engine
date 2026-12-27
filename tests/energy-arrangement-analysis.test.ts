@@ -673,4 +673,32 @@ describe("neutral macro-section consolidation", () => {
     ]);
     expect(result).toHaveLength(2);
   });
+ 
+  it("preserves short repeated neutral phrases when recurrence identity marks them as distinct occurrences", async () => {
+    const { mergeAdjacentSameRoleFragments } = await import("../src/audio/energy-arrangement-analysis.js");
+    const base = {
+      role: "Section" as const, vector: [1, 0], meanDb: -20, slope: 0.01,
+      lowBand: 0.2, flux: 0.2, vocal: 0.4, relativeEnergy: 0.45, confidence: 0.25,
+    };
+    const result = mergeAdjacentSameRoleFragments([
+      { ...base, start: 0, end: 8, cluster: 7, boundaryNovelty: 0 },
+      { ...base, start: 8, end: 16, cluster: 7, boundaryNovelty: 0.62 },
+    ]);
+    expect(result).toHaveLength(2);
+    expect(result.map(section => [section.start, section.end])).toEqual([[0, 8], [8, 16]]);
+  });
+
+  it("caps neutral macro-section consolidation so a chain of short fragments cannot swallow the whole recording", async () => {
+    const { mergeAdjacentSameRoleFragments } = await import("../src/audio/energy-arrangement-analysis.js");
+    const base = {
+      role: "Section" as const, vector: [1, 0], meanDb: -20, slope: 0.01,
+      lowBand: 0.2, flux: 0.2, vocal: 0.4, relativeEnergy: 0.45, confidence: 0.25,
+    };
+    const result = mergeAdjacentSameRoleFragments(Array.from({ length: 7 }, (_, index) => ({
+      ...base, start: index * 8, end: (index + 1) * 8, cluster: index + 1,
+      boundaryNovelty: index === 0 ? 0 : 0.62,
+    })));
+    expect(result[0]).toMatchObject({ start: 0, end: 48 });
+    expect(result.at(-1)).toMatchObject({ start: 48, end: 56 });
+  });
 });
