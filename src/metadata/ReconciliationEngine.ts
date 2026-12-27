@@ -65,7 +65,12 @@ export function metadataFieldStatuses(reconciliation: MetadataReconciliation): R
   const statuses = Object.fromEntries(FIELDS.map(field => {
     const matched = reconciliation.reconciledFields.includes(field);
     const source = reconciliation.identity.fieldProvenance[field];
+    const releaseDateAppleIsCanonical = field === "releaseDate"
+      && reconciliation.releaseContextDifferences.some(difference =>
+        difference.field === "releaseDate" &&
+        difference.sources?.some(claim => claim.provider === "apple_music" && claim.value === reconciliation.identity.releaseDate));
     return [field, recordingConflicts.has(field) ? "conflict"
+      : releaseDateAppleIsCanonical ? "single_source"
       : releaseDifferences.has(field) ? "source_difference"
       : matched ? "reconciled"
       : source ? "single_source"
