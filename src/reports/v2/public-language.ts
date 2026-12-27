@@ -133,7 +133,6 @@ export function sanitizePublicReportLine(value: string): string {
     .replace(/\bverify\b/gi, match => /^[A-Z]/.test(match) ? "Check" : "check")
     .replace(/\breconcile\b/gi, "review")
     .replace(/\bunconfirmed\b/gi, "pending")
-    .replace(/candidate role \(pending\)/gi, "candidate role (unconfirmed)")
     .replace(/\breconciled\b/gi, "matched")
     // Translate the compound "source-reconciliation" as one term before the
     // generic rule, otherwise it becomes the garbled "source-source review".
