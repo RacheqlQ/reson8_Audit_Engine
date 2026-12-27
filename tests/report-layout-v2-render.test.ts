@@ -713,7 +713,7 @@ describe("Page 8 dual energy contour model", () => {
     }
   });
 
-  it("keeps provisional section blocks when one block has only a neutral label", () => {
+  it("keeps provisional section blocks neutral without exposing role hypotheses", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.sonicDna = { ...input.sonicDna, durationSeconds: 40 };
     input.vocalAndSectionPageData = {
@@ -733,8 +733,9 @@ describe("Page 8 dual energy contour model", () => {
     expect(model.suggested.sections.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3"]);
     expect(model.suggested.sections.map(section => section.candidateRole)).toEqual(["Intro", undefined, "Chorus 1"]);
     expect(model.summary).toContain("Section 3");
-    expect(model.summary).toContain("Section 1 may be Intro");
-    expect(model.summary).toContain("Section 3 may be Chorus 1");
+    expect(model.summary).toContain("3 sections retain neutral labels; their musical roles are unassigned.");
+    expect(model.summary).not.toContain("Section 1 may be Intro");
+    expect(model.summary).not.toContain("Section 3 may be Chorus 1");
     expect(model.summary).not.toContain("no reliably labelled sections");
   });
 
