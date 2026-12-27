@@ -97,6 +97,7 @@ export function sanitizePublicReportLine(value: string): string {
     .replace(/\bprovenance\b/gi, "source")
     .replace(/\bgenre candidate\b/gi, "Genre direction")
     .replace(/\s*\[working direction\s*[·|—-]\s*platform source not supplied\]/gi, "")
+    .replace(/ROLE UNASSIGNED\s*·\s*working direction:/gi, "ROLE UNASSIGNED · candidate role (unconfirmed):")
     .replace(/\bN\/D\b/gi, "Not available")
     .replace(/\bhypothesis\b/gi, "working direction")
     .replace(/\bnot cleared\b/gi, "pending rights checks")
