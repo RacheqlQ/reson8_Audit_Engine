@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeEnergyFirstArrangement, attachPerturbationDiagnostic, hasIndependentChorusRoleEvidence, hasIndependentVerseRoleEvidence, loadReferenceArrangementCorpus, matchReferenceArrangements, referenceBoundaryAffinity } from "../src/audio/energy-arrangement-analysis.js";
+import { analyzeEnergyFirstArrangement, attachPerturbationDiagnostic, hasIndependentChorusRoleEvidence, hasIndependentVerseRoleEvidence, loadReferenceArrangementCorpus, matchReferenceArrangements, referenceBoundaryAffinity, mergeAdjacentSameRoleFragments } from "../src/audio/energy-arrangement-analysis.js";
 import type { AnalysisWindow } from "../src/audio/vocal-arrangement-analysis.js";
 import type { CanonicalSectionRole } from "../src/audio/energy-arrangement-analysis.js";
 
@@ -37,6 +37,26 @@ describe("energy-first arrangement analysis", () => {
       vocalCoverageLift: 0.16, boundaryNovelty: 0.52,
     })).toBe(true);
   });
+  it("consolidates compatible neutral section fragments but preserves strong measured transitions", () => {
+    const fragment = {
+      role: "Section", cluster: 1, vector: [1, 0], meanDb: -18, slope: 0,
+      lowBand: 0.2, flux: 0.1, vocal: 0.3, relativeEnergy: 0.5,
+      confidence: 0.25, boundaryNovelty: 0.2,
+    };
+    const merged = mergeAdjacentSameRoleFragments([
+      { ...fragment, start: 0, end: 8 },
+      { ...fragment, start: 8, end: 16 },
+    ]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0]).toMatchObject({ start: 0, end: 16, role: "Section" });
+
+    const strongTransition = mergeAdjacentSameRoleFragments([
+      { ...fragment, start: 0, end: 8 },
+      { ...fragment, start: 8, end: 16, boundaryNovelty: 0.96 },
+    ]);
+    expect(strongTransition).toHaveLength(2);
+  });
+
   it("supports genre-neutral canonical and human-reviewed local song-form roles", () => {
     const roles: CanonicalSectionRole[] = [
       "Intro", "Verse", "Chorus", "Refrain", "Pre-Chorus", "Post-Chorus",
