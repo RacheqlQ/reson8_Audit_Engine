@@ -415,17 +415,17 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
     : "";
   const releaseIdentityDisclosure = releaseDateReconciled && appleDate
     ? "Apple Music lists the canonical release date as " + appleDate
-      + "; remaining release identifiers and edition details remain subject to independent source reconciliation."
+      + "; remaining release identifiers and edition details remain subject to independent source review."
     : releaseDateReconciled
-      ? "The release date is established from the available catalogue records; remaining release identifiers and edition details remain subject to independent source reconciliation."
-      : "Release details remain subject to independent source reconciliation.";
+      ? "The release date is established from the available catalogue records; remaining release identifiers and edition details remain subject to independent source review."
+      : "Release details remain subject to independent source review.";
   const recordingIdentityReconciled = ["artist", "title", "album"].every(field => reconciled.includes(field))
     && !["artist", "title", "album"].some(hasConflict);
   const identityDisclosure = recordingIdentityReconciled
     ? releaseDateReconciled && appleDate
       ? "Artist, title and album fields match across the available records."
         + platformDateContext.replace(/\.$/, "")
-        + "; remaining release identifiers and edition details remain subject to independent source reconciliation."
+        + "; remaining release identifiers and edition details remain subject to independent source review."
       : "Artist, title and album fields match across the available records."
         + (platformDateContext || " release date and identifiers remain subject to independent source review.")
     : releaseDateReconciled && appleDate
@@ -759,10 +759,10 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     ?(outerAppleDateRecord.fields as Record<string,unknown>).releaseDate:undefined);
   const outerAppleDate=typeof outerAppleDateValue==="string"?outerAppleDateValue.slice(0,10):"";
   const releaseIdentityDisclosure=outerReleaseDateReconciled&&outerAppleDate
-    ?"Apple Music lists the canonical release date as "+outerAppleDate+"; remaining release identifiers and edition details remain subject to independent source reconciliation."
+    ?"Apple Music lists the canonical release date as "+outerAppleDate+"; remaining release identifiers and edition details remain subject to independent source review."
     :outerReleaseDateReconciled
-      ?"The release date is established from the available catalogue records; remaining release identifiers and edition details remain subject to independent source reconciliation."
-      :"Release details remain subject to independent source reconciliation.";
+      ?"The release date is established from the available catalogue records; remaining release identifiers and edition details remain subject to independent source review."
+      :"Release details remain subject to independent source review.";
   const genreValue=sourceGenre;
   const genreProviderValue=genreProvider;
   const recognizedGenreSource=Boolean(genreProviderValue&&sourceRows.some(row=>String(row.provider??row.platform??"").trim().toLowerCase()===genreProviderValue.toLowerCase()&&["recognized","matched","cross_checked"].includes(String(row.status??"").trim().toLowerCase())));
@@ -826,7 +826,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   if(hasSourceReturnedGenre&&typeof mutableAssessment.verificationMethod!=="string")mutableAssessment.verificationMethod="";
   if(typeof mutableAssessment.verificationMethod==="string"){
     const disclosures:string[]=[];
-    if(!identityFullyReconciled&&!/(?:Apple Music lists the canonical release date|remaining release identifiers and edition details remain subject to independent source reconciliation)/i.test(mutableAssessment.verificationMethod))disclosures.push(releaseIdentityDisclosure);
+    if(!identityFullyReconciled&&!/(?:Apple Music lists the canonical release date|remaining release identifiers and edition details remain subject to independent source review)/i.test(mutableAssessment.verificationMethod))disclosures.push(releaseIdentityDisclosure);
     if(!reconciledFields.includes("genre")&&!/(?:one source \(|genre (?:is not independently|tags have not been source-reconciled)|page 2 records genre as unavailable)/i.test(mutableAssessment.verificationMethod)){
       disclosures.push(genreValue&&recognizedGenreSource
         ?"One source ("+genreProviderValue+") lists "+genreValue+"; provider genre tags have not been independently source-reconciled."
