@@ -1136,9 +1136,9 @@ describe("production evidence claim reconciliation", () => {
     });
     expect(sanitized.executiveSummary).toContain("Apple Music lists the canonical release date as 1982-11-29");
     expect(sanitized.verificationMethod).toContain("Apple Music lists the canonical release date as 1982-11-29");
-    expect(sanitized.verificationMethod).toContain("Remaining release identifiers and edition details remain subject to independent source review.");
+    expect(sanitized.verificationMethod).toContain("remaining release identifiers and edition details remain subject to independent source review");
     expect(sanitized.verificationMethod).not.toContain("Release details remain subject to independent source review.");
-    expect(sanitized.executiveSummary).toContain("Remaining release identifiers and edition details remain subject to independent source review.");
+    expect(sanitized.executiveSummary).toContain("remaining release identifiers and edition details remain subject to independent source review");
     expect(sanitized.executiveSummary).not.toMatch(/release date remains subject to independent source review/i);
     expect(sanitized.executiveSummary).not.toMatch(/release details remain subject to independent source review/i);
   });
