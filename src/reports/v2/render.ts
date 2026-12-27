@@ -3828,7 +3828,7 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
    ?distinctReleaseDateValues.length>1
     ?["Apple Music (canonical)",...releaseDateClaims.filter(claim=>!/^Apple Music: /i.test(claim)).map(claim=>claim.replace(/^([^:]+): (.+)$/,"$1 (platform date: $2)"))].join("  ·  ")
     :releaseDateClaims.length>1
-     ?"Apple Music + "+releaseDateClaims.filter(claim=>!/^Apple Music: /i.test(claim)).map(claim=>claim.split(":")[0]).join(" + ")+" (same date)"
+     ?"Apple Music (canonical) + "+releaseDateClaims.filter(claim=>!/^Apple Music: /i.test(claim)).map(claim=>claim.split(":")[0]).join(" + ")+" (same date)"
      :"Apple Music (canonical)"
    :releaseDateClaims.length
     ?releaseDateClaims.map(claim=>claim.split(":")[0]).join(" + ")+" (platform-reported dates)"
