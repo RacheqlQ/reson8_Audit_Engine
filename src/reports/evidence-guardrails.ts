@@ -398,9 +398,20 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
   const appleDateRecord = dateRecords.find(item =>
     String(item.platform ?? item.provider ?? item.source ?? "").toLowerCase().replace(/[^a-z0-9]/g, "") === "applemusic"
   );
-  const appleDate = typeof appleDateRecord?.releaseDate === "string" ? appleDateRecord.releaseDate.slice(0, 10) : "";
+  const appleDateValue = appleDateRecord?.releaseDate ?? (appleDateRecord?.fields && typeof appleDateRecord.fields === "object"
+    ? (appleDateRecord.fields as Record<string, unknown>).releaseDate : undefined);
+  const appleDate = typeof appleDateValue === "string" ? appleDateValue.slice(0, 10) : "";
+  const otherPlatformDates = dateRecords.flatMap(item => {
+    const provider = String(item.platform ?? item.provider ?? item.source ?? "").trim();
+    const rawDate = item.releaseDate ?? (item.fields && typeof item.fields === "object"
+      ? (item.fields as Record<string, unknown>).releaseDate : undefined);
+    const date = typeof rawDate === "string" ? rawDate.slice(0, 10) : "";
+    return provider && !/^apple music$/i.test(provider.replace(/_/g, " ")) && /^\\d{4}-\\d{2}-\\d{2}$/.test(date)
+      ? [provider.replace(/_/g, " ") + ": " + date] : [];
+  });
   const platformDateContext = releaseDateReconciled && appleDate
-    ? " Apple Music lists the canonical release date as " + appleDate + "; other DSP dates remain attributed platform context."
+    ? " Apple Music lists the canonical release date as " + appleDate
+      + (otherPlatformDates.length ? "; platform date context: " + otherPlatformDates.join("; ") + "." : ".")
     : "";
   const recordingIdentityReconciled = ["artist", "title", "album"].every(field => reconciled.includes(field))
     && !["artist", "title", "album"].some(hasConflict);
