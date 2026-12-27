@@ -2158,7 +2158,7 @@ export function sanitizeExecutiveSummaryIdentityClaims(summary:string,input:Audi
  const canonicalReleaseDate=releaseDateRow?.status==="DETERMINED"&&/Apple Music \(canonical\)/i.test(releaseDateRow.source)
   &&/^\d{4}-\d{2}-\d{2}$/.test(releaseDateRow.value)?releaseDateRow.value:"";
  const attributedSummary=canonicalReleaseDate
-  ?summary.replace(/\bThe release date is determined\./gi,"Apple Music lists the canonical release date as "+canonicalReleaseDate+".")
+  ?summary.replace(/\bThe\s+release\s+date\s+is\s+determined\./gi,"Apple Music lists the canonical release date as "+canonicalReleaseDate+".")
   :summary;
  if(!unresolved.length)return attributedSummary;
  const albumUnresolved=unresolved.some(row=>row.field==="Album");
