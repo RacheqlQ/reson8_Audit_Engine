@@ -3606,7 +3606,7 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
  lines.push("MEASURED ARRANGEMENT OBSERVATIONS — section boundaries, recurrence cues and signal-derived metrics are reported below. Musical roles remain unassigned unless explicitly confirmed by human listening review.");
  lines.push("These observations describe the supplied stereo master; they do not identify individual instruments, stems or performers.");
  if(unclassified.length)
-  lines.push(unclassified.length+" measured interval(s) retain neutral Section labels; no verse, chorus or bridge role is confirmed. Listen through and approve or correct any role hypothesis before making role-specific edits.");
+  lines.push(unclassified.length+" measured interval(s) retain neutral Section labels; no verse, chorus or bridge role is confirmed. Listen through and assign a musical role only where the recording supports it.");
  for(const section of sections){
   const label=String(section.label??"Section");
   const start=Number(section.startSeconds),end=Number(section.endSeconds);
