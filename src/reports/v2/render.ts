@@ -2155,8 +2155,8 @@ export function sanitizeExecutiveSummaryIdentityClaims(summary:string,input:Audi
  const critical=new Set(["Artist","Track","Album","Release date","Recording code","Release code","Label"]);
  const unresolved=rows.filter(row=>critical.has(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status));
  const releaseDateRow=rows.find(row=>row.field==="Release date");
- const canonicalReleaseDate=releaseDateRow?.status==="DETERMINED"&&/^\d{4}-\d{2}-\d{2}$/.test(releaseDateRow.value)
-  ?releaseDateRow.value:"";
+ const canonicalReleaseDate=releaseDateRow?.status==="DETERMINED"&&/Apple Music \\(canonical\\)/i.test(releaseDateRow.source)
+  &&/^\d{4}-\d{2}-\d{2}$/.test(releaseDateRow.value)?releaseDateRow.value:"";
  const attributedSummary=canonicalReleaseDate
   ?summary.replace(/\bThe release date is determined\./gi,"Apple Music lists the canonical release date as "+canonicalReleaseDate+".")
   :summary;
@@ -2199,12 +2199,13 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
   :release.context==="SOURCE-REPORTED RELEASE DATE"&&release.date
    ?"Source-reported release date: "+release.date+" ("+releaseSource+"); independent reconciliation remains pending."
    :"The release date is not independently established in the supplied catalogue records.";
+ const appleCanonicalSuffix=/Apple Music \\(canonical\\)/i.test(releaseDateIdentityRow?.source??"")?" (Apple Music canonical)":"";
  const releaseClause=(postRelease
   ?release.verdict==="DETERMINED"
-   ?"Release context: post-release. Release date: "+release.date+" (Apple Music canonical)."
+   ?"Release context: post-release. Release date: "+release.date+appleCanonicalSuffix+"."
    :"Release context: post-release. "+releaseDateDisclosure
   :release.verdict==="DETERMINED"
-   ?"Release context: pre-release (no DSP link supplied). Release date: "+release.date+" (Apple Music canonical)."
+   ?"Release context: pre-release (no DSP link supplied). Release date: "+release.date+appleCanonicalSuffix+"."
    :"Release context: pre-release. "+releaseDateDisclosure)+releasePlatformDifferenceClause;
  const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
  const vocalCadence=buildVocalCadenceSummaryLine(input);
