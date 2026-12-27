@@ -4988,7 +4988,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
   // meaningful fallback action when the only surviving copy is in lines.
   if(spec.kind==="narrative"&&!blocks.length){
    const lineCopy=lines.filter(line=>line.trim()).join(" ");
-   blocks.push({label:"Evidence-led next step",value:lineCopy||emptyNarrativeFallback(spec.title)});
+   blocks.push({label:"Evidence-led next step",value:lineCopy||emptyNarrativeFallback(spec.title),provenance:"Strategic synthesis — evidence-led next step; not a measured or externally verified finding.",confidence:undefined});
   }
   return {...spec,lines,blocks};
  }),total=pages.length;
