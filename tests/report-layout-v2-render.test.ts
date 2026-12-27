@@ -3287,6 +3287,29 @@ describe("campaign identity reconciliation guard", () => {
     );
   });
 
+  it("keeps the Apple Music canonical date visible while other release identity fields remain open", () => {
+    const input = {
+      evidence: {
+        artist: "Michael Jackson",
+        title: "Human Nature",
+        album: "Thriller",
+        releaseDate: "1982-11-29",
+        catalogSources: [
+          { platform: "tidal", status: "recognized", catalogId: "1781812", releaseDate: "1982-11-30", canonicalUrl: "https://tidal.com/browse/track/1781812" },
+          { platform: "apple_music", status: "recognized", catalogId: "269573405", releaseDate: "1982-11-29", canonicalUrl: "https://music.apple.com/us/song/human-nature/269573405" },
+        ],
+        metadataSourcesChecked: ["Apple Music", "TIDAL"],
+        reconciliation: {
+          reconciledFields: ["artist", "title", "album"], conflicts: [],
+          releaseContextDifferences: [{ field: "releaseDate", values: ["1982-11-30", "1982-11-29"] }],
+        },
+      },
+    } as any;
+    const disclosure = reportV2Render.buildCampaignIdentityDisclosure(input);
+    expect(disclosure).toContain("Apple Music lists the canonical release date as 1982-11-29.");
+    expect(disclosure).toContain("Other release identity fields remain subject to independent source review.");
+  });
+
   it("does not add an unresolved-identity caveat when the critical identity fields are cross-checked", () => {
     const input = {
       evidence: {
