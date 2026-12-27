@@ -698,7 +698,7 @@ function recordingLedCreativeOpportunity(input: {
     const roleLabel=(section:RecordValue)=>clean(section.label??section.displayLabel??section.role);
   const humanReviewedSections=canonicalSections.filter(section=>{
     const label=roleLabel(section);
-    const neutralRole=/^(?:unassigned|unknown|neutral|unclassified|section(?:\\s+\\d+)?)$/i.test(label);
+    const neutralRole=/^(?:unassigned|unknown|neutral|unclassified|section(?:\s+\d+)?)$/i.test(label);
     return !neutralRole&&String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
       section.humanReviewSource==="USER_REVIEW"&&!!auditId&&clean(section.humanReviewAuditId)===auditId&&
       section.abstained!==true;
