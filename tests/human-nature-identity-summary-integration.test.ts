@@ -20,6 +20,7 @@ describe("Human Nature executive-summary / identity-page consistency", () => {
     expect(summary).toMatch(/album listed as Thriller/i);
     expect(summary).not.toMatch(/album details are pending independent source review/i);
     expect(summary).toContain("Platform date context: Apple Music (canonical)  ·  TIDAL (platform date: 1982-11-30). Apple Music is the canonical release-date source.");
+    expect(summary).toContain("Release date: 1982-11-29 (Apple Music canonical).");
     expect(summary).not.toContain("Recording identifiers are pending source review.");
     expect(summary).not.toContain("Release date: 1982-11-30.");
 
