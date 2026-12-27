@@ -3001,6 +3001,20 @@ describe("v2 Strengths, risks and actions adaptive layout", () => {
   });
 });
 
+describe("fixed PDF allocation with sparse assessment inputs", () => {
+  it("renders the approved six-page Sample and eleven-page Full reports when optional narrative and market evidence are absent", async () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.assessment = {};
+    input.externalResearch = null;
+    input.marketResearch = null;
+
+    const sample = await generateAuditReportV2(input, "sample");
+    const full = await generateAuditReportV2(input, "full");
+    expect((await PDFDocument.load(sample)).getPageCount()).toBe(6);
+    expect((await PDFDocument.load(full)).getPageCount()).toBe(11);
+  });
+});
+
 describe("v2 PDF renderer with verbose assessment context", () => {
   it("preserves 6/11-page allocation when Page 8 has no supported section sequence", async () => {
     const input = structuredClone(fullAudioFixture) as any;
