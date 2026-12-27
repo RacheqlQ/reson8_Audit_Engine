@@ -416,10 +416,13 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
   const recordingIdentityReconciled = ["artist", "title", "album"].every(field => reconciled.includes(field))
     && !["artist", "title", "album"].some(hasConflict);
   const identityDisclosure = recordingIdentityReconciled
-    ? "Artist, title and album fields match across the available records." + (platformDateContext || " Release date and identifiers remain subject to independent source review.")
+    ? "Artist, title and album fields match across the available records."
+      + (platformDateContext || (releaseDateReconciled ? " The release date is established from the available catalogue records." : " Release date and identifiers remain subject to independent source review."))
     : releaseDateReconciled && appleDate
       ? "The canonical release date is established from Apple Music (" + appleDate + "). Artist, title, album and identifiers retain their field-level review status."
-      : "Recording identity and release details remain subject to independent source review.";
+      : releaseDateReconciled
+        ? "The release date is established from the available catalogue records. Artist, title, album and identifiers retain their field-level review status."
+        : "Recording identity and release details remain subject to independent source review.";
   const rewrite = (item: unknown): unknown => {
     if (typeof item === "string") {
       let result = item;
