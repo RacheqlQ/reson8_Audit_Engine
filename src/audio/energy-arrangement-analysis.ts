@@ -97,9 +97,18 @@ export function hasIndependentPhraseBoundaryEvidence(
   energyChangeDb: number,
   vocalChange: number,
 ): boolean {
-  return (Number.isFinite(localFeatureChange) && localFeatureChange >= 0.1) ||
-    (Number.isFinite(energyChangeDb) && energyChangeDb >= 1.25) ||
-    (Number.isFinite(vocalChange) && vocalChange >= 0.18);
+  const featureCue = Number.isFinite(localFeatureChange) && localFeatureChange >= 0.1;
+  const energyCue = Number.isFinite(energyChangeDb) && energyChangeDb >= 1.25;
+  const vocalCue = Number.isFinite(vocalChange) && vocalChange >= 0.18;
+  const corroboratingCueCount = [featureCue, energyCue, vocalCue].filter(Boolean).length;
+
+  // A single weak change is common inside a phrase (a fill, transient, held
+  // vowel or small level movement). Require corroboration across independent
+  // dimensions unless one cue is unusually strong on its own.
+  return corroboratingCueCount >= 2 ||
+    (Number.isFinite(localFeatureChange) && localFeatureChange >= 0.24) ||
+    (Number.isFinite(energyChangeDb) && energyChangeDb >= 3) ||
+    (Number.isFinite(vocalChange) && vocalChange >= 0.35);
 }
 
 export interface ChorusRoleEvidence {
