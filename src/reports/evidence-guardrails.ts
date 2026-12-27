@@ -777,7 +777,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     const status=String(section.roleStatus??section.status??"").toUpperCase();
     const reviewSource=String(section.humanReviewSource??"").toUpperCase();
     const reviewAuditId=String(section.humanReviewAuditId??"").trim();
-    const confirmedRole=String(section.role??section.roleLabel??"").trim();
+    const confirmedRole=String(section.label??section.role??section.roleLabel??"").trim();
     const neutralRole=!confirmedRole||/^(?:unassigned|unknown|neutral|unclassified|section(?:\s+\d+)?)$/i.test(confirmedRole);
     return status==="HUMAN_REVIEWED"&&!neutralRole&&reviewSource==="USER_REVIEW"&&Boolean(reviewAuditId);
   });
