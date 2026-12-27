@@ -1,3 +1,4 @@
+import { metadataFieldStatus } from "../src/reports/generate-audit-report.js";
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, snapshotPage3StatusBadgeLayout, snapshotPage3VocalMetricLayout, calculatePage3GuideRowHeight, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, getArrangementIdentityColor, buildArrangementSectionStatusLabel, normalizeCircleNote, normalizePdfText, normalizePublicPdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
@@ -4818,5 +4819,26 @@ describe("Page 4 A&R recommendation panel overflow regression", () => {
     const full = await generateAuditReportV2(input, "full");
     expect((await PDFDocument.load(sample)).getPageCount()).toBe(6);
     expect((await PDFDocument.load(full)).getPageCount()).toBe(11);
+  });
+});
+
+
+describe("Apple Music canonical release-date report status", () => {
+  it("does not mark the canonical Apple Music date pending when another DSP date differs", () => {
+    const status = metadataFieldStatus({
+      releaseDate: "1982-11-29",
+      fieldProvenance: { releaseDate: "apple_music" },
+      reconciliation: {
+        fieldStatus: { releaseDate: "single_source" },
+        conflicts: [],
+        releaseContextDifferences: [{ field: "releaseDate", values: ["1982-11-29", "1982-11-30"] }],
+      },
+      catalogSources: [{
+        platform: "apple_music", status: "recognized", releaseDate: "1982-11-29",
+      }],
+    }, "releaseDate");
+    expect(status).toContain("Apple Music source");
+    expect(status).toContain("canonical release date");
+    expect(status).not.toMatch(/pending|unverified|conflict/i);
   });
 });
