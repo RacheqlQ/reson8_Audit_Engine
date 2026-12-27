@@ -67,7 +67,7 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
     (text(item.releaseDate) ?? text(record(item.fields).releaseDate) ?? text(record(item.metadata).releaseDate)
       ?? text(record(item.catalogMetadata).releaseDate) ?? "").slice(0, 10);
   const validDate = (value: string) => {
-    const match = value.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+    const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
     if (!match) return false;
     const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
     const parsed = new Date(Date.UTC(year, month - 1, day));
