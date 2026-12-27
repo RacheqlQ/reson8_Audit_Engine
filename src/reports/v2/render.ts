@@ -2155,10 +2155,10 @@ export function sanitizeExecutiveSummaryIdentityClaims(summary:string,input:Audi
  const critical=new Set(["Artist","Track","Album","Release date","Recording code","Release code","Label"]);
  const unresolved=rows.filter(row=>critical.has(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status));
  const releaseDateRow=rows.find(row=>row.field==="Release date");
- const canonicalReleaseDate=releaseDateRow?.status==="DETERMINED"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(releaseDateRow.value)
+ const canonicalReleaseDate=releaseDateRow?.status==="DETERMINED"&&/^\d{4}-\d{2}-\d{2}$/.test(releaseDateRow.value)
   ?releaseDateRow.value:"";
  const attributedSummary=canonicalReleaseDate
-  ?summary.replace(/\\bThe release date is determined\\./gi,"Apple Music lists the canonical release date as "+canonicalReleaseDate+".")
+  ?summary.replace(/\bThe release date is determined\./gi,"Apple Music lists the canonical release date as "+canonicalReleaseDate+".")
   :summary;
  if(!unresolved.length)return attributedSummary;
  const albumUnresolved=unresolved.some(row=>row.field==="Album");
