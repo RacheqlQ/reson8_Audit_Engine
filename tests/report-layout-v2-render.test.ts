@@ -418,7 +418,7 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
     })).toBe("REVIEWED · ROLE UNASSIGNED");
     expect(buildArrangementSectionStatusLabel({
       status: "PROVISIONAL", confidence: 0.72,
-    })).toBe("ROLE HYPOTHESIS 72%");
+    })).toBe("PENDING HUMAN REVIEW");
     expect(buildArrangementSectionStatusLabel({
       status: "ABSTAINED", abstained: true, confidence: 0.25,
     })).toBe("ROLE UNASSIGNED");
