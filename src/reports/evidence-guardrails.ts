@@ -424,7 +424,7 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
   const identityDisclosure = recordingIdentityReconciled
     ? releaseDateReconciled && appleDate
       ? "Artist, title and album fields match across the available records."
-        + platformDateContext.replace(/\\.$/, "")
+        + platformDateContext.replace(/\.$/, "")
         + "; remaining release identifiers and edition details remain subject to independent source reconciliation."
       : "Artist, title and album fields match across the available records."
         + (platformDateContext || " release date and identifiers remain subject to independent source review.")
