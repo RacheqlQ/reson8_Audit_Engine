@@ -712,9 +712,10 @@ function recordingLedCreativeOpportunity(input: {
     String(section.candidateRoleStatus??"").toUpperCase()!=="ABSTAINED"&&
     !(String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&section.abstained===true)
   );
-  const boundarySummary="The uploaded-master analysis maps "+canonicalSections.length+" signal-derived section boundaries at "+
-    canonicalSections.slice(0,8).map(section=>formatTrackTimestamp(Number(section.startSeconds))).join(", ")+
-    (canonicalSections.length>8?" and additional boundary points":"")+". These timestamps identify boundaries, not musical roles.";
+  const transitionTimes=canonicalSections.slice(1).map(section=>formatTrackTimestamp(Number(section.startSeconds)));
+  const boundarySummary="The uploaded-master analysis maps "+canonicalSections.length+" sections across "+
+    transitionTimes.length+" measured transitions"+(transitionTimes.length?" at "+transitionTimes.join(", "):"")+
+    ". These timestamps identify section boundaries, not confirmed musical roles.";
   const hypothesisSummary=roleHypotheses.length
     ?" Provisional model role hypotheses (not confirmed): "+roleHypotheses.map(section=>String(section.label)+" may be "+String(section.candidateRole)).join("; ")+"."
     :"";
