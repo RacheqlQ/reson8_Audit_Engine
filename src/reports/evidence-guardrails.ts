@@ -743,6 +743,22 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   const conflicts=[...(Array.isArray(identityEvidence.conflicts)?identityEvidence.conflicts:[]),...(Array.isArray(identityEvidence.releaseContextDifferences)?identityEvidence.releaseContextDifferences:[])];
   const hasIdentityConflict=(field:string)=>conflicts.some(item=>Boolean(item&&typeof item==="object"&&(item as Record<string,unknown>).field===field));
   const identityFullyReconciled=requiredIdentityFields.every(field=>reconciledFields.includes(field)&&typeof sourceEvidence[field]==="string"&&String(sourceEvidence[field]).trim())&&!requiredIdentityFields.some(hasIdentityConflict);
+  const outerReleaseDateReconciled=isReleaseDateIndependentlyReconciled(sourceEvidence);
+  const outerDateRecords=[
+    ...(Array.isArray(sourceEvidence.metadataSources)?sourceEvidence.metadataSources:[]),
+    ...(Array.isArray(sourceEvidence.catalogSources)?sourceEvidence.catalogSources:[]),
+  ].filter((item):item is Record<string,unknown>=>Boolean(item&&typeof item==="object"));
+  const outerAppleDateRecord=outerDateRecords.find(item=>
+    String(item.platform??item.provider??item.source??"").toLowerCase().replace(/[^a-z0-9]/g,"")==="applemusic"
+  );
+  const outerAppleDateValue=outerAppleDateRecord?.releaseDate??(outerAppleDateRecord?.fields&&typeof outerAppleDateRecord.fields==="object"
+    ?(outerAppleDateRecord.fields as Record<string,unknown>).releaseDate:undefined);
+  const outerAppleDate=typeof outerAppleDateValue==="string"?outerAppleDateValue.slice(0,10):"";
+  const releaseIdentityDisclosure=outerReleaseDateReconciled&&outerAppleDate
+    ?"Apple Music lists the canonical release date as "+outerAppleDate+"; remaining release identifiers and edition details remain subject to independent source reconciliation."
+    :outerReleaseDateReconciled
+      ?"The release date is established from the available catalogue records; remaining release identifiers and edition details remain subject to independent source reconciliation."
+      :"Release details remain subject to independent source reconciliation.";
   const releaseDateIsReconciled=isReleaseDateIndependentlyReconciled(sourceEvidence);
   const releaseDateSourceRows=[...(Array.isArray(sourceEvidence.metadataSources)?sourceEvidence.metadataSources:[]),...(Array.isArray(sourceEvidence.catalogSources)?sourceEvidence.catalogSources:[])]
     .filter((row):row is Record<string,unknown>=>Boolean(row&&typeof row==="object"&&!Array.isArray(row)));
