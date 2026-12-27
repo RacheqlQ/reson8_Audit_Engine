@@ -9,12 +9,16 @@ describe("Human Nature executive-summary / identity-page consistency", () => {
     const critical = rows.filter(row => ["Artist", "Track", "Album", "Release date", "Recording code", "Label"].includes(row.field));
     expect(critical.length).toBe(6);
     expect(critical.some(row => !["Cross-checked", "DETERMINED"].includes(row.status))).toBe(true);
+    const releaseRow=critical.find(row=>row.field==="Release date");
+    expect(releaseRow).toMatchObject({value:"1982-11-29",status:"DETERMINED"});
+    expect(releaseRow?.source).toContain("Apple Music (canonical)");
+    expect(releaseRow?.source).toContain("TIDAL (platform date: 1982-11-30)");
 
     const summary = buildExecutiveSummary(input);
     expect(summary).not.toMatch(/fully identified|core release details.{0,80}reconcil|reconciled across|confirming.{0,50}album/i);
     expect(summary).toMatch(/album listed as Thriller/i);
     expect(summary).not.toMatch(/album details are pending independent source review/i);
-    expect(summary).toContain("Platform date context: Tidal: 1982-11-30  ·  Apple Music: 1982-11-29. Apple Music is the canonical release-date source.");
+    expect(summary).toContain("Platform date context: Apple Music (canonical)  ·  TIDAL (platform date: 1982-11-30). Apple Music is the canonical release-date source.");
     expect(summary).not.toContain("Recording identifiers are pending source review.");
     expect(summary).not.toContain("Release date: 1982-11-30.");
 
