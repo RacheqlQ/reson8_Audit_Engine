@@ -426,6 +426,10 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW",
       humanReviewAuditId: "review-1", abstained: true,
     })).toBe("REVIEWED · ROLE UNASSIGNED");
+    expect(buildArrangementSectionStatusLabel({
+      label: "Chorus 1", role: "Chorus 1", candidateRoleStatus: "PROVISIONAL",
+      status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", humanReviewAuditId: "review-3",
+    })).toBe("REVIEWED · ROLE UNASSIGNED");
   });
 
   it("formats vocal interval labels with a stable mm:ss separator", () => {
