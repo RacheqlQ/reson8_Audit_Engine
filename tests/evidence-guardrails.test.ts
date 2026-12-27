@@ -1134,7 +1134,9 @@ describe("production evidence claim reconciliation", () => {
       reconciliation: { reconciledFields: ["artist", "title", "album"], conflicts: [], releaseContextDifferences: [{ field: "releaseDate", values: ["1982-11-30", "1982-11-29"] }] },
     });
     expect(sanitized.executiveSummary).toContain("Apple Music lists the canonical release date as 1982-11-29");
+    expect(sanitized.executiveSummary).toContain("remaining release identifiers and edition details remain subject to independent source reconciliation");
     expect(sanitized.executiveSummary).not.toMatch(/release date remains subject to independent source review/i);
+    expect(sanitized.executiveSummary).not.toMatch(/release details remain subject to independent source review/i);
   });
 
   it("rejects reconciled evidence labels that include a conflicting release-date field", () => {
