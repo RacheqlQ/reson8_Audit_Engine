@@ -2195,10 +2195,10 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
    :"The release date is not independently established in the supplied catalogue records.";
  const releaseClause=(postRelease
   ?release.verdict==="DETERMINED"
-   ?"Release context: post-release. Release date: "+release.date+"."
+   ?"Release context: post-release. Apple Music canonical release date: "+release.date+"."
    :"Release context: post-release. "+releaseDateDisclosure
   :release.verdict==="DETERMINED"
-   ?"Release context: pre-release (no DSP link supplied). Source-reconciled release date: "+release.date+"."
+   ?"Release context: pre-release (no DSP link supplied). Apple Music canonical release date: "+release.date+"."
    :"Release context: pre-release. "+releaseDateDisclosure)+releasePlatformDifferenceClause;
  const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
  const vocalCadence=buildVocalCadenceSummaryLine(input);
