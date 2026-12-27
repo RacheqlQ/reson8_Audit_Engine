@@ -51,10 +51,10 @@ function hasTraceableCataloguePresence(sources: UnknownRecord[], identity: Unkno
     return providerHostMatches && Boolean(catalogId || trackPath);
   });
 }
-/** A release date is determined only when two independently identified provider
- * records agree on the same valid calendar date. Availability-date differences
- * remain platform context, but a single provider or a provenance label alone
- * cannot establish the canonical release date.
+/** A recognized Apple Music catalogue record establishes the canonical
+ * release date when its calendar date and catalogue reference are valid.
+ * Other DSP date differences remain attributed platform context; explicit
+ * hard reconciliation conflicts still prevent determination.
  */
 export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): boolean {
   const evidence = record(evidenceValue);
