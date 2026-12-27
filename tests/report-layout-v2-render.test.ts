@@ -1,3 +1,4 @@
+import { metadataFieldStatus } from "../src/reports/generate-audit-report.js";
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, snapshotPage3StatusBadgeLayout, snapshotPage3VocalMetricLayout, calculatePage3GuideRowHeight, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, getArrangementIdentityColor, buildArrangementSectionStatusLabel, normalizeCircleNote, normalizePdfText, normalizePublicPdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
@@ -5,7 +6,7 @@ import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { WORLD_COUNTRY_OUTLINES } from "../src/reports/v2/world-map-data.js";
 import { buildPredictiveOutlookBlocks } from "../src/reports/v2/predictive-outlook.js";
 import { calculateSwotPageLayout } from "../src/reports/v2/render.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines, buildSwotSmartSections, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine, buildRegionalFitHypothesisLine, buildReportSectionTitles } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildPage3ArrangementEvidence, buildPage3GuideLabelContent, buildSectionArrangementRecommendations, buildSwotSmartLines, buildSwotSmartSections, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine, buildRegionalFitHypothesisLine, buildReportSectionTitles } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -412,14 +413,22 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", humanReviewAuditId: "review-1", confidence: 0.3,
     })).toBe("HUMAN REVIEWED");
     expect(buildArrangementSectionStatusLabel({
+      label: "Section 1", status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW",
+      humanReviewAuditId: "review-2", confidence: 0.3,
+    })).toBe("REVIEWED · ROLE UNASSIGNED");
+    expect(buildArrangementSectionStatusLabel({
       status: "PROVISIONAL", confidence: 0.72,
-    })).toBe("ROLE HYPOTHESIS 72%");
+    })).toBe("PENDING HUMAN REVIEW");
     expect(buildArrangementSectionStatusLabel({
       status: "ABSTAINED", abstained: true, confidence: 0.25,
     })).toBe("ROLE UNASSIGNED");
     expect(buildArrangementSectionStatusLabel({
       status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW",
       humanReviewAuditId: "review-1", abstained: true,
+    })).toBe("REVIEWED · ROLE UNASSIGNED");
+    expect(buildArrangementSectionStatusLabel({
+      label: "Chorus 1", role: "Chorus 1", candidateRoleStatus: "PROVISIONAL",
+      status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", humanReviewAuditId: "review-3",
     })).toBe("REVIEWED · ROLE UNASSIGNED");
   });
 
@@ -494,7 +503,7 @@ describe("Page 3 canonical arrangement evidence", () => {
     sonicDna: { provenance: "uploaded_audio_master", durationSeconds: 64 },
   } as any;
 
-  it("keeps low-confidence role hypotheses neutral in Page 3 and the Page 7 arrangement summary", () => {
+  it("keeps unreviewed musical roles neutral across Page 3 and Page 7", () => {
     const input = {
       ...uploadedMaster,
       vocalAndSectionPageData: {
@@ -513,9 +522,14 @@ describe("Page 3 canonical arrangement evidence", () => {
     expect(page3).toEqual(["Section 1", "Section 2", "Section 3"]);
     expect(sections.map(section=>section.candidateRole)).toEqual(["Intro", "Chorus", "Verse 1"]);
     expect(page7).toContain("Section 1, Section 2, Section 3");
-    expect(page7).toContain("Section 1 may be Intro");
-    expect(page7).toContain("Section 3 may be Verse");
-    expect(page7).not.toContain("Section 2 may be Chorus");
+    expect(page7).toContain("Musical role labels are withheld until human listening review confirms them; section numbers identify boundaries only.");
+    expect(page7).not.toContain("may be Intro");
+    expect(page7).not.toContain("may be Verse");
+    const recommendations=buildSectionArrangementRecommendations(input).join(" ");
+    expect(recommendations).not.toContain("PROVISIONAL ROLE HYPOTHESES");
+    expect(recommendations).not.toContain("may be Intro");
+    expect(buildPage3GuideLabelContent({label:"Section 1",candidateRole:"Intro",candidateRoleStatus:"PROVISIONAL",status:"PROVISIONAL"}).detail)
+      .not.toContain("Intro");
   });
 
   it("preserves human-reviewed section labels independently of machine confidence thresholds", () => {
@@ -703,7 +717,7 @@ describe("Page 8 dual energy contour model", () => {
     }
   });
 
-  it("keeps provisional section blocks when one block has only a neutral label", () => {
+  it("keeps provisional section blocks neutral without exposing role hypotheses", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.sonicDna = { ...input.sonicDna, durationSeconds: 40 };
     input.vocalAndSectionPageData = {
@@ -723,8 +737,9 @@ describe("Page 8 dual energy contour model", () => {
     expect(model.suggested.sections.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3"]);
     expect(model.suggested.sections.map(section => section.candidateRole)).toEqual(["Intro", undefined, "Chorus 1"]);
     expect(model.summary).toContain("Section 3");
-    expect(model.summary).toContain("Section 1 may be Intro");
-    expect(model.summary).toContain("Section 3 may be Chorus 1");
+    expect(model.summary).toContain("3 sections retain neutral labels; their musical roles are unassigned.");
+    expect(model.summary).not.toContain("Section 1 may be Intro");
+    expect(model.summary).not.toContain("Section 3 may be Chorus 1");
     expect(model.summary).not.toContain("no reliably labelled sections");
   });
 
@@ -1476,6 +1491,11 @@ import { chartsForSection } from "../src/reports/generate-audit-report.js";
 import { chartEvidenceIntegrityErrors } from "../src/reports/charts.js";
 
 describe("Phillo report prose normalization", () => {
+  it("labels unreviewed arrangement role hypotheses explicitly", () => {
+    expect(sanitizePublicReportLine("ROLE UNASSIGNED · hypothesis: Intro"))
+      .toBe("Section · candidate role (pending): Intro");
+  });
+
   it("uses complete card copy and removes internal vocal-analysis jargon", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.vocalAndSectionPageData = {
@@ -2820,7 +2840,7 @@ describe("v2 final-page and executive report contracts", () => {
     ];
     input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
     const release = buildIdentityReconciliationRows(input).find((row: any) => row.field === "Release date");
-    expect(release).toMatchObject({ value: "2025-08-24", status: "DETERMINED", source: "Apple Music + Tidal (platform-reported dates)" });
+    expect(release).toMatchObject({ value: "2025-08-24", status: "DETERMINED", source: "Apple Music (canonical) + Tidal (same date)" });
   });
 
   it("omits the temporary A&R Notes worksheet while retaining substantive report sections", () => {
@@ -3281,6 +3301,29 @@ describe("campaign identity reconciliation guard", () => {
     );
   });
 
+  it("keeps the Apple Music canonical date visible while other release identity fields remain open", () => {
+    const input = {
+      evidence: {
+        artist: "Michael Jackson",
+        title: "Human Nature",
+        album: "Thriller",
+        releaseDate: "1982-11-29",
+        catalogSources: [
+          { platform: "tidal", status: "recognized", catalogId: "1781812", releaseDate: "1982-11-30", canonicalUrl: "https://tidal.com/browse/track/1781812" },
+          { platform: "apple_music", status: "recognized", catalogId: "269573405", releaseDate: "1982-11-29", canonicalUrl: "https://music.apple.com/us/song/human-nature/269573405" },
+        ],
+        metadataSourcesChecked: ["Apple Music", "TIDAL"],
+        reconciliation: {
+          reconciledFields: ["artist", "title", "album"], conflicts: [],
+          releaseContextDifferences: [{ field: "releaseDate", values: ["1982-11-30", "1982-11-29"] }],
+        },
+      },
+    } as any;
+    const disclosure = reportV2Render.buildCampaignIdentityDisclosure(input);
+    expect(disclosure).toContain("Apple Music lists the canonical release date as 1982-11-29.");
+    expect(disclosure).toContain("Other release identity fields remain subject to independent source review.");
+  });
+
   it("does not add an unresolved-identity caveat when the critical identity fields are cross-checked", () => {
     const input = {
       evidence: {
@@ -3696,6 +3739,8 @@ describe("Human Nature A&R report regressions", () => {
     expect(model.suggested.sections.every(section => section.adjustment === 0)).toBe(true);
     expect(model.summary).toMatch(/section-aware editorial energy target/i);
     expect(model.summary).toMatch(/human listening review/i);
+    expect(model.summary).not.toMatch(/role hypotheses|may be (?:Intro|Chorus|Verse)/i);
+    expect(model.summary).toMatch(/sections retain neutral labels|section numbers identify boundaries/i);
     expect(model.summary).not.toMatch(/reference-song|role-level energy priors|exact artist\/title match/i);
     expect(model.suggested.sections.map(section => section.ruleFired).join(" ")).not.toContain("REFERENCE_ARRANGEMENT_ENERGY_PRIOR");
   });
@@ -4818,5 +4863,26 @@ describe("Page 4 A&R recommendation panel overflow regression", () => {
     const full = await generateAuditReportV2(input, "full");
     expect((await PDFDocument.load(sample)).getPageCount()).toBe(6);
     expect((await PDFDocument.load(full)).getPageCount()).toBe(11);
+  });
+});
+
+
+describe("Apple Music canonical release-date report status", () => {
+  it("does not mark the canonical Apple Music date pending when another DSP date differs", () => {
+    const status = metadataFieldStatus({
+      releaseDate: "1982-11-29",
+      fieldProvenance: { releaseDate: "apple_music" },
+      reconciliation: {
+        fieldStatus: { releaseDate: "single_source" },
+        conflicts: [],
+        releaseContextDifferences: [{ field: "releaseDate", values: ["1982-11-29", "1982-11-30"] }],
+      },
+      catalogSources: [{
+        platform: "apple_music", status: "recognized", releaseDate: "1982-11-29",
+      }],
+    }, "releaseDate");
+    expect(status).toContain("Apple Music source");
+    expect(status).toContain("canonical release date");
+    expect(status).not.toMatch(/pending|unverified|conflict/i);
   });
 });

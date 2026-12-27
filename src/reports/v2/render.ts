@@ -549,7 +549,11 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  // Human-reviewed labels retain authority; machine hypotheses must not multiply song-form roles.
  const totalDuration=Math.max(0,...merged.map(item=>Number(item.endSeconds)).filter(Number.isFinite));
  const maxTerminalRoleDuration=Math.min(45,totalDuration*.4),maxIntroRoleDuration=45;
- const isHumanReviewed=(item:Record<string,unknown>)=>item.status==="HUMAN_REVIEWED"&&item.humanReviewSource==="USER_REVIEW"&&!!str(item.humanReviewAuditId,"");
+ const isHumanReviewed=(item:Record<string,unknown>)=>{
+  const label=str(item.label,""),roleStatus=String(item.roleStatus??"").toUpperCase(),candidateStatus=String(item.candidateRoleStatus??"").toUpperCase();
+  const neutralRole=roleStatus==="UNASSIGNED"||candidateStatus==="PROVISIONAL"||candidateStatus==="ABSTAINED"||/^(?:unassigned|unknown|neutral|unclassified|section(?:\s+\d+)?)$/i.test(label);
+  return !neutralRole&&item.status==="HUMAN_REVIEWED"&&item.humanReviewSource==="USER_REVIEW"&&!!str(item.humanReviewAuditId,"");
+ };
  const demoteRole=(item:Record<string,unknown>,index:number,ruleFired:string,reason:string)=>{
   const neutralLabel="Section "+(index+1),rejectedRole=str(item.candidateRole,str(item.label,"")).trim();
   item.label=neutralLabel;item.displayLabel=neutralLabel;
@@ -608,15 +612,17 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
 }
 export function buildArrangementSectionStatusLabel(value:unknown):string{
  const section=rec(value),status=String(section.status??"").toUpperCase();
+ const label=str(section.label,"");
+ const candidateStatus=String(section.candidateRoleStatus??"").toUpperCase();
+ const neutralRole=section.roleStatus==="UNASSIGNED"||candidateStatus==="PROVISIONAL"||candidateStatus==="ABSTAINED"||/^(?:Section(?:\s+\d+)?|Unknown(?:\s+\d+)?|Unclassified)$/i.test(label);
  const humanReviewed=status==="HUMAN_REVIEWED"&&section.humanReviewSource==="USER_REVIEW"&&!!str(section.humanReviewAuditId,"");
- if(humanReviewed&&section.abstained===true)return "REVIEWED · ROLE UNASSIGNED";
+ if(humanReviewed&&(section.abstained===true||neutralRole))return "REVIEWED · ROLE UNASSIGNED";
  if(humanReviewed)return "HUMAN REVIEWED";
  if(section.localExtensionReviewRequired===true||status==="REVIEW_REQUIRED")return "LOCAL REVIEW";
- if(section.roleStatus==="UNASSIGNED"||/^(?:Section(?:\s+\d+)?|Unknown(?:\s+\d+)?|Unclassified)$/i.test(str(section.label,"")))return "ROLE UNASSIGNED";
+ if(neutralRole)return "ROLE UNASSIGNED";
  if(status==="ABSTAINED"||section.abstained===true)return "ROLE UNASSIGNED";
- return finite(section.confidence)
-  ?"ROLE HYPOTHESIS "+Math.round(Math.max(0,Math.min(1,Number(section.confidence)))*100)+"%"
-  :"ROLE HYPOTHESIS";
+ if(status==="PROVISIONAL"||candidateStatus==="PROVISIONAL")return "PENDING HUMAN REVIEW";
+ return "ROLE UNASSIGNED";
 }
 export function normalizeTransitions(values:unknown[],sections?:Array<Record<string,unknown>>,minimumGapSeconds=12):Array<Record<string,unknown>>{
  const sorted=values.map(value=>rec(value)).filter(item=>finite(item.timestampSeconds)&&!!str(item.evidenceRef,"")&&!!str(item.ruleFired,""))
@@ -1266,10 +1272,21 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
    ?String(tonal.tonic)+" "+String(tonal.mode)+" candidate"
    :tonal.status==="UNAVAILABLE"?"key unavailable":"key pending";
  const orderedNames=sections.map(section=>section.label);
- const summaryRecommendations=[
+ const isNeutralSectionLabel=(value:unknown)=>/^(?:unassigned|unknown|neutral|unclassified|section(?:\s+\d+)?)$/i.test(String(value??"").trim());
+ const humanReviewedRoleSections=sections.filter(section=>
+  !isNeutralSectionLabel(section.label)&&!["PROVISIONAL","ABSTAINED"].includes(String(section.candidateRoleStatus??"").toUpperCase())
+  &&String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"
+  &&section.humanReviewSource==="USER_REVIEW"&&Boolean(str(section.humanReviewAuditId,"").trim())&&section.abstained!==true
+ );
+ const hasHumanReviewedVerseOrChorus=humanReviewedRoleSections.some(section=>
+  /^(?:Verse(?:\s+\d+)?|Chorus(?:\s+\d+)?|Final Chorus)$/i.test(String(section.label??""))
+ );
+ const allDisplayedRolesHumanReviewed=sections.length>0&&humanReviewedRoleSections.length===sections.length;
+ const summaryRecommendations=hasHumanReviewedVerseOrChorus?[
   recommendations.find(value=>/^Chorus(?:\s+\d+)?:/i.test(value)),
   recommendations.find(value=>/^Final Chorus:/i.test(value)),
- ].filter((value):value is string=>Boolean(value));
+ ].filter((value):value is string=>Boolean(value)):[];
+
  const diagnosticMesh=normalized.length?projectEnergySurface(normalized.map(point=>({progress:point.progress,energy:point.energy})),{
   originX:0,originY:0,scaleX:1,scaleY:128,depthX:-68,depthY:40,samples:200,depthRows:8,ribbonDepth:.4
  }):null;
@@ -1278,21 +1295,17 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const projectedYVariance=projectedY.length?projectedY.reduce((sum,value)=>sum+Math.pow(value-projectedYMean,2),0)/projectedY.length:null;
  const unclassifiedSectionCount=sections.filter(section=>!isRecognizedArrangementLabel(section.label)).length;
 
- const roleHypotheses=sections.filter(section=>typeof section.candidateRole==="string"&&String(section.candidateRole).trim()&&String(section.candidateRoleStatus??"").toUpperCase()!=="ABSTAINED");
- const hypothesisSummary=roleHypotheses.length?" Provisional role hypotheses, not confirmed: "+roleHypotheses.map(section=>String(section.label)+" may be "+String(section.candidateRole)).join("; ")+".":"";
  const sectionSummary=sections.length
-  ?"Signal-derived section boundaries: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 boundary has a neutral label; its musical role is unassigned.":unclassifiedSectionCount+" boundaries have neutral labels; their musical roles are unassigned."):"All displayed musical roles are confirmed by user listening review.")+hypothesisSummary
+  ?"Measured section map: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount
+    ?(unclassifiedSectionCount===1?"1 section retains a neutral label; its musical role is unassigned.":unclassifiedSectionCount+" sections retain neutral labels; their musical roles are unassigned.")
+    :allDisplayedRolesHumanReviewed?"All displayed musical roles are confirmed by user listening review."
+    :"Section numbers identify boundaries only; musical roles remain unassigned pending human listening review.")
   :hasSubmittedMasterAudio(evidence,audio)
    ?"No defensible timestamped section boundaries were persisted; musical role labels are withheld pending human listening review."
    :"No section-boundary evidence was persisted; musical role labels are withheld.";
  const contourExplanation=suggestedAvailable
   ?"Violet terrain is a proposed section-aware editorial energy target interpolated from measured section means; it is not measured audio or a new render. Role-specific adjustments are withheld unless the corresponding role is confirmed by user listening review. Where a human-reviewed ending exists, final chorus and outro may receive modest payoff/resolution targets (+0.18 and −0.14 on the normalized 0–5 scale). These are editorial proposals, not measured changes."
   :"No violet target is drawn because the measured section evidence does not support a defensible section-level editorial target.";
- const hasHumanReviewedVerseOrChorus=sections.some(value=>{
-  const section=rec(value);
-  return String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&section.humanReviewSource==="USER_REVIEW"&&
-   !!str(section.humanReviewAuditId,"")&&/^(?:Verse(?:\s+\d+)?|Chorus(?:\s+\d+)?|Final Chorus)$/i.test(String(section.label??""));
- });
  const roleReviewNote=hasHumanReviewedVerseOrChorus?"":" No human-reviewed Verse or Chorus role is available; complete a human listening review before assigning role-specific changes. No role-specific adjustment was applied; the editorial target preserves measured section means and smooths between their boundaries.";
  const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS, and the proposed contour is not inferred from RMS alone. "+contourExplanation+". The target does not claim that the audio has been rearranged: uploaded-master section boundaries are preserved, and no new sections are invented. "+(summaryRecommendations.length?summaryRecommendations.join(" "):"The editorial target preserves measured section means and smooths between their boundaries.")+roleReviewNote+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary+(humanReviewedEnding?" The terminal section roles reflect a human listening review; they are not DSP-derived.":"");
  return {
@@ -2154,7 +2167,13 @@ export function sanitizeExecutiveSummaryIdentityClaims(summary:string,input:Audi
  const rows=buildIdentityReconciliationRows(input);
  const critical=new Set(["Artist","Track","Album","Release date","Recording code","Release code","Label"]);
  const unresolved=rows.filter(row=>critical.has(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status));
- if(!unresolved.length)return summary;
+ const releaseDateRow=rows.find(row=>row.field==="Release date");
+ const canonicalReleaseDate=releaseDateRow?.status==="DETERMINED"&&/Apple Music(?: \(canonical\)| canonical)/i.test(releaseDateRow.source)
+  &&/^\d{4}-\d{2}-\d{2}$/.test(releaseDateRow.value)?releaseDateRow.value:"";
+ const attributedSummary=canonicalReleaseDate
+  ?summary.replace(/\bThe\s+release\s+date\s+is\s+determined\./gi,"Apple Music lists the canonical release date as "+canonicalReleaseDate+".")
+  :summary;
+ if(!unresolved.length)return attributedSummary;
  const albumUnresolved=unresolved.some(row=>row.field==="Album");
  const releaseUnresolved=unresolved.some(row=>row.field==="Release date");
  const recordingCodeUnresolved=unresolved.some(row=>row.field==="Recording code");
@@ -2168,10 +2187,16 @@ export function sanitizeExecutiveSummaryIdentityClaims(summary:string,input:Audi
  if(labelUnresolved)unsafeFieldClaims.push(/\blabel\b[^.;]{0,80}\b(?:confirmed|reconciled|determined)\b|\b(?:confirmed|reconciled|determined)\b[^.;]{0,80}\blabel\b/i);
  if(artistTrackUnresolved)unsafeFieldClaims.push(/\b(?:artist|track)\b[^.;]{0,80}\b(?:confirmed|reconciled|determined)\b|\b(?:confirmed|reconciled|determined)\b[^.;]{0,80}\b(?:artist|track)\b/i);
  const unsafe=(sentence:string)=>/\bfully identified\b|\bfully matched metadata\b|\bcore release details?.{0,32}reconcil|\breconciled across\b/i.test(sentence)||unsafeFieldClaims.some(pattern=>pattern.test(sentence));
-  const retained=summary.split(/(?<=[.!?])\s+/).filter(sentence=>!unsafe(sentence)).join(" ").trim();
+  const retained=attributedSummary.split(/(?<=[.!?])\s+/).filter(sentence=>!unsafe(sentence)).join(" ").trim();
+  // Apply the Apple Music attribution after sentence filtering as well: later
+  // evidence-guardrail edits must never restore an unattributed "determined"
+  // release-date claim once the canonical source has been selected.
+  const safeRetained=canonicalReleaseDate
+    ? retained.replace(/\bThe\s+release\s+date\s+is\s+determined\./gi,"Apple Music lists the canonical release date as "+canonicalReleaseDate+".")
+    : retained;
   const identityNote="Recording identity needs a final check: confirm the remaining artist, release-version and identifier details against authoritative release records before approving catalogue-level claims or campaign copy.";
-  if (!retained) return identityNote;
-  return /recording identity needs a final check/i.test(retained) ? retained : retained + " " + identityNote;
+  if (!safeRetained) return identityNote;
+  return /recording identity needs a final check/i.test(safeRetained) ? safeRetained : safeRetained + " " + identityNote;
 }
 export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):string{
  const evidence=rec(input.evidence),audio=rec(input.sonicDna),assessment=sanitizeAssessmentForEvidence(rec(input.assessment),audio,evidence);
@@ -2179,6 +2204,10 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const release=buildReleaseDateStatus(input);
  const marketing=buildArIntelligence(input).marketingContext;
  const identityRows=buildIdentityReconciliationRows(input);
+ const releaseDateIdentityRow=identityRows.find(row=>row.field==="Release date");
+ const releasePlatformDifferenceClause=releaseDateIdentityRow&&/platform date:/i.test(releaseDateIdentityRow.source)
+  ? " Platform date context: "+releaseDateIdentityRow.source+". Apple Music is the canonical release-date source."
+  : "";
  const albumRow=identityRows.find(row=>row.field==="Album");
  const album=str(evidence.album,"");
  const albumSourceAvailable=Boolean(album&&albumRow&&["Source-returned","Cross-checked","Matched","DETERMINED","Release variant"].includes(albumRow.status));
@@ -2189,13 +2218,14 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
   :release.context==="SOURCE-REPORTED RELEASE DATE"&&release.date
    ?"Source-reported release date: "+release.date+" ("+releaseSource+"); independent reconciliation remains pending."
    :"The release date is not independently established in the supplied catalogue records.";
- const releaseClause=postRelease
+ const appleCanonicalSuffix=/Apple Music(?: \(canonical\)| canonical)/i.test(releaseDateIdentityRow?.source??"")?" (Apple Music canonical)":"";
+ const releaseClause=(postRelease
   ?release.verdict==="DETERMINED"
-   ?"Release context: post-release. Release date: "+release.date+"."
+   ?"Release context: post-release. Release date: "+release.date+appleCanonicalSuffix+"."
    :"Release context: post-release. "+releaseDateDisclosure
   :release.verdict==="DETERMINED"
-   ?"Release context: pre-release (no DSP link supplied). Source-reconciled release date: "+release.date+"."
-   :"Release context: pre-release. "+releaseDateDisclosure;
+   ?"Release context: pre-release (no DSP link supplied). Release date: "+release.date+appleCanonicalSuffix+"."
+   :"Release context: pre-release. "+releaseDateDisclosure)+releasePlatformDifferenceClause;
  const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
  const vocalCadence=buildVocalCadenceSummaryLine(input);
  const signalClause="Audio and arrangement observations: "+[vocalCadence,buildArrangementGuidanceSummary(input)].filter(Boolean).join(" ")+(humanReviewConfirmed
@@ -2401,9 +2431,12 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
   if(index===1){
    const source=mergedVocalArrangementSource(input);
    const sections=buildPage3ArrangementEvidence(input).sections;
-   const isHumanReviewed=(section:Record<string,unknown>)=>
-    String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
-    section.humanReviewSource==="USER_REVIEW"&&!!str(section.humanReviewAuditId,"");
+   const isHumanReviewed=(section:Record<string,unknown>)=>{
+    const label=str(section.label,""),roleStatus=String(section.roleStatus??"").toUpperCase(),candidateStatus=String(section.candidateRoleStatus??"").toUpperCase();
+    const neutralRole=roleStatus==="UNASSIGNED"||candidateStatus==="PROVISIONAL"||candidateStatus==="ABSTAINED"||/^(?:unassigned|unknown|neutral|unclassified|section(?:\s+\d+)?)$/i.test(label);
+    return !neutralRole&&String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
+     section.humanReviewSource==="USER_REVIEW"&&!!str(section.humanReviewAuditId,"");
+   };
    const recognizedCount=sections.filter(section=>isRecognizedArrangementLabel(String(section.label??""))).length;
    const humanReviewedCount=sections.filter(isHumanReviewed).length;
    const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections,source.humanArrangementReview);
@@ -3259,11 +3292,19 @@ export function buildRecordingIdentityCoverageLine(input: AuditReportInput): str
  return "No recording identifier is present in the supplied records; confirm the recording code and release-version mapping before catalogue-level pitching.";
 }
 
+/** Keep a determined Apple Music date separate from unresolved recording-identity fields. */
 export function buildCampaignIdentityDisclosure(input: AuditReportInput): string {
- const unresolved=buildIdentityReconciliationRows(input).filter(row=>
+ const rows=buildIdentityReconciliationRows(input);
+ const unresolved=rows.filter(row=>
   CAMPAIGN_IDENTITY_FIELDS.has(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status)
  );
- return unresolved.length ? "Release details remain subject to independent source review." : "";
+ if(!unresolved.length)return "";
+ const releaseDate=rows.find(row=>row.field==="Release date");
+ const appleCanonicalDate=releaseDate&&/Apple Music(?: \(canonical\)| canonical)/i.test(releaseDate.source)
+  &&/^\d{4}-\d{2}-\d{2}$/.test(releaseDate.value)?releaseDate.value:"";
+ return appleCanonicalDate
+  ?"Apple Music lists the canonical release date as "+appleCanonicalDate+". Other release identity fields remain subject to independent source review."
+  :"Release details remain subject to independent source review.";
 }
 
 export function buildGenreReconciliationDisclosure(input: AuditReportInput): string {
@@ -3286,14 +3327,9 @@ export function buildReleaseDateStatus(input: AuditReportInput): { verdict: "DET
  return buildArIntelligence(input).releaseDate;
 }
 function hasReleaseDateConflict(input:AuditReportInput):boolean{
- const evidence=rec(input.evidence),reconciliation=rec(evidence.reconciliation);
- const conflicts=arr(reconciliation.conflicts).some(value=>String(rec(value).field??"").replace(/[^a-z]/gi,"").toLowerCase()==="releasedate");
- const sources=[...arr(evidence.metadataSources),...arr(evidence.catalogSources)];
- const dates=new Set(sources.map(value=>{
-  const item=rec(value);
-  return str(item.releaseDate??rec(item.fields).releaseDate??rec(item.metadata).releaseDate??rec(item.catalogMetadata).releaseDate,"").slice(0,10);
- }).filter(value=>/^\d{4}-\d{2}-\d{2}$/.test(value)));
- return conflicts||dates.size>1;
+ // Platform date differences do not override the designated Apple Music
+ // canonical date. The lifecycle resolver preserves explicit hard conflicts.
+ return buildReleaseDateStatus(input).context==="RELEASE DATE NOT RECONCILED";
 }
 export function buildCoverReleaseDateLabel(input: AuditReportInput): string {
  const release=buildReleaseDateStatus(input);
@@ -3551,15 +3587,13 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
   const localExtensions=sections.filter(section=>section.localSongFormExtension===true).length;
   const localExtensionReviews=sections.filter(section=>section.localExtensionReviewRequired===true).length;
   const unclassified=sections.filter(section=>(!isRecognizedArrangementLabel(String(section.label??""))&&section.localSongFormExtension!==true)||/^unclassified$/i.test(String(section.label??""))).length;
-  const roleHypotheses=sections.filter(section=>typeof section.candidateRole==="string"&&String(section.candidateRole).trim()&&!section.localSongFormExtension&&String(section.candidateRoleStatus??"").toUpperCase()!=="ABSTAINED");
-  const hypothesisNote=roleHypotheses.length?"Provisional model role hypotheses (not confirmed): "+roleHypotheses.map(section=>String(section.label)+" may be "+String(section.candidateRole)).join("; ")+".":"";
   const boundaryConflicts=sections.filter(section=>section.boundaryReviewRequired===true).length;
   const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections,mergedVocalArrangementSource(input).humanArrangementReview);
   const unclassifiedNote=unclassified?(unclassified===1?"1 boundary has a neutral label; its musical role is unassigned.":unclassified+" boundaries have neutral labels; their musical roles are unassigned."):"";
   const localExtensionNote=localExtensionReviews?(localExtensionReviews===1?"1 local song-form term is retained for listening review.":localExtensionReviews+" local song-form terms are retained for listening review."):localExtensions?(localExtensions===1?"1 human-reviewed local song-form term is retained.":localExtensions+" human-reviewed local song-form terms are retained."):"";
   const boundaryNote=boundaryConflicts?"overlapping section boundaries are retained for listening review; confirm the affected timestamps before section-specific edits. ":"";
   const reviewNote=humanReviewedEnding?"Only the terminal Final Chorus → Outro roles reflect user listening review; all other musical roles remain unassigned.":"Musical role labels are withheld until human listening review confirms them; section numbers identify boundaries only.";
-  parts.push("Arrangement sequence: "+sections.map(item=>String(item.label)).join(", ")+". "+unclassifiedNote+" "+hypothesisNote+" "+localExtensionNote+" "+boundaryNote+reviewNote+" Detailed section timestamps and transition cues appear on page 3.");
+  parts.push("Arrangement sequence: "+sections.map(item=>String(item.label)).join(", ")+". "+unclassifiedNote+" "+localExtensionNote+" "+boundaryNote+reviewNote+" Detailed section timestamps and transition cues appear on page 3.");
  }else{
   parts.push("Arrangement sequence: no stable section sequence could be assigned from the available audio observations.");
  }
@@ -3580,21 +3614,23 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
   return Math.floor(safe/60)+":"+String(safe%60).padStart(2,"0");
  };
  const unclassified=sections.filter(section=>/^Section(?:\s+\d+)?$/i.test(String(section.label??"").trim()));
- const roleHypotheses=sections.filter(section=>typeof section.candidateRole==="string"&&String(section.candidateRole).trim()&&String(section.candidateRoleStatus??"").toUpperCase()!=="ABSTAINED");
- const reviewedEditorialSections=sections.filter(section=>
-  section.humanReviewSource==="USER_REVIEW"||String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"
- );
+ const reviewedEditorialSections=sections.filter(section=>{
+  const role=String(section.label??section.role??"").trim();
+  const neutralRole=!role||/^(?:unassigned|unknown|neutral|unclassified|section(?:\s+\d+)?)$/i.test(role);
+  const candidateStatus=String(section.candidateRoleStatus??"").toUpperCase();
+  return !neutralRole&&candidateStatus!=="PROVISIONAL"&&candidateStatus!=="ABSTAINED"
+   &&String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"
+   &&section.humanReviewSource==="USER_REVIEW"&&Boolean(str(section.humanReviewAuditId,"").trim());
+ });
  const lines:string[]=[];
  if(reviewedEditorialSections.length){
   const reviewedLabels=reviewedEditorialSections.map(section=>String(section.label??"Section")).join(" → ");
   lines.push("EDITORIAL PROPOSAL — USER LISTENING REVIEW PRIORITY: preserve the user-reviewed sequence "+reviewedLabels+" in the original section order; audition the hand-off first. Basis: explicit user listening review and measured section timing.");
  }
- lines.push("MEASURED ARRANGEMENT OBSERVATIONS — section boundaries, recurrence cues and signal-derived metrics are reported below. Section-role labels remain provisional unless explicitly human-reviewed.");
+ lines.push("MEASURED ARRANGEMENT OBSERVATIONS — section boundaries, recurrence cues and signal-derived metrics are reported below. Musical roles remain unassigned unless explicitly confirmed by human listening review.");
  lines.push("These observations describe the supplied stereo master; they do not identify individual instruments, stems or performers.");
  if(unclassified.length)
-  lines.push(unclassified.length+" measured interval(s) retain neutral Section labels; no verse, chorus or bridge role is confirmed. Listen through and approve or correct any role hypothesis before making role-specific edits.");
- if(roleHypotheses.length)
-  lines.push("PROVISIONAL ROLE HYPOTHESES — not confirmed song-form labels: "+roleHypotheses.map(section=>String(section.label)+" may be "+String(section.candidateRole)+(finite(section.confidence)?" ("+Math.round(Number(section.confidence)*100)+"% model confidence)":"")).join("; ")+". Treat these as listening prompts, not established arrangement facts.");
+  lines.push(unclassified.length+" measured interval(s) retain neutral Section labels; no verse, chorus or bridge role is confirmed. Listen through and assign a musical role only where the recording supports it.");
  for(const section of sections){
   const label=String(section.label??"Section");
   const start=Number(section.startSeconds),end=Number(section.endSeconds);
@@ -3611,9 +3647,12 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
    lines.push(label+" ("+clock(start)+"–"+clock(end)+"): overlapping section boundaries are retained for listening review; confirm the exact hand-off before making section-specific edits. [Boundary review required; see page 3.]");
    continue;
   }
-  const basis=section.humanReviewSource==="USER_REVIEW"||section.status==="HUMAN_REVIEWED"
-   ?"user listening review"
-   :"measured audio boundaries and structural changes; section role remains provisional";
+  const role=String(section.label??section.role??"").trim();
+  const candidateStatus=String(section.candidateRoleStatus??"").toUpperCase();
+  const roleHumanReviewed=Boolean(role)&&! /^(?:unassigned|unknown|neutral|unclassified|section(?:\s+\d+)?)$/i.test(role)
+   &&candidateStatus!=="PROVISIONAL"&&candidateStatus!=="ABSTAINED"
+   &&section.status==="HUMAN_REVIEWED"&&section.humanReviewSource==="USER_REVIEW"&&Boolean(str(section.humanReviewAuditId,"").trim());
+  const basis=roleHumanReviewed?"user listening review":"measured audio boundaries and structural changes; musical role remains unassigned";
   const observations:string[]=[];
   if(finite(section.meanRmsDbfs))observations.push("mean RMS "+Number(section.meanRmsDbfs).toFixed(1)+" dBFS");
   if(finite(section.relativeEnergy))observations.push("relative energy "+Number(section.relativeEnergy).toFixed(2));
@@ -3795,31 +3834,44 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
   const conflict=key==="releaseDate"?undefined:conflicts.find(item=>item.field===key);
   const releaseDifference=releaseDifferences.find(item=>item.field===key);  const sourceEvidence=key==="genre"?genreEvidence:e; const raw=key==="genre"?(sourceEvidence.genre??sourceEvidence.genres):e[key];
   const differingValues=conflict??releaseDifference;
-  const releaseDateRecords=(key==="releaseDate"?arr(e.metadataSources).length?arr(e.metadataSources):arr(e.catalogSources):[]).map(value=>rec(value));
-  const releaseDateClaims=releaseDateRecords.flatMap(item=>{
-   const provider=str(item.platform??item.provider,"").replace(/_/g," ").replace(/\b\w/g,letter=>letter.toUpperCase());
+  const releaseDateRecords=(key==="releaseDate"?[...arr(e.metadataSources),...arr(e.catalogSources)]:[]).map(value=>rec(value));
+  const releaseDateClaims=[...new Set(releaseDateRecords.flatMap(item=>{
+   const rawProvider=str(item.platform??item.provider??item.source,"");
+   const provider=/^tidal$/i.test(rawProvider)?"Tidal":/^apple_music$/i.test(rawProvider)?"Apple Music":rawProvider.replace(/_/g," ").replace(/\b\w/g,letter=>letter.toUpperCase());
    const date=str(item.releaseDate??rec(item.fields).releaseDate??rec(item.metadata).releaseDate??rec(item.catalogMetadata).releaseDate,"").slice(0,10);
    return provider&&/^\d{4}-\d{2}-\d{2}$/.test(date)?[provider+": "+date]:[];
-  });
+  }))];
   const distinctReleaseDateValues=[...new Set(releaseDateClaims.map(claim=>claim.slice(claim.lastIndexOf(": ")+2)))];
-  // When providers agree, show the canonical date in VALUE and keep provider
-  // attribution in SOURCE. Preserve platform dates in VALUE only when they differ.
-  const value=releaseDateClaims.length&&distinctReleaseDateValues.length===1
-   ?distinctReleaseDateValues[0]
-   :releaseDateClaims.length?releaseDateClaims.join("  ·  "):differingValues?arr(differingValues.values).map(v=>str(v,"")).filter(Boolean).join(" vs "):Array.isArray(raw)?raw.map(v=>str(v,"")).filter(Boolean).join(", "):str(raw,"Unavailable");
+  const releaseDateDetermined=key==="releaseDate"&&buildReleaseDateStatus(input).verdict==="DETERMINED";
+  const appleDateClaim=releaseDateClaims.find(claim=>/^Apple Music: /i.test(claim));
+  const canonicalAppleDate=appleDateClaim?.slice(appleDateClaim.lastIndexOf(": ")+2)??"";
+  // The VALUE column shows the canonical Apple Music date. Other platform
+  // dates remain attributed in SOURCE so they cannot be mistaken for the
+  // canonical release date.
+  const value=key==="releaseDate"&&releaseDateDetermined&&canonicalAppleDate
+   ?canonicalAppleDate
+   :releaseDateClaims.length&&distinctReleaseDateValues.length===1
+    ?distinctReleaseDateValues[0]
+    :releaseDateClaims.length?releaseDateClaims.join("  ·  "):differingValues?arr(differingValues.values).map(v=>str(v,"")).filter(Boolean).join(" vs "):Array.isArray(raw)?raw.map(v=>str(v,"")).filter(Boolean).join(", "):str(raw,"Unavailable");
   const sourceLabel=metadataFieldSource(sourceEvidence,key);
   const checkedSources=arr(e.metadataSourcesChecked).map(value=>str(value,"")).filter(Boolean);
   const reconciledFields=arr(rec(e.reconciliation).reconciledFields).map(value=>str(value,"").toLowerCase());
   const fieldCrossChecked=reconciledFields.includes(key.toLowerCase())||reconciledFields.includes(label.toLowerCase());
-  const source=releaseDateClaims.length
-   ?releaseDateClaims.map(claim=>claim.split(":")[0]).join(" + ")+" (platform-reported dates)"
-   :(conflict||releaseDifference)&&checkedSources.length>1
-    ?checkedSources.every(value=>/^(?:apple_music|id3)$/i.test(value))?"Multiple sources checked":checkedSources.join(" + ")+" (value-level attribution unavailable)"
-    :fieldCrossChecked&&checkedSources.length>1
-     ?checkedSources.join(" + ")+" (field-level match)"
-     :sourceLabel.replace("Field source: ","");
+  const source=key==="releaseDate"&&releaseDateDetermined&&canonicalAppleDate
+   ?distinctReleaseDateValues.length>1
+    ?["Apple Music (canonical)",...releaseDateClaims.filter(claim=>!/^Apple Music: /i.test(claim)).map(claim=>claim.replace(/^Tidal: /,"TIDAL: ").replace(/^([^:]+): (.+)$/,"$1 (platform date: $2)"))].join("  ·  ")
+    :releaseDateClaims.length>1
+     ?"Apple Music (canonical) + "+releaseDateClaims.filter(claim=>!/^Apple Music: /i.test(claim)).map(claim=>claim.split(":")[0]).join(" + ")+" (same date)"
+     :"Apple Music (canonical)"
+   :releaseDateClaims.length
+    ?releaseDateClaims.map(claim=>claim.split(":")[0]).join(" + ")+" (platform-reported dates)"
+    :(conflict||releaseDifference)&&checkedSources.length>1
+     ?checkedSources.every(value=>/^(?:apple_music|id3)$/i.test(value))?"Multiple sources checked":checkedSources.join(" + ")+" (value-level attribution unavailable)"
+     :fieldCrossChecked&&checkedSources.length>1
+      ?checkedSources.join(" + ")+" (field-level match)"
+      :sourceLabel.replace("Field source: ","");
   const fieldStatus=metadataFieldStatus(sourceEvidence,key);
-  const releaseDateDetermined=key==="releaseDate"&&buildReleaseDateStatus(input).verdict==="DETERMINED";
+
   const releaseDateUnverified=key==="releaseDate"&&!releaseDateDetermined
     &&(releaseDateClaims.length>1||Boolean(releaseDifference)||conflicts.some(item=>item.field==="releaseDate"));
   const status=releaseDateDetermined?"DETERMINED":releaseDateUnverified?"UNVERIFIED":conflict?"Conflict":releaseDifference&&key!=="releaseDate"?"Release variant":fieldStatus.startsWith("Available")&&source!=="unavailable"?"Source-returned":identityStatusLabel(fieldStatus);
@@ -3830,6 +3882,10 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
  const columns=[78,164,128,141],labels=["FIELD","VALUE","STATUS","SOURCE"];
  const sourceName=(value:unknown)=>{
   const sourceText=str(value,"");
+  if(/Apple Music(?: \(canonical\)| canonical)/i.test(sourceText)&&/platform date:/i.test(sourceText))
+   return "Apple Music canonical; Tidal context";
+  if(/Apple Music/i.test(sourceText)&&/canonical/i.test(sourceText))
+   return /Tidal/i.test(sourceText)?"Apple Music canonical; Tidal agrees":"Apple Music canonical";
   if(/Apple Music/i.test(sourceText)&&/(?:Audio file tags|ID3)/i.test(sourceText))
    return /value-level attribution unavailable/i.test(sourceText)?"Apple Music + ID3/audio tags; value mapping unavailable":"Apple Music + ID3/audio tags; field-level match";
   const key=sourceText.toLowerCase().replace(/^field source:\s*/,"").replace(/\s+/g,"_");
@@ -4394,11 +4450,9 @@ export function buildVocalActivityMetricLine(input:{
 }
 export function buildPage3GuideLabelContent(section:Record<string,unknown>):{label:string;detail:string}{
  const label=String(section.label??"Section");
- const candidateRole=typeof section.candidateRole==="string"&&section.candidateRole.trim()
-  ?(String(section.candidateRoleStatus??"").toUpperCase()==="ABSTAINED"?"Rejected hypothesis: ":"Hypothesis: ")+section.candidateRole.trim():"";
  const confidence=buildArrangementSectionStatusLabel(section);
  const boundary=section.boundaryReviewRequired?"BOUNDARY REVIEW":"";
- return {label,detail:[confidence,candidateRole,boundary].filter(Boolean).join(" · ")};
+ return {label,detail:[confidence,boundary].filter(Boolean).join(" · ")};
 }
 function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:AuditReportInput):number{
  const audio=rec(input.sonicDna),analysis=mergedVocalArrangementSource(input),evidence=rec(input.evidence);

@@ -680,7 +680,7 @@ describe("Phillo evidence guardrails", () => {
       reconciliation: { reconciledFields: ["artist", "title"] },
     });
     expect(result.verificationMethod).not.toMatch(/RECONCILED release details/i);
-    expect(result.verificationMethod).toContain("Release details remain subject to independent source reconciliation.");
+    expect(result.verificationMethod).toContain("Release details remain subject to independent source review.");
   });
 
   it("removes unreviewed verse-chorus claims from comparison methodology", () => {
@@ -692,8 +692,8 @@ describe("Phillo evidence guardrails", () => {
       vocalArrangementAnalysis: {
         arrangementAnalysis: {
           sections: [
-            { label: "Verse 1", startSeconds: 10, endSeconds: 40, status: "PROVISIONAL", confidence: 0.81 },
-            { label: "Chorus 1", startSeconds: 40, endSeconds: 70, status: "PROVISIONAL", confidence: 0.79 },
+            { role: "Unassigned", label: "Section 1", candidateRole: "Verse 1", roleStatus: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", humanReviewAuditId: "review-1", startSeconds: 10, endSeconds: 40, status: "PROVISIONAL", confidence: 0.81 },
+            { role: "Section 2", label: "Section 2", candidateRole: "Chorus 1", roleStatus: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", humanReviewAuditId: "review-2", startSeconds: 40, endSeconds: 70, status: "PROVISIONAL", confidence: 0.79 },
           ],
         },
       },
@@ -1112,6 +1112,35 @@ describe("production evidence claim reconciliation", () => {
     expect(sanitized.executiveSummary).toContain("Artist, title and album fields match across the available records");
     expect(sanitized.executiveSummary).toContain("release date and identifiers remain subject to independent source review");
     expect(sanitized.strengths).toEqual([]);
+  });
+
+  it("keeps the Apple Music canonical release date in guarded narrative when another DSP date differs", () => {
+    const sanitized = sanitizeAssessmentForEvidence({
+      ...structuredClone(baseAssessment),
+      executiveSummary: "Verified metadata confirms the recording release date.",
+      verificationMethod: "Verified metadata confirms the recording release date. Release details remain subject to independent source review.",
+    }, {
+      provenance: "uploaded_audio_master",
+      durationSeconds: 247.6,
+    }, {
+      artist: "Michael Jackson",
+      title: "Human Nature",
+      album: "Thriller",
+      releaseDate: "1982-11-29",
+      catalogSources: [
+        { platform: "tidal", status: "recognized", catalogId: "1781812", releaseDate: "1982-11-30", canonicalUrl: "https://tidal.com/browse/track/1781812" },
+        { platform: "apple_music", status: "recognized", catalogId: "269573405", releaseDate: "1982-11-29", canonicalUrl: "https://music.apple.com/us/song/human-nature/269573405" },
+      ],
+      metadataSourcesChecked: ["Apple Music", "TIDAL"],
+      reconciliation: { reconciledFields: ["artist", "title", "album"], conflicts: [], releaseContextDifferences: [{ field: "releaseDate", values: ["1982-11-30", "1982-11-29"] }] },
+    });
+    expect(sanitized.executiveSummary).toContain("Apple Music lists the canonical release date as 1982-11-29");
+    expect(sanitized.verificationMethod).toContain("Apple Music lists the canonical release date as 1982-11-29");
+    expect(sanitized.verificationMethod).toContain("remaining release identifiers and edition details remain subject to independent source review");
+    expect(sanitized.verificationMethod).not.toContain("Release details remain subject to independent source review.");
+    expect(sanitized.executiveSummary).toContain("remaining release identifiers and edition details remain subject to independent source review");
+    expect(sanitized.executiveSummary).not.toMatch(/release date remains subject to independent source review/i);
+    expect(sanitized.executiveSummary).not.toMatch(/release details remain subject to independent source review/i);
   });
 
   it("rejects reconciled evidence labels that include a conflicting release-date field", () => {

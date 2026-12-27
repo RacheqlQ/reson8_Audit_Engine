@@ -7,7 +7,7 @@ import { CURATED_REGIONAL_CONTEXT_REFERENCES } from "../src/intelligence/regiona
 import { externalResearchCacheMatchesGenre } from "../src/jobs/worker.js";
 
 describe("Page 3 arrangement guide layout", () => {
-  it("keeps provisional role hypotheses on a separate detail line from section timestamps", () => {
+  it("keeps unreviewed musical roles out of the section guide", () => {
     const guide = buildPage3GuideLabelContent({
       label: "Section 1",
       status: "PROVISIONAL",
@@ -16,13 +16,33 @@ describe("Page 3 arrangement guide layout", () => {
       boundaryReviewRequired: true,
     });
     expect(guide.label).toBe("Section 1");
-    expect(guide.detail).toContain("Rejected hypothesis: working");
+    expect(guide.detail).not.toContain("working");
+    expect(guide.detail).not.toContain("hypothesis");
     expect(guide.detail).toContain("BOUNDARY REVIEW");
     expect(guide.label).not.toContain("working");
   });
 });
 
 describe("Page 4 A&R recommendations and regional map", () => {
+  it("does not expose unreviewed Intro, Verse or Chorus hypotheses in the A&R narrative", () => {
+    const sectionData = {
+      inferredSections: [
+        { label: "Section 1", candidateRole: "Intro", startSeconds: 0, endSeconds: 37, confidence: 0.8, status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", humanReviewAuditId: "review-1" },
+        { label: "Section 2", candidateRole: "Verse 1", startSeconds: 37, endSeconds: 84, confidence: 0.8, status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", humanReviewAuditId: "review-1" },
+        { label: "Section 3", candidateRole: "Chorus 1", startSeconds: 84, endSeconds: 112, confidence: 0.8, status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", humanReviewAuditId: "review-1" },
+      ],
+      detectedTransitions: [],
+    };
+    const input = {
+      ...(fullAudioFixture as any),
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, artist: "Michael Jackson", title: "Human Nature" },
+      sonicDna: { ...(fullAudioFixture as any).sonicDna, durationSeconds: 248, vocalArrangementAnalysis: sectionData },
+      vocalAndSectionPageData: sectionData,
+    };
+    const narrative = buildPredictiveOutlookBlocks(input).map(block => String(block.value ?? "")).join(" ");
+    expect(narrative).not.toMatch(/role hypotheses|may be Intro|may be Verse|may be Chorus/i);
+    expect(narrative).toMatch(/section numbers identify boundaries|musical roles remain unassigned/i);
+  });
   it("filters unrelated cached same-title research from client-facing report context", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
@@ -688,7 +708,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     };
     const recommendations = buildPredictiveOutlookBlocks(input)
       .find(block => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
-    expect(recommendations).toContain("5 signal-derived section boundaries");
+    expect(recommendations).toContain("5 sections across 4 measured transitions");
     expect(recommendations).toContain("00:12");
     expect(recommendations).not.toMatch(/Section [1-5] 00:/);
     expect(recommendations).toMatch(/song-form roles are not established|roles remain unclassified/i);

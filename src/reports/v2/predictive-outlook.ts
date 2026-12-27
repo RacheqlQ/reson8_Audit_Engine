@@ -696,28 +696,24 @@ function recordingLedCreativeOpportunity(input: {
   // Keep the Page 4 candidate-role sequence consistent with the report's
   // chronological occurrence policy. These remain hypotheses, not labels.
     const roleLabel=(section:RecordValue)=>clean(section.label??section.displayLabel??section.role);
-  const humanReviewedSections=canonicalSections.filter(section=>
-    String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
-    section.humanReviewSource==="USER_REVIEW"&&!!auditId&&clean(section.humanReviewAuditId)===auditId&&
-    section.abstained!==true
-  );
+  const humanReviewedSections=canonicalSections.filter(section=>{
+    const label=roleLabel(section);
+    const neutralRole=/^(?:unassigned|unknown|neutral|unclassified|section(?:\s+\d+)?)$/i.test(label);
+    const candidateStatus=String(section.candidateRoleStatus??"").toUpperCase();
+    return !neutralRole&&candidateStatus!=="PROVISIONAL"&&candidateStatus!=="ABSTAINED"&&String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
+      section.humanReviewSource==="USER_REVIEW"&&!!auditId&&clean(section.humanReviewAuditId)===auditId&&
+      section.abstained!==true;
+  });
   const reviewedSequence=humanReviewedSections.slice(0,8).map(section=>
     roleLabel(section)+" "+formatTrackTimestamp(Number(section.startSeconds))+
     "–"+formatTrackTimestamp(Number(section.endSeconds))
   );
   const firstChorus=humanReviewedSections.find(section=>/chorus/i.test(roleLabel(section)));
   const firstVerse=humanReviewedSections.find(section=>/verse/i.test(roleLabel(section)));
-  const roleHypotheses=canonicalSections.filter(section=>
-    typeof section.candidateRole==="string"&&String(section.candidateRole).trim()&&
-    String(section.candidateRoleStatus??"").toUpperCase()!=="ABSTAINED"&&
-    !(String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&section.abstained===true)
-  );
-  const boundarySummary="The uploaded-master analysis maps "+canonicalSections.length+" signal-derived section boundaries at "+
-    canonicalSections.slice(0,8).map(section=>formatTrackTimestamp(Number(section.startSeconds))).join(", ")+
-    (canonicalSections.length>8?" and additional boundary points":"")+". These timestamps identify boundaries, not musical roles.";
-  const hypothesisSummary=roleHypotheses.length
-    ?" Provisional model role hypotheses (not confirmed): "+roleHypotheses.map(section=>String(section.label)+" may be "+String(section.candidateRole)).join("; ")+"."
-    :"";
+  const transitionTimes=canonicalSections.slice(1).map(section=>formatTrackTimestamp(Number(section.startSeconds)));
+  const boundarySummary="The uploaded-master analysis maps "+canonicalSections.length+" sections across "+
+    transitionTimes.length+" measured transitions"+(transitionTimes.length?" at "+transitionTimes.join(", "):"")+
+    ". These timestamps identify section boundaries, not confirmed musical roles.";
   const reviewSummary=reviewedSequence.length
     ?"User listening review confirms these role labels: "+reviewedSequence.join(" · ")+". All other boundaries remain neutral."
     :"No musical role labels are human-reviewed; musical role labels remain unassigned pending listening review, and song-form roles are not established; section numbers identify boundaries only.";
@@ -741,8 +737,8 @@ function recordingLedCreativeOpportunity(input: {
   const actionableReview=humanReviewedSections.length
     ?"Use only the reviewed role labels for section-specific edits; review the remaining neutral boundaries before selecting an excerpt."
     :"Do not infer Verse, Chorus, Bridge, Intro or Outro from section position; complete listening review before section-specific edits or excerpt selection.";
-  return "RECORDING-LED CREATIVE OPPORTUNITY: Use the canonical section and transition map on page 3 as the single reference; role names appear as hypotheses unless user listening review confirms them. "+
-    boundarySummary+hypothesisSummary+" "+transitionSummary+" "+reviewSummary+" "+transitionNote+" "+actionableReview+
+  return "RECORDING-LED CREATIVE OPPORTUNITY: Use the canonical section and transition map on page 3 as the single reference; musical roles are shown only when user listening review confirms them, otherwise section numbers identify boundaries. "+
+    boundarySummary+" "+transitionSummary+" "+reviewSummary+" "+transitionNote+" "+actionableReview+
     " Select an excerpt only after listening review; this does not establish lyrical meaning, melody quality, hook memorability or audience response.";
 }
 
@@ -843,6 +839,32 @@ function recommendationsBlock(
     lines.push("ARTIST DEVELOPMENT CONTEXT: "+[careerStage?"Career stage: "+careerStage:"",artistGoals.length?"Artist goals: "+artistGoals.join("; "):"",repertoire.length?"Supplied repertoire: "+repertoire.join("; "):""].filter(Boolean).join(" · "));
   }else{
     lines.push("SCOPE LIMIT: This review covers a single recording; artist story, career stage, live capability and deal readiness are not established without an approved artist profile and wider repertoire.");
+  }
+  if(artistContextReferences.length){
+    lines.push("ARTIST-CONTEXT RESEARCH ANCHORS: "+artistContextReferences.slice(0,2).map(reference =>
+      reference.territory+" / "+reference.genreLane+"; match basis: "+reference.matchBasis
+    ).join("; ")+". These are research anchors only, not evidence of local scene fit or audience demand.");
+  }
+  if(culturalReferences.length){
+    lines.push("REGIONAL RESEARCH LEADS: "+culturalReferences.slice(0,3).map(reference =>
+      reference.territory+" / "+reference.genreLane+"; match basis: "+reference.matchBasis
+    ).join("; ")+". Proposed investigation prompts only; not a demand ranking.");
+  }
+  const externalResearch=record(evidence.externalResearch);
+  const researchScope={artist:clean(evidence.artist)||clean(evidence.artistName),title:clean(evidence.title)||clean(evidence.trackTitle),genre:suppliedGenre||audioGenre};
+  const compactExternalResearch=array(externalResearch.items).map(record).filter(item => {
+    const title=clean(item.title),summary=clean(item.summary);
+    const genreTerm=researchScope.genre.toLowerCase();
+    const genreContextMatches=Boolean(genreTerm&&(title+" "+summary).toLowerCase().includes(genreTerm));
+    return typeof item.sourceUrl==="string"&&/^https:\/\//i.test(item.sourceUrl)
+      &&(item.researchScope==="genre_scene"||(item.use==="context_only"&&genreContextMatches));
+  }).slice(0,2);
+  if(compactExternalResearch.length){
+    lines.push("EXTERNAL RESEARCH CONTEXT (CONTEXT ONLY; NOT AUDIENCE EVIDENCE; NOT DEMAND EVIDENCE): "+
+      compactExternalResearch.map(item=>clean(item.sourceName)+" — "+clean(item.title)+
+        (clean(item.summary)?": "+clean(item.summary).slice(0,140):"")+
+        (clean(item.retrievedAt)?" (retrieved "+clean(item.retrievedAt).slice(0,10)+")":"")+
+        " ["+clean(item.sourceUrl)+"]").join("; ")+".");
   }
   if(sceneFitReferences.length||artistContextReferences.length){
     lines.push("REGIONAL RESEARCH ACTION: Use the dated, source-linked research leads shown in the regional map as investigation prompts only. Validate local relevance with artist-approved context and a measurable low-risk test; the markers do not establish audience demand, fanbase or market ranking.");

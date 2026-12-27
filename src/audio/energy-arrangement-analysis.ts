@@ -360,7 +360,7 @@ export interface MergeableArrangementFragment {
 export function mergeAdjacentSameRoleFragments<T extends MergeableArrangementFragment>(
   fragments: T[], maxGapSeconds = 0.15, minimumSimilarity = 0.9,
 ): T[] {
-  const mergeableRoles = new Set(["Verse", "Pre-Chorus", "Chorus", "Bridge", "Instrumental", "Breakdown"]);
+  const mergeableRoles = new Set(["Verse", "Pre-Chorus", "Chorus", "Bridge", "Instrumental", "Breakdown", "Section", "Unclassified"]);
   const merged: T[] = [];
   for (const fragment of fragments) {
     const previous = merged[merged.length - 1];
@@ -372,23 +372,51 @@ export function mergeAdjacentSameRoleFragments<T extends MergeableArrangementFra
     const roleDurationLimit = fragment.role === "Verse" ? 48 : fragment.role === "Chorus" ? 64 : 32;
     const measuredEnergyDeltaDb = previous ? Math.abs(previous.meanDb - fragment.meanDb) : Number.POSITIVE_INFINITY;
     // A spectral/novelty change inside a verse is not automatically a new verse.
-    // Keep adjacent same-role fragments together when energy remains continuous;
-    // reserve a genuinely strong novelty boundary or material level jump as a
-    // macro-section split. This prevents phrase-sized verse fragments becoming
-    // Verse 1 ... Verse 6 in the report.
+    // Cross-cluster verse joins require an explicit measured novelty score;
+    // missing boundary evidence is not proof of continuity. Keep short joins
+    // only when measured novelty, similarity and energy continuity agree.
+    // This prevents phrase-sized verse fragments becoming Verse 1 ... Verse 6
+    // while preserving repeated sections and meaningful macro-section splits.
     const safeContinuation = !!previous && !sameCluster && fragment.role === previous.role &&
+      fragment.role === "Verse" &&
+      Number.isFinite(fragment.boundaryNovelty) && fragment.boundaryNovelty! >= 0.35 && fragment.boundaryNovelty! < 0.9 &&
       Math.min(leftDuration, rightDuration) <= 12 &&
       leftDuration + rightDuration <= roleDurationLimit &&
       featureSimilarity >= 0.5 &&
       measuredEnergyDeltaDb <= 2.0 &&
-      Math.abs(previous.relativeEnergy - fragment.relativeEnergy) <= (fragment.role === "Verse" ? 0.5 : 0.35) &&
-      (fragment.boundaryNovelty ?? 1) < 0.9;
+      Math.abs(previous.relativeEnergy - fragment.relativeEnergy) <= 0.5;
+    const neutralRole = fragment.role === "Section" || fragment.role === "Unclassified";
     const sameClusterMerge = !!previous && sameCluster && featureSimilarity >= minimumSimilarity &&
       // A recurrence cluster identifies a family, not one continuous occurrence.
-      // Keep full phrase-length repetitions separate; only collapse short detector fragments.
-      Math.min(leftDuration, rightDuration) <= 12;
+      // For neutral roles, only collapse a weak detector seam: a measured,
+      // moderate boundary may be a repeated phrase and must remain visible.
+      Math.min(leftDuration, rightDuration) <= 12 &&
+      (neutralRole
+        ? Number.isFinite(fragment.boundaryNovelty) && fragment.boundaryNovelty! < 0.35 &&
+          measuredEnergyDeltaDb <= 1.8 && Math.abs(previous.vocal - fragment.vocal) <= 0.2
+        // For a named recurring role, the shared recurrence identity and
+        // feature similarity support joining detector fragments when novelty
+        // is absent; an explicitly strong measured boundary still blocks it.
+        : !Number.isFinite(fragment.boundaryNovelty) || fragment.boundaryNovelty! < 0.9);
+    // Neutral detector fragments need their own continuation path. They often
+    // have different recurrence IDs because a six-to-twelve-second phrase is
+    // too short for stable clustering, even when the recording shows no
+    // meaningful macro-section change. Merge only when several independent
+    // master-derived features agree; preserve same-cluster repetitions,
+    // strong novelty boundaries, material vocal changes and macro-section
+    // durations. The duration cap prevents a chain of local joins from
+    // swallowing an entire recording into one neutral section.
+    const neutralContinuation = !!previous && !sameCluster && fragment.role === previous.role &&
+      neutralRole &&
+      Math.min(leftDuration, rightDuration) <= 12 &&
+      leftDuration + rightDuration <= 48 &&
+      featureSimilarity >= 0.68 &&
+      measuredEnergyDeltaDb <= 1.8 &&
+      Math.abs(previous.relativeEnergy - fragment.relativeEnergy) <= 0.35 &&
+      Math.abs(previous.vocal - fragment.vocal) <= 0.2 &&
+      Number.isFinite(fragment.boundaryNovelty) && fragment.boundaryNovelty! < 0.9;
     if (!previous || !mergeableRoles.has(fragment.role) || fragment.role !== previous.role ||
-      gap < -0.05 || gap > maxGapSeconds || (!sameClusterMerge && !safeContinuation)) {
+      gap < -0.05 || gap > maxGapSeconds || (!sameClusterMerge && !safeContinuation && !neutralContinuation)) {
       merged.push({ ...fragment });
       continue;
     }

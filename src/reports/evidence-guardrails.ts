@@ -391,11 +391,48 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
       && typeof evidence?.[field] === "string" && (evidence[field] as string).trim().length > 0)
     && !required.some(hasConflict);
   const releaseDateReconciled = isReleaseDateIndependentlyReconciled(evidence);
+  const dateRecords = [
+    ...(Array.isArray(evidence?.metadataSources) ? evidence.metadataSources : []),
+    ...(Array.isArray(evidence?.catalogSources) ? evidence.catalogSources : []),
+  ].filter((item): item is Record<string, unknown> => !!item && typeof item === "object");
+  const appleDateRecord = dateRecords.find(item =>
+    String(item.platform ?? item.provider ?? item.source ?? "").toLowerCase().replace(/[^a-z0-9]/g, "") === "applemusic"
+  );
+  const appleDateValue = appleDateRecord?.releaseDate ?? (appleDateRecord?.fields && typeof appleDateRecord.fields === "object"
+    ? (appleDateRecord.fields as Record<string, unknown>).releaseDate : undefined);
+  const appleDate = typeof appleDateValue === "string" ? appleDateValue.slice(0, 10) : "";
+  const otherPlatformDates = dateRecords.flatMap(item => {
+    const provider = String(item.platform ?? item.provider ?? item.source ?? "").trim();
+    const rawDate = item.releaseDate ?? (item.fields && typeof item.fields === "object"
+      ? (item.fields as Record<string, unknown>).releaseDate : undefined);
+    const date = typeof rawDate === "string" ? rawDate.slice(0, 10) : "";
+    return provider && !/^apple music$/i.test(provider.replace(/_/g, " ")) && /^\d{4}-\d{2}-\d{2}$/.test(date)
+      ? [provider.replace(/_/g, " ") + ": " + date] : [];
+  });
+  const platformDateContext = releaseDateReconciled && appleDate
+    ? " Apple Music lists the canonical release date as " + appleDate
+      + (otherPlatformDates.length ? "; platform date context: " + otherPlatformDates.join("; ") + "." : ".")
+    : "";
+  const releaseIdentityDisclosure = releaseDateReconciled && appleDate
+    ? "Apple Music lists the canonical release date as " + appleDate
+      + "; remaining release identifiers and edition details remain subject to independent source review."
+    : releaseDateReconciled
+      ? "The release date is established from the available catalogue records; remaining release identifiers and edition details remain subject to independent source review."
+      : "Release details remain subject to independent source review.";
   const recordingIdentityReconciled = ["artist", "title", "album"].every(field => reconciled.includes(field))
     && !["artist", "title", "album"].some(hasConflict);
   const identityDisclosure = recordingIdentityReconciled
-    ? "Artist, title and album fields match across the available records; release date and identifiers remain subject to independent source review."
-    : "Recording identity and release details remain subject to independent source review.";
+    ? releaseDateReconciled && appleDate
+      ? "Artist, title and album fields match across the available records."
+        + platformDateContext.replace(/\.$/, "")
+        + "; remaining release identifiers and edition details remain subject to independent source review."
+      : "Artist, title and album fields match across the available records."
+        + (platformDateContext || " release date and identifiers remain subject to independent source review.")
+    : releaseDateReconciled && appleDate
+      ? "The canonical release date is established from Apple Music (" + appleDate + "). Artist, title, album and identifiers retain their field-level review status."
+      : releaseDateReconciled
+        ? "The release date is established from the available catalogue records. Artist, title, album and identifiers retain their field-level review status."
+        : "Release details remain subject to independent source review.";
   const rewrite = (item: unknown): unknown => {
     if (typeof item === "string") {
       let result = item;
@@ -411,7 +448,7 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
 
         result = result.replace(
           /[^.!?]*\b(?:fully|completely|all)\s+(?:reconciled|matched|confirmed)\s+(?:release\s+)?(?:metadata|catalog(?:ue)?\s+(?:identity|details?))[^.!?]*[.!?]?/gi,
-          "Release details remain subject to independent source reconciliation.",
+          releaseIdentityDisclosure,
         );
         result = result.replace(
           /[^.!?]*\b(?:track|recording|release)\s+(?:is\s+)?(?:fully\s+)?reconciled\s+(?:from|across|by)\s+[^.!?]*[.!?]?/gi,
@@ -419,8 +456,11 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
         );
         result = result.replace(
           /[^.!?]*\b(?:RECONCILED|reconciled)\s+(?:release|catalog(?:ue)?)\s+(?:details|identity|metadata)[^.!?]*[.!?]?/g,
-          "Release details remain subject to independent source reconciliation.",
+          releaseIdentityDisclosure,
         );
+      }
+      if (releaseDateReconciled && appleDate) {
+        result = result.replace(/[^.!?]*\brelease details remain subject to independent source (?:review|reconciliation)\b[^.!?]*[.!?]?/gi, "Remaining release identifiers and edition details remain subject to independent source review.");
       }
       if (!releaseDateReconciled) {
         result = result.replace(
@@ -707,6 +747,22 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   const conflicts=[...(Array.isArray(identityEvidence.conflicts)?identityEvidence.conflicts:[]),...(Array.isArray(identityEvidence.releaseContextDifferences)?identityEvidence.releaseContextDifferences:[])];
   const hasIdentityConflict=(field:string)=>conflicts.some(item=>Boolean(item&&typeof item==="object"&&(item as Record<string,unknown>).field===field));
   const identityFullyReconciled=requiredIdentityFields.every(field=>reconciledFields.includes(field)&&typeof sourceEvidence[field]==="string"&&String(sourceEvidence[field]).trim())&&!requiredIdentityFields.some(hasIdentityConflict);
+  const outerReleaseDateReconciled=isReleaseDateIndependentlyReconciled(sourceEvidence);
+  const outerDateRecords=[
+    ...(Array.isArray(sourceEvidence.metadataSources)?sourceEvidence.metadataSources:[]),
+    ...(Array.isArray(sourceEvidence.catalogSources)?sourceEvidence.catalogSources:[]),
+  ].filter((item):item is Record<string,unknown>=>Boolean(item&&typeof item==="object"));
+  const outerAppleDateRecord=outerDateRecords.find(item=>
+    String(item.platform??item.provider??item.source??"").toLowerCase().replace(/[^a-z0-9]/g,"")==="applemusic"
+  );
+  const outerAppleDateValue=outerAppleDateRecord?.releaseDate??(outerAppleDateRecord?.fields&&typeof outerAppleDateRecord.fields==="object"
+    ?(outerAppleDateRecord.fields as Record<string,unknown>).releaseDate:undefined);
+  const outerAppleDate=typeof outerAppleDateValue==="string"?outerAppleDateValue.slice(0,10):"";
+  const releaseIdentityDisclosure=outerReleaseDateReconciled&&outerAppleDate
+    ?"Apple Music lists the canonical release date as "+outerAppleDate+"; remaining release identifiers and edition details remain subject to independent source review."
+    :outerReleaseDateReconciled
+      ?"The release date is established from the available catalogue records; remaining release identifiers and edition details remain subject to independent source review."
+      :"Release details remain subject to independent source review.";
   const genreValue=sourceGenre;
   const genreProviderValue=genreProvider;
   const recognizedGenreSource=Boolean(genreProviderValue&&sourceRows.some(row=>String(row.provider??row.platform??"").trim().toLowerCase()===genreProviderValue.toLowerCase()&&["recognized","matched","cross_checked"].includes(String(row.status??"").trim().toLowerCase())));
@@ -717,17 +773,21 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     ?arrangementRoot.arrangementAnalysis as Record<string,unknown>:{};
   const arrangementSections=Array.isArray(arrangementAnalysis.sections)
     ?arrangementAnalysis.sections.filter((section):section is Record<string,unknown>=>Boolean(section&&typeof section==="object"&&!Array.isArray(section))):[];
-  const hasUnreviewedPopFormLabels=arrangementSections.some(section=>{
-    const label=String(section.role??section.displayLabel??section.label??"");
-    if(!/\b(?:verse|chorus)\b/i.test(label))return false;
-    const status=String(section.status??"").toUpperCase();
+  const hasHumanReviewedCompleteArrangement=arrangementSections.length>0&&arrangementSections.every(section=>{
+    const status=String(section.roleStatus??section.status??"").toUpperCase();
     const reviewSource=String(section.humanReviewSource??"").toUpperCase();
     const reviewAuditId=String(section.humanReviewAuditId??"").trim();
-    return !(status==="HUMAN_REVIEWED"&&reviewSource==="USER_REVIEW"&&reviewAuditId);
+    const confirmedRole=String(section.label??section.role??section.roleLabel??"").trim();
+    const neutralRole=!confirmedRole||/^(?:unassigned|unknown|neutral|unclassified|section(?:\s+\d+)?)$/i.test(confirmedRole);
+    const candidateStatus=String(section.candidateRoleStatus??"").toUpperCase();
+    return status==="HUMAN_REVIEWED"&&!neutralRole&&candidateStatus!=="PROVISIONAL"&&candidateStatus!=="ABSTAINED"&&reviewSource==="USER_REVIEW"&&Boolean(reviewAuditId);
   });
+  const hasUnreviewedPopFormLabels=!hasHumanReviewedCompleteArrangement
+    &&typeof mutableAssessment.verificationMethod==="string"
+    &&/pop-typical structural markers|verse[- ]chorus form/i.test(mutableAssessment.verificationMethod);
   if(hasUnreviewedPopFormLabels&&typeof mutableAssessment.verificationMethod==="string"){
     mutableAssessment.verificationMethod=mutableAssessment.verificationMethod
-      .replace(/pop-typical structural markers\s*\([^)]*\)/gi,"neutral section-boundary evidence")
+      .replace(/Second,\s*examine the audio file for pop-typical structural markers[^.]*\./gi,"Second, review the measured section-boundary map; musical role labels remain unassigned pending human listening review.")
       .replace(/\bverse[- ]chorus form\b/gi,"unclassified section structure")
       .replace(/This multi-source triangulation establishes the ([^.!?]+) lane with high confidence\./gi,"This supports only a provisional $1 lane hypothesis pending independent listening review.");
     if(!/musical role labels remain unassigned pending human listening review/i.test(mutableAssessment.verificationMethod)){
@@ -769,7 +829,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   if(hasSourceReturnedGenre&&typeof mutableAssessment.verificationMethod!=="string")mutableAssessment.verificationMethod="";
   if(typeof mutableAssessment.verificationMethod==="string"){
     const disclosures:string[]=[];
-    if(!identityFullyReconciled&&!/release details remain subject to independent source reconciliation/i.test(mutableAssessment.verificationMethod))disclosures.push("Release details remain subject to independent source reconciliation.");
+    if(!identityFullyReconciled&&!/(?:Apple Music lists the canonical release date|remaining release identifiers and edition details remain subject to independent source review)/i.test(mutableAssessment.verificationMethod))disclosures.push(releaseIdentityDisclosure);
     if(!reconciledFields.includes("genre")&&!/(?:one source \(|genre (?:is not independently|tags have not been source-reconciled)|page 2 records genre as unavailable)/i.test(mutableAssessment.verificationMethod)){
       disclosures.push(genreValue&&recognizedGenreSource
         ?"One source ("+genreProviderValue+") lists "+genreValue+"; provider genre tags have not been independently source-reconciled."

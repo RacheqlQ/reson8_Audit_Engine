@@ -91,23 +91,27 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
       : [];
   });
   const distinctDates = [...new Set(dateClaims.map(item => item.date))];
+  const appleDateClaim = dateClaims.find(item => item.provider.toLowerCase().replace(/[^a-z0-9]/g, "") === "applemusic");
+  const rawEvidenceDate = text(evidence.releaseDate) ?? text(reconciliationIdentity.releaseDate);
+  const evidenceDate = rawEvidenceDate && validCalendarDate(rawEvidenceDate) ? rawEvidenceDate : "";
+  const date = appleDateClaim?.date ?? evidenceDate ?? dateClaims[0]?.date ?? "";
   const reconciliation = record(evidence.reconciliation);
   const releaseDateEvidence = record(record(reconciliation.fieldEvidence ?? evidence.fieldEvidence).releaseDate);
-  // Platform availability/territory differences are not automatically a
-  // canonical release-date conflict. Actual source-returned releaseDate claims
-  // are compared in dateClaims/distinctDates below; explicit reconciliation
-  // conflicts remain blocking.
+  // Apple Music is the designated canonical release-date source. Other DSP
+  // dates remain visible as source differences, but do not block the canonical
+  // date or the post-release lifecycle. Explicit hard conflicts still block.
   const releaseDateConflictRows = (Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : [])
     .map(record).filter(item =>
       String(item.field ?? "").replace(/[^a-z]/gi, "").toLowerCase() === "releasedate");
   const releaseDateStatuses = [releaseDateEvidence.verificationStatus, releaseDateEvidence.conflictStatus]
     .map(value => String(value ?? "").toLowerCase());
   const explicitSourceConflict = releaseDateConflictRows.length > 0
-    || releaseDateStatuses.some(status => ["source_difference", "conflict", "conflicted"].includes(status));
-  const rawEvidenceDate = text(evidence.releaseDate) ?? text(reconciliationIdentity.releaseDate);
-  const evidenceDate = rawEvidenceDate && validCalendarDate(rawEvidenceDate) ? rawEvidenceDate : "";
-  const dateConflict = explicitSourceConflict || distinctDates.length > 1
-    || (distinctDates.length === 1 && evidenceDate && distinctDates[0] !== evidenceDate);
+    || releaseDateStatuses.some(status => ["conflict", "conflicted"].includes(status));
+  const dateConflict = explicitSourceConflict || (!appleDateClaim && (
+    distinctDates.length > 1
+    || (distinctDates.length === 1 && evidenceDate && distinctDates[0] !== evidenceDate)
+    || releaseDateStatuses.includes("source_difference")
+  ));
   const source = dateClaims.length
     ? dateClaims.map(item => {
         const provider = item.provider.toLowerCase() === "apple_music" ? "Apple Music"
@@ -119,11 +123,10 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
     : rawSource.toLowerCase() === "musicbrainz" ? "MusicBrainz"
     : rawSource.toLowerCase() === "id3" ? "ID3"
     : rawSource.replace(/[_-]+/g, " ").replace(/(^|[ _-])([a-z])/g, (_match, prefix, letter) => prefix + letter.toUpperCase());
-  const independentlyReconciled = !dateConflict && isReleaseDateIndependentlyReconciled(evidence);
+  const independentlyReconciled = !dateConflict && isReleaseDateIndependentlyReconciled({ ...evidence, releaseDate: date });
   if (dateConflict) {
     return { verdict: "UNVERIFIED", context: "RELEASE DATE NOT RECONCILED", date: "Date not reconciled", source: source || "Source dates differ" };
   }
-  const date = evidenceDate || dateClaims[0]?.date || "";
   if (!validCalendarDate(date)) {
     return { verdict: "UNVERIFIED", context: "RELEASE DATE NOT RECONCILED", date: "Date not reconciled", source: source || "Source not reconciled" };
   }

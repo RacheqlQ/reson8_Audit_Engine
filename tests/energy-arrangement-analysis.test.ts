@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeEnergyFirstArrangement, attachPerturbationDiagnostic, hasIndependentChorusRoleEvidence, hasIndependentVerseRoleEvidence, loadReferenceArrangementCorpus, matchReferenceArrangements, referenceBoundaryAffinity } from "../src/audio/energy-arrangement-analysis.js";
+import { analyzeEnergyFirstArrangement, attachPerturbationDiagnostic, hasIndependentPhraseBoundaryEvidence, hasIndependentChorusRoleEvidence, hasIndependentVerseRoleEvidence, loadReferenceArrangementCorpus, matchReferenceArrangements, referenceBoundaryAffinity, mergeAdjacentSameRoleFragments } from "../src/audio/energy-arrangement-analysis.js";
 import type { AnalysisWindow } from "../src/audio/vocal-arrangement-analysis.js";
 import type { CanonicalSectionRole } from "../src/audio/energy-arrangement-analysis.js";
 
@@ -23,6 +23,12 @@ function windowsForTrack(durationSeconds: number, energyByBlock: number[], block
 }
 
 describe("energy-first arrangement analysis", () => {
+  it("retains boundaries supported by any independent measured transition cue", () => {
+    expect(hasIndependentPhraseBoundaryEvidence(0.12, 0.2, 0.02)).toBe(true);
+    expect(hasIndependentPhraseBoundaryEvidence(0.02, 1.4, 0.02)).toBe(true);
+    expect(hasIndependentPhraseBoundaryEvidence(0.02, 0.2, 0.2)).toBe(true);
+    expect(hasIndependentPhraseBoundaryEvidence(0.04, 0.6, 0.05)).toBe(false);
+  });
   it("does not call a repeated lower-energy passage a Verse without an independently supported Chorus", () => {
     const repeatedVerseCandidate = {
       repeated: true, vocalCoverage: 0.48, relativeEnergy: 0.42,
@@ -37,6 +43,26 @@ describe("energy-first arrangement analysis", () => {
       vocalCoverageLift: 0.16, boundaryNovelty: 0.52,
     })).toBe(true);
   });
+  it("consolidates compatible neutral section fragments but preserves strong measured transitions", () => {
+    const fragment = {
+      role: "Section", cluster: 1, vector: [1, 0], meanDb: -18, slope: 0,
+      lowBand: 0.2, flux: 0.1, vocal: 0.3, relativeEnergy: 0.5,
+      confidence: 0.25, boundaryNovelty: 0.2,
+    };
+    const merged = mergeAdjacentSameRoleFragments([
+      { ...fragment, start: 0, end: 8 },
+      { ...fragment, start: 8, end: 16 },
+    ]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0]).toMatchObject({ start: 0, end: 16, role: "Section" });
+
+    const strongTransition = mergeAdjacentSameRoleFragments([
+      { ...fragment, start: 0, end: 8 },
+      { ...fragment, start: 8, end: 16, boundaryNovelty: 0.96 },
+    ]);
+    expect(strongTransition).toHaveLength(2);
+  });
+
   it("supports genre-neutral canonical and human-reviewed local song-form roles", () => {
     const roles: CanonicalSectionRole[] = [
       "Intro", "Verse", "Chorus", "Refrain", "Pre-Chorus", "Post-Chorus",
@@ -613,5 +639,94 @@ describe("production transition evidence references", () => {
       const referencedTime = Number(match?.[1]);
       expect(Math.abs(referencedTime - transition.timestampSeconds)).toBeLessThanOrEqual(0.5);
     }
+  });
+});
+
+
+describe("neutral macro-section consolidation", () => {
+  it("groups short evidence-compatible neutral fragments but preserves strong measured transitions", async () => {
+    const { mergeAdjacentSameRoleFragments } = await import("../src/audio/energy-arrangement-analysis.js");
+    const base = {
+      role: "Section" as const, vector: [1, 0], meanDb: -20, slope: 0.01,
+      lowBand: 0.2, flux: 0.2, vocal: 0.4, relativeEnergy: 0.45, confidence: 0.25,
+    };
+    const result = mergeAdjacentSameRoleFragments([
+      { ...base, start: 0, end: 8, cluster: 1, boundaryNovelty: 0 },
+      { ...base, start: 8, end: 16, cluster: 2, vector: [0.8, 0.6], meanDb: -20.7, boundaryNovelty: 0.62 },
+      { ...base, start: 16, end: 24, cluster: 3, vector: [0.82, 0.57], meanDb: -20.4, boundaryNovelty: 0.71 },
+      { ...base, start: 24, end: 32, cluster: 4, vector: [0, 1], meanDb: -16, boundaryNovelty: 0.96 },
+    ]);
+    expect(result).toHaveLength(2);
+    expect(result[0]).toMatchObject({ start: 0, end: 24, role: "Section" });
+    expect(result[1]).toMatchObject({ start: 24, end: 32, role: "Section" });
+  });
+
+  it("preserves same-cluster neutral fragments when leading-boundary novelty is missing", async () => {
+    const { mergeAdjacentSameRoleFragments } = await import("../src/audio/energy-arrangement-analysis.js");
+    const base = {
+      role: "Section" as const, vector: [1, 0], meanDb: -20, slope: 0.01,
+      lowBand: 0.2, flux: 0.2, vocal: 0.4, relativeEnergy: 0.45, confidence: 0.25,
+    };
+    const result = mergeAdjacentSameRoleFragments([
+      { ...base, start: 0, end: 8, cluster: 7, boundaryNovelty: 0 },
+      { ...base, start: 8, end: 16, cluster: 7 },
+    ]);
+    expect(result).toHaveLength(2);
+    expect(result.map(section => [section.start, section.end])).toEqual([[0, 8], [8, 16]]);
+  });
+
+  it("preserves cross-cluster neutral fragments when leading-boundary novelty is missing", async () => {
+    const { mergeAdjacentSameRoleFragments } = await import("../src/audio/energy-arrangement-analysis.js");
+    const base = {
+      role: "Section" as const, vector: [1, 0], meanDb: -20, slope: 0.01,
+      lowBand: 0.2, flux: 0.2, vocal: 0.4, relativeEnergy: 0.45, confidence: 0.25,
+    };
+    const result = mergeAdjacentSameRoleFragments([
+      { ...base, start: 0, end: 8, cluster: 1, boundaryNovelty: 0 },
+      { ...base, start: 8, end: 16, cluster: 2 },
+    ]);
+    expect(result).toHaveLength(2);
+    expect(result.map(section => [section.start, section.end])).toEqual([[0, 8], [8, 16]]);
+  });
+
+  it("does not merge neutral fragments when their measured vocal activity changes materially", async () => {
+    const { mergeAdjacentSameRoleFragments } = await import("../src/audio/energy-arrangement-analysis.js");
+    const base = {
+      role: "Section" as const, vector: [1, 0], meanDb: -20, slope: 0.01,
+      lowBand: 0.2, flux: 0.2, relativeEnergy: 0.45, confidence: 0.25,
+    };
+    const result = mergeAdjacentSameRoleFragments([
+      { ...base, start: 0, end: 8, cluster: 1, vocal: 0.1, boundaryNovelty: 0 },
+      { ...base, start: 8, end: 16, cluster: 2, vocal: 0.8, boundaryNovelty: 0.6 },
+    ]);
+    expect(result).toHaveLength(2);
+  });
+ 
+  it("preserves short repeated neutral phrases when recurrence identity marks them as distinct occurrences", async () => {
+    const { mergeAdjacentSameRoleFragments } = await import("../src/audio/energy-arrangement-analysis.js");
+    const base = {
+      role: "Section" as const, vector: [1, 0], meanDb: -20, slope: 0.01,
+      lowBand: 0.2, flux: 0.2, vocal: 0.4, relativeEnergy: 0.45, confidence: 0.25,
+    };
+    const result = mergeAdjacentSameRoleFragments([
+      { ...base, start: 0, end: 8, cluster: 7, boundaryNovelty: 0 },
+      { ...base, start: 8, end: 16, cluster: 7, boundaryNovelty: 0.62 },
+    ]);
+    expect(result).toHaveLength(2);
+    expect(result.map(section => [section.start, section.end])).toEqual([[0, 8], [8, 16]]);
+  });
+
+  it("caps neutral macro-section consolidation so a chain of short fragments cannot swallow the whole recording", async () => {
+    const { mergeAdjacentSameRoleFragments } = await import("../src/audio/energy-arrangement-analysis.js");
+    const base = {
+      role: "Section" as const, vector: [1, 0], meanDb: -20, slope: 0.01,
+      lowBand: 0.2, flux: 0.2, vocal: 0.4, relativeEnergy: 0.45, confidence: 0.25,
+    };
+    const result = mergeAdjacentSameRoleFragments(Array.from({ length: 7 }, (_, index) => ({
+      ...base, start: index * 8, end: (index + 1) * 8, cluster: index + 1,
+      boundaryNovelty: index === 0 ? 0 : 0.62,
+    })));
+    expect(result[0]).toMatchObject({ start: 0, end: 48 });
+    expect(result.at(-1)).toMatchObject({ start: 48, end: 56 });
   });
 });
