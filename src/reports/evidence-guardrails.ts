@@ -770,15 +770,15 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     ?arrangementRoot.arrangementAnalysis as Record<string,unknown>:{};
   const arrangementSections=Array.isArray(arrangementAnalysis.sections)
     ?arrangementAnalysis.sections.filter((section):section is Record<string,unknown>=>Boolean(section&&typeof section==="object"&&!Array.isArray(section))):[];
-  const hasUnreviewedPopFormLabels=arrangementSections.some(section=>{
-    const label=[section.role,section.displayLabel,section.label,section.candidateRole,section.workingDirection]
-      .filter(value=>typeof value==="string").join(" ");
-    if(!/\b(?:verse|chorus)\b/i.test(label))return false;
-    const status=String(section.status??"").toUpperCase();
+  const hasHumanReviewedCompleteArrangement=arrangementSections.length>0&&arrangementSections.every(section=>{
+    const status=String(section.roleStatus??section.status??"").toUpperCase();
     const reviewSource=String(section.humanReviewSource??"").toUpperCase();
     const reviewAuditId=String(section.humanReviewAuditId??"").trim();
-    return !(status==="HUMAN_REVIEWED"&&reviewSource==="USER_REVIEW"&&reviewAuditId);
+    return status==="HUMAN_REVIEWED"&&reviewSource==="USER_REVIEW"&&Boolean(reviewAuditId);
   });
+  const hasUnreviewedPopFormLabels=!hasHumanReviewedCompleteArrangement
+    &&typeof mutableAssessment.verificationMethod==="string"
+    &&/pop-typical structural markers|verse[- ]chorus form/i.test(mutableAssessment.verificationMethod);
   if(hasUnreviewedPopFormLabels&&typeof mutableAssessment.verificationMethod==="string"){
     mutableAssessment.verificationMethod=mutableAssessment.verificationMethod
       .replace(/pop-typical structural markers\s*\([^)]*\)/gi,"neutral section-boundary evidence")
