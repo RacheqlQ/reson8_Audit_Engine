@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { humanNatureAuditInput } from "../scripts/fixtures/human-nature-audit-input.mjs";
-import { buildCoverReleaseDateLabel, buildExecutiveSummary, buildIdentityReconciliationRows, buildNextActionLine, sanitizeExecutiveSummaryIdentityClaims } from "../src/reports/v2/render.js";
+import { buildCampaignIdentityDisclosure, buildCoverReleaseDateLabel, buildExecutiveSummary, buildIdentityReconciliationRows, buildNextActionLine, sanitizeExecutiveSummaryIdentityClaims } from "../src/reports/v2/render.js";
 
 describe("Human Nature executive-summary / identity-page consistency", () => {
   it("never upgrades source-returned or conflicting identity fields into reconciled claims", () => {
@@ -14,6 +14,8 @@ describe("Human Nature executive-summary / identity-page consistency", () => {
     expect(releaseRow?.source).toContain("Apple Music (canonical)");
     expect(releaseRow?.source).toContain("TIDAL (platform date: 1982-11-30)");
     expect(buildCoverReleaseDateLabel(input)).toBe("1982-11-29");
+    expect(buildCampaignIdentityDisclosure(input)).toContain("Apple Music lists the canonical release date as 1982-11-29.");
+    expect(buildCampaignIdentityDisclosure(input)).toContain("Other release identity fields remain subject to independent source review.");
 
     const summary = buildExecutiveSummary(input);
     expect(summary).not.toMatch(/fully identified|core release details.{0,80}reconcil|reconciled across|confirming.{0,50}album/i);
