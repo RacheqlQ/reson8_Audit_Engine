@@ -621,9 +621,8 @@ export function buildArrangementSectionStatusLabel(value:unknown):string{
  if(section.localExtensionReviewRequired===true||status==="REVIEW_REQUIRED")return "LOCAL REVIEW";
  if(neutralRole)return "ROLE UNASSIGNED";
  if(status==="ABSTAINED"||section.abstained===true)return "ROLE UNASSIGNED";
- return finite(section.confidence)
-  ?"ROLE HYPOTHESIS "+Math.round(Math.max(0,Math.min(1,Number(section.confidence)))*100)+"%"
-  :"ROLE HYPOTHESIS";
+ if(status==="PROVISIONAL"||candidateStatus==="PROVISIONAL")return "PENDING HUMAN REVIEW";
+ return "ROLE UNASSIGNED";
 }
 export function normalizeTransitions(values:unknown[],sections?:Array<Record<string,unknown>>,minimumGapSeconds=12):Array<Record<string,unknown>>{
  const sorted=values.map(value=>rec(value)).filter(item=>finite(item.timestampSeconds)&&!!str(item.evidenceRef,"")&&!!str(item.ruleFired,""))
