@@ -6,7 +6,7 @@ import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { WORLD_COUNTRY_OUTLINES } from "../src/reports/v2/world-map-data.js";
 import { buildPredictiveOutlookBlocks } from "../src/reports/v2/predictive-outlook.js";
 import { calculateSwotPageLayout } from "../src/reports/v2/render.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines, buildSwotSmartSections, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine, buildRegionalFitHypothesisLine, buildReportSectionTitles } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildPage3ArrangementEvidence, buildPage3GuideLabelContent, buildSectionArrangementRecommendations, buildSwotSmartLines, buildSwotSmartSections, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine, buildRegionalFitHypothesisLine, buildReportSectionTitles } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -495,7 +495,7 @@ describe("Page 3 canonical arrangement evidence", () => {
     sonicDna: { provenance: "uploaded_audio_master", durationSeconds: 64 },
   } as any;
 
-  it("keeps low-confidence role hypotheses neutral in Page 3 and the Page 7 arrangement summary", () => {
+  it("keeps unreviewed musical roles neutral across Page 3 and Page 7", () => {
     const input = {
       ...uploadedMaster,
       vocalAndSectionPageData: {
@@ -514,9 +514,14 @@ describe("Page 3 canonical arrangement evidence", () => {
     expect(page3).toEqual(["Section 1", "Section 2", "Section 3"]);
     expect(sections.map(section=>section.candidateRole)).toEqual(["Intro", "Chorus", "Verse 1"]);
     expect(page7).toContain("Section 1, Section 2, Section 3");
-    expect(page7).toContain("Section 1 may be Intro");
-    expect(page7).toContain("Section 3 may be Verse");
-    expect(page7).not.toContain("Section 2 may be Chorus");
+    expect(page7).toContain("Musical role labels are withheld until human listening review confirms them; section numbers identify boundaries only.");
+    expect(page7).not.toContain("may be Intro");
+    expect(page7).not.toContain("may be Verse");
+    const recommendations=buildSectionArrangementRecommendations(input).join(" ");
+    expect(recommendations).not.toContain("PROVISIONAL ROLE HYPOTHESES");
+    expect(recommendations).not.toContain("may be Intro");
+    expect(buildPage3GuideLabelContent({label:"Section 1",candidateRole:"Intro",candidateRoleStatus:"PROVISIONAL",status:"PROVISIONAL"}).detail)
+      .not.toContain("Intro");
   });
 
   it("preserves human-reviewed section labels independently of machine confidence thresholds", () => {
