@@ -707,18 +707,10 @@ function recordingLedCreativeOpportunity(input: {
   );
   const firstChorus=humanReviewedSections.find(section=>/chorus/i.test(roleLabel(section)));
   const firstVerse=humanReviewedSections.find(section=>/verse/i.test(roleLabel(section)));
-  const roleHypotheses=canonicalSections.filter(section=>
-    typeof section.candidateRole==="string"&&String(section.candidateRole).trim()&&
-    String(section.candidateRoleStatus??"").toUpperCase()!=="ABSTAINED"&&
-    !(String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&section.abstained===true)
-  );
   const transitionTimes=canonicalSections.slice(1).map(section=>formatTrackTimestamp(Number(section.startSeconds)));
   const boundarySummary="The uploaded-master analysis maps "+canonicalSections.length+" sections across "+
     transitionTimes.length+" measured transitions"+(transitionTimes.length?" at "+transitionTimes.join(", "):"")+
     ". These timestamps identify section boundaries, not confirmed musical roles.";
-  const hypothesisSummary=roleHypotheses.length
-    ?" Provisional model role hypotheses (not confirmed): "+roleHypotheses.map(section=>String(section.label)+" may be "+String(section.candidateRole)).join("; ")+"."
-    :"";
   const reviewSummary=reviewedSequence.length
     ?"User listening review confirms these role labels: "+reviewedSequence.join(" · ")+". All other boundaries remain neutral."
     :"No musical role labels are human-reviewed; musical role labels remain unassigned pending listening review, and song-form roles are not established; section numbers identify boundaries only.";
@@ -742,8 +734,8 @@ function recordingLedCreativeOpportunity(input: {
   const actionableReview=humanReviewedSections.length
     ?"Use only the reviewed role labels for section-specific edits; review the remaining neutral boundaries before selecting an excerpt."
     :"Do not infer Verse, Chorus, Bridge, Intro or Outro from section position; complete listening review before section-specific edits or excerpt selection.";
-  return "RECORDING-LED CREATIVE OPPORTUNITY: Use the canonical section and transition map on page 3 as the single reference; role names appear as hypotheses unless user listening review confirms them. "+
-    boundarySummary+hypothesisSummary+" "+transitionSummary+" "+reviewSummary+" "+transitionNote+" "+actionableReview+
+  return "RECORDING-LED CREATIVE OPPORTUNITY: Use the canonical section and transition map on page 3 as the single reference; musical roles are shown only when user listening review confirms them, otherwise section numbers identify boundaries. "+
+    boundarySummary+" "+transitionSummary+" "+reviewSummary+" "+transitionNote+" "+actionableReview+
     " Select an excerpt only after listening review; this does not establish lyrical meaning, melody quality, hook memorability or audience response.";
 }
 
