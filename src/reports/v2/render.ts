@@ -2154,7 +2154,13 @@ export function sanitizeExecutiveSummaryIdentityClaims(summary:string,input:Audi
  const rows=buildIdentityReconciliationRows(input);
  const critical=new Set(["Artist","Track","Album","Release date","Recording code","Release code","Label"]);
  const unresolved=rows.filter(row=>critical.has(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status));
- if(!unresolved.length)return summary;
+ const releaseDateRow=rows.find(row=>row.field==="Release date");
+ const canonicalReleaseDate=releaseDateRow?.status==="DETERMINED"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(releaseDateRow.value)
+  ?releaseDateRow.value:"";
+ const attributedSummary=canonicalReleaseDate
+  ?summary.replace(/\\bThe release date is determined\\./gi,"Apple Music lists the canonical release date as "+canonicalReleaseDate+".")
+  :summary;
+ if(!unresolved.length)return attributedSummary;
  const albumUnresolved=unresolved.some(row=>row.field==="Album");
  const releaseUnresolved=unresolved.some(row=>row.field==="Release date");
  const recordingCodeUnresolved=unresolved.some(row=>row.field==="Recording code");
@@ -2195,10 +2201,10 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
    :"The release date is not independently established in the supplied catalogue records.";
  const releaseClause=(postRelease
   ?release.verdict==="DETERMINED"
-   ?"Release context: post-release. Apple Music canonical release date: "+release.date+"."
+   ?"Release context: post-release. Release date: "+release.date+" (Apple Music canonical)."
    :"Release context: post-release. "+releaseDateDisclosure
   :release.verdict==="DETERMINED"
-   ?"Release context: pre-release (no DSP link supplied). Apple Music canonical release date: "+release.date+"."
+   ?"Release context: pre-release (no DSP link supplied). Release date: "+release.date+" (Apple Music canonical)."
    :"Release context: pre-release. "+releaseDateDisclosure)+releasePlatformDifferenceClause;
  const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
  const vocalCadence=buildVocalCadenceSummaryLine(input);
@@ -3797,7 +3803,7 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
   const releaseDateRecords=(key==="releaseDate"?arr(e.metadataSources).length?arr(e.metadataSources):arr(e.catalogSources):[]).map(value=>rec(value));
   const releaseDateClaims=releaseDateRecords.flatMap(item=>{
    const rawProvider=str(item.platform??item.provider,"");
-   const provider=/^tidal$/i.test(rawProvider)?"TIDAL":/^apple_music$/i.test(rawProvider)?"Apple Music":rawProvider.replace(/_/g," ").replace(/\b\w/g,letter=>letter.toUpperCase());
+   const provider=/^tidal$/i.test(rawProvider)?"Tidal":/^apple_music$/i.test(rawProvider)?"Apple Music":rawProvider.replace(/_/g," ").replace(/\b\w/g,letter=>letter.toUpperCase());
    const date=str(item.releaseDate??rec(item.fields).releaseDate??rec(item.metadata).releaseDate??rec(item.catalogMetadata).releaseDate,"").slice(0,10);
    return provider&&/^\d{4}-\d{2}-\d{2}$/.test(date)?[provider+": "+date]:[];
   });
@@ -3843,7 +3849,7 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
  const sourceName=(value:unknown)=>{
   const sourceText=str(value,"");
   if(/Apple Music \\(canonical\\)/i.test(sourceText)&&/platform date:/i.test(sourceText))
-   return "Apple Music canonical; TIDAL context";
+   return "Apple Music canonical; Tidal context";
   if(/Apple Music/i.test(sourceText)&&/(?:Audio file tags|ID3)/i.test(sourceText))
    return /value-level attribution unavailable/i.test(sourceText)?"Apple Music + ID3/audio tags; value mapping unavailable":"Apple Music + ID3/audio tags; field-level match";
   const key=sourceText.toLowerCase().replace(/^field source:\s*/,"").replace(/\s+/g,"_");
