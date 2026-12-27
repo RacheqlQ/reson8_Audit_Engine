@@ -2175,9 +2175,15 @@ export function sanitizeExecutiveSummaryIdentityClaims(summary:string,input:Audi
  if(artistTrackUnresolved)unsafeFieldClaims.push(/\b(?:artist|track)\b[^.;]{0,80}\b(?:confirmed|reconciled|determined)\b|\b(?:confirmed|reconciled|determined)\b[^.;]{0,80}\b(?:artist|track)\b/i);
  const unsafe=(sentence:string)=>/\bfully identified\b|\bfully matched metadata\b|\bcore release details?.{0,32}reconcil|\breconciled across\b/i.test(sentence)||unsafeFieldClaims.some(pattern=>pattern.test(sentence));
   const retained=attributedSummary.split(/(?<=[.!?])\s+/).filter(sentence=>!unsafe(sentence)).join(" ").trim();
+  // Apply the Apple Music attribution after sentence filtering as well: later
+  // evidence-guardrail edits must never restore an unattributed "determined"
+  // release-date claim once the canonical source has been selected.
+  const safeRetained=canonicalReleaseDate
+    ? retained.replace(/\bThe\s+release\s+date\s+is\s+determined\./gi,"Apple Music lists the canonical release date as "+canonicalReleaseDate+".")
+    : retained;
   const identityNote="Recording identity needs a final check: confirm the remaining artist, release-version and identifier details against authoritative release records before approving catalogue-level claims or campaign copy.";
-  if (!retained) return identityNote;
-  return /recording identity needs a final check/i.test(retained) ? retained : retained + " " + identityNote;
+  if (!safeRetained) return identityNote;
+  return /recording identity needs a final check/i.test(safeRetained) ? safeRetained : safeRetained + " " + identityNote;
 }
 export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):string{
  const evidence=rec(input.evidence),audio=rec(input.sonicDna),assessment=sanitizeAssessmentForEvidence(rec(input.assessment),audio,evidence);
