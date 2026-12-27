@@ -3852,7 +3852,7 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
   if(/Apple Music \(canonical\)/i.test(sourceText)&&/platform date:/i.test(sourceText))
    return "Apple Music canonical; Tidal context";
   if(/Apple Music/i.test(sourceText)&&/canonical/i.test(sourceText))
-   return "Apple Music canonical";
+   return /Tidal/i.test(sourceText)?"Apple Music canonical; Tidal agrees":"Apple Music canonical";
   if(/Apple Music/i.test(sourceText)&&/(?:Audio file tags|ID3)/i.test(sourceText))
    return /value-level attribution unavailable/i.test(sourceText)?"Apple Music + ID3/audio tags; value mapping unavailable":"Apple Music + ID3/audio tags; field-level match";
   const key=sourceText.toLowerCase().replace(/^field source:\s*/,"").replace(/\s+/g,"_");
