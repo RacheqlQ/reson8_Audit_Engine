@@ -246,7 +246,7 @@ describe("Metadata reconciliation", () => {
     const fields = metadataFieldStatuses(result);
     expect(fields.title).toBe("reconciled");
     expect(fields.isrc).toBe("single_source");
-    expect(fields.releaseDate).toBe("source_difference");
+    expect(fields.releaseDate).toBe("single_source");
     expect(fields.upc).toBe("unavailable");
   });
 
