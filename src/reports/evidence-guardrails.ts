@@ -781,7 +781,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     &&/pop-typical structural markers|verse[- ]chorus form/i.test(mutableAssessment.verificationMethod);
   if(hasUnreviewedPopFormLabels&&typeof mutableAssessment.verificationMethod==="string"){
     mutableAssessment.verificationMethod=mutableAssessment.verificationMethod
-      .replace(/Second,\s*examine the audio file for pop-typical structural markers[^.]*\./gi,"Second, review the measured section-boundary map; musical roles remain unassigned until human listening review.")
+      .replace(/Second,\s*examine the audio file for pop-typical structural markers[^.]*\./gi,"Second, review the measured section-boundary map; musical role labels remain unassigned pending human listening review.")
       .replace(/\bverse[- ]chorus form\b/gi,"unclassified section structure")
       .replace(/This multi-source triangulation establishes the ([^.!?]+) lane with high confidence\./gi,"This supports only a provisional $1 lane hypothesis pending independent listening review.");
     if(!/musical role labels remain unassigned pending human listening review/i.test(mutableAssessment.verificationMethod)){
