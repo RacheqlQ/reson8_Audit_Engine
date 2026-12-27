@@ -34,6 +34,18 @@ describe("MetadataEngine", () => {
     expect(identity.fieldProvenance.genre).toBe("spotify");
   });
 
+  it("uses Apple Music as the canonical release-date source without changing other field precedence", () => {
+    const identity = MetadataEngine.normalize({
+      spotify: { title: "Human Nature", releaseDate: "1982-11-30" },
+      tidal: { releaseDate: "1982-11-30" },
+      apple_music: { releaseDate: "1982-11-29" },
+    });
+
+    expect(identity.title).toBe("Human Nature");
+    expect(identity.releaseDate).toBe("1982-11-29");
+    expect(identity.fieldProvenance.releaseDate).toBe("apple_music");
+  });
+
   it("uses lower-priority providers to fill missing fields without inventing values", () => {
     const input: MetadataEngineInput = {
       spotify: { title: "Known Title", artist: "Known Artist" },

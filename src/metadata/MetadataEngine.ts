@@ -68,6 +68,13 @@ const PROVIDER_PRIORITY: readonly MetadataProvider[] = [
   "id3",
 ];
 
+/** Apple Music is the canonical release-date authority; other fields keep their existing provider precedence. */
+function fieldProviderPriority(field: keyof StructuredMetadata): readonly MetadataProvider[] {
+  return field === "releaseDate"
+    ? ["apple_music", ...PROVIDER_PRIORITY.filter(provider => provider !== "apple_music")]
+    : PROVIDER_PRIORITY;
+}
+
 const PLACEHOLDERS = new Set([
   "",
   "n/a",
@@ -205,7 +212,7 @@ export class MetadataEngine {
     filenameFallback: string | null,
     isrc = false,
   ): MetadataProvider | "filename" | null {
-    for (const provider of PROVIDER_PRIORITY) {
+    for (const provider of fieldProviderPriority(field)) {
       const value = isrc
         ? normalizeIsrc(providers[provider]?.[field])
         : cleanString(providers[provider]?.[field]);
@@ -219,7 +226,7 @@ export class MetadataEngine {
     field: keyof StructuredMetadata,
     filenameFallback: string | null,
   ): string | null {
-    for (const provider of PROVIDER_PRIORITY) {
+    for (const provider of fieldProviderPriority(field)) {
       const value = cleanString(providers[provider]?.[field]);
       if (value) return value;
     }

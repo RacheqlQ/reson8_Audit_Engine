@@ -58,60 +58,60 @@ function hasTraceableCataloguePresence(sources: UnknownRecord[], identity: Unkno
  */
 export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): boolean {
   const evidence = record(evidenceValue);
-  const identity = record(evidence.identity);
-  const date = text(evidence.releaseDate) ?? text(identity.releaseDate);
-  if (!date) return false;
-  const match = date.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T)/);
-  if (!match) return false;
-  const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
-  const parsed = new Date(Date.UTC(year, month - 1, day));
-  if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) return false;
-
-  const reconciliation = record(evidence.reconciliation);
-  const reconciledFields = Array.isArray(reconciliation.reconciledFields) ? reconciliation.reconciledFields : [];
-  const fieldEvidence = record(reconciliation.fieldEvidence ?? evidence.fieldEvidence);
-  const releaseDateEvidence = record(fieldEvidence.releaseDate);
-  // releaseContextDifferences may describe platform availability/territory
-  // dates rather than a canonical release-date conflict. Treat only explicit
-  // reconciliation conflicts as hard conflicts here; independently returned
-  // metadata/catalogue releaseDate values are compared below and still block
-  // determination when their actual dates disagree.
-  const conflictRows = (Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : []).map(record);
-  const hasDateConflict = conflictRows.some(item =>
-    String(item.field ?? "").replace(/[^a-z]/gi, "").toLowerCase() === "releasedate");
-  // Platform availability/territory differences are context, not canonical
-  // release-date claims. Conflicts are checked against source records and
-  // explicit reconciliation conflicts instead.
   const sourceRecords = [
     ...(Array.isArray(evidence.metadataSources) ? evidence.metadataSources : []),
     ...(Array.isArray(evidence.catalogSources) ? evidence.catalogSources : []),
   ].map(record);
-  const sourceDates = sourceRecords.map(item =>
+  const normalizeProvider = (value: unknown) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const sourceDate = (item: UnknownRecord) =>
     (text(item.releaseDate) ?? text(record(item.fields).releaseDate) ?? text(record(item.metadata).releaseDate)
-      ?? text(record(item.catalogMetadata).releaseDate) ?? "").slice(0, 10))
-    .filter(value => /^\d{4}-\d{2}-\d{2}$/.test(value));
-  const distinctSourceDates = [...new Set(sourceDates)];
-  const sourceDateConflict = distinctSourceDates.length > 1
-    || (distinctSourceDates.length === 1 && distinctSourceDates[0] !== date.slice(0, 10));
+      ?? text(record(item.catalogMetadata).releaseDate) ?? "").slice(0, 10);
+  const validDate = (value: string) => {
+    const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return false;
+    const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+    const parsed = new Date(Date.UTC(year, month - 1, day));
+    return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
+  };
+  // Apple Music is the designated canonical source for the release date.
+  // A different DSP date is retained as platform context, not treated as a
+  // conflicting canonical release date.
+  const appleRecord = sourceRecords.find(item => {
+    const provider = normalizeProvider(item.provider ?? item.platform ?? item.source);
+    const status = String(item.status ?? item.evidenceStatus ?? item.evidence_status ?? item.evidenceClass ?? "").toLowerCase();
+    const catalogReference = String(item.catalogId ?? item.catalog_id ?? item.id ?? item.canonicalUrl ?? item.canonical_url ?? "").trim();
+    return provider === "applemusic" && validDate(sourceDate(item)) && Boolean(catalogReference)
+      && ["recognized", "matched", "reconciled", "confirmed", "verified"].includes(status);
+  });
+  const date = appleRecord ? sourceDate(appleRecord)
+    : text(evidence.releaseDate) ?? text(record(evidence.identity).releaseDate) ?? "";
+  if (!validDate(date)) return false;
+
+  const reconciliation = record(evidence.reconciliation);
+  const fieldEvidence = record(reconciliation.fieldEvidence ?? evidence.fieldEvidence);
+  const releaseDateEvidence = record(fieldEvidence.releaseDate);
+  const conflictRows = (Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : []).map(record);
+  const hasDateConflict = conflictRows.some(item =>
+    String(item.field ?? "").replace(/[^a-z]/gi, "").toLowerCase() === "releasedate");
   const releaseDateStatuses = [releaseDateEvidence.verificationStatus, releaseDateEvidence.conflictStatus]
     .map(value => String(value ?? "").toLowerCase());
-  if (hasDateConflict || sourceDateConflict || releaseDateStatuses.some(status =>
-    ["source_difference", "conflict", "conflicted"].includes(status))) return false;
+  if (hasDateConflict || releaseDateStatuses.some(status => ["conflict", "conflicted"].includes(status))) return false;
+  if (appleRecord) return true;
 
-  const normalizeProvider = (value: unknown) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const sourceDates = sourceRecords.map(sourceDate).filter(validDate);
+  const distinctSourceDates = [...new Set(sourceDates)];
+  const sourceDateConflict = distinctSourceDates.length > 1
+    || (distinctSourceDates.length === 1 && distinctSourceDates[0] !== date);
+  if (sourceDateConflict || releaseDateStatuses.includes("source_difference")) return false;
+
   const agreeingProviders = new Set(sourceRecords.flatMap(item => {
     const provider = normalizeProvider(item.provider ?? item.platform ?? item.source);
     const status = String(item.status ?? item.evidenceStatus ?? item.evidence_status ?? item.evidenceClass ?? "").toLowerCase();
     const catalogReference = String(item.catalogId ?? item.catalog_id ?? item.id ?? item.canonicalUrl ?? item.canonical_url ?? "").trim();
-    const itemDate = (text(item.releaseDate) ?? text(record(item.fields).releaseDate) ?? text(record(item.metadata).releaseDate)
-      ?? text(record(item.catalogMetadata).releaseDate) ?? "").slice(0, 10);
-    return provider && catalogReference && itemDate === date.slice(0, 10)
+    return provider && catalogReference && sourceDate(item) === date
       && ["recognized", "matched", "reconciled", "confirmed", "verified"].includes(status)
       ? [provider] : [];
   }));
-  // A source label, a persisted reconciledFields flag, or one catalogue record
-  // is attribution—not independent agreement. Require two distinct provider
-  // records returning the same valid calendar date; date conflicts remain blocking.
   return agreeingProviders.size >= 2;
 }
 
