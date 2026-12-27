@@ -1114,6 +1114,29 @@ describe("production evidence claim reconciliation", () => {
     expect(sanitized.strengths).toEqual([]);
   });
 
+  it("keeps the Apple Music canonical release date in guarded narrative when another DSP date differs", () => {
+    const sanitized = sanitizeAssessmentForEvidence({
+      ...structuredClone(baseAssessment),
+      executiveSummary: "Verified metadata confirms the recording release date.",
+    }, {
+      provenance: "uploaded_audio_master",
+      durationSeconds: 247.6,
+    }, {
+      artist: "Michael Jackson",
+      title: "Human Nature",
+      album: "Thriller",
+      releaseDate: "1982-11-29",
+      catalogSources: [
+        { platform: "tidal", status: "recognized", catalogId: "1781812", releaseDate: "1982-11-30", canonicalUrl: "https://tidal.com/browse/track/1781812" },
+        { platform: "apple_music", status: "recognized", catalogId: "269573405", releaseDate: "1982-11-29", canonicalUrl: "https://music.apple.com/us/song/human-nature/269573405" },
+      ],
+      metadataSourcesChecked: ["Apple Music", "TIDAL"],
+      reconciliation: { reconciledFields: ["artist", "title", "album"], conflicts: [], releaseContextDifferences: [{ field: "releaseDate", values: ["1982-11-30", "1982-11-29"] }] },
+    });
+    expect(sanitized.executiveSummary).toContain("The canonical release date is established from Apple Music (1982-11-29).");
+    expect(sanitized.executiveSummary).not.toMatch(/release date remains subject to independent source review/i);
+  });
+
   it("rejects reconciled evidence labels that include a conflicting release-date field", () => {
     const assessment = {
       ...structuredClone(baseAssessment),
