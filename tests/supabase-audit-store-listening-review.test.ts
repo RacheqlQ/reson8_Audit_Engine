@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSupabaseAuditStore } from "../src/integrations/supabase-audit-store.js";
 import { ensurePdfReport } from "../src/reports/pdf-output.js";
+import { compactStoredReportReplayInput } from "../src/reports/report-input-from-storage.js";
 
 vi.mock("../src/reports/pdf-output.js", () => ({
   ensurePdfReport: vi.fn(async () => new TextEncoder().encode("%PDF-1.4\\nmock report bytes")),
@@ -135,6 +136,98 @@ describe("persisted human listening review report regeneration", () => {
     }
     expect((events.filter(event => event.event_type === "report_generated" && (event.payload as any)?.tier === "full").at(-1)?.payload as any)?.reportInput.evidence.humanListeningReview.revision).toBe(1);
   });
+  it("rehydrates compact immutable report snapshots before saving a listening review", async () => {
+    process.env.SUPABASE_URL = "https://reson8-test.supabase.co";
+    process.env.SUPABASE_SECRET_KEY = "test-service-role-key";
+    const arrangement = {
+      analysisVersion: "arrangement-v3",
+      status: "INFERRED_PROVISIONAL",
+      arrangementAnalysis: { status: "INFERRED_PROVISIONAL", sections: [{ label: "Section 1", startSeconds: 0, endSeconds: 60, status: "ABSTAINED" }], transitions: [] },
+      vocalIntervals: [],
+      vocalSummary: { voicePresence: "undetermined", coverageRatio: 0.2 },
+      energyOverTime: [{ timeSeconds: 0, value: 0.4 }, { timeSeconds: 60, value: 0.6 }],
+      energyOverTimeMethod: "MEASURED_MASTER_ENERGY",
+      windowDiagnostics: [{ index: 1, rawScore: 0.2 }],
+    };
+    const harmonicFeatures = { tonalResolution: { status: "UNCONFIRMED", candidates: [] } };
+    const vocalFeatures = { analysisMode: "MIXED_MASTER_ONLY", vocalConfidenceStatus: "PROVISIONAL" };
+    const rhythmFeatures = { tempo: null, tempoStatus: "UNCONFIRMED" };
+    const sonicDna = {
+      durationSeconds: 60, analysisVersion: "sonic-v4", decoderVersion: "decoder-v2",
+      provenance: "uploaded_audio_master", evidenceClass: "OBSERVED",
+      harmonicFeatures, vocalFeatures, rhythmFeatures, vocalArrangementAnalysis: arrangement,
+      loudnessRangeLu: null, truePeakDbfs: null, genreClassification: null, genreContext: [],
+    };
+    const reportInput = {
+      auditId: "job-compact-review", generatedAt: "2026-12-20T14:12:27.000Z", executionMode: "master",
+      evidence: { sourceType: "master_audio", artist: "Snapshot Artist", title: "Snapshot Track", metadataSources: [] },
+      sonicDna, assessment: { executiveSummary: "Immutable assessment from original report." },
+      realMasterContract: null, marketPlacement: { version: "snapshot-market-plan" }, marketObservations: [],
+      tonalResolution: harmonicFeatures.tonalResolution, vocalAndSectionPageData: arrangement,
+    } as any;
+    const snapshot = compactStoredReportReplayInput(reportInput);
+    const storedDna = {
+      analysis_version: "sonic-v4",
+      raw_features: { durationSeconds: 60, analysisVersion: "sonic-v4", decoderVersion: "decoder-v2", vocalArrangementAnalysis: arrangement, loudnessRangeLu: null, truePeakDbfs: null, genreClassification: null },
+      harmonic_features: harmonicFeatures, vocal_features: vocalFeatures, rhythm_features: rhythmFeatures,
+    };
+    const job = { id: "job-compact-review", status: "completed", source_audio_path: "job-compact-review/master.wav", duration_seconds: 60, source_type: "master_audio", completed_at: "2026-12-20T14:12:27.000Z" };
+    const events: Array<Record<string, unknown>> = [{
+      event_type: "report_generated", status: "completed", created_at: reportInput.generatedAt,
+      payload: { tier: "full", reportInput: snapshot },
+    }];
+    const reports: Array<Record<string, unknown>> = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      const method = init?.method ?? "GET";
+      if (url.pathname.endsWith("/rest/v1/audit_jobs")) {
+        return new Response(JSON.stringify([job]), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url.pathname.endsWith("/rest/v1/sonic_dna")) {
+        return new Response(JSON.stringify([storedDna]), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url.pathname.endsWith("/rest/v1/audit_events")) {
+        if (method === "POST") {
+          const inserted = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+          events.push({ ...inserted, created_at: "2026-12-20T15:00:00.000Z" });
+          return new Response(JSON.stringify({ id: "event-" + events.length }), { status: 201, headers: { "content-type": "application/json" } });
+        }
+        return new Response(JSON.stringify(events), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url.pathname.endsWith("/rest/v1/audit_reports")) {
+        if (method === "POST") {
+          reports.push(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
+          return new Response(null, { status: 201 });
+        }
+        const tier = url.searchParams.get("tier")?.replace(/^eq\./, "");
+        const latest = reports.filter(row => row.tier === tier).sort((a, b) => Number(b.version) - Number(a.version)).slice(0, 1);
+        return new Response(JSON.stringify(latest), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url.pathname.includes("/storage/v1/object/audit-reports") && method === "POST") {
+        return new Response(JSON.stringify({ Key: url.pathname }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      throw new Error("Unexpected Supabase request: " + method + " " + url.pathname);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await createSupabaseAuditStore().saveListeningReview("job-compact-review", {
+      overallNotes: "The reviewed section is intentionally abstained.",
+      decisions: [{ timeSeconds: 12, category: "vocal", decision: "confirm" }],
+    });
+
+    expect(result).toEqual({ revision: 1, sampleVersion: 1, fullVersion: 1 });
+    const generated = vi.mocked(ensurePdfReport).mock.calls;
+    expect(generated).toHaveLength(2);
+    expect(generated[0][0]).toMatchObject({
+      auditId: "job-compact-review",
+      sonicDna: { durationSeconds: 60, analysisVersion: "sonic-v4" },
+      assessment: { executiveSummary: "Immutable assessment from original report." },
+      evidence: { humanListeningReview: { overallNotes: "The reviewed section is intentionally abstained." } },
+    });
+    expect(generated[0][0]).not.toHaveProperty("schemaVersion");
+    expect(events.some(event => event.event_type === "human_listening_review_regenerated")).toBe(true);
+  });
+
   it("does not persist an annotation when either report tier cannot be regenerated", async () => {
     process.env.SUPABASE_URL = "https://reson8-test.supabase.co";
     process.env.SUPABASE_SECRET_KEY = "test-service-role-key";
