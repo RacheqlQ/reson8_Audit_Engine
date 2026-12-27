@@ -417,7 +417,7 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
     && !["artist", "title", "album"].some(hasConflict);
   const identityDisclosure = recordingIdentityReconciled
     ? "Artist, title and album fields match across the available records."
-      + (platformDateContext || " Release date and identifiers remain subject to independent source review.")
+      + (platformDateContext || " release date and identifiers remain subject to independent source review.")
     : releaseDateReconciled && appleDate
       ? "The canonical release date is established from Apple Music (" + appleDate + "). Artist, title, album and identifiers retain their field-level review status."
       : releaseDateReconciled
