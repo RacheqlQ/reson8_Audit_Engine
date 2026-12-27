@@ -641,3 +641,36 @@ describe("production transition evidence references", () => {
     }
   });
 });
+
+
+describe("neutral macro-section consolidation", () => {
+  it("groups short evidence-compatible neutral fragments but preserves strong measured transitions", async () => {
+    const { mergeAdjacentSameRoleFragments } = await import("../src/audio/energy-arrangement-analysis.js");
+    const base = {
+      role: "Section" as const, vector: [1, 0], meanDb: -20, slope: 0.01,
+      lowBand: 0.2, flux: 0.2, vocal: 0.4, relativeEnergy: 0.45, confidence: 0.25,
+    };
+    const result = mergeAdjacentSameRoleFragments([
+      { ...base, start: 0, end: 8, cluster: 1, boundaryNovelty: 0 },
+      { ...base, start: 8, end: 16, cluster: 2, vector: [0.8, 0.6], meanDb: -20.7, boundaryNovelty: 0.62 },
+      { ...base, start: 16, end: 24, cluster: 3, vector: [0.82, 0.57], meanDb: -20.4, boundaryNovelty: 0.71 },
+      { ...base, start: 24, end: 32, cluster: 4, vector: [0, 1], meanDb: -16, boundaryNovelty: 0.96 },
+    ]);
+    expect(result).toHaveLength(2);
+    expect(result[0]).toMatchObject({ start: 0, end: 24, role: "Section" });
+    expect(result[1]).toMatchObject({ start: 24, end: 32, role: "Section" });
+  });
+
+  it("does not merge neutral fragments when their measured vocal activity changes materially", async () => {
+    const { mergeAdjacentSameRoleFragments } = await import("../src/audio/energy-arrangement-analysis.js");
+    const base = {
+      role: "Section" as const, vector: [1, 0], meanDb: -20, slope: 0.01,
+      lowBand: 0.2, flux: 0.2, relativeEnergy: 0.45, confidence: 0.25,
+    };
+    const result = mergeAdjacentSameRoleFragments([
+      { ...base, start: 0, end: 8, cluster: 1, vocal: 0.1, boundaryNovelty: 0 },
+      { ...base, start: 8, end: 16, cluster: 2, vocal: 0.8, boundaryNovelty: 0.6 },
+    ]);
+    expect(result).toHaveLength(2);
+  });
+});
