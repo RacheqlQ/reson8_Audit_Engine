@@ -856,13 +856,17 @@ function recommendationsBlock(
   }
   const externalResearch=record(evidence.externalResearch);
   const researchScope={artist:clean(evidence.artist)||clean(evidence.artistName),title:clean(evidence.title)||clean(evidence.trackTitle),genre:suppliedGenre||audioGenre};
-  const compactExternalResearch=array(externalResearch.items).map(record).filter(item =>
-    typeof item.title==="string"&&typeof item.sourceUrl==="string"&&/^https:\/\//i.test(item.sourceUrl)
-      &&isRelevantExternalResearchItem(item,researchScope)
-  ).slice(0,2);
+  const compactExternalResearch=array(externalResearch.items).map(record).filter(item => {
+    const title=clean(item.title),summary=clean(item.summary);
+    const genreTerm=researchScope.genre.toLowerCase();
+    const genreContextMatches=Boolean(genreTerm&&(title+" "+summary).toLowerCase().includes(genreTerm));
+    return typeof item.sourceUrl==="string"&&/^https:\/\//i.test(item.sourceUrl)
+      &&(item.researchScope==="genre_scene"||(item.use==="context_only"&&genreContextMatches));
+  }).slice(0,2);
   if(compactExternalResearch.length){
-    lines.push("EXTERNAL RESEARCH CONTEXT (CONTEXT ONLY; NOT AUDIENCE OR DEMAND EVIDENCE): "+
+    lines.push("EXTERNAL RESEARCH CONTEXT (CONTEXT ONLY; NOT AUDIENCE EVIDENCE; NOT DEMAND EVIDENCE): "+
       compactExternalResearch.map(item=>clean(item.sourceName)+" — "+clean(item.title)+
+        (clean(item.summary)?": "+clean(item.summary).slice(0,140):"")+
         (clean(item.retrievedAt)?" (retrieved "+clean(item.retrievedAt).slice(0,10)+")":"")+
         " ["+clean(item.sourceUrl)+"]").join("; ")+".");
   }
