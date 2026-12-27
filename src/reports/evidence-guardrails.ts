@@ -759,17 +759,6 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     :outerReleaseDateReconciled
       ?"The release date is established from the available catalogue records; remaining release identifiers and edition details remain subject to independent source reconciliation."
       :"Release details remain subject to independent source reconciliation.";
-  const releaseDateIsReconciled=isReleaseDateIndependentlyReconciled(sourceEvidence);
-  const releaseDateSourceRows=[...(Array.isArray(sourceEvidence.metadataSources)?sourceEvidence.metadataSources:[]),...(Array.isArray(sourceEvidence.catalogSources)?sourceEvidence.catalogSources:[])]
-    .filter((row):row is Record<string,unknown>=>Boolean(row&&typeof row==="object"&&!Array.isArray(row)));
-  const appleReleaseDateRow=releaseDateSourceRows.find(row=>String(row.platform??row.provider??row.source??"").toLowerCase().replace(/[^a-z0-9]/g,"")==="applemusic");
-  const appleReleaseDateValue=appleReleaseDateRow?.releaseDate??(appleReleaseDateRow?.fields&&typeof appleReleaseDateRow.fields==="object"?(appleReleaseDateRow.fields as Record<string,unknown>).releaseDate:undefined);
-  const appleCanonicalReleaseDate=typeof appleReleaseDateValue==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(appleReleaseDateValue.slice(0,10))?appleReleaseDateValue.slice(0,10):"";
-  const releaseIdentityDisclosure=releaseDateIsReconciled&&appleCanonicalReleaseDate
-    ?"Apple Music lists the canonical release date as "+appleCanonicalReleaseDate+"; remaining release identifiers and edition details remain subject to independent source reconciliation."
-    :releaseDateIsReconciled
-      ?"The release date is established from the available catalogue records; remaining release identifiers and edition details remain subject to independent source reconciliation."
-      :"Release details remain subject to independent source reconciliation.";
   const genreValue=sourceGenre;
   const genreProviderValue=genreProvider;
   const recognizedGenreSource=Boolean(genreProviderValue&&sourceRows.some(row=>String(row.provider??row.platform??"").trim().toLowerCase()===genreProviderValue.toLowerCase()&&["recognized","matched","cross_checked"].includes(String(row.status??"").trim().toLowerCase())));
