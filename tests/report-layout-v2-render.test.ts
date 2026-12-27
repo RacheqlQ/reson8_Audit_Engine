@@ -3734,6 +3734,8 @@ describe("Human Nature A&R report regressions", () => {
     expect(model.suggested.sections.every(section => section.adjustment === 0)).toBe(true);
     expect(model.summary).toMatch(/section-aware editorial energy target/i);
     expect(model.summary).toMatch(/human listening review/i);
+    expect(model.summary).not.toMatch(/role hypotheses|may be (?:Intro|Chorus|Verse)/i);
+    expect(model.summary).toMatch(/sections retain neutral labels|section numbers identify boundaries/i);
     expect(model.summary).not.toMatch(/reference-song|role-level energy priors|exact artist\/title match/i);
     expect(model.suggested.sections.map(section => section.ruleFired).join(" ")).not.toContain("REFERENCE_ARRANGEMENT_ENERGY_PRIOR");
   });
