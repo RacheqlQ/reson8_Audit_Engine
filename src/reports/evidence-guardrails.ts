@@ -456,7 +456,7 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
         );
       }
       if (releaseDateReconciled && appleDate) {
-        result = result.replace(/[^.!?]*\brelease details remain subject to independent source (?:review|reconciliation)\b[^.!?]*[.!?]?/gi, releaseIdentityDisclosure);
+        result = result.replace(/[^.!?]*\brelease details remain subject to independent source (?:review|reconciliation)\b[^.!?]*[.!?]?/gi, "Remaining release identifiers and edition details remain subject to independent source review.");
       }
       if (!releaseDateReconciled) {
         result = result.replace(
