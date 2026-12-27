@@ -14,6 +14,11 @@ import { buildReconciledArIntelligence, hasExecutableCampaignBrief } from "./v2/
 import { adaptReportV2 } from "./v2/adapters.js";
 import { buildStrengthRiskSummary, buildSwotSmartLines, buildSwotSmartSections } from "./v2/render.js";
 
+/** The cover must use the same reconciled release-date projection as the identity and lifecycle pages. */
+export function coverReleaseDateDisplay(input:AuditReportInput):string {
+ const release=buildReconciledArIntelligence(input).releaseDate;
+ return release.verdict==="DETERMINED"?release.date:"Pending source review";
+}
 export function strengthRiskChartDisclosure():string{
  return "Counts evidence-backed inferences across Strengths, Weaknesses, Opportunities and Threats. Proposed opportunities and generic fallback statements are not counted; the category counts are not a severity score or target number.";
 }
@@ -158,11 +163,8 @@ function cover(pdf:PDFDocument,input:AuditReportInput,f:{regular:PDFFont;bold:PD
  drawPublicText(p,coverVerdictLabel(input).toUpperCase(),{x:M+18,y:292,size:15,font:f.bold,color:C.white});add("cover-verdict",M+18,289,180,22);
  drawPublicText(p,"EVIDENCE STATUS",{x:W-M-116,y:326,size:7,font:f.bold,color:C.teal});add("cover-evidence-status-label",W-M-116,323,105,9);
  drawPublicText(p,"Not a commercial guarantee",{x:W-M-116,y:292,size:7,font:f.bold,color:C.white});add("cover-evidence-status-value",W-M-116,289,105,12);
- const releaseDateValue=text(input.evidence.releaseDate);
- const releaseDateSource=metadataFieldSource(input.evidence,"releaseDate");
- const releaseDateStatus=metadataFieldStatus(input.evidence,"releaseDate");
- const releaseDateVerified=Boolean(releaseDateValue&&releaseDateSource!=="Field source: unavailable"&&!/conflict|unavailable|not supplied|synthetic/i.test(releaseDateStatus));
- const dateLines=wrap("Audit Date: "+input.generatedAt.slice(0,10)+" · Release Date: "+(releaseDateVerified?releaseDateValue:"Pending source review"),f.regular,8,W-2*M);
+ const releaseDateDisplay=coverReleaseDateDisplay(input);
+ const dateLines=wrap("Audit Date: "+input.generatedAt.slice(0,10)+" · Release Date: "+releaseDateDisplay,f.regular,8,W-2*M);
  let dateY=210;for(let n=0;n<dateLines.length;n++){drawPublicText(p,dateLines[n],{x:M,y:dateY,size:8,font:f.regular,color:C.muted});add("cover-date-version-"+n,M,dateY-2,W-2*M,11);dateY-=12;}
  const versionLines=wrap("Report version "+input.assessment.assessmentVersion,f.regular,7,W-2*M);
  let versionY=dateY-2;for(let n=0;n<versionLines.length;n++){drawPublicText(p,versionLines[n],{x:M,y:versionY,size:7,font:f.regular,color:C.muted});add("cover-version-"+n,M,versionY-2,W-2*M,10);versionY-=11;}

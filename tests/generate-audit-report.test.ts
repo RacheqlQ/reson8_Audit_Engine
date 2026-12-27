@@ -1,7 +1,8 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe,expect,it,vi } from "vitest";
-import { buildArNotesDecisionContext,checkLayout,checkPageDensity,chartLayoutIssuesForReport,coverVerdictLabel,generateAuditReport,metadataFieldSource,normalizeReportText,paginateArNotesSummary,planAuditReportPages,sonicDashboardRowsForReport,chartsForSection,strengthRiskChartDisclosure,catalogPopularityEvidenceLine,type AuditReportInput } from "../src/reports/generate-audit-report.js";
+import { buildArNotesDecisionContext,checkLayout,checkPageDensity,chartLayoutIssuesForReport,coverVerdictLabel,generateAuditReport,metadataFieldSource,normalizeReportText,paginateArNotesSummary,planAuditReportPages,sonicDashboardRowsForReport,chartsForSection,strengthRiskChartDisclosure,catalogPopularityEvidenceLine,coverReleaseDateDisplay,type AuditReportInput } from "../src/reports/generate-audit-report.js";
 import { fullAudioFixture,partialAudioFixture,metadataOnlyFixture,longFormAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
+import { humanNatureAuditInput } from "../scripts/fixtures/human-nature-audit-input.mjs";
 import { buildMarketPlacementPlan } from "../src/strategy/market-placement.js";
 import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
 import { buildStrengthRiskChartRows,chartEvidenceIntegrityErrors,chartPanelDisplayStatus,chartPanelHeight,constellationLabelLineCount } from "../src/reports/charts.js";
@@ -785,3 +786,16 @@ it("withholds promotional templates while retaining evidence-gathering actions w
  expect(report).not.toContain("Create a lyric video");
 });
 
+
+describe("legacy PDF cover release-date projection", () => {
+ it("uses the canonical Apple Music date rather than the stale top-level TIDAL date", () => {
+  const input = structuredClone(humanNatureAuditInput) as unknown as AuditReportInput;
+  expect(input.evidence.releaseDate).toBe("1982-11-30");
+  expect(coverReleaseDateDisplay(input)).toBe("1982-11-29");
+ });
+ it("does not promote a raw date without authoritative source evidence", () => {
+  const input = structuredClone(humanNatureAuditInput) as unknown as AuditReportInput;
+  input.evidence = { ...input.evidence, catalogSources: [], metadataSources: [], fieldProvenance: {} };
+  expect(coverReleaseDateDisplay(input)).toBe("Pending source review");
+ });
+});
