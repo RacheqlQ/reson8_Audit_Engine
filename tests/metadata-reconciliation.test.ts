@@ -2,6 +2,16 @@ import { describe, expect, it } from "vitest";
 import { metadataEvidenceStatus, metadataFieldStatuses, reconcileMetadata } from "../src/metadata/ReconciliationEngine.js";
 
 describe("Metadata reconciliation", () => {
+  it("keeps Apple Music canonical release date available when another DSP reports a different date", () => {
+    const reconciliation = reconcileMetadata({
+      apple_music: { title: "Human Nature", artist: "Michael Jackson", releaseDate: "1982-11-29" },
+      tidal: { title: "Human Nature", artist: "Michael Jackson", releaseDate: "1982-11-30" },
+    });
+    expect(reconciliation.identity.releaseDate).toBe("1982-11-29");
+    expect(reconciliation.releaseContextDifferences.some(item => item.field === "releaseDate")).toBe(true);
+    expect(metadataFieldStatuses(reconciliation).releaseDate).toBe("single_source");
+  });
+
   it("marks matching independent provider identity as reconciled", () => {
     const result = reconcileMetadata({
       spotify: {
