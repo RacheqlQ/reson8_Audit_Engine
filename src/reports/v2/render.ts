@@ -3802,7 +3802,7 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
   const differingValues=conflict??releaseDifference;
   const releaseDateRecords=(key==="releaseDate"?[...arr(e.metadataSources),...arr(e.catalogSources)]:[]).map(value=>rec(value));
   const releaseDateClaims=[...new Set(releaseDateRecords.flatMap(item=>{
-   const rawProvider=str(item.platform??item.provider,"");
+   const rawProvider=str(item.platform??item.provider??item.source,"");
    const provider=/^tidal$/i.test(rawProvider)?"Tidal":/^apple_music$/i.test(rawProvider)?"Apple Music":rawProvider.replace(/_/g," ").replace(/\b\w/g,letter=>letter.toUpperCase());
    const date=str(item.releaseDate??rec(item.fields).releaseDate??rec(item.metadata).releaseDate??rec(item.catalogMetadata).releaseDate,"").slice(0,10);
    return provider&&/^\d{4}-\d{2}-\d{2}$/.test(date)?[provider+": "+date]:[];
@@ -3848,7 +3848,7 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
  const columns=[78,164,128,141],labels=["FIELD","VALUE","STATUS","SOURCE"];
  const sourceName=(value:unknown)=>{
   const sourceText=str(value,"");
-  if(/Apple Music \\(canonical\\)/i.test(sourceText)&&/platform date:/i.test(sourceText))
+  if(/Apple Music \(canonical\)/i.test(sourceText)&&/platform date:/i.test(sourceText))
    return "Apple Music canonical; Tidal context";
   if(/Apple Music/i.test(sourceText)&&/(?:Audio file tags|ID3)/i.test(sourceText))
    return /value-level attribution unavailable/i.test(sourceText)?"Apple Music + ID3/audio tags; value mapping unavailable":"Apple Music + ID3/audio tags; field-level match";
