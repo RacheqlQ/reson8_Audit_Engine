@@ -452,7 +452,7 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
         );
         result = result.replace(
           /[^.!?]*\b(?:RECONCILED|reconciled)\s+(?:release|catalog(?:ue)?)\s+(?:details|identity|metadata)[^.!?]*[.!?]?/g,
-          "Release details remain subject to independent source reconciliation.",
+          releaseIdentityDisclosure,
         );
       }
       if (releaseDateReconciled && appleDate) {
@@ -806,7 +806,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   if(hasSourceReturnedGenre&&typeof mutableAssessment.verificationMethod!=="string")mutableAssessment.verificationMethod="";
   if(typeof mutableAssessment.verificationMethod==="string"){
     const disclosures:string[]=[];
-    if(!identityFullyReconciled&&!/release (?:identifiers|details) remain subject to independent source reconciliation/i.test(mutableAssessment.verificationMethod))disclosures.push(releaseIdentityDisclosure);
+    if(!identityFullyReconciled&&!/(?:Apple Music lists the canonical release date|remaining release identifiers and edition details remain subject to independent source reconciliation)/i.test(mutableAssessment.verificationMethod))disclosures.push(releaseIdentityDisclosure);
     if(!reconciledFields.includes("genre")&&!/(?:one source \(|genre (?:is not independently|tags have not been source-reconciled)|page 2 records genre as unavailable)/i.test(mutableAssessment.verificationMethod)){
       disclosures.push(genreValue&&recognizedGenreSource
         ?"One source ("+genreProviderValue+") lists "+genreValue+"; provider genre tags have not been independently source-reconciled."
