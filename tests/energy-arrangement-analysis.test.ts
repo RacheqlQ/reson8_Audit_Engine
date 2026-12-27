@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeEnergyFirstArrangement, attachPerturbationDiagnostic, hasIndependentChorusRoleEvidence, hasIndependentVerseRoleEvidence, loadReferenceArrangementCorpus, matchReferenceArrangements, referenceBoundaryAffinity, mergeAdjacentSameRoleFragments } from "../src/audio/energy-arrangement-analysis.js";
+import { analyzeEnergyFirstArrangement, attachPerturbationDiagnostic, hasIndependentPhraseBoundaryEvidence, hasIndependentChorusRoleEvidence, hasIndependentVerseRoleEvidence, loadReferenceArrangementCorpus, matchReferenceArrangements, referenceBoundaryAffinity, mergeAdjacentSameRoleFragments } from "../src/audio/energy-arrangement-analysis.js";
 import type { AnalysisWindow } from "../src/audio/vocal-arrangement-analysis.js";
 import type { CanonicalSectionRole } from "../src/audio/energy-arrangement-analysis.js";
 
@@ -23,6 +23,14 @@ function windowsForTrack(durationSeconds: number, energyByBlock: number[], block
 }
 
 describe("energy-first arrangement analysis", () => {
+  it("rejects isolated weak novelty cues but accepts strong or corroborated boundaries", () => {
+    expect(hasIndependentPhraseBoundaryEvidence(0.12, 0.2, 0.02)).toBe(false);
+    expect(hasIndependentPhraseBoundaryEvidence(0.02, 1.4, 0.02)).toBe(false);
+    expect(hasIndependentPhraseBoundaryEvidence(0.02, 0.2, 0.2)).toBe(false);
+    expect(hasIndependentPhraseBoundaryEvidence(0.12, 1.4, 0.02)).toBe(true);
+    expect(hasIndependentPhraseBoundaryEvidence(0.28, 0.2, 0.02)).toBe(true);
+    expect(hasIndependentPhraseBoundaryEvidence(0.02, 0.2, 0.42)).toBe(true);
+  });
   it("does not call a repeated lower-energy passage a Verse without an independently supported Chorus", () => {
     const repeatedVerseCandidate = {
       repeated: true, vocalCoverage: 0.48, relativeEnergy: 0.42,
