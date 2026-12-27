@@ -3826,7 +3826,7 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
   const fieldCrossChecked=reconciledFields.includes(key.toLowerCase())||reconciledFields.includes(label.toLowerCase());
   const source=key==="releaseDate"&&releaseDateDetermined&&canonicalAppleDate
    ?distinctReleaseDateValues.length>1
-    ?["Apple Music (canonical)",...releaseDateClaims.filter(claim=>!/^Apple Music: /i.test(claim)).map(claim=>claim.replace(/^([^:]+): (.+)$/,"$1 (platform date: $2)"))].join("  ·  ")
+    ?["Apple Music (canonical)",...releaseDateClaims.filter(claim=>!/^Apple Music: /i.test(claim)).map(claim=>claim.replace(/^Tidal: /,"TIDAL: ").replace(/^([^:]+): (.+)$/,"$1 (platform date: $2)"))].join("  ·  ")
     :releaseDateClaims.length>1
      ?"Apple Music (canonical) + "+releaseDateClaims.filter(claim=>!/^Apple Music: /i.test(claim)).map(claim=>claim.split(":")[0]).join(" + ")+" (same date)"
      :"Apple Music (canonical)"
