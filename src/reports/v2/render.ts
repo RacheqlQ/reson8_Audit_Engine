@@ -3796,29 +3796,42 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
   const differingValues=conflict??releaseDifference;
   const releaseDateRecords=(key==="releaseDate"?arr(e.metadataSources).length?arr(e.metadataSources):arr(e.catalogSources):[]).map(value=>rec(value));
   const releaseDateClaims=releaseDateRecords.flatMap(item=>{
-   const provider=str(item.platform??item.provider,"").replace(/_/g," ").replace(/\b\w/g,letter=>letter.toUpperCase());
+   const rawProvider=str(item.platform??item.provider,"");
+   const provider=/^tidal$/i.test(rawProvider)?"TIDAL":/^apple_music$/i.test(rawProvider)?"Apple Music":rawProvider.replace(/_/g," ").replace(/\\b\\w/g,letter=>letter.toUpperCase());
    const date=str(item.releaseDate??rec(item.fields).releaseDate??rec(item.metadata).releaseDate??rec(item.catalogMetadata).releaseDate,"").slice(0,10);
-   return provider&&/^\d{4}-\d{2}-\d{2}$/.test(date)?[provider+": "+date]:[];
+   return provider&&/^\\d{4}-\\d{2}-\\d{2}$/.test(date)?[provider+": "+date]:[];
   });
   const distinctReleaseDateValues=[...new Set(releaseDateClaims.map(claim=>claim.slice(claim.lastIndexOf(": ")+2)))];
-  // When providers agree, show the canonical date in VALUE and keep provider
-  // attribution in SOURCE. Preserve platform dates in VALUE only when they differ.
-  const value=releaseDateClaims.length&&distinctReleaseDateValues.length===1
-   ?distinctReleaseDateValues[0]
-   :releaseDateClaims.length?releaseDateClaims.join("  ·  "):differingValues?arr(differingValues.values).map(v=>str(v,"")).filter(Boolean).join(" vs "):Array.isArray(raw)?raw.map(v=>str(v,"")).filter(Boolean).join(", "):str(raw,"Unavailable");
+  const releaseDateDetermined=key==="releaseDate"&&buildReleaseDateStatus(input).verdict==="DETERMINED";
+  const appleDateClaim=releaseDateClaims.find(claim=>/^Apple Music: /i.test(claim));
+  const canonicalAppleDate=appleDateClaim?.slice(appleDateClaim.lastIndexOf(": ")+2)??"";
+  // The VALUE column shows the canonical Apple Music date. Other platform
+  // dates remain attributed in SOURCE so they cannot be mistaken for the
+  // canonical release date.
+  const value=key==="releaseDate"&&releaseDateDetermined&&canonicalAppleDate
+   ?canonicalAppleDate
+   :releaseDateClaims.length&&distinctReleaseDateValues.length===1
+    ?distinctReleaseDateValues[0]
+    :releaseDateClaims.length?releaseDateClaims.join("  ·  "):differingValues?arr(differingValues.values).map(v=>str(v,"")).filter(Boolean).join(" vs "):Array.isArray(raw)?raw.map(v=>str(v,"")).filter(Boolean).join(", "):str(raw,"Unavailable");
   const sourceLabel=metadataFieldSource(sourceEvidence,key);
   const checkedSources=arr(e.metadataSourcesChecked).map(value=>str(value,"")).filter(Boolean);
   const reconciledFields=arr(rec(e.reconciliation).reconciledFields).map(value=>str(value,"").toLowerCase());
   const fieldCrossChecked=reconciledFields.includes(key.toLowerCase())||reconciledFields.includes(label.toLowerCase());
-  const source=releaseDateClaims.length
-   ?releaseDateClaims.map(claim=>claim.split(":")[0]).join(" + ")+" (platform-reported dates)"
-   :(conflict||releaseDifference)&&checkedSources.length>1
-    ?checkedSources.every(value=>/^(?:apple_music|id3)$/i.test(value))?"Multiple sources checked":checkedSources.join(" + ")+" (value-level attribution unavailable)"
-    :fieldCrossChecked&&checkedSources.length>1
-     ?checkedSources.join(" + ")+" (field-level match)"
-     :sourceLabel.replace("Field source: ","");
+  const source=key==="releaseDate"&&releaseDateDetermined&&canonicalAppleDate
+   ?distinctReleaseDateValues.length>1
+    ?["Apple Music (canonical)",...releaseDateClaims.filter(claim=>!/^Apple Music: /i.test(claim)).map(claim=>claim.replace(/^([^:]+): (.+)$/,"$1 (platform date: $2)"))].join("  ·  ")
+    :releaseDateClaims.length>1
+     ?"Apple Music + "+releaseDateClaims.filter(claim=>!/^Apple Music: /i.test(claim)).map(claim=>claim.split(":")[0]).join(" + ")+" (same date)"
+     :"Apple Music (canonical)"
+   :releaseDateClaims.length
+    ?releaseDateClaims.map(claim=>claim.split(":")[0]).join(" + ")+" (platform-reported dates)"
+    :(conflict||releaseDifference)&&checkedSources.length>1
+     ?checkedSources.every(value=>/^(?:apple_music|id3)$/i.test(value))?"Multiple sources checked":checkedSources.join(" + ")+" (value-level attribution unavailable)"
+     :fieldCrossChecked&&checkedSources.length>1
+      ?checkedSources.join(" + ")+" (field-level match)"
+      :sourceLabel.replace("Field source: ","");
   const fieldStatus=metadataFieldStatus(sourceEvidence,key);
-  const releaseDateDetermined=key==="releaseDate"&&buildReleaseDateStatus(input).verdict==="DETERMINED";
+
   const releaseDateUnverified=key==="releaseDate"&&!releaseDateDetermined
     &&(releaseDateClaims.length>1||Boolean(releaseDifference)||conflicts.some(item=>item.field==="releaseDate"));
   const status=releaseDateDetermined?"DETERMINED":releaseDateUnverified?"UNVERIFIED":conflict?"Conflict":releaseDifference&&key!=="releaseDate"?"Release variant":fieldStatus.startsWith("Available")&&source!=="unavailable"?"Source-returned":identityStatusLabel(fieldStatus);
