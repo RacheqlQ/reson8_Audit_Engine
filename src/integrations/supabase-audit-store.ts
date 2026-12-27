@@ -233,6 +233,31 @@ export function createSupabaseAuditStore(
       const payload = event.payload as Record<string, unknown> | null;
       if (payload && payload.reportInput) {
         let reportInput = payload.reportInput as Record<string, unknown>;
+        // Full-report events intentionally store schema 2.x replay snapshots,
+        // not renderer-ready inputs. Rehydrate compact snapshots from the
+        // canonical Sonic DNA row and the immutable snapshot before returning
+        // them to report regeneration callers.
+        const snapshotSchemaVersion = String(reportInput.schemaVersion ?? "");
+        if (snapshotSchemaVersion === "2.1.0" || snapshotSchemaVersion === "2.0.0") {
+          const [jobResult, dnaResult] = await Promise.all([
+            admin.from("audit_jobs").select("*").eq("id", jobId).maybeSingle(),
+            admin.from("sonic_dna").select("*").eq("audit_job_id", jobId).maybeSingle(),
+          ]);
+          if (jobResult.error) throw new Error("Unable to rebuild report input from audit job");
+          if (dnaResult.error) throw new Error("Unable to rebuild report input from Sonic DNA");
+          const recovered = buildStoredAuditReportInput({
+            job: jobResult.data as Record<string, unknown> | null,
+            sonicDna: dnaResult.data as Record<string, unknown> | null,
+            // Immutable report snapshots carry the exact assessment used to
+            // generate the original report; do not substitute mutable rows.
+            assessment: null,
+            events: (events ?? []) as Array<Record<string, unknown>>,
+          });
+          if (!recovered) {
+            throw new Error("The saved report snapshot could not be safely reconstructed; no review was saved");
+          }
+          reportInput = recovered as unknown as Record<string, unknown>;
+        }
         const snapshotGeneratedAt = Math.max(
           Date.parse(String(event.created_at ?? "")) || 0,
           Date.parse(String(reportInput.generatedAt ?? "")) || 0,
