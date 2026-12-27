@@ -360,7 +360,7 @@ export interface MergeableArrangementFragment {
 export function mergeAdjacentSameRoleFragments<T extends MergeableArrangementFragment>(
   fragments: T[], maxGapSeconds = 0.15, minimumSimilarity = 0.9,
 ): T[] {
-  const mergeableRoles = new Set(["Verse", "Pre-Chorus", "Chorus", "Bridge", "Instrumental", "Breakdown"]);
+  const mergeableRoles = new Set(["Verse", "Pre-Chorus", "Chorus", "Bridge", "Instrumental", "Breakdown", "Section", "Unclassified"]);
   const merged: T[] = [];
   for (const fragment of fragments) {
     const previous = merged[merged.length - 1];
@@ -385,8 +385,9 @@ export function mergeAdjacentSameRoleFragments<T extends MergeableArrangementFra
       (fragment.boundaryNovelty ?? 1) < 0.9;
     const sameClusterMerge = !!previous && sameCluster && featureSimilarity >= minimumSimilarity &&
       // A recurrence cluster identifies a family, not one continuous occurrence.
-      // Keep full phrase-length repetitions separate; only collapse short detector fragments.
-      Math.min(leftDuration, rightDuration) <= 12;
+      // Keep full phrase-length repetitions and strong measured transitions separate;
+      // only collapse short detector fragments with a compatible leading boundary.
+      Math.min(leftDuration, rightDuration) <= 12 && (fragment.boundaryNovelty ?? 1) < 0.9;
     if (!previous || !mergeableRoles.has(fragment.role) || fragment.role !== previous.role ||
       gap < -0.05 || gap > maxGapSeconds || (!sameClusterMerge && !safeContinuation)) {
       merged.push({ ...fragment });
