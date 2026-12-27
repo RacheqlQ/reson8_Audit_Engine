@@ -2031,15 +2031,15 @@ function drawAandRRecommendationsPanel(page:PDFPage, block:Block, x:number, top:
  });
  const availableHeight=top-43-(bottom+17);
  let bodySize=8.0;
- let lineStep=bodySize*1.14;
+ let lineStep=bodySize*1.12;
  let textWidth=width-24;
  let laidOut=paragraphs.map(item=>({...item,lines:wrap(item.body,fonts.regular,bodySize,textWidth)}));
  const requiredHeight=()=>laidOut.reduce((sum,item)=>sum+(item.heading?bodySize*1.18:0)+item.lines.length*lineStep+bodySize*.18,0);
  // Preserve every evidence-gated workstream. Use the panel width and compact
  // but readable leading before reducing type; never clip or silently omit copy.
- while(requiredHeight()>availableHeight&&bodySize>6.4){
-  bodySize=Math.max(6.4,bodySize-.2);
-  lineStep=bodySize*1.14;
+ while(requiredHeight()>availableHeight&&bodySize>5.8){
+  bodySize=Math.max(5.8,bodySize-.2);
+  lineStep=bodySize*1.12;
   laidOut=paragraphs.map(item=>({...item,lines:wrap(item.body,fonts.regular,bodySize,textWidth)}));
  }
  if(requiredHeight()>availableHeight){
@@ -5140,7 +5140,11 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    const regional=page4Blocks.find(block=>block.label==="REGIONAL MARKET MAP")!;
    const recommendations=page4Blocks.find(block=>block.label==="A&R RECOMMENDATIONS")!;
    const visuals=(regional as Block & {marketVisuals?:RegionalMarketVisual[]}).marketVisuals??[];
-   const mapHeight=PAGE4_REGIONAL_MAP_HEIGHT;
+   // The regional map and recommendations share a fixed page. Give the
+   // recommendations more vertical room when source-rich copy is present;
+   // the map remains visible and scales within its reserved panel.
+   const recommendationLength=recommendations.value.length;
+   const mapHeight=recommendationLength>3600?190:recommendationLength>2400?210:PAGE4_REGIONAL_MAP_HEIGHT;
    drawRegionalMarketPanel(pdf,page,visuals,regional.value,M,top,W-2*M,mapHeight,fonts);
    const recommendationTop=top-mapHeight-gap;
    const recommendationHeight=recommendationTop-76;

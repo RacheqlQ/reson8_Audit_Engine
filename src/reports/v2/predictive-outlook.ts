@@ -757,10 +757,6 @@ function recommendationsBlock(
   const promotion=fixture?{}:record(assessment.promotionPlan??assessment.releaseStrategy);
   const suppliedGenre=clean(evidence.genre);
   const audioGenre=clean(record(audio.genreClassification).primaryGenre);
-  const externalResearch=record(evidence.externalResearch);
-  const externalResearchItems=array(externalResearch.items).map(record).filter(item =>
-    typeof item.title==="string"&&typeof item.sourceUrl==="string"&&/^https:\/\//i.test(item.sourceUrl)
-  ).slice(0,4);
   const sceneFitReferences = culturalReferences.filter(reference => /(?:genre|language)/i.test(reference.matchBasis));
   const artistContextReferences = culturalReferences.filter(reference =>
     /artist (?:identity|profile)/i.test(reference.matchBasis) && !/(?:genre|language)/i.test(reference.matchBasis));
@@ -813,7 +809,7 @@ function recommendationsBlock(
     creativeIdentity,recordingOpportunity,marketEvidenceAvailable? "market evidence":"",strengths.join(" "),
     risks.join(" "),playlistCategories.join(" "),pitchingAngles.join(" "),contentIdeas.join(" "),
     careerStage,artistGoals.join(" "),repertoire.join(" "),culturalReferences.length?"regional context":"",
-    suppliedGenre,audioGenre,externalResearchItems.length?"external research":"",
+    suppliedGenre,audioGenre,
     rightsGates.join(" "),partnerCriteria.join(" ")
   ].filter(Boolean).length;
   if(!specificCount){
@@ -848,14 +844,13 @@ function recommendationsBlock(
   }else{
     lines.push("SCOPE LIMIT: This review covers a single recording; artist story, career stage, live capability and deal readiness are not established without an approved artist profile and wider repertoire.");
   }
-  if(sceneFitReferences.length)lines.push("REGIONAL RESEARCH LEADS: "+sceneFitReferences.slice(0,5).map(reference=>reference.territory+" / "+reference.genreLane+"; match basis: "+reference.matchBasis+"; source: "+reference.sourceTitle).join(" | ")+". These are proposed scene-fit hypotheses from source-backed genre/language context, not observed audience demand, existing fanbase or market rankings; validate local fit and a measurable low-risk test before activation.");
-  else if(suppliedGenre||audioGenre)lines.push("REGIONAL SCENE RESEARCH: Use the recording's "+(suppliedGenre?"supplied genre cue "+suppliedGenre:"provisional audio genre cue "+audioGenre)+" and measured musical characteristics to investigate relevant local scenes, media, radio, live circuits and genre communities. No territory is ranked from genre alone; language, artist context and existing fanbase are not hard gates, and audience demand is not inferred.");
-  else lines.push("REGIONAL RESEARCH: No sufficiently specific genre cue or approved artist-market context is available to identify a defensible regional scene lead. No audience demand or territory priority is inferred.");
-  if(artistContextReferences.length){
-   const anchors=artistContextReferences.slice(0,5).map(reference=>reference.territory+" / "+reference.genreLane+"; match basis: "+reference.matchBasis+"; source: "+reference.sourceTitle).join(" | ");
-   lines.push("REGIONAL RESEARCH LEADS: "+anchors+". ARTIST-CONTEXT RESEARCH ANCHORS: "+anchors+". These markers help scope further research only; they do not establish local scene fit, cultural affinity, audience demand or commercial performance.");
-  } 
-  if(externalResearchItems.length)lines.push("EXTERNAL RESEARCH CONTEXT (DATED SOURCES; CONTEXT ONLY, NOT AUDIENCE EVIDENCE): "+externalResearchItems.map(item=>clean(item.sourceName)+" — "+clean(item.title)+(clean(item.summary)?": "+clean(item.summary):"")+" Source: "+clean(item.sourceUrl)+(clean(item.retrievedAt)?" (retrieved "+clean(item.retrievedAt).slice(0,10)+")":"")).join(" | ")+".");
+  if(sceneFitReferences.length||artistContextReferences.length){
+    lines.push("REGIONAL RESEARCH ACTION: Use the dated, source-linked research leads shown in the regional map as investigation prompts only. Validate local relevance with artist-approved context and a measurable low-risk test; the markers do not establish audience demand, fanbase or market ranking.");
+  }else if(suppliedGenre||audioGenre){
+    lines.push("REGIONAL RESEARCH ACTION: Investigate relevant local scenes using the recording's "+(suppliedGenre?"supplied genre cue "+suppliedGenre:"provisional audio genre cue "+audioGenre)+" as a starting point only. No territory or audience demand is inferred.");
+  }else{
+    lines.push("REGIONAL RESEARCH: No defensible territory lead is established. Obtain artist-approved context and dated local research before prioritising a market.");
+  }
   if(rightsGates.length)lines.push("RIGHTS / DELIVERY FINDINGS: "+rightsGates.join(" "));
   else lines.push("RIGHTS / DELIVERY: Confirm master and composition ownership, splits, sample clearance and delivery permissions before external pitching or distribution.");
   if(!hasApprovedVisualContext)lines.push("VISUAL DIRECTION: Request an artist-approved visual identity, references and asset permissions before artwork or campaign production.");

@@ -4760,3 +4760,63 @@ it("retains every required decision field in the executive cover brief", () => {
   expect(brief).toContain("Evidence:");
   expect(brief).toMatch(/no audience or commercial outcomes inferred/i);
 });
+
+
+describe("Page 4 A&R recommendation panel overflow regression", () => {
+  it("renders evidence-rich A&R workstreams in both fixed PDF tiers without clipping or panel overflow", async () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    const finding = "The recording presents a distinct creative opportunity that should be tested against the approved master, artist context and documented release objectives. ".repeat(2);
+    const risk = "Before partner delivery, the team should complete a documented review of rights, credits, version identity and the approved campaign responsibilities. ".repeat(2);
+    input.evidence = {
+      ...input.evidence,
+      fixture: false,
+      genre: "Afrobeats",
+      artistDevelopmentContext: {
+        careerStage: "Independent release development",
+        artistGoals: ["Build a consistent catalogue", "Develop regional discovery"],
+        repertoire: ["Approved lead single", "Previously released collaboration"],
+      },
+      externalResearch: {
+        items: Array.from({ length: 4 }, (_, index) => ({
+          title: "Recording context research " + (index + 1),
+          source: "wikipedia",
+          sourceName: "Wikipedia",
+          sourceUrl: "https://en.wikipedia.org/wiki/Fixture_Track",
+          retrievedAt: "2026-12-20T00:00:00.000Z",
+          summary: "Fixture Artist and Fixture Track are named in this synthetic recording-context source for the regression fixture. This dated context must be checked against the artist-approved brief before it informs any campaign decision. ".repeat(2),
+          researchScope: "recording_context",
+        })),
+      },
+    };
+    input.assessment = {
+      ...input.assessment,
+      creativeIdentity: finding,
+      strengths: [finding, finding, finding],
+      risks: [risk, risk, risk],
+      promotionPlan: {
+        playlistCategories: ["Afrobeats discovery", "Afro-fusion editorial"],
+        pitchingAngles: [finding, finding],
+        contentIdeas: [],
+      },
+      labelPartnerFit: {
+        criteriaToDemonstrate: [finding, finding],
+      },
+      releaseStrategy: {
+        ...input.assessment.releaseStrategy,
+        catalogueAndRightsGates: [risk, risk, risk],
+      },
+    };
+
+    const outlook = buildPredictiveOutlookBlocks(input);
+    expect(outlook[0]?.value).toContain("Recording context research 1");
+    expect(outlook[1]?.value).toContain("RECORDING STRENGTHS");
+    expect(outlook[1]?.value).toContain("DEVELOPMENT POINTS");
+    expect(outlook[1]?.value).toMatch(/RIGHTS \/ DELIVERY/);
+    expect(outlook[1]?.value).not.toContain("Recording context research 1");
+
+    const sample = await generateAuditReportV2(input, "sample");
+    const full = await generateAuditReportV2(input, "full");
+    expect((await PDFDocument.load(sample)).getPageCount()).toBe(6);
+    expect((await PDFDocument.load(full)).getPageCount()).toBe(11);
+  });
+});
