@@ -372,10 +372,11 @@ export function mergeAdjacentSameRoleFragments<T extends MergeableArrangementFra
     const roleDurationLimit = fragment.role === "Verse" ? 48 : fragment.role === "Chorus" ? 64 : 32;
     const measuredEnergyDeltaDb = previous ? Math.abs(previous.meanDb - fragment.meanDb) : Number.POSITIVE_INFINITY;
     // A spectral/novelty change inside a verse is not automatically a new verse.
-    // Keep adjacent same-role fragments together when energy remains continuous;
-    // reserve a genuinely strong novelty boundary or material level jump as a
-    // macro-section split. This prevents phrase-sized verse fragments becoming
-    // Verse 1 ... Verse 6 in the report.
+    // Cross-cluster verse joins require an explicit measured novelty score;
+    // missing boundary evidence is not proof of continuity. Keep short joins
+    // only when measured novelty, similarity and energy continuity agree.
+    // This prevents phrase-sized verse fragments becoming Verse 1 ... Verse 6
+    // while preserving repeated sections and meaningful macro-section splits.
     const safeContinuation = !!previous && !sameCluster && fragment.role === previous.role &&
       fragment.role === "Verse" &&
       Number.isFinite(fragment.boundaryNovelty) && fragment.boundaryNovelty! >= 0.35 && fragment.boundaryNovelty! < 0.9 &&
