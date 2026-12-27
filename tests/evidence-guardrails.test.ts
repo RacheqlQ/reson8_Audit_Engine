@@ -680,7 +680,7 @@ describe("Phillo evidence guardrails", () => {
       reconciliation: { reconciledFields: ["artist", "title"] },
     });
     expect(result.verificationMethod).not.toMatch(/RECONCILED release details/i);
-    expect(result.verificationMethod).toContain("Release details remain subject to independent source reconciliation.");
+    expect(result.verificationMethod).toContain("Release details remain subject to independent source review.");
   });
 
   it("removes unreviewed verse-chorus claims from comparison methodology", () => {
