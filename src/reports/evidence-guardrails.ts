@@ -413,6 +413,12 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
     ? " Apple Music lists the canonical release date as " + appleDate
       + (otherPlatformDates.length ? "; platform date context: " + otherPlatformDates.join("; ") + "." : ".")
     : "";
+  const releaseIdentityDisclosure = releaseDateReconciled && appleDate
+    ? "Apple Music lists the canonical release date as " + appleDate
+      + "; remaining release identifiers and edition details remain subject to independent source reconciliation."
+    : releaseDateReconciled
+      ? "The release date is established from the available catalogue records; remaining release identifiers and edition details remain subject to independent source reconciliation."
+      : "Release details remain subject to independent source reconciliation.";
   const recordingIdentityReconciled = ["artist", "title", "album"].every(field => reconciled.includes(field))
     && !["artist", "title", "album"].some(hasConflict);
   const identityDisclosure = recordingIdentityReconciled
@@ -438,7 +444,7 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
 
         result = result.replace(
           /[^.!?]*\b(?:fully|completely|all)\s+(?:reconciled|matched|confirmed)\s+(?:release\s+)?(?:metadata|catalog(?:ue)?\s+(?:identity|details?))[^.!?]*[.!?]?/gi,
-          "Release details remain subject to independent source reconciliation.",
+          releaseIdentityDisclosure,
         );
         result = result.replace(
           /[^.!?]*\b(?:track|recording|release)\s+(?:is\s+)?(?:fully\s+)?reconciled\s+(?:from|across|by)\s+[^.!?]*[.!?]?/gi,
@@ -448,6 +454,9 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
           /[^.!?]*\b(?:RECONCILED|reconciled)\s+(?:release|catalog(?:ue)?)\s+(?:details|identity|metadata)[^.!?]*[.!?]?/g,
           "Release details remain subject to independent source reconciliation.",
         );
+      }
+      if (releaseDateReconciled && appleDate) {
+        result = result.replace(/[^.!?]*\\brelease details remain subject to independent source (?:review|reconciliation)\\b[^.!?]*[.!?]?/gi, releaseIdentityDisclosure);
       }
       if (!releaseDateReconciled) {
         result = result.replace(
@@ -745,7 +754,8 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   const arrangementSections=Array.isArray(arrangementAnalysis.sections)
     ?arrangementAnalysis.sections.filter((section):section is Record<string,unknown>=>Boolean(section&&typeof section==="object"&&!Array.isArray(section))):[];
   const hasUnreviewedPopFormLabels=arrangementSections.some(section=>{
-    const label=String(section.role??section.displayLabel??section.label??"");
+    const label=[section.role,section.displayLabel,section.label,section.candidateRole,section.workingDirection]
+      .filter(value=>typeof value==="string").join(" ");
     if(!/\b(?:verse|chorus)\b/i.test(label))return false;
     const status=String(section.status??"").toUpperCase();
     const reviewSource=String(section.humanReviewSource??"").toUpperCase();
@@ -796,7 +806,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   if(hasSourceReturnedGenre&&typeof mutableAssessment.verificationMethod!=="string")mutableAssessment.verificationMethod="";
   if(typeof mutableAssessment.verificationMethod==="string"){
     const disclosures:string[]=[];
-    if(!identityFullyReconciled&&!/release details remain subject to independent source reconciliation/i.test(mutableAssessment.verificationMethod))disclosures.push("Release details remain subject to independent source reconciliation.");
+    if(!identityFullyReconciled&&!/release (?:identifiers|details) remain subject to independent source reconciliation/i.test(mutableAssessment.verificationMethod))disclosures.push(releaseIdentityDisclosure);
     if(!reconciledFields.includes("genre")&&!/(?:one source \(|genre (?:is not independently|tags have not been source-reconciled)|page 2 records genre as unavailable)/i.test(mutableAssessment.verificationMethod)){
       disclosures.push(genreValue&&recognizedGenreSource
         ?"One source ("+genreProviderValue+") lists "+genreValue+"; provider genre tags have not been independently source-reconciled."
