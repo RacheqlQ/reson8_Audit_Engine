@@ -2155,7 +2155,7 @@ export function sanitizeExecutiveSummaryIdentityClaims(summary:string,input:Audi
  const critical=new Set(["Artist","Track","Album","Release date","Recording code","Release code","Label"]);
  const unresolved=rows.filter(row=>critical.has(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status));
  const releaseDateRow=rows.find(row=>row.field==="Release date");
- const canonicalReleaseDate=releaseDateRow?.status==="DETERMINED"&&/Apple Music \(canonical\)/i.test(releaseDateRow.source)
+ const canonicalReleaseDate=releaseDateRow?.status==="DETERMINED"&&/Apple Music(?: \(canonical\)| canonical)/i.test(releaseDateRow.source)
   &&/^\d{4}-\d{2}-\d{2}$/.test(releaseDateRow.value)?releaseDateRow.value:"";
  const attributedSummary=canonicalReleaseDate
   ?summary.replace(/\bThe\s+release\s+date\s+is\s+determined\./gi,"Apple Music lists the canonical release date as "+canonicalReleaseDate+".")
@@ -2199,7 +2199,7 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
   :release.context==="SOURCE-REPORTED RELEASE DATE"&&release.date
    ?"Source-reported release date: "+release.date+" ("+releaseSource+"); independent reconciliation remains pending."
    :"The release date is not independently established in the supplied catalogue records.";
- const appleCanonicalSuffix=/Apple Music \(canonical\)/i.test(releaseDateIdentityRow?.source??"")?" (Apple Music canonical)":"";
+ const appleCanonicalSuffix=/Apple Music(?: \(canonical\)| canonical)/i.test(releaseDateIdentityRow?.source??"")?" (Apple Music canonical)":"";
  const releaseClause=(postRelease
   ?release.verdict==="DETERMINED"
    ?"Release context: post-release. Release date: "+release.date+appleCanonicalSuffix+"."
@@ -3849,7 +3849,7 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
  const columns=[78,164,128,141],labels=["FIELD","VALUE","STATUS","SOURCE"];
  const sourceName=(value:unknown)=>{
   const sourceText=str(value,"");
-  if(/Apple Music \(canonical\)/i.test(sourceText)&&/platform date:/i.test(sourceText))
+  if(/Apple Music(?: \(canonical\)| canonical)/i.test(sourceText)&&/platform date:/i.test(sourceText))
    return "Apple Music canonical; Tidal context";
   if(/Apple Music/i.test(sourceText)&&/canonical/i.test(sourceText))
    return /Tidal/i.test(sourceText)?"Apple Music canonical; Tidal agrees":"Apple Music canonical";
