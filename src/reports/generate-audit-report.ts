@@ -433,8 +433,15 @@ export function metadataFieldStatus(e:Record<string,unknown>,field:string):strin
  if(conflicts.some((entry)=>entry.field===field))return "Conflicting source values";
  const reconciled=Array.isArray(reconciliation.reconciledFields)?reconciliation.reconciledFields:[];
  if(reconciled.includes(field))return "Matched across independent sources";
+ const fieldStatuses=reconciliation.fieldStatus&&typeof reconciliation.fieldStatus==="object"
+  ?reconciliation.fieldStatus as Record<string,unknown>:{};
  const fieldProvenance=e.fieldProvenance&&typeof e.fieldProvenance==="object"?e.fieldProvenance as Record<string,unknown>:{};
  const fieldSource=text(fieldProvenance[field])?.toLowerCase()??"";
+ // The designated Apple Music release date is a valid canonical source even
+ // when another DSP publishes a different date. Preserve the difference as
+ // attributed platform context instead of downgrading the report to pending.
+ if(field==="releaseDate"&&fieldStatuses.releaseDate==="single_source"&&fieldSource==="apple_music")
+  return "Apple Music source — canonical release date; other DSP dates remain platform context";
  const catalogueRecords=[...(Array.isArray(e.catalogSources)?e.catalogSources:[]),...(Array.isArray(e.sources)?e.sources:[])]
   .filter((source):source is Record<string,unknown>=>Boolean(source)&&typeof source==="object"&&!Array.isArray(source));
  const hasAttributedCatalogueRecord=Boolean(fieldSource)&&catalogueRecords.some(source=>{
