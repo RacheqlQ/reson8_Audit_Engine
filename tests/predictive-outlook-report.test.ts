@@ -25,18 +25,19 @@ describe("Page 3 arrangement guide layout", () => {
 
 describe("Page 4 A&R recommendations and regional map", () => {
   it("does not expose unreviewed Intro, Verse or Chorus hypotheses in the A&R narrative", () => {
+    const sectionData = {
+      inferredSections: [
+        { label: "Intro", startSeconds: 0, endSeconds: 37, confidence: 0.8, status: "PROVISIONAL" },
+        { label: "Verse 1", startSeconds: 37, endSeconds: 84, confidence: 0.8, status: "PROVISIONAL" },
+        { label: "Chorus 1", startSeconds: 84, endSeconds: 112, confidence: 0.8, status: "PROVISIONAL" },
+      ],
+      detectedTransitions: [],
+    };
     const input = {
       ...(fullAudioFixture as any),
       evidence: { ...(fullAudioFixture as any).evidence, fixture: false, artist: "Michael Jackson", title: "Human Nature" },
-      sonicDna: { ...(fullAudioFixture as any).sonicDna, durationSeconds: 248 },
-      vocalAndSectionPageData: {
-        inferredSections: [
-          { label: "Intro", startSeconds: 0, endSeconds: 37, confidence: 0.8, status: "PROVISIONAL" },
-          { label: "Verse 1", startSeconds: 37, endSeconds: 84, confidence: 0.8, status: "PROVISIONAL" },
-          { label: "Chorus 1", startSeconds: 84, endSeconds: 112, confidence: 0.8, status: "PROVISIONAL" },
-        ],
-        detectedTransitions: [],
-      },
+      sonicDna: { ...(fullAudioFixture as any).sonicDna, durationSeconds: 248, vocalArrangementAnalysis: sectionData },
+      vocalAndSectionPageData: sectionData,
     };
     const narrative = buildPredictiveOutlookBlocks(input).map(block => String(block.value ?? "")).join(" ");
     expect(narrative).not.toMatch(/role hypotheses|may be Intro|may be Verse|may be Chorus/i);
