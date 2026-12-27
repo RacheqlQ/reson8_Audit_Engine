@@ -2179,6 +2179,10 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const release=buildReleaseDateStatus(input);
  const marketing=buildArIntelligence(input).marketingContext;
  const identityRows=buildIdentityReconciliationRows(input);
+ const releaseDateIdentityRow=identityRows.find(row=>row.field==="Release date");
+ const releasePlatformDifferenceClause=releaseDateIdentityRow&&/\\s·\\s/.test(releaseDateIdentityRow.value)
+  ? " Platform date context: "+releaseDateIdentityRow.value+". Apple Music is the canonical release-date source."
+  : "";
  const albumRow=identityRows.find(row=>row.field==="Album");
  const album=str(evidence.album,"");
  const albumSourceAvailable=Boolean(album&&albumRow&&["Source-returned","Cross-checked","Matched","DETERMINED","Release variant"].includes(albumRow.status));
@@ -2189,13 +2193,13 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
   :release.context==="SOURCE-REPORTED RELEASE DATE"&&release.date
    ?"Source-reported release date: "+release.date+" ("+releaseSource+"); independent reconciliation remains pending."
    :"The release date is not independently established in the supplied catalogue records.";
- const releaseClause=postRelease
+ const releaseClause=(postRelease
   ?release.verdict==="DETERMINED"
    ?"Release context: post-release. Release date: "+release.date+"."
    :"Release context: post-release. "+releaseDateDisclosure
   :release.verdict==="DETERMINED"
    ?"Release context: pre-release (no DSP link supplied). Source-reconciled release date: "+release.date+"."
-   :"Release context: pre-release. "+releaseDateDisclosure;
+   :"Release context: pre-release. "+releaseDateDisclosure)+releasePlatformDifferenceClause;
  const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
  const vocalCadence=buildVocalCadenceSummaryLine(input);
  const signalClause="Audio and arrangement observations: "+[vocalCadence,buildArrangementGuidanceSummary(input)].filter(Boolean).join(" ")+(humanReviewConfirmed
@@ -3286,14 +3290,9 @@ export function buildReleaseDateStatus(input: AuditReportInput): { verdict: "DET
  return buildArIntelligence(input).releaseDate;
 }
 function hasReleaseDateConflict(input:AuditReportInput):boolean{
- const evidence=rec(input.evidence),reconciliation=rec(evidence.reconciliation);
- const conflicts=arr(reconciliation.conflicts).some(value=>String(rec(value).field??"").replace(/[^a-z]/gi,"").toLowerCase()==="releasedate");
- const sources=[...arr(evidence.metadataSources),...arr(evidence.catalogSources)];
- const dates=new Set(sources.map(value=>{
-  const item=rec(value);
-  return str(item.releaseDate??rec(item.fields).releaseDate??rec(item.metadata).releaseDate??rec(item.catalogMetadata).releaseDate,"").slice(0,10);
- }).filter(value=>/^\d{4}-\d{2}-\d{2}$/.test(value)));
- return conflicts||dates.size>1;
+ // Platform date differences do not override the designated Apple Music
+ // canonical date. The lifecycle resolver preserves explicit hard conflicts.
+ return buildReleaseDateStatus(input).context==="RELEASE DATE NOT RECONCILED";
 }
 export function buildCoverReleaseDateLabel(input: AuditReportInput): string {
  const release=buildReleaseDateStatus(input);
