@@ -549,7 +549,11 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  // Human-reviewed labels retain authority; machine hypotheses must not multiply song-form roles.
  const totalDuration=Math.max(0,...merged.map(item=>Number(item.endSeconds)).filter(Number.isFinite));
  const maxTerminalRoleDuration=Math.min(45,totalDuration*.4),maxIntroRoleDuration=45;
- const isHumanReviewed=(item:Record<string,unknown>)=>item.status==="HUMAN_REVIEWED"&&item.humanReviewSource==="USER_REVIEW"&&!!str(item.humanReviewAuditId,"");
+ const isHumanReviewed=(item:Record<string,unknown>)=>{
+  const label=str(item.label,""),roleStatus=String(item.roleStatus??"").toUpperCase(),candidateStatus=String(item.candidateRoleStatus??"").toUpperCase();
+  const neutralRole=roleStatus==="UNASSIGNED"||candidateStatus==="PROVISIONAL"||candidateStatus==="ABSTAINED"||/^(?:unassigned|unknown|neutral|unclassified|section(?:\s+\d+)?)$/i.test(label);
+  return !neutralRole&&item.status==="HUMAN_REVIEWED"&&item.humanReviewSource==="USER_REVIEW"&&!!str(item.humanReviewAuditId,"");
+ };
  const demoteRole=(item:Record<string,unknown>,index:number,ruleFired:string,reason:string)=>{
   const neutralLabel="Section "+(index+1),rejectedRole=str(item.candidateRole,str(item.label,"")).trim();
   item.label=neutralLabel;item.displayLabel=neutralLabel;
@@ -609,7 +613,8 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
 export function buildArrangementSectionStatusLabel(value:unknown):string{
  const section=rec(value),status=String(section.status??"").toUpperCase();
  const label=str(section.label,"");
- const neutralRole=section.roleStatus==="UNASSIGNED"||/^(?:Section(?:\s+\d+)?|Unknown(?:\s+\d+)?|Unclassified)$/i.test(label);
+ const candidateStatus=String(section.candidateRoleStatus??"").toUpperCase();
+ const neutralRole=section.roleStatus==="UNASSIGNED"||candidateStatus==="PROVISIONAL"||candidateStatus==="ABSTAINED"||/^(?:Section(?:\s+\d+)?|Unknown(?:\s+\d+)?|Unclassified)$/i.test(label);
  const humanReviewed=status==="HUMAN_REVIEWED"&&section.humanReviewSource==="USER_REVIEW"&&!!str(section.humanReviewAuditId,"");
  if(humanReviewed&&(section.abstained===true||neutralRole))return "REVIEWED · ROLE UNASSIGNED";
  if(humanReviewed)return "HUMAN REVIEWED";
@@ -1270,7 +1275,8 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const orderedNames=sections.map(section=>section.label);
  const isNeutralSectionLabel=(value:unknown)=>/^(?:unassigned|unknown|neutral|unclassified|section(?:\s+\d+)?)$/i.test(String(value??"").trim());
  const humanReviewedRoleSections=sections.filter(section=>
-  !isNeutralSectionLabel(section.label)&&String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"
+  !isNeutralSectionLabel(section.label)&&!["PROVISIONAL","ABSTAINED"].includes(String(section.candidateRoleStatus??"").toUpperCase())
+  &&String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"
   &&section.humanReviewSource==="USER_REVIEW"&&Boolean(str(section.humanReviewAuditId,"").trim())&&section.abstained!==true
  );
  const hasHumanReviewedVerseOrChorus=humanReviewedRoleSections.some(section=>
@@ -2426,9 +2432,12 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
   if(index===1){
    const source=mergedVocalArrangementSource(input);
    const sections=buildPage3ArrangementEvidence(input).sections;
-   const isHumanReviewed=(section:Record<string,unknown>)=>
-    String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
-    section.humanReviewSource==="USER_REVIEW"&&!!str(section.humanReviewAuditId,"");
+   const isHumanReviewed=(section:Record<string,unknown>)=>{
+    const label=str(section.label,""),roleStatus=String(section.roleStatus??"").toUpperCase(),candidateStatus=String(section.candidateRoleStatus??"").toUpperCase();
+    const neutralRole=roleStatus==="UNASSIGNED"||candidateStatus==="PROVISIONAL"||candidateStatus==="ABSTAINED"||/^(?:unassigned|unknown|neutral|unclassified|section(?:\s+\d+)?)$/i.test(label);
+    return !neutralRole&&String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
+     section.humanReviewSource==="USER_REVIEW"&&!!str(section.humanReviewAuditId,"");
+   };
    const recognizedCount=sections.filter(section=>isRecognizedArrangementLabel(String(section.label??""))).length;
    const humanReviewedCount=sections.filter(isHumanReviewed).length;
    const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections,source.humanArrangementReview);
@@ -3609,7 +3618,9 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
  const reviewedEditorialSections=sections.filter(section=>{
   const role=String(section.label??section.role??"").trim();
   const neutralRole=!role||/^(?:unassigned|unknown|neutral|unclassified|section(?:\s+\d+)?)$/i.test(role);
-  return !neutralRole&&String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"
+  const candidateStatus=String(section.candidateRoleStatus??"").toUpperCase();
+  return !neutralRole&&candidateStatus!=="PROVISIONAL"&&candidateStatus!=="ABSTAINED"
+   &&String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"
    &&section.humanReviewSource==="USER_REVIEW"&&Boolean(str(section.humanReviewAuditId,"").trim());
  });
  const lines:string[]=[];
@@ -3638,7 +3649,9 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
    continue;
   }
   const role=String(section.label??section.role??"").trim();
+  const candidateStatus=String(section.candidateRoleStatus??"").toUpperCase();
   const roleHumanReviewed=Boolean(role)&&! /^(?:unassigned|unknown|neutral|unclassified|section(?:\s+\d+)?)$/i.test(role)
+   &&candidateStatus!=="PROVISIONAL"&&candidateStatus!=="ABSTAINED"
    &&section.status==="HUMAN_REVIEWED"&&section.humanReviewSource==="USER_REVIEW"&&Boolean(str(section.humanReviewAuditId,"").trim());
   const basis=roleHumanReviewed?"user listening review":"measured audio boundaries and structural changes; musical role remains unassigned";
   const observations:string[]=[];
