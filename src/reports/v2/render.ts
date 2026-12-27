@@ -1268,10 +1268,20 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
    ?String(tonal.tonic)+" "+String(tonal.mode)+" candidate"
    :tonal.status==="UNAVAILABLE"?"key unavailable":"key pending";
  const orderedNames=sections.map(section=>section.label);
- const summaryRecommendations=[
+ const isNeutralSectionLabel=(value:unknown)=>/^(?:unassigned|unknown|neutral|unclassified|section(?:\s+\d+)?)$/i.test(String(value??"").trim());
+ const humanReviewedRoleSections=sections.filter(section=>
+  !isNeutralSectionLabel(section.label)&&String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"
+  &&section.humanReviewSource==="USER_REVIEW"&&Boolean(str(section.humanReviewAuditId,"").trim())&&section.abstained!==true
+ );
+ const hasHumanReviewedVerseOrChorus=humanReviewedRoleSections.some(section=>
+  /^(?:Verse(?:\s+\d+)?|Chorus(?:\s+\d+)?|Final Chorus)$/i.test(String(section.label??""))
+ );
+ const allDisplayedRolesHumanReviewed=sections.length>0&&humanReviewedRoleSections.length===sections.length;
+ const summaryRecommendations=hasHumanReviewedVerseOrChorus?[
   recommendations.find(value=>/^Chorus(?:\s+\d+)?:/i.test(value)),
   recommendations.find(value=>/^Final Chorus:/i.test(value)),
- ].filter((value):value is string=>Boolean(value));
+ ].filter((value):value is string=>Boolean(value)):[];
+
  const diagnosticMesh=normalized.length?projectEnergySurface(normalized.map(point=>({progress:point.progress,energy:point.energy})),{
   originX:0,originY:0,scaleX:1,scaleY:128,depthX:-68,depthY:40,samples:200,depthRows:8,ribbonDepth:.4
  }):null;
@@ -1280,21 +1290,17 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const projectedYVariance=projectedY.length?projectedY.reduce((sum,value)=>sum+Math.pow(value-projectedYMean,2),0)/projectedY.length:null;
  const unclassifiedSectionCount=sections.filter(section=>!isRecognizedArrangementLabel(section.label)).length;
 
- const roleHypotheses=sections.filter(section=>typeof section.candidateRole==="string"&&String(section.candidateRole).trim()&&String(section.candidateRoleStatus??"").toUpperCase()!=="ABSTAINED");
- const hypothesisSummary=roleHypotheses.length?" Provisional role hypotheses, not confirmed: "+roleHypotheses.map(section=>String(section.label)+" may be "+String(section.candidateRole)).join("; ")+".":"";
  const sectionSummary=sections.length
-  ?"Signal-derived section boundaries: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 boundary has a neutral label; its musical role is unassigned.":unclassifiedSectionCount+" boundaries have neutral labels; their musical roles are unassigned."):"All displayed musical roles are confirmed by user listening review.")+hypothesisSummary
+  ?"Measured section map: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount
+    ?(unclassifiedSectionCount===1?"1 section retains a neutral label; its musical role is unassigned.":unclassifiedSectionCount+" sections retain neutral labels; their musical roles are unassigned.")
+    :allDisplayedRolesHumanReviewed?"All displayed musical roles are confirmed by user listening review."
+    :"Section numbers identify boundaries only; musical roles remain unassigned pending human listening review.")
   :hasSubmittedMasterAudio(evidence,audio)
    ?"No defensible timestamped section boundaries were persisted; musical role labels are withheld pending human listening review."
    :"No section-boundary evidence was persisted; musical role labels are withheld.";
  const contourExplanation=suggestedAvailable
   ?"Violet terrain is a proposed section-aware editorial energy target interpolated from measured section means; it is not measured audio or a new render. Role-specific adjustments are withheld unless the corresponding role is confirmed by user listening review. Where a human-reviewed ending exists, final chorus and outro may receive modest payoff/resolution targets (+0.18 and −0.14 on the normalized 0–5 scale). These are editorial proposals, not measured changes."
   :"No violet target is drawn because the measured section evidence does not support a defensible section-level editorial target.";
- const hasHumanReviewedVerseOrChorus=sections.some(value=>{
-  const section=rec(value);
-  return String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&section.humanReviewSource==="USER_REVIEW"&&
-   !!str(section.humanReviewAuditId,"")&&/^(?:Verse(?:\s+\d+)?|Chorus(?:\s+\d+)?|Final Chorus)$/i.test(String(section.label??""));
- });
  const roleReviewNote=hasHumanReviewedVerseOrChorus?"":" No human-reviewed Verse or Chorus role is available; complete a human listening review before assigning role-specific changes. No role-specific adjustment was applied; the editorial target preserves measured section means and smooths between their boundaries.";
  const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS, and the proposed contour is not inferred from RMS alone. "+contourExplanation+". The target does not claim that the audio has been rearranged: uploaded-master section boundaries are preserved, and no new sections are invented. "+(summaryRecommendations.length?summaryRecommendations.join(" "):"The editorial target preserves measured section means and smooths between their boundaries.")+roleReviewNote+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary+(humanReviewedEnding?" The terminal section roles reflect a human listening review; they are not DSP-derived.":"");
  return {
