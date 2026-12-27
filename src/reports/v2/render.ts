@@ -4972,12 +4972,26 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
   ...(spec.lines??[]),...spec.blocks.flatMap(block=>[block.value,block.provenance??""])
  ]);
  const reportCopySet=new Set(sanitizePublicReportLines(reportCopyCandidates));
- const pages=reportSections.map(spec=>({...spec,
-  lines:(spec.lines??[]).map(sanitizePublicReportLine).filter(line=>!!line&&reportCopySet.has(line)),
-  blocks:spec.blocks.map(block=>({...block,value:sanitizePublicReportLine(block.value),provenance:sanitizePublicReportLine(block.provenance??"")||(spec.kind==="narrative"?"":"From uploaded recording"),confidence:block.confidence}))
-   .filter(block=>reportCopySet.has(block.value)&&(!!block.value.trim()||!!block.arrangementBar?.length))
- })).filter(spec=>spec.kind==="cover"||spec.kind==="identity"||spec.kind==="snapshot"||spec.kind==="arrangement-comparison"||spec.blocks.length>0||!!spec.lines?.some(line=>line.trim())||
-  (spec.title==="Comparable recordings and competitive positioning"&&(!!data.sonicAxes||buildPage8EnergyContourModel(input).original.available))),total=pages.length;
+ const emptyNarrativeFallback=(title:string):string=>{
+  if(title==="A&R positioning and artist development")return "No additional artist-development finding is supported by the supplied assessment. Action: complete a focused listening review of the creative direction, performance and recording identity before setting development priorities.";
+  if(title==="Production and release recommendations")return "No additional production fault is established by the supplied evidence. Action: complete a human listening and translation review against the approved master before making mix or arrangement changes.";
+  if(title==="Comparable recordings and competitive positioning")return "No source-backed comparable recording is available for this section. Action: select verified references after human listening and recording-identity review; do not infer similarity or market fit.";
+  return "No additional track-specific finding is established for this section. Action: obtain the relevant source evidence and complete the appropriate human review before making a recommendation.";
+ };
+ const pages=reportSections.map(spec=>{
+  const lines=(spec.lines??[]).map(sanitizePublicReportLine).filter(line=>!!line&&reportCopySet.has(line));
+  const blocks=spec.blocks.map(block=>({...block,value:sanitizePublicReportLine(block.value),provenance:sanitizePublicReportLine(block.provenance??"")||(spec.kind==="narrative"?"":"From uploaded recording"),confidence:block.confidence}))
+   .filter(block=>reportCopySet.has(block.value)&&(!!block.value.trim()||!!block.arrangementBar?.length));
+  // Fixed report tiers have reserved page slots. Optional AI/research copy may
+  // be absent after evidence sanitisation; it must not silently remove a page.
+  // Narrative pages render blocks (not their auxiliary lines), so retain a
+  // meaningful fallback action when the only surviving copy is in lines.
+  if(spec.kind==="narrative"&&!blocks.length){
+   const lineCopy=lines.filter(line=>line.trim()).join(" ");
+   blocks.push({label:"Evidence-led next step",value:lineCopy||emptyNarrativeFallback(spec.title)});
+  }
+  return {...spec,lines,blocks};
+ }),total=pages.length;
  // input.assessment is already the canonical evidence-sanitized assessment at this boundary.
  // Reuse that exact object for source counts and chart rows; re-sanitizing a sanitized
  // assessment can remove risk language a second time and create false count drift.
