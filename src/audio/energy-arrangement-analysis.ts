@@ -392,9 +392,9 @@ export function mergeAdjacentSameRoleFragments<T extends MergeableArrangementFra
       // moderate boundary may be a repeated phrase and must remain visible.
       Math.min(leftDuration, rightDuration) <= 12 &&
       (neutralRole
-        ? (fragment.boundaryNovelty ?? 0) < 0.35 &&
+        ? Number.isFinite(fragment.boundaryNovelty) && fragment.boundaryNovelty! < 0.35 &&
           measuredEnergyDeltaDb <= 1.8 && Math.abs(previous.vocal - fragment.vocal) <= 0.2
-        : (fragment.boundaryNovelty ?? 0) < 0.9);
+        : Number.isFinite(fragment.boundaryNovelty) && fragment.boundaryNovelty! < 0.9);
     // Neutral detector fragments need their own continuation path. They often
     // have different recurrence IDs because a six-to-twelve-second phrase is
     // too short for stable clustering, even when the recording shows no
@@ -411,7 +411,7 @@ export function mergeAdjacentSameRoleFragments<T extends MergeableArrangementFra
       measuredEnergyDeltaDb <= 1.8 &&
       Math.abs(previous.relativeEnergy - fragment.relativeEnergy) <= 0.35 &&
       Math.abs(previous.vocal - fragment.vocal) <= 0.2 &&
-      (fragment.boundaryNovelty ?? 0) < 0.9;
+      Number.isFinite(fragment.boundaryNovelty) && fragment.boundaryNovelty! < 0.9;
     if (!previous || !mergeableRoles.has(fragment.role) || fragment.role !== previous.role ||
       gap < -0.05 || gap > maxGapSeconds || (!sameClusterMerge && !safeContinuation && !neutralContinuation)) {
       merged.push({ ...fragment });
