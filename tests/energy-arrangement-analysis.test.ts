@@ -23,13 +23,11 @@ function windowsForTrack(durationSeconds: number, energyByBlock: number[], block
 }
 
 describe("energy-first arrangement analysis", () => {
-  it("rejects isolated weak novelty cues but accepts strong or corroborated boundaries", () => {
-    expect(hasIndependentPhraseBoundaryEvidence(0.12, 0.2, 0.02)).toBe(false);
-    expect(hasIndependentPhraseBoundaryEvidence(0.02, 1.4, 0.02)).toBe(false);
-    expect(hasIndependentPhraseBoundaryEvidence(0.02, 0.2, 0.2)).toBe(false);
-    expect(hasIndependentPhraseBoundaryEvidence(0.12, 1.4, 0.02)).toBe(true);
-    expect(hasIndependentPhraseBoundaryEvidence(0.28, 0.2, 0.02)).toBe(true);
-    expect(hasIndependentPhraseBoundaryEvidence(0.02, 0.2, 0.42)).toBe(true);
+  it("retains boundaries supported by any independent measured transition cue", () => {
+    expect(hasIndependentPhraseBoundaryEvidence(0.12, 0.2, 0.02)).toBe(true);
+    expect(hasIndependentPhraseBoundaryEvidence(0.02, 1.4, 0.02)).toBe(true);
+    expect(hasIndependentPhraseBoundaryEvidence(0.02, 0.2, 0.2)).toBe(true);
+    expect(hasIndependentPhraseBoundaryEvidence(0.04, 0.6, 0.05)).toBe(false);
   });
   it("does not call a repeated lower-energy passage a Verse without an independently supported Chorus", () => {
     const repeatedVerseCandidate = {
