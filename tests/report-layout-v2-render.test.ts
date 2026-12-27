@@ -4779,10 +4779,11 @@ describe("Page 4 A&R recommendation panel overflow regression", () => {
       externalResearch: {
         items: Array.from({ length: 4 }, (_, index) => ({
           title: "Recording context research " + (index + 1),
-          sourceName: "Editorial source",
-          sourceUrl: "https://example.com/research/" + (index + 1),
+          source: "wikipedia",
+          sourceName: "Wikipedia",
+          sourceUrl: "https://en.wikipedia.org/wiki/Fixture_Track",
           retrievedAt: "2026-12-20T00:00:00.000Z",
-          summary: "This dated source provides contextual background for repertoire research and should be checked against the artist-approved brief before it informs any campaign decision. ".repeat(2),
+          summary: "Fixture Artist and Fixture Track are named in this synthetic recording-context source for the regression fixture. This dated context must be checked against the artist-approved brief before it informs any campaign decision. ".repeat(2),
           researchScope: "recording_context",
         })),
       },
