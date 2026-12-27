@@ -2180,8 +2180,8 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const marketing=buildArIntelligence(input).marketingContext;
  const identityRows=buildIdentityReconciliationRows(input);
  const releaseDateIdentityRow=identityRows.find(row=>row.field==="Release date");
- const releasePlatformDifferenceClause=releaseDateIdentityRow&&/\s·\s/.test(releaseDateIdentityRow.value)
-  ? " Platform date context: "+releaseDateIdentityRow.value+". Apple Music is the canonical release-date source."
+ const releasePlatformDifferenceClause=releaseDateIdentityRow&&/platform date:/i.test(releaseDateIdentityRow.source)
+  ? " Platform date context: "+releaseDateIdentityRow.source+". Apple Music is the canonical release-date source."
   : "";
  const albumRow=identityRows.find(row=>row.field==="Album");
  const album=str(evidence.album,"");
