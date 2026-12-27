@@ -3565,15 +3565,13 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
   const localExtensions=sections.filter(section=>section.localSongFormExtension===true).length;
   const localExtensionReviews=sections.filter(section=>section.localExtensionReviewRequired===true).length;
   const unclassified=sections.filter(section=>(!isRecognizedArrangementLabel(String(section.label??""))&&section.localSongFormExtension!==true)||/^unclassified$/i.test(String(section.label??""))).length;
-  const roleHypotheses=sections.filter(section=>typeof section.candidateRole==="string"&&String(section.candidateRole).trim()&&!section.localSongFormExtension&&String(section.candidateRoleStatus??"").toUpperCase()!=="ABSTAINED");
-  const hypothesisNote=roleHypotheses.length?"Provisional model role hypotheses (not confirmed): "+roleHypotheses.map(section=>String(section.label)+" may be "+String(section.candidateRole)).join("; ")+".":"";
   const boundaryConflicts=sections.filter(section=>section.boundaryReviewRequired===true).length;
   const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections,mergedVocalArrangementSource(input).humanArrangementReview);
   const unclassifiedNote=unclassified?(unclassified===1?"1 boundary has a neutral label; its musical role is unassigned.":unclassified+" boundaries have neutral labels; their musical roles are unassigned."):"";
   const localExtensionNote=localExtensionReviews?(localExtensionReviews===1?"1 local song-form term is retained for listening review.":localExtensionReviews+" local song-form terms are retained for listening review."):localExtensions?(localExtensions===1?"1 human-reviewed local song-form term is retained.":localExtensions+" human-reviewed local song-form terms are retained."):"";
   const boundaryNote=boundaryConflicts?"overlapping section boundaries are retained for listening review; confirm the affected timestamps before section-specific edits. ":"";
   const reviewNote=humanReviewedEnding?"Only the terminal Final Chorus → Outro roles reflect user listening review; all other musical roles remain unassigned.":"Musical role labels are withheld until human listening review confirms them; section numbers identify boundaries only.";
-  parts.push("Arrangement sequence: "+sections.map(item=>String(item.label)).join(", ")+". "+unclassifiedNote+" "+hypothesisNote+" "+localExtensionNote+" "+boundaryNote+reviewNote+" Detailed section timestamps and transition cues appear on page 3.");
+  parts.push("Arrangement sequence: "+sections.map(item=>String(item.label)).join(", ")+". "+unclassifiedNote+" "+localExtensionNote+" "+boundaryNote+reviewNote+" Detailed section timestamps and transition cues appear on page 3.");
  }else{
   parts.push("Arrangement sequence: no stable section sequence could be assigned from the available audio observations.");
  }
@@ -3594,21 +3592,21 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
   return Math.floor(safe/60)+":"+String(safe%60).padStart(2,"0");
  };
  const unclassified=sections.filter(section=>/^Section(?:\s+\d+)?$/i.test(String(section.label??"").trim()));
- const roleHypotheses=sections.filter(section=>typeof section.candidateRole==="string"&&String(section.candidateRole).trim()&&String(section.candidateRoleStatus??"").toUpperCase()!=="ABSTAINED");
- const reviewedEditorialSections=sections.filter(section=>
-  section.humanReviewSource==="USER_REVIEW"||String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"
- );
+ const reviewedEditorialSections=sections.filter(section=>{
+  const role=String(section.label??section.role??"").trim();
+  const neutralRole=!role||/^(?:unassigned|unknown|neutral|unclassified|section(?:\s+\d+)?)$/i.test(role);
+  return !neutralRole&&String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"
+   &&section.humanReviewSource==="USER_REVIEW"&&Boolean(str(section.humanReviewAuditId,"").trim());
+ });
  const lines:string[]=[];
  if(reviewedEditorialSections.length){
   const reviewedLabels=reviewedEditorialSections.map(section=>String(section.label??"Section")).join(" → ");
   lines.push("EDITORIAL PROPOSAL — USER LISTENING REVIEW PRIORITY: preserve the user-reviewed sequence "+reviewedLabels+" in the original section order; audition the hand-off first. Basis: explicit user listening review and measured section timing.");
  }
- lines.push("MEASURED ARRANGEMENT OBSERVATIONS — section boundaries, recurrence cues and signal-derived metrics are reported below. Section-role labels remain provisional unless explicitly human-reviewed.");
+ lines.push("MEASURED ARRANGEMENT OBSERVATIONS — section boundaries, recurrence cues and signal-derived metrics are reported below. Musical roles remain unassigned unless explicitly confirmed by human listening review.");
  lines.push("These observations describe the supplied stereo master; they do not identify individual instruments, stems or performers.");
  if(unclassified.length)
   lines.push(unclassified.length+" measured interval(s) retain neutral Section labels; no verse, chorus or bridge role is confirmed. Listen through and approve or correct any role hypothesis before making role-specific edits.");
- if(roleHypotheses.length)
-  lines.push("PROVISIONAL ROLE HYPOTHESES — not confirmed song-form labels: "+roleHypotheses.map(section=>String(section.label)+" may be "+String(section.candidateRole)+(finite(section.confidence)?" ("+Math.round(Number(section.confidence)*100)+"% model confidence)":"")).join("; ")+". Treat these as listening prompts, not established arrangement facts.");
  for(const section of sections){
   const label=String(section.label??"Section");
   const start=Number(section.startSeconds),end=Number(section.endSeconds);
@@ -3625,9 +3623,10 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
    lines.push(label+" ("+clock(start)+"–"+clock(end)+"): overlapping section boundaries are retained for listening review; confirm the exact hand-off before making section-specific edits. [Boundary review required; see page 3.]");
    continue;
   }
-  const basis=section.humanReviewSource==="USER_REVIEW"||section.status==="HUMAN_REVIEWED"
-   ?"user listening review"
-   :"measured audio boundaries and structural changes; section role remains provisional";
+  const role=String(section.label??section.role??"").trim();
+  const roleHumanReviewed=Boolean(role)&&! /^(?:unassigned|unknown|neutral|unclassified|section(?:\s+\d+)?)$/i.test(role)
+   &&section.status==="HUMAN_REVIEWED"&&section.humanReviewSource==="USER_REVIEW"&&Boolean(str(section.humanReviewAuditId,"").trim());
+  const basis=roleHumanReviewed?"user listening review":"measured audio boundaries and structural changes; musical role remains unassigned";
   const observations:string[]=[];
   if(finite(section.meanRmsDbfs))observations.push("mean RMS "+Number(section.meanRmsDbfs).toFixed(1)+" dBFS");
   if(finite(section.relativeEnergy))observations.push("relative energy "+Number(section.relativeEnergy).toFixed(2));
@@ -4425,11 +4424,9 @@ export function buildVocalActivityMetricLine(input:{
 }
 export function buildPage3GuideLabelContent(section:Record<string,unknown>):{label:string;detail:string}{
  const label=String(section.label??"Section");
- const candidateRole=typeof section.candidateRole==="string"&&section.candidateRole.trim()
-  ?(String(section.candidateRoleStatus??"").toUpperCase()==="ABSTAINED"?"Rejected hypothesis: ":"Hypothesis: ")+section.candidateRole.trim():"";
  const confidence=buildArrangementSectionStatusLabel(section);
  const boundary=section.boundaryReviewRequired?"BOUNDARY REVIEW":"";
- return {label,detail:[confidence,candidateRole,boundary].filter(Boolean).join(" · ")};
+ return {label,detail:[confidence,boundary].filter(Boolean).join(" · ")};
 }
 function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:AuditReportInput):number{
  const audio=rec(input.sonicDna),analysis=mergedVocalArrangementSource(input),evidence=rec(input.evidence);
