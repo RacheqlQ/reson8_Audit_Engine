@@ -7,7 +7,7 @@ import { CURATED_REGIONAL_CONTEXT_REFERENCES } from "../src/intelligence/regiona
 import { externalResearchCacheMatchesGenre } from "../src/jobs/worker.js";
 
 describe("Page 3 arrangement guide layout", () => {
-  it("keeps provisional role hypotheses on a separate detail line from section timestamps", () => {
+  it("keeps unreviewed musical roles out of the section guide", () => {
     const guide = buildPage3GuideLabelContent({
       label: "Section 1",
       status: "PROVISIONAL",
@@ -16,7 +16,8 @@ describe("Page 3 arrangement guide layout", () => {
       boundaryReviewRequired: true,
     });
     expect(guide.label).toBe("Section 1");
-    expect(guide.detail).toContain("Rejected hypothesis: working");
+    expect(guide.detail).not.toContain("working");
+    expect(guide.detail).not.toContain("hypothesis");
     expect(guide.detail).toContain("BOUNDARY REVIEW");
     expect(guide.label).not.toContain("working");
   });
