@@ -1133,7 +1133,7 @@ describe("production evidence claim reconciliation", () => {
       metadataSourcesChecked: ["Apple Music", "TIDAL"],
       reconciliation: { reconciledFields: ["artist", "title", "album"], conflicts: [], releaseContextDifferences: [{ field: "releaseDate", values: ["1982-11-30", "1982-11-29"] }] },
     });
-    expect(sanitized.executiveSummary).toContain("The canonical release date is established from Apple Music (1982-11-29).");
+    expect(sanitized.executiveSummary).toContain("Apple Music lists the canonical release date as 1982-11-29");
     expect(sanitized.executiveSummary).not.toMatch(/release date remains subject to independent source review/i);
   });
 
