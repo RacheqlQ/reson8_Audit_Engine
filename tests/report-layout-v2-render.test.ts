@@ -4760,3 +4760,55 @@ it("retains every required decision field in the executive cover brief", () => {
   expect(brief).toContain("Evidence:");
   expect(brief).toMatch(/no audience or commercial outcomes inferred/i);
 });
+
+
+describe("Page 4 A&R recommendation panel overflow regression", () => {
+  it("renders evidence-rich A&R workstreams in both fixed PDF tiers without clipping or panel overflow", async () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    const finding = "The recording presents a distinct creative opportunity that should be tested against the approved master, artist context and documented release objectives. ".repeat(2);
+    const risk = "Before partner delivery, the team should complete a documented review of rights, credits, version identity and the approved campaign responsibilities. ".repeat(2);
+    input.evidence = {
+      ...input.evidence,
+      fixture: false,
+      genre: "Afrobeats",
+      artistDevelopmentContext: {
+        careerStage: "Independent release development",
+        artistGoals: ["Build a consistent catalogue", "Develop regional discovery"],
+        repertoire: ["Approved lead single", "Previously released collaboration"],
+      },
+      externalResearch: {
+        items: Array.from({ length: 4 }, (_, index) => ({
+          title: "Recording context research " + (index + 1),
+          sourceName: "Editorial source",
+          sourceUrl: "https://example.com/research/" + (index + 1),
+          retrievedAt: "2026-12-20T00:00:00.000Z",
+          summary: "This dated source provides contextual background for repertoire research and should be checked against the artist-approved brief before it informs any campaign decision. ".repeat(2),
+          researchScope: "recording_context",
+        })),
+      },
+    };
+    input.assessment = {
+      ...input.assessment,
+      creativeIdentity: finding,
+      strengths: [finding, finding, finding],
+      risks: [risk, risk, risk],
+      promotionPlan: {
+        playlistCategories: ["Afrobeats discovery", "Afro-fusion editorial"],
+        pitchingAngles: [finding, finding],
+        contentIdeas: [],
+      },
+      labelPartnerFit: {
+        criteriaToDemonstrate: [finding, finding],
+      },
+      releaseStrategy: {
+        ...input.assessment.releaseStrategy,
+        catalogueAndRightsGates: [risk, risk, risk],
+      },
+    };
+
+    const sample = await generateAuditReportV2(input, "sample");
+    const full = await generateAuditReportV2(input, "full");
+    expect((await PDFDocument.load(sample)).getPageCount()).toBe(6);
+    expect((await PDFDocument.load(full)).getPageCount()).toBe(11);
+  });
+});
