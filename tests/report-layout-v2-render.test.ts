@@ -2820,7 +2820,7 @@ describe("v2 final-page and executive report contracts", () => {
     ];
     input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
     const release = buildIdentityReconciliationRows(input).find((row: any) => row.field === "Release date");
-    expect(release).toMatchObject({ value: "2025-08-24", status: "DETERMINED", source: "Apple Music + Tidal (platform-reported dates)" });
+    expect(release).toMatchObject({ value: "2025-08-24", status: "DETERMINED", source: "Apple Music + Tidal (same date)" });
   });
 
   it("omits the temporary A&R Notes worksheet while retaining substantive report sections", () => {
