@@ -608,11 +608,13 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
 }
 export function buildArrangementSectionStatusLabel(value:unknown):string{
  const section=rec(value),status=String(section.status??"").toUpperCase();
+ const label=str(section.label,"");
+ const neutralRole=section.roleStatus==="UNASSIGNED"||/^(?:Section(?:\s+\d+)?|Unknown(?:\s+\d+)?|Unclassified)$/i.test(label);
  const humanReviewed=status==="HUMAN_REVIEWED"&&section.humanReviewSource==="USER_REVIEW"&&!!str(section.humanReviewAuditId,"");
- if(humanReviewed&&section.abstained===true)return "REVIEWED · ROLE UNASSIGNED";
+ if(humanReviewed&&(section.abstained===true||neutralRole))return "REVIEWED · ROLE UNASSIGNED";
  if(humanReviewed)return "HUMAN REVIEWED";
  if(section.localExtensionReviewRequired===true||status==="REVIEW_REQUIRED")return "LOCAL REVIEW";
- if(section.roleStatus==="UNASSIGNED"||/^(?:Section(?:\s+\d+)?|Unknown(?:\s+\d+)?|Unclassified)$/i.test(str(section.label,"")))return "ROLE UNASSIGNED";
+ if(neutralRole)return "ROLE UNASSIGNED";
  if(status==="ABSTAINED"||section.abstained===true)return "ROLE UNASSIGNED";
  return finite(section.confidence)
   ?"ROLE HYPOTHESIS "+Math.round(Math.max(0,Math.min(1,Number(section.confidence)))*100)+"%"
