@@ -389,8 +389,21 @@ export function mergeAdjacentSameRoleFragments<T extends MergeableArrangementFra
       // Keep full phrase-length repetitions and strong measured transitions separate;
       // only collapse short detector fragments with a compatible leading boundary.
       Math.min(leftDuration, rightDuration) <= 12 && (fragment.boundaryNovelty ?? 0) < 0.9;
+    // Neutral detector fragments need their own continuation path. They often
+    // have different recurrence IDs because a six-to-twelve-second phrase is
+    // too short for stable clustering, even when the recording shows no
+    // meaningful macro-section change. Merge only when several independent
+    // master-derived features agree; never cross a strong novelty boundary.
+    const neutralContinuation = !!previous && fragment.role === previous.role &&
+      (fragment.role === "Section" || fragment.role === "Unclassified") &&
+      Math.min(leftDuration, rightDuration) <= 12 &&
+      featureSimilarity >= 0.68 &&
+      measuredEnergyDeltaDb <= 1.8 &&
+      Math.abs(previous.relativeEnergy - fragment.relativeEnergy) <= 0.35 &&
+      Math.abs(previous.vocal - fragment.vocal) <= 0.2 &&
+      (fragment.boundaryNovelty ?? 0) < 0.9;
     if (!previous || !mergeableRoles.has(fragment.role) || fragment.role !== previous.role ||
-      gap < -0.05 || gap > maxGapSeconds || (!sameClusterMerge && !safeContinuation)) {
+      gap < -0.05 || gap > maxGapSeconds || (!sameClusterMerge && !safeContinuation && !neutralContinuation)) {
       merged.push({ ...fragment });
       continue;
     }
