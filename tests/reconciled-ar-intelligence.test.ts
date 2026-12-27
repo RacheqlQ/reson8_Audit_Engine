@@ -178,24 +178,28 @@ describe("zero-cost reconciled A&R intelligence", () => {
     expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("DETERMINED");
   });
 
-  it("keeps even a one-day DSP release-date difference unresolved and preserves both source claims", () => {
+  it("uses Apple Music as canonical when TIDAL reports a different platform date", () => {
     const input = structuredClone(fullAudioFixture) as any;
-    input.generatedAt = "2026-12-04T00:00:00.000Z";
+    input.generatedAt = "2026-12-27T00:00:00.000Z";
+    // The metadata engine may previously have selected TIDAL's value; Apple Music
+    // is the designated release-date authority for the canonical report field.
     input.evidence.releaseDate = "1982-11-30";
-    input.evidence.fieldProvenance = { releaseDate: "reconciled_tracks" };
+    input.evidence.fieldProvenance = { releaseDate: "tidal" };
     input.evidence.metadataSources = [
-      { provider: "apple_music", releaseDate: "1982-11-30" },
-      { provider: "tidal", releaseDate: "1982-11-29" },
+      { provider: "apple_music", releaseDate: "1982-11-29", catalogId: "apple-release-1", evidenceStatus: "recognized" },
+      { provider: "tidal", releaseDate: "1982-11-30", catalogId: "tidal-release-1", evidenceStatus: "recognized" },
     ];
     const result = buildReconciledArIntelligence(input).releaseDate;
-    expect(result.verdict).toBe("UNVERIFIED");
-    expect(result.context).toBe("RELEASE DATE NOT RECONCILED");
-    expect(result.date).toBe("Date not reconciled");
-    expect(result.source).toContain("Apple Music (1982-11-30)");
-    expect(result.source).toContain("TIDAL (1982-11-29)");
+    expect(result.verdict).toBe("DETERMINED");
+    expect(result.context).toBe("POST-RELEASE");
+    expect(result.date).toBe("1982-11-29");
+    expect(result.source).toContain("Apple Music (1982-11-29)");
+    expect(result.source).toContain("TIDAL (1982-11-30)");
 
     input.evidence.metadataSources[1].releaseDate = "1982-12-04";
-    expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("UNVERIFIED");
+    const stillCanonical = buildReconciledArIntelligence(input).releaseDate;
+    expect(stillCanonical.verdict).toBe("DETERMINED");
+    expect(stillCanonical.date).toBe("1982-11-29");
   });
 
   it("rejects impossible calendar dates and does not infer release dates from unverified values", () => {
