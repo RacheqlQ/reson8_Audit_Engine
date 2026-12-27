@@ -406,7 +406,7 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
     const rawDate = item.releaseDate ?? (item.fields && typeof item.fields === "object"
       ? (item.fields as Record<string, unknown>).releaseDate : undefined);
     const date = typeof rawDate === "string" ? rawDate.slice(0, 10) : "";
-    return provider && !/^apple music$/i.test(provider.replace(/_/g, " ")) && /^\\d{4}-\\d{2}-\\d{2}$/.test(date)
+    return provider && !/^apple music$/i.test(provider.replace(/_/g, " ")) && /^\d{4}-\d{2}-\d{2}$/.test(date)
       ? [provider.replace(/_/g, " ") + ": " + date] : [];
   });
   const platformDateContext = releaseDateReconciled && appleDate
