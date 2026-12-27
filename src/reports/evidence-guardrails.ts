@@ -764,7 +764,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     .filter((row):row is Record<string,unknown>=>Boolean(row&&typeof row==="object"&&!Array.isArray(row)));
   const appleReleaseDateRow=releaseDateSourceRows.find(row=>String(row.platform??row.provider??row.source??"").toLowerCase().replace(/[^a-z0-9]/g,"")==="applemusic");
   const appleReleaseDateValue=appleReleaseDateRow?.releaseDate??(appleReleaseDateRow?.fields&&typeof appleReleaseDateRow.fields==="object"?(appleReleaseDateRow.fields as Record<string,unknown>).releaseDate:undefined);
-  const appleCanonicalReleaseDate=typeof appleReleaseDateValue==="string"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(appleReleaseDateValue.slice(0,10))?appleReleaseDateValue.slice(0,10):"";
+  const appleCanonicalReleaseDate=typeof appleReleaseDateValue==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(appleReleaseDateValue.slice(0,10))?appleReleaseDateValue.slice(0,10):"";
   const releaseIdentityDisclosure=releaseDateIsReconciled&&appleCanonicalReleaseDate
     ?"Apple Music lists the canonical release date as "+appleCanonicalReleaseDate+"; remaining release identifiers and edition details remain subject to independent source reconciliation."
     :releaseDateIsReconciled
