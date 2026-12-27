@@ -432,7 +432,7 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
       ? "The canonical release date is established from Apple Music (" + appleDate + "). Artist, title, album and identifiers retain their field-level review status."
       : releaseDateReconciled
         ? "The release date is established from the available catalogue records. Artist, title, album and identifiers retain their field-level review status."
-        : "Recording identity and release details remain subject to independent source review.";
+        : "Release details remain subject to independent source review.";
   const rewrite = (item: unknown): unknown => {
     if (typeof item === "string") {
       let result = item;
