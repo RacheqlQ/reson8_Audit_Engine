@@ -394,7 +394,10 @@ export function mergeAdjacentSameRoleFragments<T extends MergeableArrangementFra
       (neutralRole
         ? Number.isFinite(fragment.boundaryNovelty) && fragment.boundaryNovelty! < 0.35 &&
           measuredEnergyDeltaDb <= 1.8 && Math.abs(previous.vocal - fragment.vocal) <= 0.2
-        : Number.isFinite(fragment.boundaryNovelty) && fragment.boundaryNovelty! < 0.9);
+        // For a named recurring role, the shared recurrence identity and
+        // feature similarity support joining detector fragments when novelty
+        // is absent; an explicitly strong measured boundary still blocks it.
+        : !Number.isFinite(fragment.boundaryNovelty) || fragment.boundaryNovelty! < 0.9);
     // Neutral detector fragments need their own continuation path. They often
     // have different recurrence IDs because a six-to-twelve-second phrase is
     // too short for stable clustering, even when the recording shows no
