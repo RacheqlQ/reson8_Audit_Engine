@@ -16,6 +16,7 @@ describe("Human Nature executive-summary / identity-page consistency", () => {
     expect(buildCoverReleaseDateLabel(input)).toBe("1982-11-29");
     expect(buildCampaignIdentityDisclosure(input)).toContain("Apple Music lists the canonical release date as 1982-11-29.");
     expect(buildCampaignIdentityDisclosure(input)).toContain("Other release identity fields remain subject to independent source review.");
+    expect(buildCampaignIdentityDisclosure(input)).not.toContain("Release details remain subject to independent source review.");
 
     const summary = buildExecutiveSummary(input);
     expect(summary).not.toMatch(/fully identified|core release details.{0,80}reconcil|reconciled across|confirming.{0,50}album/i);
