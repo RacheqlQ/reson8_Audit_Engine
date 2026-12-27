@@ -3270,6 +3270,7 @@ export function buildRecordingIdentityCoverageLine(input: AuditReportInput): str
  return "No recording identifier is present in the supplied records; confirm the recording code and release-version mapping before catalogue-level pitching.";
 }
 
+/** Keep a determined Apple Music date separate from unresolved recording-identity fields. */
 export function buildCampaignIdentityDisclosure(input: AuditReportInput): string {
  const rows=buildIdentityReconciliationRows(input);
  const unresolved=rows.filter(row=>
