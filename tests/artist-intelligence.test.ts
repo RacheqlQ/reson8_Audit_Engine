@@ -122,6 +122,31 @@ describe("artist intelligence evidence model", () => {
     expect(conflicts[0]?.records.map(item => item.value)).toEqual([1200, 1180]);
   });
 
+  it("does not score contradictory duplicate values from one metric source pair", () => {
+    const base = { ...evidence("confirmed_dsp_streams"), metricClass: "performance" as const,
+      sourceLane: "authorised_account" as const, sourceScope: "account_authorised" as const, identityConfidence: 0.95 };
+    const measures = [
+      { ...base, id: "stream-a1", source: "A", value: 1000 },
+      { ...base, id: "stream-a2", source: "A", value: 1200 },
+      { ...evidence("audience_engagement_rate"), source: "B", metricClass: "performance" as const,
+        sourceLane: "licensed" as const, sourceScope: "vendor_aggregated" as const, identityConfidence: 0.95 },
+      { ...evidence("audience_geography"), source: "B", metricClass: "performance" as const,
+        sourceLane: "licensed" as const, sourceScope: "vendor_aggregated" as const, identityConfidence: 0.95 },
+    ];
+    const result = buildArtistProjection({ artist: "Test Artist", evidence: measures }, Date.parse(now));
+    expect(result.score).toBeNull();
+  });
+
+  it("does not report conflicts between different metric classes or source scopes", async () => {
+    const { reconcileEvidenceConflicts } = await import("../src/intelligence/artist-intelligence.js");
+    const conflicts = reconcileEvidenceConflicts([
+      { ...evidence("listeners"), metricClass: "audience", sourceScope: "public", value: 1200 },
+      { ...evidence("listeners"), id: "licensed-listeners", source: "Licensed vendor",
+        metricClass: "performance", sourceScope: "vendor_aggregated", value: 900 },
+    ]);
+    expect(conflicts).toHaveLength(0);
+  });
+
   it("normalizes contributor roles and deduplicates exact source records", () => {
     const credits = normalizeContributorCredits([
       { name: "Ada", role: "producer", source: "MusicBrainz", sourceId: "1" },
