@@ -619,6 +619,126 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
   });
 
   app.get<{
+    Params: { artistId: string };
+    Querystring: { source?: string; field?: string; since?: string; until?: string; latest?: string; interpolated?: string; cityId?: string; countryCode?: string };
+    Headers: { "x-reson8-operator-key"?: string };
+  }>("/v1/internal/metadata/chartmetric/artist/:artistId/fan-metrics", async (request, reply) => {
+    if (!operatorAuthorized(request.headers["x-reson8-operator-key"])) {
+      return reply.code(401).header("cache-control", "no-store").send({ error: "OPERATOR_AUTH_REQUIRED", message: "Operator authorization is required." });
+    }
+    const artistId = Number(request.params.artistId);
+    const source = request.query.source ?? "";
+    const sources = ["spotify", "deezer", "facebook", "twitter", "youtube_channel", "youtube_artist", "instagram", "wikipedia", "bandsintown", "soundcloud", "tiktok", "twitch", "line", "melon", "bilibili", "snap"];
+    if (!/^\\d+$/.test(request.params.artistId) || !Number.isSafeInteger(artistId) || artistId < 2) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_ARTIST_ID_INVALID", message: "Provide a valid Chartmetric artist ID." });
+    }
+    if (!sources.includes(source)) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_SOURCE_INVALID", message: "Provide a supported Chartmetric fan-metrics source." });
+    }
+    const cityId = request.query.cityId === undefined ? undefined : Number(request.query.cityId);
+    if (cityId !== undefined && (!Number.isSafeInteger(cityId) || cityId < 0)) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_CITY_INVALID", message: "Provide a valid Chartmetric city ID." });
+    }
+    if (request.query.countryCode && !/^[A-Za-z]{2}$/.test(request.query.countryCode)) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_COUNTRY_INVALID", message: "Provide an ISO alpha-2 country code." });
+    }
+    if (!providerDecision("chartmetric").enabled) {
+      return reply.code(503).header("cache-control", "no-store").send({ error: "CHARTMETRIC_DISABLED", message: "Chartmetric is not enabled. API access requires a separately authorised plan." });
+    }
+    try {
+      const metrics = await new ChartmetricClient().artistFanMetrics(artistId, source as Parameters<ChartmetricClient["artistFanMetrics"]>[1], {
+        field: request.query.field, since: request.query.since, until: request.query.until,
+        latest: request.query.latest === undefined ? undefined : request.query.latest === "true",
+        interpolated: request.query.interpolated === undefined ? undefined : request.query.interpolated === "true",
+        cityId, countryCode: request.query.countryCode?.toUpperCase(),
+      }, AbortSignal.timeout(8_000));
+      return reply.header("cache-control", "private, no-store").send({ status: "available", source: "Chartmetric", metrics });
+    } catch {
+      request.log.warn({ event: "chartmetric_fan_metrics_unavailable" }, "Chartmetric fan metrics unavailable");
+      return reply.code(503).header("cache-control", "no-store").send({ error: "CHARTMETRIC_FAN_METRICS_UNAVAILABLE", message: "Chartmetric fan metrics are temporarily unavailable or not included in the account's API scope." });
+    }
+  });
+
+  app.get<{
+    Params: { artistId: string };
+    Querystring: { since?: string; until?: string; offset?: string; limit?: string; latest?: string; date?: string; includeEstimates?: string };
+    Headers: { "x-reson8-operator-key"?: string };
+  }>("/v1/internal/metadata/chartmetric/artist/:artistId/territory", async (request, reply) => {
+    if (!operatorAuthorized(request.headers["x-reson8-operator-key"])) {
+      return reply.code(401).header("cache-control", "no-store").send({ error: "OPERATOR_AUTH_REQUIRED", message: "Operator authorization is required." });
+    }
+    const artistId = Number(request.params.artistId);
+    if (!/^\\d+$/.test(request.params.artistId) || !Number.isSafeInteger(artistId) || artistId < 2) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_ARTIST_ID_INVALID", message: "Provide a valid Chartmetric artist ID." });
+    }
+    if (!providerDecision("chartmetric").enabled) {
+      return reply.code(503).header("cache-control", "no-store").send({ error: "CHARTMETRIC_DISABLED", message: "Chartmetric is not enabled. This audience-geography endpoint is premium." });
+    }
+    try {
+      const result = await new ChartmetricClient().artistWherePeopleListen(artistId, {
+        since: request.query.since, until: request.query.until,
+        offset: request.query.offset === undefined ? undefined : Number(request.query.offset),
+        limit: request.query.limit === undefined ? undefined : Number(request.query.limit),
+        latest: request.query.latest === undefined ? undefined : request.query.latest === "true",
+        date: request.query.date,
+        includeEstimates: request.query.includeEstimates === "true",
+      }, AbortSignal.timeout(8_000));
+      return reply.header("cache-control", "private, no-store").send({
+        status: "available", source: "Chartmetric", result,
+        note: "This premium endpoint reports Spotify listener geography. Estimated city/country rows are excluded by default; when requested, the response retains each is_estimate flag and must distinguish estimates from observed platform data.",
+      });
+    } catch {
+      request.log.warn({ event: "chartmetric_territory_unavailable" }, "Chartmetric territory data unavailable");
+      return reply.code(503).header("cache-control", "no-store").send({ error: "CHARTMETRIC_TERRITORY_UNAVAILABLE", message: "Chartmetric territory data are unavailable or not included in the account's API scope." });
+    }
+  });
+
+  app.get<{
+    Params: { artistId: string };
+    Querystring: { platform?: string; status?: string; since?: string; until?: string; offset?: string; limit?: string; editorial?: string; indie?: string; majorCurator?: string; showPositionStats?: string };
+    Headers: { "x-reson8-operator-key"?: string };
+  }>("/v1/internal/metadata/chartmetric/artist/:artistId/playlists", async (request, reply) => {
+    if (!operatorAuthorized(request.headers["x-reson8-operator-key"])) {
+      return reply.code(401).header("cache-control", "no-store").send({ error: "OPERATOR_AUTH_REQUIRED", message: "Operator authorization is required." });
+    }
+    const artistId = Number(request.params.artistId);
+    const platforms = ["spotify", "applemusic", "deezer", "amazon", "youtube", "soundcloud"];
+    const statuses = ["current", "past"];
+    if (!/^\\d+$/.test(request.params.artistId) || !Number.isSafeInteger(artistId) || artistId < 2) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_ARTIST_ID_INVALID", message: "Provide a valid Chartmetric artist ID." });
+    }
+    if (!platforms.includes(request.query.platform ?? "") || !statuses.includes(request.query.status ?? "")) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_PLAYLIST_FILTER_INVALID", message: "Provide a supported platform and current/past status." });
+    }
+    if (!providerDecision("chartmetric").enabled) {
+      return reply.code(503).header("cache-control", "no-store").send({ error: "CHARTMETRIC_DISABLED", message: "Chartmetric is not enabled. Artist playlist intelligence is a premium endpoint." });
+    }
+    try {
+      const result = await new ChartmetricClient().artistPlaylists(
+        artistId,
+        request.query.platform as Parameters<ChartmetricClient["artistPlaylists"]>[1],
+        request.query.status as "current" | "past",
+        {
+          since: request.query.since, until: request.query.until,
+          offset: request.query.offset === undefined ? undefined : Number(request.query.offset),
+          limit: request.query.limit === undefined ? undefined : Number(request.query.limit),
+          editorial: request.query.editorial === undefined ? undefined : request.query.editorial === "true",
+          indie: request.query.indie === undefined ? undefined : request.query.indie === "true",
+          majorCurator: request.query.majorCurator === undefined ? undefined : request.query.majorCurator === "true",
+          showPositionStats: request.query.showPositionStats === undefined ? undefined : request.query.showPositionStats === "true",
+        }, AbortSignal.timeout(8_000),
+      );
+      return reply.header("cache-control", "private, no-store").send({
+        status: "available", source: "Chartmetric", result,
+        note: "Playlist membership is historical/current catalogue evidence, not guaranteed acceptance or future placement. API access and this endpoint may consume premium credits.",
+      });
+    } catch {
+      request.log.warn({ event: "chartmetric_playlist_intelligence_unavailable" }, "Chartmetric playlist intelligence unavailable");
+      return reply.code(503).header("cache-control", "no-store").send({ error: "CHARTMETRIC_PLAYLISTS_UNAVAILABLE", message: "Chartmetric playlist data are unavailable or not included in the account's API scope." });
+    }
+  });
+
+  app.get<{
     Querystring: { artistMbid?: string; range?: "all_time" | "year" | "month" | "week" | "this_week" | "this_month" | "this_year" | "half_yearly" | "quarter" };
     Headers: { "x-reson8-operator-key"?: string };
   }>("/v1/internal/metadata/listenbrainz/artist", async (request, reply) => {
