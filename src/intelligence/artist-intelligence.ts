@@ -48,6 +48,8 @@ export interface EvidenceConflict {
   metric: string;
   unit: string | null;
   measurementWindow: EvidenceRecord["measurementWindow"];
+  metricClass: EvidenceMetricClass | null;
+  sourceScope: EvidenceRecord["sourceScope"] | null;
   records: Array<{ id: string; source: string; value: unknown; sourceUrl: string | null }>;
   resolution: "human_review_required";
 }
@@ -155,7 +157,11 @@ export function reconcileEvidenceConflicts(records: EvidenceRecord[]): EvidenceC
   const groups = new Map<string, EvidenceRecord[]>();
   for (const record of records.map(validateEvidence)) {
     const window = record.measurementWindow;
-    const key = [record.subject.trim().toLocaleLowerCase(), record.metric, record.unit ?? "",
+    // Compare values only when they describe the same semantic metric and
+    // reporting scope. Public channel counters must not conflict with licensed
+    // DSP analytics merely because a provider uses a similar metric label.
+    const key = [record.subject.trim().toLocaleLowerCase(), record.metric,
+      record.metricClass ?? "unclassified", record.sourceScope ?? "unknown", record.unit ?? "",
       window?.start ?? "", window?.end ?? "", window?.label ?? ""].join("|");
     groups.set(key, [...(groups.get(key) ?? []), record]);
   }
@@ -164,6 +170,8 @@ export function reconcileEvidenceConflicts(records: EvidenceRecord[]): EvidenceC
     return distinct.size > 1 && rows.length > 1 ? [{
       key, metric: rows[0]!.metric, unit: rows[0]!.unit,
       measurementWindow: rows[0]!.measurementWindow ?? null,
+      metricClass: rows[0]!.metricClass ?? null,
+      sourceScope: rows[0]!.sourceScope ?? null,
       records: rows.map(row => ({ id: row.id, source: row.source, value: row.value, sourceUrl: row.sourceUrl })),
       resolution: "human_review_required" as const,
     }] : [];
@@ -209,18 +217,35 @@ export function buildArtistProjection(input: ProjectionInput, now = Date.now()):
     item.kind !== "strategic_synthesis" && item.kind !== "model_prediction" &&
     item.observed && !item.estimated && item.confidence >= 0.35,
   );
-  const performance = usable.filter(item =>
+  const eligiblePerformance = usable.filter(item =>
     item.metricClass === "performance"
     && (item.sourceLane === "licensed" || item.sourceLane === "authorised_account")
-    && item.identityConfidence !== 0
-    && item.sourceScope !== "unknown",
+    // A weak or missing identity match is not sufficient to attribute a
+    // commercial metric to this artist.
+    && item.identityConfidence !== undefined && item.identityConfidence !== null
+    && item.identityConfidence >= 0.8
+    // Public counters are contextual only. Commercial scoring requires an
+    // explicitly authorised account or licensed vendor data scope.
+    && (item.sourceScope === "account_authorised" || item.sourceScope === "vendor_aggregated"),
   );
+  // Repeated copies of the same metric from one source must not inflate
+  // coverage. If that source supplies conflicting values for the same metric,
+  // exclude that pair rather than silently selecting one.
+  const metricSourceGroups = new Map<string, EvidenceRecord[]>();
+  for (const item of eligiblePerformance) {
+    const key = `${item.metric}| ${item.source}`;
+    metricSourceGroups.set(key, [...(metricSourceGroups.get(key) ?? []), item]);
+  }
+  const performance = [...metricSourceGroups.values()].flatMap(rows => {
+    const distinctValues = new Set(rows.map(row => JSON.stringify(row.value)));
+    return distinctValues.size === 1 ? [rows[0]!] : [];
+  });
   const metrics = new Set(performance.map(item => item.metric));
   const sources = new Set(performance.map(item => item.source));
   const weighted = performance.map(item => item.confidence * freshness(item.retrievedAt, now));
   const evidenceQuality = weighted.length ? weighted.reduce((a, b) => a + b, 0) / weighted.length : 0;
   const coverage = Math.min(1, metrics.size / 4);
-  const score = performance.length >= 4 && metrics.size >= 3 && sources.size >= 2
+  const score = metrics.size >= 3 && sources.size >= 2
     ? Math.round(100 * ((evidenceQuality + coverage) / 2))
     : null;
   const confidence = score === null ? "low"
