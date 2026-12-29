@@ -184,7 +184,7 @@ export function rankPlacementOpportunities(
     ];
     return {
       candidate, relevanceScore, rationale, evidenceGaps,
-      status: relevanceScore >= 75 ? "high_relevance" : relevanceScore >= 40 ? "possible_fit" : "insufficient_match",
+      status: (relevanceScore >= 75 ? "high_relevance" : relevanceScore >= 40 ? "possible_fit" : "insufficient_match") as PlacementRecommendation["status"],
     };
   }).sort((a, b) => b.relevanceScore - a.relevanceScore);
 }
