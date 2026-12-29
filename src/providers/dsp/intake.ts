@@ -1,4 +1,4 @@
-export type DspTrackPlatform = "spotify" | "apple_music" | "deezer" | "tidal" | "youtube_music" | "audiomack";
+export type DspTrackPlatform = "spotify" | "apple_music" | "deezer" | "tidal" | "youtube_music" | "audiomack" | "soundcloud" | "amazon_music" | "boomplay" | "anghami" | "pandora" | "qobuz" | "napster" | "joox" | "netease" | "qq_music" | "kugou" | "kuwo" | "gaana" | "jiosaavn" | "wynk" | "mixcloud" | "vk_music" | "yandex_music" | "bandcamp" | "shazam";
 
 export interface NormalizedDspTrackLink {
   platform: DspTrackPlatform;
@@ -19,6 +19,22 @@ const TRACK_HOSTS: Readonly<Record<string, DspTrackPlatform>> = Object.freeze({
   "music.youtube.com": "youtube_music",
   "audiomack.com": "audiomack",
   "www.audiomack.com": "audiomack",
+  "soundcloud.com": "soundcloud", "www.soundcloud.com": "soundcloud", "m.soundcloud.com": "soundcloud",
+  "music.amazon.com": "amazon_music", "music.amazon.co.uk": "amazon_music",
+  "boomplay.com": "boomplay", "www.boomplay.com": "boomplay",
+  "anghami.com": "anghami", "www.anghami.com": "anghami", "play.anghami.com": "anghami",
+  "pandora.com": "pandora", "www.pandora.com": "pandora",
+  "qobuz.com": "qobuz", "www.qobuz.com": "qobuz",
+  "napster.com": "napster", "www.napster.com": "napster",
+  "joox.com": "joox", "www.joox.com": "joox",
+  "music.163.com": "netease", "y.qq.com": "qq_music",
+  "kugou.com": "kugou", "www.kugou.com": "kugou", "kuwo.cn": "kuwo", "www.kuwo.cn": "kuwo",
+  "gaana.com": "gaana", "www.gaana.com": "gaana", "jiosaavn.com": "jiosaavn", "www.jiosaavn.com": "jiosaavn", "wynk.in": "wynk",
+  "mixcloud.com": "mixcloud", "www.mixcloud.com": "mixcloud",
+  "vk.com": "vk_music", "music.vk.com": "vk_music",
+  "music.yandex.com": "yandex_music", "music.yandex.ru": "yandex_music",
+  "bandcamp.com": "bandcamp", "www.bandcamp.com": "bandcamp",
+  "shazam.com": "shazam", "www.shazam.com": "shazam",
 });
 
 function requireTrackId(value: string | null | undefined): string {
@@ -35,6 +51,37 @@ function unwrapPastedUrl(input: string): string {
   if (markdown) return markdown[2];
   const angle = value.match(/^<([^<>]+)>$/);
   return angle ? angle[1].trim() : value;
+}
+
+function genericTrackId(platform: DspTrackPlatform, url: URL, segments: string[]): string | null {
+  const segmentAfter = (...names: string[]) => {
+    for (const name of names) {
+      const index = segments.indexOf(name);
+      if (index >= 0 && segments[index + 1]) return segments[index + 1];
+    }
+    return null;
+  };
+  switch (platform) {
+    case "soundcloud": return segments.length === 2 && !segments.some(x => ["sets","likes","reposts"].includes(x)) ? segments.join("/") : null;
+    case "amazon_music": return segmentAfter("tracks", "track", "songs", "song") ?? segments.find(x => /^(?:B0|amzn1\.)/i.test(x)) ?? null;
+    case "boomplay": case "anghami": case "joox": case "kugou": case "gaana": case "jiosaavn": case "shazam":
+      return segmentAfter("song", "track");
+    case "pandora": case "qobuz": case "napster": return segmentAfter("track", "song");
+    case "netease": return segments.includes("song") ? url.searchParams.get("id") : null;
+    case "qq_music": return segmentAfter("songDetail", "song");
+    case "kuwo": return segmentAfter("play_detail");
+    case "wynk": return segments[0] === "music" && segments[1] === "song" ? segments[segments.length - 1] ?? null : null;
+    case "mixcloud": return segments.length === 2 && !["discover","live"].includes(segments[0]) ? segments.join("/") : null;
+    case "vk_music": return segments[0] === "music" && segments[1]?.startsWith("audio") ? segments[1] : null;
+    case "yandex_music": return segments.includes("track") ? segmentAfter("track") : null;
+    case "bandcamp": return segmentAfter("track");
+    default: return null;
+  }
+}
+
+function isGenericTrackRoute(platform: DspTrackPlatform, url: URL, segments: string[]): boolean {
+  if (platform === "youtube_music") return url.hostname.toLowerCase() === "music.youtube.com" && url.pathname === "/watch" && Boolean(url.searchParams.get("v"));
+  return genericTrackId(platform, url, segments) !== null;
 }
 
 function normalizeOne(input: string): NormalizedDspTrackLink {
@@ -54,7 +101,9 @@ function normalizeOne(input: string): NormalizedDspTrackLink {
   }
 
   const host = url.hostname.toLowerCase();
-  const platform = TRACK_HOSTS[host];
+  const platform = TRACK_HOSTS[host]
+    ?? (host.endsWith(".bandcamp.com") ? "bandcamp" : undefined)
+    ?? (host.startsWith("music.amazon.") ? "amazon_music" : undefined);
   if (!platform) {
     throw new Error("Unsupported DSP or catalog URL");
   }
@@ -131,16 +180,19 @@ function normalizeOne(input: string): NormalizedDspTrackLink {
       break;
     }
     case "youtube_music": {
-      const id = host === "youtu.be"
-        ? segments[0]
-        : url.pathname === "/watch"
-          ? url.searchParams.get("v")
-          : ["/shorts/", "/embed/", "/live/"].some(prefix => url.pathname.startsWith(prefix))
-            ? segments[1]
-            : null;
-      catalogId = requireTrackId(id);
-      const canonicalHost = host === "music.youtube.com" ? "music.youtube.com" : "www.youtube.com";
-      canonicalUrl = `https://${canonicalHost}/watch?v=${catalogId}`;
+      if (host !== "music.youtube.com" || url.pathname !== "/watch") {
+        throw new Error("Unsupported DSP or catalog URL");
+      }
+      catalogId = requireTrackId(url.searchParams.get("v"));
+      canonicalUrl = `https://music.youtube.com/watch?v=${catalogId}`;
+      break;
+    }
+    default: {
+      if (!isGenericTrackRoute(platform, url, segments)) {
+        throw new Error("Only individual DSP track links are supported");
+      }
+      catalogId = requireTrackId(genericTrackId(platform, url, segments));
+      canonicalUrl = url.toString();
       break;
     }
   }
