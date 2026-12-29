@@ -37,7 +37,7 @@ describe("artist intelligence evidence model", () => {
       evidence: [
         evidence("lastfm_community_listeners", "community_indicator"),
         evidence("lastfm_community_playcount", "community_indicator"),
-        evidence("catalogue_identity", "external_record"),
+        { ...evidence("catalogue_identity", "external_record"), source: "Catalogue" },
       ],
     }, Date.parse(now));
     expect(result.score).not.toBeNull();
