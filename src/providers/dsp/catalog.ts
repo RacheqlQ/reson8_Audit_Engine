@@ -257,7 +257,7 @@ async function youtube(u:URL, signal?:AbortSignal){
   if(m.catalogId)m.externalIds.youtube=m.catalogId;
   let youtubeChannelMetrics: Awaited<ReturnType<YouTubeDataClient["videoChannelInfo"]>> = null;
   let youtubeChannelMetricsStatus: "available" | "not_configured" | "unavailable" = "not_configured";
-  if (process.env.YOUTUBE_DATA_API_KEY?.trim() && m.catalogId) {
+  if (process.env.YOUTUBE_DATA_API_KEY?.trim() && providerDecision("youtube_data_api").enabled && m.catalogId) {
     try {
       youtubeChannelMetrics = await new YouTubeDataClient().videoChannelInfo(m.catalogId, signal);
       youtubeChannelMetricsStatus = youtubeChannelMetrics ? "available" : "unavailable";
