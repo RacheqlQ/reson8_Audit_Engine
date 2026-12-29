@@ -28,7 +28,6 @@ const unavailable = "not_publicly_available" as const;
 const pending = "pending_authorized_capture" as const;
 const linkOnly = "link_recognition_only" as const;
 const artistExport = "artist_authorized_export" as const;
-const playlistPublic = "public_playlist_metadata" as const;
 
 /**
  * Evidence coverage is deliberately separate from URL recognition and from
