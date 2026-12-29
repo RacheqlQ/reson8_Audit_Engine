@@ -1178,10 +1178,15 @@ export async function processAuditJob(
       limitations: ["Artist intelligence was not available from the configured public sources."],
     };
     const assessmentArtist = assessmentIdentity.artist;
+    const assessmentTitle = assessmentIdentity.title;
     const reconciledArtist = typeof assessmentArtist === "string" && assessmentArtist.trim().length > 0
       && !conflictedFields.has("artist")
       && assessmentReconciliation.reconciledRecordingFields.includes("artist")
       ? assessmentArtist.trim() : null;
+    const reconciledTitle = typeof assessmentTitle === "string" && assessmentTitle.trim().length > 0
+      && !conflictedFields.has("title")
+      && assessmentReconciliation.reconciledRecordingFields.includes("title")
+      ? assessmentTitle.trim() : null;
     if (reconciledArtist) {
       const musicBrainzRecording = metadataSources.find(source =>
         source.platform === "musicbrainz" && source.catalogId
@@ -1193,9 +1198,9 @@ export async function processAuditJob(
           ? awaitWithStage(deps, "artist_community_metrics", 8_000, signal =>
               new LastFmMetricsClient().artistInfo(reconciledArtist, signal), false)
           : Promise.resolve(null),
-        process.env.LASTFM_API_KEY && providerDecision("lastfm").enabled && assessmentIdentity.title
+        process.env.LASTFM_API_KEY && providerDecision("lastfm").enabled && reconciledTitle
           ? awaitWithStage(deps, "track_community_metrics", 8_000, signal =>
-              new LastFmMetricsClient().trackInfo(reconciledArtist, assessmentIdentity.title!, signal), false)
+              new LastFmMetricsClient().trackInfo(reconciledArtist, reconciledTitle!, signal), false)
           : Promise.resolve(null),
         creditSourcePermitted && musicBrainzRecording && providerDecision("musicbrainz").enabled
           ? awaitWithStage(deps, "contributor_credit_lookup", 8_000, signal =>
