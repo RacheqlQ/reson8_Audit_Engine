@@ -79,6 +79,25 @@ describe("Chartmetric platform, audience and playlist endpoints", () => {
     expect(fetcher).toHaveBeenCalledTimes(4);
   });
 
+  it("retrieves Chartmetric artist catalogue, identity URLs, related artists and career resources with provenance", async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/api/token") return new Response(JSON.stringify({ token: "token", expires_in: 3600 }), { status: 200 });
+      if (url.pathname === "/api/artist/123/tracks") return new Response(JSON.stringify({ obj: [{ id: 900, name: "Example Track" }] }), { status: 200 });
+      if (url.pathname === "/api/artist/123/urls") return new Response(JSON.stringify({ obj: [{ domain: "spotify", url: "https://open.spotify.com/artist/abc" }] }), { status: 200 });
+      if (url.pathname === "/api/artist/123/cpp") return new Response(JSON.stringify({ obj: { score: 71, rank: 900 } }), { status: 200 });
+      return new Response("not found", { status: 404 });
+    });
+    const client = new ChartmetricClient("refresh-token", fetcher as typeof fetch, () => 1_800_000_000_000);
+    const tracks = await client.artistResearchResource(123, "tracks", { limit: 10 });
+    const urls = await client.artistResearchResource(123, "urls");
+    const cpp = await client.artistResearchResource(123, "cpp");
+    expect(tracks).toMatchObject({ data: [{ id: 900, name: "Example Track" }], sourceUrl: "https://api.chartmetric.com/api/artist/123/tracks?limit=10" });
+    expect(urls.data).toMatchObject([{ domain: "spotify" }]);
+    expect(cpp.data).toMatchObject({ score: 71, rank: 900 });
+    expect(fetcher).toHaveBeenCalledTimes(4);
+  });
+
   it("rejects invalid territory and playlist request bounds before making calls", async () => {
     const fetcher = vi.fn();
     const client = new ChartmetricClient("refresh-token", fetcher as typeof fetch);
