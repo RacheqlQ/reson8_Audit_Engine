@@ -1213,7 +1213,8 @@ export async function processAuditJob(
         ? spotifyProfile.popularity : null;
       const spotifyProfileRetrievedAt = typeof spotifyProfile?.retrievedAt === "string" && Number.isFinite(Date.parse(spotifyProfile.retrievedAt))
         ? spotifyProfile.retrievedAt : null;
-      const listenBrainzMetrics = communityMetrics?.mbid && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(communityMetrics.mbid)
+      const listenBrainzMetrics = communityMetrics?.artist.trim().toLocaleLowerCase() === reconciledArtist.trim().toLocaleLowerCase()
+        && communityMetrics?.mbid && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(communityMetrics.mbid)
         && providerDecision("listenbrainz").enabled
         ? await awaitWithStage(deps, "listenbrainz_artist_metrics", 8_000, signal =>
             new ListenBrainzClient().artistStats(communityMetrics.mbid!, "all_time", signal), false).catch(() => null)
@@ -1222,8 +1223,11 @@ export async function processAuditJob(
       const youtubeChannelMetrics = metadataSources.map(source => {
         const value = source.raw && typeof source.raw === "object" && !Array.isArray(source.raw)
           ? (source.raw as Record<string, unknown>).youtubeChannelMetrics : null;
-        return value && typeof value === "object" && !Array.isArray(value)
-          && (value as Record<string, unknown>).provider === "youtube_data_api"
+        if (!value || typeof value !== "object" || Array.isArray(value)
+          || (value as Record<string, unknown>).provider !== "youtube_data_api") return null;
+        const channelTitle = typeof (value as Record<string, unknown>).channelTitle === "string"
+          ? (value as Record<string, unknown>).channelTitle.trim().replace(/\\s+-\\s+Topic$/i, "").toLocaleLowerCase() : "";
+        return channelTitle && channelTitle === reconciledArtist.trim().toLocaleLowerCase()
           ? value as Record<string, unknown> : null;
       }).find((value): value is Record<string, unknown> => value !== null) ?? null;
       const contributorCredits = normalizeContributorCredits(rawCredits.map(item => ({
