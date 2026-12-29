@@ -42,3 +42,18 @@ This matrix keeps all requested intelligence domains in scope. A provider being 
 - RAE captures can contain real session credentials even where recognised credentials are hidden from the model. Use only accounts and pages the operator is authorised to access, respect platform terms and rate limits, and purge captures when no longer needed. Do not attempt authentication bypass, paywall/subscription bypass, CAPTCHA evasion, private endpoint abuse or extraction of another user's analytics.
 - If an endpoint requires an authenticated artist/label account, subscription or API approval, retain the integration as disabled/pending until that access is explicitly authorised. A captured browser request is not evidence of permission to redistribute its response or commercialise the resulting data.
 - Do not use RAE to replace an official API/SDK that already supplies the required fields. Where official APIs are insufficient, record the missing field, endpoint evidence, required access and validation result before adding a fallback adapter.
+
+
+## Runtime DSP capability registry
+
+`src/providers/dsp/capabilities.ts` defines a typed, eight-domain evidence matrix for every platform accepted by intake (including MusicBrainz and the unknown fallback): catalogue, artist profile, credits, stream counts, audience engagement, audience geography, playlist placements and revenue. The capability record is attached to catalogue metadata results, including recognised links for which no catalogue adapter exists.
+
+- `direct_catalogue_adapter` means the service has a direct metadata adapter; it does not imply private performance analytics.
+- `link_recognition_only` means the URL is accepted and identified, but no live catalogue adapter is claimed.
+- `pending_authorized_capture` means the field needs a provider-specific authorised account/export or validated capture before use.
+- `artist_authorized_export` identifies a private evidence source that must be supplied by an authorised artist/label account; it is not currently connected merely because the capability is listed.
+- Community metrics, public channel indicators, and direct-to-fan sales remain distinct evidence classes and are never relabelled as DSP streams.
+
+Spotify's February 2026 Web API changelog removed artist followers and artist/track popularity fields. The Spotify normalizer therefore returns explicit nulls for catalogue popularity and the artist enrichment no longer consumes those removed fields. Do not treat missing values as zero or reconstruct them from third-party estimates. See the [Spotify February 2026 changelog](https://developer.spotify.com/documentation/web-api/references/changes/february-2026) and [March 2026 changelog](https://developer.spotify.com/documentation/web-api/references/changes/march-2026).
+
+The capability registry is a conservative source-coverage declaration, not a provider entitlement check. Each response must still pass identity reconciliation, provider policy, source freshness, metric-definition and provenance checks before it can affect artist projection or placement recommendations.
