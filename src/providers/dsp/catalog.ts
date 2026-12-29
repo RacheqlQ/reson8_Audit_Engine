@@ -4,6 +4,7 @@ import { TidalClient } from "../tidal/client.js";
 import { normalizeTidalTrack } from "../tidal/normalize.js";
 import { AudiomackClient } from "../audiomack/client.js";
 import { providerDecision, type ProviderId } from "../provider-policy.js";
+import { YouTubeDataClient } from "../youtube-data/client.js";
 
 export type DspPlatform = "spotify" | "apple_music" | "youtube_music" | "deezer" | "tidal" | "audiomack" | "musicbrainz" | "unknown";
 
@@ -224,7 +225,28 @@ async function audiomack(u:URL, signal?:AbortSignal) {
   metadata.evidenceStatus = metadata.title && metadata.artist ? "recognized" : "partial";
   return metadata;
 }
-async function youtube(u:URL, signal?:AbortSignal){const m=base("youtube_music",u);const r=await fetch("https://www.youtube.com/oembed?url="+encodeURIComponent(u.toString())+"&format=json", { signal, redirect: "error" });if(!r.ok)throw new Error("YouTube metadata request failed with HTTP "+r.status);const d=await r.json() as {title?:string;author_name?:string;thumbnail_url?:string};m.title=d.title??null;m.artist=d.author_name??null;m.artworkUrl=d.thumbnail_url??null;if(m.catalogId)m.externalIds.youtube=m.catalogId;m.raw=d;m.evidenceStatus=m.title&&m.artist?"recognized":"partial";return m;}
+async function youtube(u:URL, signal?:AbortSignal){
+  const m=base("youtube_music",u);
+  const r=await fetch("https://www.youtube.com/oembed?url="+encodeURIComponent(u.toString())+"&format=json", { signal, redirect: "error" });
+  if(!r.ok)throw new Error("YouTube metadata request failed with HTTP "+r.status);
+  const d=await r.json() as {title?:string;author_name?:string;thumbnail_url?:string};
+  m.title=d.title??null;m.artist=d.author_name??null;m.artworkUrl=d.thumbnail_url??null;
+  if(m.catalogId)m.externalIds.youtube=m.catalogId;
+  let youtubeChannelMetrics: Awaited<ReturnType<YouTubeDataClient["videoChannelInfo"]>> = null;
+  let youtubeChannelMetricsStatus: "available" | "not_configured" | "unavailable" = "not_configured";
+  if (process.env.YOUTUBE_DATA_API_KEY?.trim() && m.catalogId) {
+    try {
+      youtubeChannelMetrics = await new YouTubeDataClient().videoChannelInfo(m.catalogId, signal);
+      youtubeChannelMetricsStatus = youtubeChannelMetrics ? "available" : "unavailable";
+    } catch (error) {
+      if (signal?.aborted) throw signal.reason;
+      youtubeChannelMetricsStatus = "unavailable";
+    }
+  }
+  m.raw={...d, youtubeChannelMetrics, youtubeChannelMetricsStatus};
+  m.evidenceStatus=m.title&&m.artist?"recognized":"partial";
+  return m;
+}
 
 const PROVIDER_BY_PLATFORM: Partial<Record<DspPlatform, ProviderId>> = {
   spotify: "spotify", apple_music: "apple_music", deezer: "deezer",
