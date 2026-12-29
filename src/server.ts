@@ -564,7 +564,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
       return reply.code(401).header("cache-control", "no-store").send({ error: "OPERATOR_AUTH_REQUIRED", message: "Operator authorization is required." });
     }
     const artist = typeof request.query.artist === "string" ? request.query.artist.trim() : "";
-    if (artist.length < 2 || artist.length > 100 || /[\\u0000-\\u001f]/.test(artist)) {
+    if (artist.length < 2 || artist.length > 100 || /[\u0000-\u001f]/.test(artist)) {
       return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_QUERY_INVALID", message: "Provide an artist name between 2 and 100 characters." });
     }
     if (!providerDecision("chartmetric").enabled) {
@@ -595,7 +595,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
       return reply.code(401).header("cache-control", "no-store").send({ error: "OPERATOR_AUTH_REQUIRED", message: "Operator authorization is required." });
     }
     const artistId = Number(request.params.artistId);
-    if (!/^\\d+$/.test(request.params.artistId) || !Number.isSafeInteger(artistId) || artistId < 2) {
+    if (!/^\d+$/.test(request.params.artistId) || !Number.isSafeInteger(artistId) || artistId < 2) {
       return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_ARTIST_ID_INVALID", message: "Provide a valid Chartmetric artist ID." });
     }
     if (!providerDecision("chartmetric").enabled) {
