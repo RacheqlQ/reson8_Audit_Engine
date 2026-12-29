@@ -635,9 +635,6 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     if (!resources.includes(request.params.resource)) {
       return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_RESOURCE_INVALID", message: "Provide a supported Chartmetric artist research resource." });
     }
-    if (!providerDecision("chartmetric").enabled) {
-      return reply.code(503).header("cache-control", "no-store").send({ error: "CHARTMETRIC_DISABLED", message: "Chartmetric is not enabled. API access requires a separately authorised plan." });
-    }
     const offset = request.query.offset === undefined ? undefined : Number(request.query.offset);
     const limit = request.query.limit === undefined ? undefined : Number(request.query.limit);
     if (offset !== undefined && (!Number.isSafeInteger(offset) || offset < 0)) {
@@ -645,6 +642,9 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     }
     if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1 || limit > (request.params.resource === "tracks" || request.params.resource === "albums" ? 200 : 100))) {
       return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_LIMIT_INVALID", message: "Limit is outside the documented range for this resource." });
+    }
+    if (!providerDecision("chartmetric").enabled) {
+      return reply.code(503).header("cache-control", "no-store").send({ error: "CHARTMETRIC_DISABLED", message: "Chartmetric is not enabled. API access requires a separately authorised plan." });
     }
     try {
       const result = await new ChartmetricClient().artistResearchResource(
