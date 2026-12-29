@@ -1253,8 +1253,8 @@ export async function processAuditJob(
           ? (source.raw as Record<string, unknown>).youtubeChannelMetrics : null;
         if (!value || typeof value !== "object" || Array.isArray(value)
           || (value as Record<string, unknown>).provider !== "youtube_data_api") return null;
-        const channelTitle = typeof (value as Record<string, unknown>).channelTitle === "string"
-          ? (value as Record<string, unknown>).channelTitle : "";
+        const rawChannelTitle = (value as Record<string, unknown>).channelTitle;
+        const channelTitle: string = typeof rawChannelTitle === "string" ? rawChannelTitle : "";
         return artistForChannelMatch.length > 0
           && matchesArtistChannelTitle(channelTitle, artistForChannelMatch)
           ? value as Record<string, unknown> : null;
