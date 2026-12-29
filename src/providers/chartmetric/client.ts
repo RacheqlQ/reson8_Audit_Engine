@@ -6,6 +6,8 @@ export interface ChartmetricArtistCandidate {
   spotifyFollowers: number | null;
   spotifyMonthlyListeners: number | null;
   chartmetricArtistScore: number | null;
+  sourceUrl: string;
+  retrievedAt: string;
 }
 
 export interface ChartmetricArtistProfile {
@@ -88,7 +90,10 @@ export class ChartmetricClient {
   async searchArtists(query: string, signal?: AbortSignal): Promise<ChartmetricArtistCandidate[]> {
     const normalized = query.trim();
     if (!normalized || normalized.length > 100) throw new Error("Chartmetric artist search requires 1–100 characters");
-    const payload = await this.get("/api/search", { q: normalized, limit: "10", type: "artists" }, signal);
+    const query = { q: normalized, limit: "10", type: "artists" };
+    const payload = await this.get("/api/search", query, signal);
+    const sourceUrl = "https://api.chartmetric.com/api/search?" + new URLSearchParams(query).toString();
+    const retrievedAt = new Date(this.now()).toISOString();
     const obj = object(payload.obj);
     const artists = Array.isArray(obj.artists) ? obj.artists : [];
     return artists.flatMap((entry): ChartmetricArtistCandidate[] => {
@@ -101,6 +106,7 @@ export class ChartmetricClient {
         spotifyFollowers: finite(row.sp_followers),
         spotifyMonthlyListeners: finite(row.sp_monthly_listeners),
         chartmetricArtistScore: finite(row.cm_artist_score),
+        sourceUrl, retrievedAt,
       }];
     });
   }
@@ -125,7 +131,7 @@ export class ChartmetricClient {
     if (options.countryCode) query.code2 = options.countryCode;
     const path = "/api/artist/" + artistId + "/stat/" + source;
     const payload = await this.get(path, query, signal);
-    return { sourceUrl: "https://api.chartmetric.com" + path, retrievedAt: new Date(this.now()).toISOString(), data: payload.obj ?? null };
+    return { sourceUrl: "https://api.chartmetric.com" + path + (Object.keys(query).length ? "?" + new URLSearchParams(query).toString() : ""), retrievedAt: new Date(this.now()).toISOString(), data: payload.obj ?? null };
   }
 
   async artistWherePeopleListen(
@@ -146,7 +152,7 @@ export class ChartmetricClient {
     const path = "/api/artist/" + artistId + "/where-people-listen";
     const payload = await this.get(path, query, signal);
     return {
-      sourceUrl: "https://api.chartmetric.com" + path,
+      sourceUrl: "https://api.chartmetric.com" + path + "?" + new URLSearchParams(query).toString(),
       retrievedAt: new Date(this.now()).toISOString(),
       data: payload.obj ?? null,
       estimatesIncluded: options.includeEstimates ?? false,
