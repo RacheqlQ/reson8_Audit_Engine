@@ -1459,7 +1459,8 @@ export async function processAuditJob(
       identity: identityEvidence(assessmentIdentity),
       reconciliation: assessmentReconciliationEvidence,
       ...(externalResearch ? { externalResearch } : {}),
-      artistIntelligence,
+      // Third-party artist intelligence remains in the report evidence envelope only.
+      // Do not forward provider metrics to an LLM until each source explicitly permits that use.
       genreClassification,
       metadataSourcesChecked,
       musicBrainzCommunityTags,
