@@ -101,6 +101,12 @@ describe("multi-DSP audit processing", () => {
       musicBrainzCommunityTagsNote: expect.stringContaining("community tags"),
 
     });
+    expect(assessmentEvidence?.dspEvidenceCoverage).toEqual(expect.arrayContaining([
+      expect.objectContaining({ platform: "spotify", catalogue: "direct_catalogue_adapter", streamCounts: "artist_authorized_export" }),
+      expect.objectContaining({ platform: "tidal", catalogue: "direct_catalogue_adapter" }),
+      expect.objectContaining({ platform: "musicbrainz", credits: "public_catalogue_api", streamCounts: "not_publicly_available" }),
+    ]));
+    expect(assessmentEvidence?.dspEvidenceCoverage).toHaveLength(6);
     expect(assessmentEvidence?.catalogSources).toHaveLength(5);
     expect((assessmentEvidence?.catalogSources as Array<{ platform: string; status?: string }>).map((source) => source.platform))
       .toEqual(["apple_music", "deezer", "tidal", "youtube_music", "musicbrainz"]);
