@@ -251,3 +251,41 @@ describe("anonymous capability API surface", () => {
     }
   });
 });
+
+describe("operator-only Chartmetric routes", () => {
+  it("requires operator authorisation and keeps the paid provider disabled by default", async () => {
+    const operatorKey = "operator-key-".padEnd(48, "x");
+    vi.stubEnv("RESON8_OPERATOR_KEY", operatorKey);
+    const app = buildServer(store as any);
+    try {
+      const unauthorised = await app.inject({
+        method: "GET", url: "/v1/internal/metadata/chartmetric/search?artist=Example",
+      });
+      expect(unauthorised.statusCode).toBe(401);
+      expect(unauthorised.json()).toMatchObject({ error: "OPERATOR_AUTH_REQUIRED" });
+
+      const search = await app.inject({
+        method: "GET", url: "/v1/internal/metadata/chartmetric/search?artist=Example",
+        headers: { "x-reson8-operator-key": operatorKey },
+      });
+      expect(search.statusCode).toBe(503);
+      expect(search.json()).toMatchObject({ error: "CHARTMETRIC_DISABLED" });
+
+      const profile = await app.inject({
+        method: "GET", url: "/v1/internal/metadata/chartmetric/artist/123",
+        headers: { "x-reson8-operator-key": operatorKey },
+      });
+      expect(profile.statusCode).toBe(503);
+      expect(profile.json()).toMatchObject({ error: "CHARTMETRIC_DISABLED" });
+
+      const invalid = await app.inject({
+        method: "GET", url: "/v1/internal/metadata/chartmetric/artist/1",
+        headers: { "x-reson8-operator-key": operatorKey },
+      });
+      expect(invalid.statusCode).toBe(400);
+    } finally {
+      await app.close();
+      vi.unstubAllEnvs();
+    }
+  });
+});
