@@ -1291,9 +1291,9 @@ export async function processAuditJob(
         ...projection.limitations,
       ];
       artistIntelligence = {
-        status: communityMetrics || listenBrainzMetrics || contributorCredits.length ? "partial" : "unavailable",
+        status: communityMetrics || listenBrainzMetrics || spotifyProfile || contributorCredits.length ? "partial" : "unavailable",
         artist: reconciledArtist,
-        retrievedAt: communityMetrics?.retrievedAt ?? listenBrainzMetrics?.retrievedAt ?? rawCredits[0]?.retrievedAt ?? null,
+        retrievedAt: communityMetrics?.retrievedAt ?? listenBrainzMetrics?.retrievedAt ?? spotifyProfileRetrievedAt ?? rawCredits[0]?.retrievedAt ?? null,
         communityMetrics,
         listenBrainzMetrics,
         spotifyProfileMetrics: spotifyProfile ? { followers: spotifyFollowers, popularity: spotifyPopularity, sourceUrl: spotifyProfile.sourceUrl ?? null, retrievedAt: spotifyProfileRetrievedAt } : null,
