@@ -13,6 +13,7 @@ import { LastFmClient } from "./providers/lastfm/client.js";
 import { LastFmMetricsClient } from "./providers/lastfm/metrics.js";
 import { buildArtistProjection, normalizeContributorCredits, type EvidenceRecord } from "./intelligence/artist-intelligence.js";
 import { MusicBrainzCreditsClient } from "./providers/musicbrainz/credits.js";
+import { ChartmetricClient } from "./providers/chartmetric/client.js";
 import { ListenBrainzClient } from "./providers/listenbrainz/client.js";
 import { YouTubeDataClient } from "./providers/youtube-data/client.js";
 
@@ -555,6 +556,68 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
       });
     }
   });
+  app.get<{
+    Querystring: { artist?: string };
+    Headers: { "x-reson8-operator-key"?: string };
+  }>("/v1/internal/metadata/chartmetric/search", async (request, reply) => {
+    if (!operatorAuthorized(request.headers["x-reson8-operator-key"])) {
+      return reply.code(401).header("cache-control", "no-store").send({ error: "OPERATOR_AUTH_REQUIRED", message: "Operator authorization is required." });
+    }
+    const artist = typeof request.query.artist === "string" ? request.query.artist.trim() : "";
+    if (artist.length < 2 || artist.length > 100 || /[\\u0000-\\u001f]/.test(artist)) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_QUERY_INVALID", message: "Provide an artist name between 2 and 100 characters." });
+    }
+    if (!providerDecision("chartmetric").enabled) {
+      return reply.code(503).header("cache-control", "no-store").send({
+        error: "CHARTMETRIC_DISABLED",
+        message: "Chartmetric is not enabled. API access requires a separately authorised Chartmetric API plan.",
+      });
+    }
+    try {
+      const candidates = await new ChartmetricClient().searchArtists(artist, AbortSignal.timeout(8_000));
+      return reply.header("cache-control", "private, no-store").send({
+        status: "available", source: "Chartmetric", query: artist, candidates,
+        note: "Search results are candidates, not identity matches. Select the correct artist before requesting a profile. API requests may consume paid credits.",
+      });
+    } catch {
+      request.log.warn({ event: "chartmetric_artist_search_unavailable" }, "Chartmetric artist search unavailable");
+      return reply.code(503).header("cache-control", "no-store").send({
+        error: "CHARTMETRIC_SEARCH_UNAVAILABLE", message: "Chartmetric artist search is temporarily unavailable.",
+      });
+    }
+  });
+
+  app.get<{
+    Params: { artistId: string };
+    Headers: { "x-reson8-operator-key"?: string };
+  }>("/v1/internal/metadata/chartmetric/artist/:artistId", async (request, reply) => {
+    if (!operatorAuthorized(request.headers["x-reson8-operator-key"])) {
+      return reply.code(401).header("cache-control", "no-store").send({ error: "OPERATOR_AUTH_REQUIRED", message: "Operator authorization is required." });
+    }
+    const artistId = Number(request.params.artistId);
+    if (!/^\\d+$/.test(request.params.artistId) || !Number.isSafeInteger(artistId) || artistId < 2) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_ARTIST_ID_INVALID", message: "Provide a valid Chartmetric artist ID." });
+    }
+    if (!providerDecision("chartmetric").enabled) {
+      return reply.code(503).header("cache-control", "no-store").send({
+        error: "CHARTMETRIC_DISABLED",
+        message: "Chartmetric is not enabled. API access requires a separately authorised Chartmetric API plan.",
+      });
+    }
+    try {
+      const profile = await new ChartmetricClient().artistProfile(artistId, AbortSignal.timeout(8_000));
+      return reply.header("cache-control", "private, no-store").send({
+        status: profile ? "available" : "no_match", source: "Chartmetric", profile,
+        note: "Chartmetric aggregates platform counters and ranks. Values remain vendor-sourced and must not be relabelled as first-party DSP analytics. API requests may consume paid credits.",
+      });
+    } catch {
+      request.log.warn({ event: "chartmetric_artist_profile_unavailable" }, "Chartmetric artist profile unavailable");
+      return reply.code(503).header("cache-control", "no-store").send({
+        error: "CHARTMETRIC_PROFILE_UNAVAILABLE", message: "Chartmetric artist profile is temporarily unavailable.",
+      });
+    }
+  });
+
   app.get<{
     Querystring: { artistMbid?: string; range?: "all_time" | "year" | "month" | "week" | "this_week" | "this_month" | "this_year" | "half_yearly" | "quarter" };
     Headers: { "x-reson8-operator-key"?: string };
