@@ -61,4 +61,25 @@ describe("additional artist intelligence routes", () => {
       await app.close();
     }
   });
+  it("requires operator authorization before either provider is called", async () => {
+    const fetcher = vi.fn();
+    vi.stubGlobal("fetch", fetcher);
+    const app = buildServer({} as any);
+    try {
+      const listenBrainz = await app.inject({
+        method: "GET",
+        url: "/v1/internal/metadata/listenbrainz/artist?artistMbid=123e4567-e89b-42d3-a456-426614174000",
+      });
+      const youtube = await app.inject({
+        method: "GET",
+        url: "/v1/internal/metadata/youtube/channel?channelId=UC1234567890123456789012",
+      });
+      expect(listenBrainz.statusCode).toBe(401);
+      expect(youtube.statusCode).toBe(401);
+      expect(fetcher).not.toHaveBeenCalled();
+    } finally {
+      await app.close();
+    }
+  });
+
 });
