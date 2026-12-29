@@ -67,6 +67,47 @@ describe("artist intelligence evidence model", () => {
     expect(result.method).toContain("multiple independent licensed or artist-authorised");
   });
 
+  it("scores exactly three distinct authorised performance metrics across two independent sources", () => {
+    const measures = [
+      { ...evidence("confirmed_dsp_streams"), source: "Artist dashboard", metricClass: "performance" as const,
+        sourceLane: "authorised_account" as const, sourceScope: "account_authorised" as const, identityConfidence: 0.95 },
+      { ...evidence("audience_engagement_rate"), source: "Artist dashboard", metricClass: "performance" as const,
+        sourceLane: "authorised_account" as const, sourceScope: "account_authorised" as const, identityConfidence: 0.95 },
+      { ...evidence("audience_geography"), source: "Licensed analytics", metricClass: "performance" as const,
+        sourceLane: "licensed" as const, sourceScope: "vendor_aggregated" as const, identityConfidence: 0.95 },
+    ];
+    const result = buildArtistProjection({ artist: "Test Artist", evidence: measures }, Date.parse(now));
+    expect(result.score).not.toBeNull();
+  });
+
+  it("withholds scoring when identity confidence or source scope is missing or weak", () => {
+    const measures = [
+      { ...evidence("streams"), source: "A", metricClass: "performance" as const,
+        sourceLane: "authorised_account" as const, sourceScope: "account_authorised" as const, identityConfidence: 0.95 },
+      { ...evidence("engagement"), source: "A", metricClass: "performance" as const,
+        sourceLane: "authorised_account" as const, sourceScope: "account_authorised" as const, identityConfidence: 0.4 },
+      { ...evidence("geography"), source: "B", metricClass: "performance" as const,
+        sourceLane: "licensed" as const, sourceScope: "public" as const, identityConfidence: 0.95 },
+    ];
+    const result = buildArtistProjection({ artist: "Test Artist", evidence: measures }, Date.parse(now));
+    expect(result.score).toBeNull();
+    expect(result.band).toBe("insufficient_evidence");
+  });
+
+  it("does not count duplicate copies of one metric as distinct performance coverage", () => {
+    const base = { ...evidence("confirmed_dsp_streams"), metricClass: "performance" as const,
+      sourceLane: "authorised_account" as const, sourceScope: "account_authorised" as const, identityConfidence: 0.95 };
+    const result = buildArtistProjection({
+      artist: "Test Artist",
+      evidence: [
+        { ...base, id: "stream-a", source: "A" },
+        { ...base, id: "stream-b", source: "B" },
+        { ...base, id: "stream-c", source: "C" },
+      ],
+    }, Date.parse(now));
+    expect(result.score).toBeNull();
+  });
+
   it("preserves conflicting values for human review instead of silently choosing one", async () => {
     const { reconcileEvidenceConflicts } = await import("../src/intelligence/artist-intelligence.js");
     const conflicts = reconcileEvidenceConflicts([
