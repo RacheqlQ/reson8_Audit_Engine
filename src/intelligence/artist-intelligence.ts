@@ -138,7 +138,7 @@ export function buildArtistProjection(input: ProjectionInput, now = Date.now()):
     ? Math.round(100 * factors.reduce((a, b) => a + b, 0) / factors.length)
     : null;
   const confidence = usable.length >= 6 && metrics.size >= 4 && sources.size >= 3 ? "high"
-    : usable.length >= 4 && metrics.size >= 3 && sources.size >= 2 ? "moderate" : "low";
+    : usable.length >= 3 && metrics.size >= 3 && sources.size >= 2 ? "moderate" : "low";
   const band = score === null ? "insufficient_evidence"
     : score >= 75 ? "strong_signals" : score >= 50 ? "developing_signals" : "early_signals";
   const limitations: string[] = [];
