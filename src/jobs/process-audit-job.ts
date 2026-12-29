@@ -21,7 +21,7 @@ import { normalizeIsrc } from "../providers/musicbrainz/client.js";
 import { providerDecision } from "../providers/provider-policy.js";
 import { LastFmMetricsClient } from "../providers/lastfm/metrics.js";
 import { MusicBrainzCreditsClient } from "../providers/musicbrainz/credits.js";
-import { buildArtistProjection, normalizeContributorCredits, type EvidenceRecord } from "../intelligence/artist-intelligence.js";
+import { buildArtistProjection, normalizeContributorCredits, rankPlacementOpportunities, type EvidenceRecord, type PlacementCandidate } from "../intelligence/artist-intelligence.js";
 import { getAuditSourceReadinessError } from "../audio/master-audio-evidence.js";
 import { buildMarketPlacementPlan, buildPlaylistMoodContext } from "../strategy/market-placement.js";
 import { resolveMarketingLifecycle } from "../strategy/release-lifecycle.js";
@@ -1448,6 +1448,30 @@ export async function processAuditJob(
     await awaitWithStage(deps, "assessment_persist", 15_000, (signal) => deps.saveAssessment(jobId, job.claimToken, assessment, signal));
 
     const playlistDiscovery = await playlistDiscoveryPromise;
+    const placementGenres = [
+      genreClassification.primaryGenre,
+      ...genreClassification.adjacentLanes,
+    ].filter((value): value is string => typeof value === "string" && value.trim().length > 0);
+    const placementCandidates: PlacementCandidate[] = (playlistDiscovery?.candidates ?? []).map(candidate => ({
+      id: candidate.provider + ":" + candidate.id,
+      name: candidate.name,
+      source: candidate.provider,
+      sourceUrl: candidate.sourceUrl,
+      genres: [...candidate.genreMatches, ...candidate.moodMatches],
+      markets: [],
+      editorialStatus: "unknown",
+      acceptingSubmissions: null,
+    }));
+    const placementRecommendations = rankPlacementOpportunities(placementGenres, [], placementCandidates);
+    artistIntelligence = {
+      ...artistIntelligence,
+      placement: {
+        status: placementRecommendations.length ? "ranked_public_playlist_leads" : "no_sourced_playlist_candidates",
+        opportunities: placementRecommendations,
+        note: "Relevance ranking uses returned catalogue genre/mood matches only. It does not imply curator interest, editorial approval, audience reach or guaranteed placement.",
+      },
+    };
+
 
     // The report-facing evidence retains source attribution and conflicts,
     // but excludes provider-internal Spotify identifiers and raw submitted URLs.
