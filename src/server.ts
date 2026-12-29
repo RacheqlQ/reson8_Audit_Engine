@@ -13,6 +13,8 @@ import { LastFmClient } from "./providers/lastfm/client.js";
 import { LastFmMetricsClient } from "./providers/lastfm/metrics.js";
 import { buildArtistProjection, normalizeContributorCredits, type EvidenceRecord } from "./intelligence/artist-intelligence.js";
 import { MusicBrainzCreditsClient } from "./providers/musicbrainz/credits.js";
+import { ListenBrainzClient } from "./providers/listenbrainz/client.js";
+import { YouTubeDataClient } from "./providers/youtube-data/client.js";
 
 export interface AuditStore {
   createJobDependencies(): CreateAuditJobDependencies;
@@ -553,6 +555,64 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
       });
     }
   });
+  app.get<{
+    Querystring: { artistMbid?: string; range?: "all_time" | "year" | "month" | "week" | "this_week" | "this_month" | "this_year" | "half_yearly" | "quarter" };
+    Headers: { "x-reson8-operator-key"?: string };
+  }>("/v1/internal/metadata/listenbrainz/artist", async (request, reply) => {
+    if (!operatorAuthorized(request.headers["x-reson8-operator-key"])) {
+      return reply.code(401).header("cache-control", "no-store").send({ error: "OPERATOR_AUTH_REQUIRED", message: "Operator authorization is required." });
+    }
+    const artistMbid = typeof request.query.artistMbid === "string" ? request.query.artistMbid.trim() : "";
+    const range = request.query.range ?? "all_time";
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(artistMbid)) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "ARTIST_MBID_INVALID", message: "Provide a valid MusicBrainz artist ID." });
+    }
+    try {
+      const metrics = await new ListenBrainzClient().artistStats(artistMbid, range, AbortSignal.timeout(8_000));
+      return reply.header("cache-control", "private, no-store").send({
+        status: metrics ? "available" : "no_data",
+        source: "ListenBrainz",
+        metrics,
+        note: "ListenBrainz listens represent activity submitted by its community, not DSP streams, unique listeners, market share or total artist audience. Named top-listener identities are discarded.",
+      });
+    } catch {
+      request.log.warn({ event: "listenbrainz_artist_metrics_unavailable" }, "ListenBrainz artist metrics unavailable");
+      return reply.code(503).header("cache-control", "no-store").send({
+        error: "LISTENBRAINZ_UNAVAILABLE", message: "ListenBrainz artist statistics are temporarily unavailable.",
+      });
+    }
+  });
+
+  app.get<{
+    Querystring: { channelId?: string };
+    Headers: { "x-reson8-operator-key"?: string };
+  }>("/v1/internal/metadata/youtube/channel", async (request, reply) => {
+    if (!operatorAuthorized(request.headers["x-reson8-operator-key"])) {
+      return reply.code(401).header("cache-control", "no-store").send({ error: "OPERATOR_AUTH_REQUIRED", message: "Operator authorization is required." });
+    }
+    const channelId = typeof request.query.channelId === "string" ? request.query.channelId.trim() : "";
+    if (!/^UC[A-Za-z0-9_-]{22}$/.test(channelId)) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "YOUTUBE_CHANNEL_ID_INVALID", message: "Provide a valid YouTube channel ID." });
+    }
+    try {
+      const metrics = await new YouTubeDataClient().channelInfo(channelId, AbortSignal.timeout(8_000));
+      return reply.header("cache-control", "private, no-store").send({
+        status: metrics ? "available" : "no_match",
+        source: "YouTube Data API",
+        metrics,
+        note: "Channel subscribers and video views are public YouTube channel metrics, not music DSP streams, monthly listeners or audience geography. Channel country is creator profile metadata, not listener location.",
+      });
+    } catch (error) {
+      request.log.warn({ event: "youtube_channel_metrics_unavailable" }, "YouTube channel metrics unavailable");
+      return reply.code(503).header("cache-control", "no-store").send({
+        error: "YOUTUBE_CHANNEL_METRICS_UNAVAILABLE",
+        message: error instanceof Error && error.message === "YOUTUBE_DATA_API_KEY is not configured"
+          ? "YouTube Data API is not configured."
+          : "YouTube channel metrics are temporarily unavailable.",
+      });
+    }
+  });
+
   app.get<{
     Params: { jobId: string };
     Headers: { authorization?: string; "x-reson8-report-token"?: string };
