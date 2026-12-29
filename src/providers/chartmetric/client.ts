@@ -181,7 +181,7 @@ export class ChartmetricClient {
     if (options.majorCurator !== undefined) query.majorCurator = String(options.majorCurator);
     const path = "/api/artist/" + artistId + "/" + platform + "/" + status + "/playlists";
     const payload = await this.get(path, query, signal);
-    return { sourceUrl: "https://api.chartmetric.com" + path, retrievedAt: new Date(this.now()).toISOString(), data: payload.obj ?? null };
+    return { sourceUrl: "https://api.chartmetric.com" + path + "?" + new URLSearchParams(query).toString(), retrievedAt: new Date(this.now()).toISOString(), data: payload.obj ?? null };
   }
 
   async artistProfile(artistId: number, signal?: AbortSignal): Promise<ChartmetricArtistProfile | null> {
