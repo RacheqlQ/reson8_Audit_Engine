@@ -21,6 +21,7 @@ import { normalizeIsrc } from "../providers/musicbrainz/client.js";
 import { providerDecision } from "../providers/provider-policy.js";
 import { LastFmMetricsClient } from "../providers/lastfm/metrics.js";
 import { ListenBrainzClient } from "../providers/listenbrainz/client.js";
+import { ChartmetricClient } from "../providers/chartmetric/client.js";
 import { MusicBrainzCreditsClient } from "../providers/musicbrainz/credits.js";
 import { buildArtistProjection, matchesArtistChannelTitle, normalizeContributorCredits, rankPlacementOpportunities, type EvidenceRecord, type PlacementCandidate } from "../intelligence/artist-intelligence.js";
 import { getAuditSourceReadinessError } from "../audio/master-audio-evidence.js";
@@ -1186,7 +1187,7 @@ export async function processAuditJob(
         && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(source.catalogId),
       );
       const creditSourcePermitted = providerDecision("musicbrainz").commercialStatus === "allowed";
-      const [communityResult, trackResult, creditResult] = await Promise.allSettled([
+      const [communityResult, trackResult, creditResult, chartmetricResult] = await Promise.allSettled([
         process.env.LASTFM_API_KEY && providerDecision("lastfm").enabled
           ? awaitWithStage(deps, "artist_community_metrics", 8_000, signal =>
               new LastFmMetricsClient().artistInfo(reconciledArtist, signal), false)
@@ -1199,9 +1200,20 @@ export async function processAuditJob(
           ? awaitWithStage(deps, "contributor_credit_lookup", 8_000, signal =>
               new MusicBrainzCreditsClient().lookupRecordingCredits(musicBrainzRecording.catalogId!, signal), false)
           : Promise.resolve([]),
+        process.env.CHARTMETRIC_REFRESH_TOKEN && providerDecision("chartmetric").enabled
+          ? awaitWithStage(deps, "chartmetric_artist_intelligence", 8_000, async signal => {
+              const client = new ChartmetricClient();
+              const candidates = await client.searchArtists(reconciledArtist, signal);
+              const exact = candidates.filter(candidate =>
+                candidate.name.trim().toLocaleLowerCase() === reconciledArtist.trim().toLocaleLowerCase(),
+              );
+              return exact.length === 1 ? client.artistProfile(exact[0].id, signal) : null;
+            }, false)
+          : Promise.resolve(null),
       ]);
       const communityMetrics = communityResult.status === "fulfilled" ? communityResult.value : null;
       const trackCommunityMetrics = trackResult.status === "fulfilled" ? trackResult.value : null;
+      const chartmetricProfile = chartmetricResult.status === "fulfilled" ? chartmetricResult.value : null;
       const spotifyProfileSource = metadataSources.find(source =>
         source.platform === "spotify" && source.raw.artistProfile && typeof source.raw.artistProfile === "object",
       );
@@ -1295,6 +1307,22 @@ export async function processAuditJob(
           kind: "external_record" as const, confidence: 0.8, observed: true,
           notes: "Lifetime public views across the linked YouTube channel; not track-level plays or music DSP streams.",
         }] : []),
+        ...(typeof chartmetricProfile?.chartmetricScore === "number" ? [{
+          id: "chartmetric-artist-score", subject: reconciledArtist,
+          metric: "chartmetric_artist_score", value: chartmetricProfile.chartmetricScore,
+          unit: "Chartmetric artist score", source: "Chartmetric",
+          sourceUrl: chartmetricProfile.sourceUrl, retrievedAt: chartmetricProfile.retrievedAt,
+          kind: "external_record" as const, confidence: 0.75, observed: true,
+          notes: "Vendor-computed cross-platform artist score; not a direct DSP stream count, engagement rate or independent first-party metric.",
+        }] : []),
+        ...(typeof chartmetricProfile?.chartmetricRank === "number" ? [{
+          id: "chartmetric-artist-rank", subject: reconciledArtist,
+          metric: "chartmetric_artist_rank", value: chartmetricProfile.chartmetricRank,
+          unit: "Chartmetric artist rank", source: "Chartmetric",
+          sourceUrl: chartmetricProfile.sourceUrl, retrievedAt: chartmetricProfile.retrievedAt,
+          kind: "external_record" as const, confidence: 0.75, observed: true,
+          notes: "Vendor-computed cross-platform rank; ranking is relative to Chartmetric's methodology and coverage.",
+        }] : []),
       ];
       if (trackCommunityMetrics?.listeners !== null && trackCommunityMetrics) intelligenceEvidence.push({
         id: "lastfm-track-community-listeners", subject: reconciledArtist + " — " + trackCommunityMetrics.title,
@@ -1316,18 +1344,20 @@ export async function processAuditJob(
         ...(communityMetrics?.mbid && !listenBrainzMetrics ? ["ListenBrainz aggregate artist-listening data was unavailable for the matched MusicBrainz artist identity."] : []),
         ...(assessmentIdentity.title && !trackCommunityMetrics ? ["Last.fm track-level community indicators were unavailable or not configured."] : []),
         ...(!youtubeChannelMetrics ? ["YouTube channel metrics were unavailable; channel statistics are included only when a submitted YouTube video resolves to a channel and the Data API is configured."] : []),
+        ...(providerDecision("chartmetric").enabled && !chartmetricProfile ? ["Chartmetric returned no unique exact artist match or its authorised API data was unavailable."] : []),
         ...(!creditSourcePermitted ? ["MusicBrainz contributor credits are withheld from client reports until commercial-use permission is confirmed; operator-only source lookup remains available."] : !contributorCredits.length ? ["No contributor relationships were returned by the permitted source; this does not prove that no credits exist."] : []),
         "Confirmed DSP stream totals, verified saves/shares/comments, monthly listeners and audience geography require separate authorised source data; they are not inferred here.",
         ...projection.limitations,
       ];
       artistIntelligence = {
-        status: communityMetrics || listenBrainzMetrics || spotifyFollowers !== null || spotifyPopularity !== null || youtubeChannelMetrics || contributorCredits.length ? "partial" : "unavailable",
+        status: communityMetrics || listenBrainzMetrics || spotifyFollowers !== null || spotifyPopularity !== null || youtubeChannelMetrics || chartmetricProfile || contributorCredits.length ? "partial" : "unavailable",
         artist: reconciledArtist,
-        retrievedAt: communityMetrics?.retrievedAt ?? listenBrainzMetrics?.retrievedAt ?? spotifyProfileRetrievedAt ?? (typeof youtubeChannelMetrics?.retrievedAt === "string" ? youtubeChannelMetrics.retrievedAt : null) ?? rawCredits[0]?.retrievedAt ?? null,
+        retrievedAt: communityMetrics?.retrievedAt ?? listenBrainzMetrics?.retrievedAt ?? spotifyProfileRetrievedAt ?? (typeof youtubeChannelMetrics?.retrievedAt === "string" ? youtubeChannelMetrics.retrievedAt : null) ?? chartmetricProfile?.retrievedAt ?? rawCredits[0]?.retrievedAt ?? null,
         communityMetrics,
         listenBrainzMetrics,
         spotifyProfileMetrics: spotifyFollowers !== null || spotifyPopularity !== null ? { followers: spotifyFollowers, popularity: spotifyPopularity, sourceUrl: spotifyProfile?.sourceUrl ?? null, retrievedAt: spotifyProfileRetrievedAt } : null,
         youtubeChannelMetrics,
+        chartmetricProfile,
         trackCommunityMetrics,
         contributorCredits: creditSourcePermitted ? contributorCredits : [],
         contributorCreditStatus: !creditSourcePermitted ? "withheld_pending_commercial_permission" : contributorCredits.length ? "available" : "no_credits_returned",
