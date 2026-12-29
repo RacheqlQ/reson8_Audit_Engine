@@ -78,7 +78,7 @@ async function spotify(u:URL, signal?:AbortSignal){
     const artists = Array.isArray(track.artists) ? track.artists as Array<Record<string, unknown>> : [];
     const artistId = typeof artists[0]?.id === "string" ? artists[0].id : null;
     const primaryArtist = typeof artists[0]?.name === "string" ? artists[0].name.trim() : null;
-    normalized = { ...normalized, artistId, primaryArtist };
+    normalized = { ...normalized, artistId, primaryArtist, capabilities: getDspCapability("spotify") };
     if (artistId) {
       try {
         const artist = await client.getArtist(artistId, signal);
@@ -249,7 +249,7 @@ async function tidal(u:URL, signal?:AbortSignal){
   const track=await client.getTrack(id, signal);
   const metadata = normalizeTidalTrack(u.toString(), track);
 
-  return metadata;
+  return { ...metadata, capabilities: getDspCapability("tidal") };
 }
 async function deezer(u:URL, signal?:AbortSignal){const m=base("deezer",u);if(!m.catalogId)throw new Error("Deezer track ID could not be detected");const r=await fetch("https://api.deezer.com/track/"+encodeURIComponent(m.catalogId), { signal, redirect: "error" });if(!r.ok)throw new Error("Deezer metadata request failed with HTTP "+r.status);const x=await r.json() as Record<string,unknown>;if(x.error)throw new Error("Deezer track was not found");const a=x.artist as Record<string,unknown>|undefined,b=x.album as Record<string,unknown>|undefined;m.title=String(x.title??"")||null;m.artist=String(a?.name??"")||null;m.album=String(b?.title??"")||null;m.artworkUrl=String(b?.cover_medium??"")||null;m.previewUrl=String(x.preview??"")||null;m.canonicalUrl=String(x.link??u);if(m.catalogId)m.externalIds.deezer=m.catalogId;m.raw=x;m.evidenceStatus=m.title&&m.artist?"recognized":"partial";return m;}
 async function audiomack(u:URL, signal?:AbortSignal) {
