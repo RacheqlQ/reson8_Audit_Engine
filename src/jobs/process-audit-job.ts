@@ -1185,10 +1185,14 @@ export async function processAuditJob(
         && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(source.catalogId),
       );
       const creditSourcePermitted = providerDecision("musicbrainz").commercialStatus === "allowed";
-      const [communityResult, creditResult] = await Promise.allSettled([
+      const [communityResult, trackResult, creditResult] = await Promise.allSettled([
         process.env.LASTFM_API_KEY && providerDecision("lastfm").enabled
           ? awaitWithStage(deps, "artist_community_metrics", 8_000, signal =>
               new LastFmMetricsClient().artistInfo(reconciledArtist, signal), false)
+          : Promise.resolve(null),
+        process.env.LASTFM_API_KEY && providerDecision("lastfm").enabled && assessmentIdentity.title
+          ? awaitWithStage(deps, "track_community_metrics", 8_000, signal =>
+              new LastFmMetricsClient().trackInfo(reconciledArtist, assessmentIdentity.title!, signal), false)
           : Promise.resolve(null),
         creditSourcePermitted && musicBrainzRecording && providerDecision("musicbrainz").enabled
           ? awaitWithStage(deps, "contributor_credit_lookup", 8_000, signal =>
@@ -1196,6 +1200,7 @@ export async function processAuditJob(
           : Promise.resolve([]),
       ]);
       const communityMetrics = communityResult.status === "fulfilled" ? communityResult.value : null;
+      const trackCommunityMetrics = trackResult.status === "fulfilled" ? trackResult.value : null;
       const rawCredits = creditResult.status === "fulfilled" ? creditResult.value : [];
       const contributorCredits = normalizeContributorCredits(rawCredits.map(item => ({
         name: item.name, role: item.role, source: item.source,
@@ -1219,9 +1224,24 @@ export async function processAuditJob(
           notes: "Last.fm community play count; not DSP stream totals.",
         }]),
       ];
+      if (trackCommunityMetrics?.listeners !== null && trackCommunityMetrics) intelligenceEvidence.push({
+        id: "lastfm-track-community-listeners", subject: reconciledArtist + " — " + trackCommunityMetrics.title,
+        metric: "lastfm_track_community_listeners", value: trackCommunityMetrics.listeners,
+        unit: "Last.fm listeners", source: "Last.fm", sourceUrl: trackCommunityMetrics.url,
+        retrievedAt: trackCommunityMetrics.retrievedAt, kind: "community_indicator",
+        confidence: 0.65, observed: true, notes: "Track-level Last.fm community listeners; not DSP streams or unique DSP listeners.",
+      });
+      if (trackCommunityMetrics?.playcount !== null && trackCommunityMetrics) intelligenceEvidence.push({
+        id: "lastfm-track-community-playcount", subject: reconciledArtist + " — " + trackCommunityMetrics.title,
+        metric: "lastfm_track_community_playcount", value: trackCommunityMetrics.playcount,
+        unit: "Last.fm plays", source: "Last.fm", sourceUrl: trackCommunityMetrics.url,
+        retrievedAt: trackCommunityMetrics.retrievedAt, kind: "community_indicator",
+        confidence: 0.65, observed: true, notes: "Track-level Last.fm community plays; not DSP stream totals.",
+      });
       const projection = buildArtistProjection({ artist: reconciledArtist, evidence: intelligenceEvidence });
       const limitations = [
-        ...(!communityMetrics ? ["Last.fm community indicators were unavailable or not configured."] : []),
+        ...(!communityMetrics ? ["Last.fm artist-level community indicators were unavailable or not configured."] : []),
+        ...(assessmentIdentity.title && !trackCommunityMetrics ? ["Last.fm track-level community indicators were unavailable or not configured."] : []),
         ...(!creditSourcePermitted ? ["MusicBrainz contributor credits are withheld from client reports until commercial-use permission is confirmed; operator-only source lookup remains available."] : !contributorCredits.length ? ["No contributor relationships were returned by the permitted source; this does not prove that no credits exist."] : []),
         "Confirmed DSP stream totals, verified saves/shares/comments, monthly listeners and audience geography require separate authorised source data; they are not inferred here.",
         ...projection.limitations,
@@ -1231,6 +1251,7 @@ export async function processAuditJob(
         artist: reconciledArtist,
         retrievedAt: communityMetrics?.retrievedAt ?? rawCredits[0]?.retrievedAt ?? null,
         communityMetrics,
+        trackCommunityMetrics,
         contributorCredits: creditSourcePermitted ? contributorCredits : [],
         contributorCreditStatus: !creditSourcePermitted ? "withheld_pending_commercial_permission" : contributorCredits.length ? "available" : "no_credits_returned",
         evidence: intelligenceEvidence,
