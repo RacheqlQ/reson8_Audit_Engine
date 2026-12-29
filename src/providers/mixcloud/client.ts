@@ -31,6 +31,7 @@ const object = (value: unknown): Record<string, unknown> =>
 const clean = (value: unknown): string | null =>
   typeof value === "string" && value.trim() ? value.trim() : null;
 const count = (value: unknown): number | null => {
+  if (typeof value === "string" && !value.trim()) return null;
   const parsed = typeof value === "number" || typeof value === "string" ? Number(value) : NaN;
   return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
 };
@@ -69,8 +70,18 @@ export class MixcloudClient {
     if (!key || !name || !canonicalUrl) return null;
     const expectedKey = path.toLocaleLowerCase();
     if (key.toLocaleLowerCase() !== expectedKey) return null;
+    let canonicalPage: URL;
+    try {
+      canonicalPage = new URL(canonicalUrl);
+    } catch {
+      return null;
+    }
+    if (canonicalPage.protocol !== "https:" || !["mixcloud.com", "www.mixcloud.com"].includes(canonicalPage.hostname)
+      || canonicalPage.pathname.toLocaleLowerCase() !== expectedKey) return null;
     const uploader = object(payload.user);
     const userKey = clean(uploader.key);
+    const safeUserKey = userKey && userKey.startsWith("/") && !userKey.startsWith("//")
+      && !userKey.split("/").includes("..") ? userKey : null;
     const username = clean(uploader.username);
     return {
       provider: "mixcloud",
@@ -92,7 +103,7 @@ export class MixcloudClient {
         followerCount: count(uploader.follower_count),
         listenCount: count(uploader.listen_count),
         cloudcastCount: count(uploader.cloudcast_count),
-        url: userKey ? "https://www.mixcloud.com" + userKey : null,
+        url: safeUserKey ? "https://www.mixcloud.com" + safeUserKey : null,
       },
       sourceUrl: url.toString(),
       retrievedAt: this.now().toISOString(),
