@@ -8,7 +8,7 @@ import { MAX_AUDIO_FILE_BYTES, validateAudioDuration, validateAudioSignature, va
 import { createSupabaseAuditStore } from "./integrations/supabase-audit-store.js";
 import type { CreateAuditJobDependencies } from "./jobs/create-audit-job.js";
 import { ensurePdfReport } from "./reports/pdf-output.js";
-import { getAssessmentProviderReadiness } from "./providers/provider-policy.js";
+import { getAssessmentProviderReadiness, providerDecision } from "./providers/provider-policy.js";
 import { LastFmClient } from "./providers/lastfm/client.js";
 import { LastFmMetricsClient } from "./providers/lastfm/metrics.js";
 import { buildArtistProjection, normalizeContributorCredits, type EvidenceRecord } from "./intelligence/artist-intelligence.js";
