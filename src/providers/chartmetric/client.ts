@@ -123,7 +123,7 @@ export class ChartmetricClient {
       chartmetricScore: finite(row.cm_artist_score),
       platformStatistics: statistics && typeof statistics === "object" && !Array.isArray(statistics)
         ? statistics as Record<string, unknown> : null,
-      sourceUrl: "https://apidocs.chartmetric.com/reference/tag/artist/get/api/artist/id",
+      sourceUrl: "https://api.chartmetric.com/api/artist/" + artistId,
       retrievedAt: new Date(this.now()).toISOString(),
       metricMeaning: "vendor_aggregated_platform_metrics_not_direct_dsp_credentials_or_raw_first_party_analytics",
     };
