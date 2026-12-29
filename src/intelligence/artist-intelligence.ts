@@ -233,7 +233,11 @@ export function buildArtistProjection(input: ProjectionInput, now = Date.now()):
   // exclude that pair rather than silently selecting one.
   const metricSourceGroups = new Map<string, EvidenceRecord[]>();
   for (const item of eligiblePerformance) {
-    const key = `${item.metric}|${item.source}`;
+    const window = item.measurementWindow;
+    const key = [
+      item.metric, item.source.trim().toLocaleLowerCase(), item.unit ?? "",
+      item.sourceScope ?? "unknown", window?.start ?? "", window?.end ?? "", window?.label ?? "",
+    ].join("|");
     metricSourceGroups.set(key, [...(metricSourceGroups.get(key) ?? []), item]);
   }
   const performance = [...metricSourceGroups.values()].flatMap(rows => {
@@ -241,9 +245,19 @@ export function buildArtistProjection(input: ProjectionInput, now = Date.now()):
     return distinctValues.size === 1 ? [rows[0]!] : [];
   });
   const metrics = new Set(performance.map(item => item.metric));
-  const sources = new Set(performance.map(item => item.source));
-  const weighted = performance.map(item => item.confidence * freshness(item.retrievedAt, now));
-  const evidenceQuality = weighted.length ? weighted.reduce((a, b) => a + b, 0) / weighted.length : 0;
+  const sources = new Set(performance.map(item => item.source.trim().toLocaleLowerCase()));
+  // Each metric contributes equally to evidence quality; repeated windows or
+  // multiple records for one metric cannot dominate the projection.
+  const qualityByMetric = new Map<string, number[]>();
+  for (const item of performance) {
+    const quality = item.confidence * freshness(item.retrievedAt, now);
+    qualityByMetric.set(item.metric, [...(qualityByMetric.get(item.metric) ?? []), quality]);
+  }
+  const metricQuality = [...qualityByMetric.values()].map(values =>
+    values.reduce((sum, value) => sum + value, 0) / values.length);
+  const evidenceQuality = metricQuality.length
+    ? metricQuality.reduce((sum, value) => sum + value, 0) / metricQuality.length
+    : 0;
   const coverage = Math.min(1, metrics.size / 4);
   const score = metrics.size >= 3 && sources.size >= 2
     ? Math.round(100 * ((evidenceQuality + coverage) / 2))
