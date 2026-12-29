@@ -80,6 +80,7 @@ describe("multi-DSP track-link intake", () => {
     ["https://www.shazam.com/song/12345", "shazam", "12345"],
   ])("accepts a supported DSP track link: %s", (url, platform, catalogId) => {
     expect(normalizeDspTrackLinks([url])).toEqual([expect.objectContaining({ platform, catalogId })]);
+    expect(() => detectTrackPlatform(url)).not.toThrow();
   });
 
   it("rejects more than eight submitted links before provider work", () => {
