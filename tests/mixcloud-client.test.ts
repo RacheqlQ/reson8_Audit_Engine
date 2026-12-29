@@ -67,6 +67,15 @@ describe("Mixcloud public API client", () => {
     expect(result).toBeNull();
   });
 
+  it("rejects mismatched or off-platform canonical URLs", async () => {
+    const fetcher = vi.fn(async (_input: RequestInfo | URL) => new Response(JSON.stringify({
+      ...payload, url: "https://example.com/stunixx/night-vibes/",
+    }), { status: 200 }));
+    const result = await new MixcloudClient(fetcher as typeof fetch)
+      .cloudcastInfo("https://www.mixcloud.com/stunixx/night-vibes/");
+    expect(result).toBeNull();
+  });
+
   it("reports HTTP failures without leaking response bodies", async () => {
     const fetcher = vi.fn(async (_input: RequestInfo | URL) => new Response("private", { status: 429 }));
     await expect(new MixcloudClient(fetcher as typeof fetch).cloudcastInfo("https://www.mixcloud.com/stunixx/night-vibes/"))
