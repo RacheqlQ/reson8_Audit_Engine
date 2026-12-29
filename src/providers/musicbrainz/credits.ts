@@ -9,6 +9,31 @@ export interface MusicBrainzContributorCredit {
 }
 
 type Fetcher = typeof fetch;
+
+let requestQueue: Promise<void> = Promise.resolve();
+let lastRequestStartedAt = 0;
+
+async function acquireRateLimitSlot(signal?: AbortSignal): Promise<void> {
+  const previous = requestQueue;
+  let release!: () => void;
+  requestQueue = new Promise<void>(resolve => { release = resolve; });
+  await previous;
+  try {
+    signal?.throwIfAborted();
+    const delay = Math.max(0, 1_000 - (Date.now() - lastRequestStartedAt));
+    if (delay > 0) {
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(resolve, delay);
+        const abort = () => { clearTimeout(timer); reject(signal?.reason ?? new Error("MusicBrainz request aborted")); };
+        signal?.addEventListener("abort", abort, { once: true });
+      });
+    }
+    signal?.throwIfAborted();
+    lastRequestStartedAt = Date.now();
+  } finally {
+    release();
+  }
+}
 const clean = (value: unknown): string | null =>
   typeof value === "string" && value.trim() ? value.trim() : null;
 const object = (value: unknown): Record<string, unknown> =>
@@ -24,6 +49,7 @@ export class MusicBrainzCreditsClient {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(recordingId)) {
       throw new Error("A valid MusicBrainz recording ID is required");
     }
+    await acquireRateLimitSlot(signal);
     const url = new URL("https://musicbrainz.org/ws/2/recording/" + encodeURIComponent(recordingId));
     url.searchParams.set("inc", "artist-rels+work-rels");
     url.searchParams.set("fmt", "json");
