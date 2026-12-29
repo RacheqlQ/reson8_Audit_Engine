@@ -343,7 +343,10 @@ export async function collectCatalogMetadata(input:string, signal?:AbortSignal):
     && metadata.raw.spotifyEnrichment
     && typeof metadata.raw.spotifyEnrichment === "object"
     && (metadata.raw.spotifyEnrichment as Record<string, unknown>).status === "unavailable";
-  if (!spotifyLookupFailed) metadata.retrievedAt ??= new Date().toISOString();
+  const adapterPending = metadata.raw.catalogLookup
+    && typeof metadata.raw.catalogLookup === "object"
+    && (metadata.raw.catalogLookup as Record<string, unknown>).status === "recognized_link_adapter_pending";
+  if (!spotifyLookupFailed && !adapterPending) metadata.retrievedAt ??= new Date().toISOString();
   return metadata;
 }
 export function detectDspPlatform(input:string):DspPlatform{try{return platformForHost(normalizeUrl(input).hostname)??"unknown";}catch{return"unknown";}}
