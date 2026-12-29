@@ -17,7 +17,7 @@ describe("DSP evidence capability registry", () => {
   it("attaches the evidence coverage record to recognised but unintegrated DSP links", async () => {
     const metadata = await collectCatalogMetadata("https://www.boomplay.com/song/12345");
     expect(metadata.capabilities?.catalogue).toBe("link_recognition_only");
-    expect(metadata.capabilities?.streamCounts).toBe("artist_authorized_export");
+    expect(metadata.capabilities?.streamCounts).toBe("pending_authorized_capture");
     expect(metadata.raw.catalogLookup).toMatchObject({ status: "recognized_link_adapter_pending" });
   });
 
