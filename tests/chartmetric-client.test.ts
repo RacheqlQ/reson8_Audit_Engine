@@ -49,3 +49,42 @@ describe("Chartmetric API adapter", () => {
     await expect(new ChartmetricClient("token").searchArtists(" ")).rejects.toThrow("requires 1–100 characters");
   });
 });
+
+describe("Chartmetric platform, audience and playlist endpoints", () => {
+  it("preserves fan-metric time series, estimated territory flags and playlist source records", async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/api/token") return new Response(JSON.stringify({ token: "token", expires_in: 3600 }), { status: 200 });
+      if (url.pathname.endsWith("/stat/spotify")) {
+        expect(url.searchParams.get("field")).toBe("listeners");
+        return new Response(JSON.stringify({ obj: { listeners: [{ value: 1200, timestp: "2026-12-01T00:00:00Z", interpolated: false }] } }), { status: 200 });
+      }
+      if (url.pathname.endsWith("/where-people-listen")) {
+        expect(url.searchParams.get("includeEstimates")).toBe("false");
+        return new Response(JSON.stringify({ obj: { countries: { Nigeria: [{ listeners: 500, code2: "NG", is_estimate: false }] } } }), { status: 200 });
+      }
+      if (url.pathname.endsWith("/spotify/current/playlists")) {
+        expect(url.searchParams.get("editorial")).toBe("false");
+        return new Response(JSON.stringify({ obj: [{ playlist: { name: "Afrobeats Rising", followers: 1000, editorial: false } }] }), { status: 200 });
+      }
+      return new Response("not found", { status: 404 });
+    });
+    const client = new ChartmetricClient("refresh-token", fetcher as typeof fetch, () => 1_800_000_000_000);
+    const fan = await client.artistFanMetrics(123, "spotify", { field: "listeners", latest: true });
+    const territory = await client.artistWherePeopleListen(123, { latest: true });
+    const playlists = await client.artistPlaylists(123, "spotify", "current", { limit: 10 });
+    expect(fan.data).toMatchObject({ listeners: [{ value: 1200, interpolated: false }] });
+    expect(territory).toMatchObject({ estimatesIncluded: false, data: { countries: { Nigeria: [{ code2: "NG", is_estimate: false }] } } });
+    expect(playlists.data).toMatchObject([{ playlist: { name: "Afrobeats Rising", editorial: false } }]);
+    expect(fetcher).toHaveBeenCalledTimes(4);
+  });
+
+  it("rejects invalid territory and playlist request bounds before making calls", async () => {
+    const fetcher = vi.fn();
+    const client = new ChartmetricClient("refresh-token", fetcher as typeof fetch);
+    await expect(client.artistWherePeopleListen(123, { limit: 51 })).rejects.toThrow("territory limit");
+    await expect(client.artistPlaylists(123, "spotify", "current", { limit: 101 })).rejects.toThrow("playlist limit");
+    await expect(client.artistFanMetrics(123, "spotify", { cityId: 1, countryCode: "NG" })).rejects.toThrow("mutually exclusive");
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+});
