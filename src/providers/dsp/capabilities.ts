@@ -28,7 +28,6 @@ const unavailable = "not_publicly_available" as const;
 const pending = "pending_authorized_capture" as const;
 const linkOnly = "link_recognition_only" as const;
 const artistExport = "artist_authorized_export" as const;
-const vendor = "vendor_aggregated" as const;
 const playlistPublic = "public_playlist_metadata" as const;
 
 /**
@@ -46,9 +45,9 @@ export const DSP_CAPABILITY_REGISTRY = {
     streamCounts: artistExport,
     audienceEngagement: artistExport,
     audienceGeography: artistExport,
-    playlistPlacements: playlistPublic,
+    playlistPlacements: pending,
     revenue: artistExport,
-    notes: "Public catalogue metadata is integrated. Spotify Web API artist followers/popularity fields were removed in the February 2026 changelog; do not interpret absent values as zero. Spotify for Artists data requires an authorised export or approved access.",
+    notes: "Public catalogue metadata is integrated. Spotify Web API artist and track popularity fields and artist followers were removed in the February 2026 changelog; do not interpret absent values as zero. Spotify for Artists data requires an authorised export or approved access.",
   },
   apple_music: {
     catalogue: "direct_catalogue_adapter",
