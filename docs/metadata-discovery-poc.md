@@ -15,6 +15,17 @@ This is an isolated adapter-level proof of concept. It does not change audit-job
 
 Reson8 already has provider adapters for MusicBrainz ISRC lookup, Apple Music catalogue lookup, TIDAL, and other DSP links. This POC does not duplicate those clients or route around provider access controls. Spotify remains on its documented API only; Chartmetric remains excluded until authorised API access is available.
 
+## Internal endpoint
+
+The proof of concept exposes an operator-only route:
+
+- `GET /v1/internal/metadata/track/search?query=<track-or-title>`
+- Send the existing `RESON8_OPERATOR_KEY` in the `x-reson8-operator-key` header.
+- Requires `LASTFM_API_KEY` in the server environment; returns HTTP 503 when it is not configured.
+- Returns at most ten Last.fm track candidates with title, artist, URL, MBID and retrieval time.
+- Returns HTTP 401 without operator authorization and HTTP 400 for invalid queries.
+- Responses are `private, no-store`; provider errors do not become empty matches.
+
 ## Verification
 
 Run the focused test with:
