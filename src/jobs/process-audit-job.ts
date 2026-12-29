@@ -22,7 +22,7 @@ import { providerDecision } from "../providers/provider-policy.js";
 import { LastFmMetricsClient } from "../providers/lastfm/metrics.js";
 import { ListenBrainzClient } from "../providers/listenbrainz/client.js";
 import { MusicBrainzCreditsClient } from "../providers/musicbrainz/credits.js";
-import { buildArtistProjection, normalizeContributorCredits, rankPlacementOpportunities, type EvidenceRecord, type PlacementCandidate } from "../intelligence/artist-intelligence.js";
+import { buildArtistProjection, matchesArtistChannelTitle, normalizeContributorCredits, rankPlacementOpportunities, type EvidenceRecord, type PlacementCandidate } from "../intelligence/artist-intelligence.js";
 import { getAuditSourceReadinessError } from "../audio/master-audio-evidence.js";
 import { buildMarketPlacementPlan, buildPlaylistMoodContext } from "../strategy/market-placement.js";
 import { resolveMarketingLifecycle } from "../strategy/release-lifecycle.js";
@@ -1226,8 +1226,8 @@ export async function processAuditJob(
         if (!value || typeof value !== "object" || Array.isArray(value)
           || (value as Record<string, unknown>).provider !== "youtube_data_api") return null;
         const channelTitle = typeof (value as Record<string, unknown>).channelTitle === "string"
-          ? (value as Record<string, unknown>).channelTitle.trim().replace(/\\s+-\\s+Topic$/i, "").toLocaleLowerCase() : "";
-        return channelTitle && channelTitle === reconciledArtist.trim().toLocaleLowerCase()
+          ? (value as Record<string, unknown>).channelTitle : "";
+        return matchesArtistChannelTitle(channelTitle, reconciledArtist)
           ? value as Record<string, unknown> : null;
       }).find((value): value is Record<string, unknown> => value !== null) ?? null;
       const contributorCredits = normalizeContributorCredits(rawCredits.map(item => ({
