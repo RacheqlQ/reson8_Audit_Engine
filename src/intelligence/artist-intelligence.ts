@@ -233,7 +233,7 @@ export function buildArtistProjection(input: ProjectionInput, now = Date.now()):
   // exclude that pair rather than silently selecting one.
   const metricSourceGroups = new Map<string, EvidenceRecord[]>();
   for (const item of eligiblePerformance) {
-    const key = `${item.metric}| ${item.source}`;
+    const key = `${item.metric}|${item.source}`;
     metricSourceGroups.set(key, [...(metricSourceGroups.get(key) ?? []), item]);
   }
   const performance = [...metricSourceGroups.values()].flatMap(rows => {
