@@ -28,7 +28,13 @@ export function detectTrackPlatform(value){
   if(["audiomack.com","www.audiomack.com"].includes(host)&&parts.length>=2)return "Audiomack";
   if(["soundcloud.com","www.soundcloud.com","m.soundcloud.com"].includes(host)&&parts.length===2&&!parts.some(x=>["sets","likes","reposts"].includes(x)))return "SoundCloud";
   if(host.startsWith("music.amazon.")&&parts.some(x=>["tracks","track","songs","song"].includes(x)))return "Amazon Music";
-  if(["boomplay.com","www.boomplay.com","anghami.com","www.anghami.com","play.anghami.com","joox.com","www.joox.com","kugou.com","www.kugou.com","gaana.com","www.gaana.com","jiosaavn.com","www.jiosaavn.com","shazam.com","www.shazam.com"].includes(host)&&parts.some(x=>["song","track"].includes(x)))return "Music service";
+  if(["boomplay.com","www.boomplay.com"].includes(host)&&parts.some(x=>x==="song"))return "Boomplay";
+  if(["anghami.com","www.anghami.com","play.anghami.com"].includes(host)&&parts.some(x=>x==="song"))return "Anghami";
+  if(["joox.com","www.joox.com"].includes(host)&&parts.some(x=>x==="song"))return "JOOX";
+  if(["kugou.com","www.kugou.com"].includes(host)&&parts.some(x=>x==="song"))return "KuGou";
+  if(["gaana.com","www.gaana.com"].includes(host)&&parts.some(x=>x==="song"))return "Gaana";
+  if(["jiosaavn.com","www.jiosaavn.com"].includes(host)&&parts.some(x=>x==="song"))return "JioSaavn";
+  if(["shazam.com","www.shazam.com"].includes(host)&&parts.some(x=>x==="song"))return "Shazam";
   if(["pandora.com","www.pandora.com","qobuz.com","www.qobuz.com","napster.com","www.napster.com"].includes(host)&&parts.some(x=>["track","song"].includes(x)))return host.includes("pandora")?"Pandora":host.includes("qobuz")?"Qobuz":"Napster";
   if(host==="music.163.com"&&parts.includes("song")&&u.searchParams.get("id"))return "NetEase Cloud Music";
   if(host==="y.qq.com"&&parts.some(x=>["songDetail","song"].includes(x)))return "QQ Music";
