@@ -1247,6 +1247,24 @@ export async function processAuditJob(
         return matchesArtistChannelTitle(channelTitle, reconciledArtist)
           ? value as Record<string, unknown> : null;
       }).find((value): value is Record<string, unknown> => value !== null) ?? null;
+      const mixcloudMetrics = metadataSources.map(source => {
+        const value = source.raw && typeof source.raw === "object" && !Array.isArray(source.raw)
+          ? (source.raw as Record<string, unknown>).mixcloudMetrics : null;
+        if (!value || typeof value !== "object" || Array.isArray(value)
+          || (value as Record<string, unknown>).provider !== "mixcloud") return null;
+        return value as Record<string, unknown>;
+      }).find((value): value is Record<string, unknown> => value !== null) ?? null;
+      const mixcloudUploader = mixcloudMetrics?.uploader && typeof mixcloudMetrics.uploader === "object"
+        ? mixcloudMetrics.uploader as Record<string, unknown> : null;
+      const mixcloudProfileMatches = Boolean(mixcloudUploader
+        && matchesArtistChannelTitle(typeof mixcloudUploader.name === "string" ? mixcloudUploader.name : "", reconciledArtist));
+      const mixcloudProfileMetrics = mixcloudProfileMatches && mixcloudUploader ? {
+        followerCount: typeof mixcloudUploader.followerCount === "number" ? mixcloudUploader.followerCount : null,
+        listenCount: typeof mixcloudUploader.listenCount === "number" ? mixcloudUploader.listenCount : null,
+        cloudcastCount: typeof mixcloudUploader.cloudcastCount === "number" ? mixcloudUploader.cloudcastCount : null,
+        sourceUrl: typeof mixcloudUploader.url === "string" ? mixcloudUploader.url : null,
+        retrievedAt: typeof mixcloudMetrics?.retrievedAt === "string" ? mixcloudMetrics.retrievedAt : null,
+      } : null;
       const contributorCredits = normalizeContributorCredits(rawCredits.map(item => ({
         name: item.name, role: item.role, source: item.source,
         sourceUrl: item.sourceUrl, sourceId: item.artistId,
@@ -1294,6 +1312,22 @@ export async function processAuditJob(
           confidence: 0.65, observed: true,
           notes: "Spotify's platform popularity indicator; not a stream count, listener count or engagement rate.",
         }]),
+        ...(typeof mixcloudProfileMetrics?.followerCount === "number" && mixcloudProfileMetrics.retrievedAt ? [{
+          id: "mixcloud-uploader-followers", subject: reconciledArtist,
+          metric: "mixcloud_uploader_followers", value: mixcloudProfileMetrics.followerCount,
+          unit: "Mixcloud uploader followers", source: "Mixcloud",
+          sourceUrl: mixcloudProfileMetrics.sourceUrl, retrievedAt: mixcloudProfileMetrics.retrievedAt,
+          kind: "community_indicator" as const, confidence: 0.7, observed: true,
+          notes: "Public Mixcloud uploader profile followers; not unique listeners, monthly listeners or DSP audience.",
+        }] : []),
+        ...(typeof mixcloudProfileMetrics?.listenCount === "number" && mixcloudProfileMetrics.retrievedAt ? [{
+          id: "mixcloud-uploader-listens", subject: reconciledArtist,
+          metric: "mixcloud_uploader_listens", value: mixcloudProfileMetrics.listenCount,
+          unit: "Mixcloud uploader profile listens", source: "Mixcloud",
+          sourceUrl: mixcloudProfileMetrics.sourceUrl, retrievedAt: mixcloudProfileMetrics.retrievedAt,
+          kind: "community_indicator" as const, confidence: 0.65, observed: true,
+          notes: "Public Mixcloud uploader profile listen counter; not unique listeners or DSP streams.",
+        }] : []),
         ...(typeof youtubeChannelMetrics?.subscriberCount === "number" ? [{
           id: "youtube-channel-subscribers", subject: reconciledArtist,
           metric: "youtube_channel_subscribers", value: youtubeChannelMetrics.subscriberCount,
@@ -1378,6 +1412,8 @@ export async function processAuditJob(
         listenBrainzMetrics,
         spotifyProfileMetrics: spotifyFollowers !== null || spotifyPopularity !== null ? { followers: spotifyFollowers, popularity: spotifyPopularity, sourceUrl: spotifyProfile?.sourceUrl ?? null, retrievedAt: spotifyProfileRetrievedAt } : null,
         youtubeChannelMetrics,
+        mixcloudCloudcastMetrics: mixcloudMetrics,
+        mixcloudProfileMetrics,
         chartmetricProfile,
         chartmetricCandidate,
         trackCommunityMetrics,
