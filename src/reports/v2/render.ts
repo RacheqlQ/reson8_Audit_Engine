@@ -2948,6 +2948,7 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
   typeof community.listeners==="number"?"Last.fm listeners "+community.listeners.toLocaleString("en-US"):null,
   typeof community.playcount==="number"?"Last.fm plays "+community.playcount.toLocaleString("en-US"):null,
  ].filter((value):value is string=>Boolean(value));
+ const creditStatus=str(artistIntelligence.contributorCreditStatus,"");
  const creditLine=arr(artistIntelligence.contributorCredits).slice(0,1).map(value=>{
   const credit=rec(value);return str(credit.name,"")+" — "+str(credit.role,"").replace(/_/g," ");
  }).filter(value=>!value.startsWith(" — "));
@@ -2956,7 +2957,7 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
   return str(candidate.name,"")+" ("+(typeof item.relevanceScore==="number"?item.relevanceScore:"n/a")+"/100 relevance; not a placement)";
  }).filter(value=>!value.startsWith(" ("));
  const artistEvidenceLine=[
-  creditLine.length?"Source-returned contributor credits: "+creditLine.join("; "):"",
+  creditLine.length?"Source-returned contributor credits: "+creditLine.join("; "):creditStatus==="withheld_pending_commercial_permission"?"Contributor credits withheld pending commercial-use permission for the source.":"Contributor credits not returned by the configured source.",
   communityParts.length?"Last.fm community indicators: "+communityParts.join("; ")+". Not DSP streams, monthly listeners or engagement rate.":"",
   "DSP streams, verified engagement and territory data: unavailable.",
   rankedLeads.length?"Playlist relevance lead: "+rankedLeads[0]+".": "",
