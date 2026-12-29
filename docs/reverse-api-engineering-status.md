@@ -41,6 +41,68 @@ Captured HARs and generated clients can contain live cookies, bearer tokens, CSR
 | Chartmetric | Separate commercial API access and refresh-token credentials are required. | Existing adapter remains disabled by policy until the owner explicitly approves a paid plan and its contractual controls. |
 | Soundcharts / Luminate | Commercial vendor access and contract-specific permissions are required. | Retained as optional licensed-provider targets; no invented endpoints or inactive credentials. |
 
+
+## Per-platform reverse-engineering register
+
+The following register deliberately distinguishes an existing public integration from an RAE capture. **None of the providers below is marked as privately reverse-engineered by this work.** A public adapter may be production-usable for its documented scope without being an RAE-generated client.
+
+| Provider | Public/documented path already in Reson8 | RAE capture target still required | Private analytics status |
+|---|---|---|---|
+| Spotify | Public artist/catalogue profile integration | Web player catalogue/search and any additional public metadata calls not covered by the official API | Spotify for Artists data requires authorised artist access; no stream-count endpoint claimed |
+| Apple Music | Public catalogue integration | Music web catalogue/search and storefront-specific catalogue calls not covered by the official API | Apple Music for Artists data requires authorised artist access |
+| TIDAL | Existing catalogue adapter | Public web catalogue/search, artist/album/track metadata and pagination | TIDAL Artist Home analytics require authorised access |
+| Deezer | Existing catalogue adapter | Public web catalogue/search and regional catalogue variations | Deezer for Creators analytics require authorised access |
+| Audiomack | Existing catalogue adapter | Public web catalogue/search and public artist/track pages | Artist dashboard analytics require authorised access |
+| YouTube Music | Existing catalogue integration | Public web search, artist/channel resolution and catalogue navigation | YouTube Studio analytics require channel-owner authorisation |
+| SoundCloud | Link recognition; OAuth application access is subscription/approval constrained | Public web catalogue/search only if permitted by current terms and without account-control circumvention | SoundCloud for Artists analytics require authorised account access |
+| Amazon Music | Link recognition; official developer API scope is limited/closed | Public web catalogue/search only if permitted | Artist analytics require authorised programme access |
+| Boomplay | Link recognition | Public catalogue/search, artist profile and pagination | Artist dashboard metrics require authorised access |
+| Anghami | Link recognition | Public catalogue/search and artist profile | Artist analytics require authorised access |
+| Pandora | Link recognition | Public catalogue/search and artist profile | AMP analytics require authorised access |
+| Qobuz | Link recognition | Public catalogue/search and artist/album/track resources | Artist analytics/partner data require authorised access |
+| Napster | Link recognition | Public catalogue/search and artist/album/track resources | Any non-public analytics require authorised access |
+| JOOX | Link recognition | Public catalogue/search and regional artist/track pages | Artist analytics require authorised access |
+| NetEase Cloud Music | Link recognition | Public catalogue/search and artist/track metadata | Creator analytics require authorised access |
+| QQ Music | Link recognition | Public catalogue/search and artist/track metadata | Creator analytics require authorised access |
+| Kugou | Link recognition | Public catalogue/search and artist/track metadata | Creator analytics require authorised access |
+| Kuwo | Link recognition | Public catalogue/search and artist/track metadata | Creator analytics require authorised access |
+| Gaana | Link recognition | Public catalogue/search and artist/track metadata | Creator analytics require authorised access |
+| JioSaavn | Link recognition | Public catalogue/search and artist/track metadata | Creator analytics require authorised access |
+| Wynk | Link recognition | Public catalogue/search and artist/track metadata; verify current service availability before implementing | No analytics endpoint claimed |
+| Mixcloud | Documented public API adapter and bounded discovery search | Additional public web routes only where API coverage is insufficient | Uploader profile counters are public profile data, not private artist analytics |
+| VK Music | Link recognition | Public catalogue/search only where publicly accessible and permitted | Account analytics require authorised access |
+| Yandex Music | Link recognition | Public catalogue/search and artist/track metadata | Artist analytics require authorised access |
+| Bandcamp | Link recognition; official account-authorised sales report path documented | Public artist/album/track metadata only where terms permit | Sales reports require linked account/app approval; not a general stream-count source |
+| Shazam | Link recognition | Public chart/track/artist pages and public metadata | No private audience analytics claimed |
+| Chartmetric | Existing REST client and operator-only research routes | No RAE capture is a substitute for Chartmetric's commercial API entitlement; capture only authorised web traffic if the owner has account access and terms permit | API access, plan scope and credits remain disabled pending explicit approval |
+| Last.fm | Documented public API adapter | Additional public web routes only if required and permitted | Community listening counters only; not first-party DSP analytics |
+| ListenBrainz | Documented public API adapter | No capture needed for current documented public endpoints | Opt-in community listening data only; not total market audience |
+
+### Capture execution and acceptance protocol
+
+RAE's current upstream skill describes three practical capture choices:
+
+- **Auto / Playwright:** best for repeatable public browsing. It saves a HAR for later client-engineering iterations; it does not inherit the operator's logged-in browser session.
+- **Manual capture:** the operator navigates the site and records the traffic. Use this for authorised account pages where a human must log in or complete normal multi-factor verification.
+- **Chrome MCP:** uses the operator's existing Chrome session. It may not save a HAR, so the traffic must be engineered during that run rather than assuming a later HAR replay is possible.
+
+The exact mode and capabilities must be checked against the installed RAE version; do not assume the moving upstream README and the installed package expose identical flags. Current upstream instructions use list/show to inspect earlier runs, run to execute a generated client, and engineer to refine clients from retained HAR captures. Read the generated README and report sample/warnings before running a client. A successful status code alone is not acceptance evidence.
+
+For each provider/task, create a separate capture run with a narrowly scoped objective (for example, public artist profile and pagination rather than all metadata). Record the run ID, capture mode, RAE version, source origin, observed routes, sample field names, pagination behaviour, response timestamps and limitations in this register. Never combine unrelated DSP captures into one generated client.
+
+A client can be promoted into Reson8 only after all of these gates pass:
+
+1. Capture was made by the account owner or an operator explicitly authorised for that account and activity.
+2. Every route is mapped to a permitted public or account-authorised function; no login, subscription, paywall, CAPTCHA, anti-bot, rate-limit or other access control is bypassed.
+3. HAR/client output is checked for cookies, bearer tokens, CSRF values, personal data and other secrets; none is committed, logged or copied into Reson8 source.
+4. Generated code is reviewed as untrusted code. Authentication values are injected at runtime from approved secret storage, never hardcoded in source.
+5. A fresh request returns a representative real response; field types, nullable values, identifiers, pagination and rate-limit behaviour are tested.
+6. Data-use rights for commercial display, retention, caching and redistribution are confirmed separately from technical accessibility.
+7. Adapter tests cover valid responses, empty results, malformed responses, expired credentials, 401/403/429, timeouts and schema drift.
+8. Report evidence preserves provider, endpoint/resource, retrieval time, account/public scope, metric definition and any estimate flag.
+
+**No capture has yet been performed for the listed music providers in this task.** The register is a work plan, not a claim that the endpoints have been discovered. Private artist metrics remain pending authorised account access or an approved export. No credentials, HARs, browser profiles or raw account data belong in the Reson8 repository.
+
 ## Scope remains open
 
 The integration programme continues to cover identity resolution, catalogue cross-links, contributor/rights credits, DSP performance, community listening, video/social signals, audience and territory, playlist and placement leads, market trends, artist readiness/projection, sonic fit and report provenance.
