@@ -6,7 +6,7 @@ import { AudiomackClient } from "../audiomack/client.js";
 import { providerDecision, type ProviderId } from "../provider-policy.js";
 import { YouTubeDataClient } from "../youtube-data/client.js";
 
-export type DspPlatform = "spotify" | "apple_music" | "youtube_music" | "deezer" | "tidal" | "audiomack" | "soundcloud" | "amazon_music" | "boomplay" | "anghami" | "pandora" | "qobuz" | "napster" | "joox" | "netease" | "yandex_music" | "bandcamp" | "shazam" | "musicbrainz" | "unknown";
+export type DspPlatform = "spotify" | "apple_music" | "youtube_music" | "deezer" | "tidal" | "audiomack" | "soundcloud" | "amazon_music" | "boomplay" | "anghami" | "pandora" | "qobuz" | "napster" | "joox" | "netease" | "qq_music" | "kugou" | "kuwo" | "gaana" | "jiosaavn" | "wynk" | "mixcloud" | "vk_music" | "yandex_music" | "bandcamp" | "shazam" | "musicbrainz" | "unknown";
 
 export interface CatalogSonicProfile {
   provenance: "tidal_catalog_metadata";
@@ -42,7 +42,10 @@ const HOSTS: Record<string,DspPlatform> = {
   "qobuz.com":"qobuz","www.qobuz.com":"qobuz",
   "napster.com":"napster","www.napster.com":"napster",
   "joox.com":"joox","www.joox.com":"joox",
-  "music.163.com":"netease","y.qq.com":"joox",
+  "music.163.com":"netease","y.qq.com":"qq_music","y.qq.com":"qq_music",
+  "kugou.com":"kugou","www.kugou.com":"kugou","kuwo.cn":"kuwo","www.kuwo.cn":"kuwo",
+  "gaana.com":"gaana","www.gaana.com":"gaana","jiosaavn.com":"jiosaavn","www.jiosaavn.com":"jiosaavn","wynk.in":"wynk",
+  "mixcloud.com":"mixcloud","www.mixcloud.com":"mixcloud","vk.com":"vk_music","music.vk.com":"vk_music",
   "music.yandex.com":"yandex_music","music.yandex.ru":"yandex_music",
   "bandcamp.com":"bandcamp","www.bandcamp.com":"bandcamp",
   "shazam.com":"shazam","www.shazam.com":"shazam"
@@ -56,7 +59,7 @@ function platformForHost(hostname: string): DspPlatform | undefined {
     ?? (host === "play.anghami.com" ? "anghami" : undefined);
 }
 function normalizeUrl(input:string){const u=new URL(input.trim());if(u.protocol!=="https:")throw new Error("DSP URL must use HTTPS");if(u.username||u.password)throw new Error("DSP URL must not contain credentials");if(u.port)throw new Error("DSP URL must not use a custom port");if(!platformForHost(u.hostname))throw new Error("Unsupported DSP or catalog URL");return u;}
-function idFromPath(u:URL,p:DspPlatform){const a=u.pathname.split("/").filter(Boolean);if(p==="spotify"){const i=a.indexOf("track");return i>=0?a[i+1]??null:null;}if(p==="apple_music"){const song=a.indexOf("song"),album=a.indexOf("album");if(song>=0&&(album<0||song<album)){const first=a[song+1];const directId=/^\d+$/.test(first??"")?first:a[song+2];const queryId=u.searchParams.get("i");if(directId&&/^\d+$/.test(directId)&&(!queryId||queryId===directId))return directId;return null;}return u.searchParams.get("i");}if(p==="deezer"){const i=a.indexOf("track");return i>=0?a[i+1]??null:null;}if(p==="tidal"){const i=a.indexOf("track");return i>=0?a[i+1]??null:null;}if(p==="audiomack"){const artist=a[0],slug=a[1]==="song"?a[2]:a[1];return artist&&slug?`${artist}/${slug}`:null;}if(p==="youtube_music")return u.searchParams.get("v")??(u.hostname==="youtu.be"?a[0]??null:null);if(p==="soundcloud")return a.length>=2?a.slice(0,2).join("/"):null;if(p==="amazon_music")return a.find(x=>/^(?:B0|amzn1\.)/i.test(x))??null;if(p==="netease")return u.searchParams.get("id")??(a.length?a[a.length-1]:null);if(p==="shazam"){const i=a.indexOf("song");return i>=0?a[i+1]??null:null;}if(p==="boomplay"||p==="anghami"||p==="pandora"||p==="qobuz"||p==="napster"||p==="joox"||p==="yandex_music"||p==="bandcamp")return a.length?a[a.length-1]:null;return null;}
+function idFromPath(u:URL,p:DspPlatform){const a=u.pathname.split("/").filter(Boolean);if(p==="spotify"){const i=a.indexOf("track");return i>=0?a[i+1]??null:null;}if(p==="apple_music"){const song=a.indexOf("song"),album=a.indexOf("album");if(song>=0&&(album<0||song<album)){const first=a[song+1];const directId=/^\d+$/.test(first??"")?first:a[song+2];const queryId=u.searchParams.get("i");if(directId&&/^\d+$/.test(directId)&&(!queryId||queryId===directId))return directId;return null;}return u.searchParams.get("i");}if(p==="deezer"){const i=a.indexOf("track");return i>=0?a[i+1]??null:null;}if(p==="tidal"){const i=a.indexOf("track");return i>=0?a[i+1]??null:null;}if(p==="audiomack"){const artist=a[0],slug=a[1]==="song"?a[2]:a[1];return artist&&slug?`${artist}/${slug}`:null;}if(p==="youtube_music")return u.searchParams.get("v")??(u.hostname==="youtu.be"?a[0]??null:null);if(p==="soundcloud")return a.length>=2?a.slice(0,2).join("/"):null;if(p==="amazon_music")return a.find(x=>/^(?:B0|amzn1\.)/i.test(x))??null;if(p==="netease")return u.searchParams.get("id")??(a.length?a[a.length-1]:null);if(p==="shazam"){const i=a.indexOf("song");return i>=0?a[i+1]??null:null;}if(p==="boomplay"||p==="anghami"||p==="pandora"||p==="qobuz"||p==="napster"||p==="joox"||p==="qq_music"||p==="kugou"||p==="kuwo"||p==="gaana"||p==="jiosaavn"||p==="wynk"||p==="mixcloud"||p==="vk_music"||p==="yandex_music"||p==="bandcamp")return a.length?a[a.length-1]:null;return null;}
 function base(p:DspPlatform,u:URL):CatalogMetadata{return{platform:p,sourceUrl:u.toString(),canonicalUrl:u.toString(),catalogId:idFromPath(u,p),artist:null,title:null,album:null,releaseDate:null,isrc:null,upc:null,catalogPopularity:null,catalogPopularityScale:null,label:null,genre:null,artworkUrl:null,previewUrl:null,externalIds:{},raw:{},evidenceStatus:"partial",sonicProfile:null};}
 
 async function spotify(u:URL, signal?:AbortSignal){
