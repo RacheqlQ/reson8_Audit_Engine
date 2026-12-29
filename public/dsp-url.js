@@ -26,5 +26,17 @@ export function detectTrackPlatform(value){
   if(["tidal.com","listen.tidal.com"].includes(host)&&parts.includes("track")&&parts[parts.indexOf("track")+1])return "TIDAL";
   if(host==="music.youtube.com"&&u.pathname==="/watch"&&u.searchParams.get("v"))return "YouTube Music";
   if(["audiomack.com","www.audiomack.com"].includes(host)&&parts.length>=2)return "Audiomack";
+  if(["soundcloud.com","www.soundcloud.com","m.soundcloud.com"].includes(host)&&parts.length===2&&!parts.some(x=>["sets","likes","reposts"].includes(x)))return "SoundCloud";
+  if(host.startsWith("music.amazon.")&&parts.some(x=>["tracks","track","songs","song"].includes(x)))return "Amazon Music";
+  if(["boomplay.com","www.boomplay.com","anghami.com","www.anghami.com","play.anghami.com","joox.com","www.joox.com","kugou.com","www.kugou.com","gaana.com","www.gaana.com","jiosaavn.com","www.jiosaavn.com","shazam.com","www.shazam.com"].includes(host)&&parts.some(x=>["song","track"].includes(x)))return "Music service";
+  if(["pandora.com","www.pandora.com","qobuz.com","www.qobuz.com","napster.com","www.napster.com"].includes(host)&&parts.some(x=>["track","song"].includes(x)))return host.includes("pandora")?"Pandora":host.includes("qobuz")?"Qobuz":"Napster";
+  if(host==="music.163.com"&&parts.includes("song")&&u.searchParams.get("id"))return "NetEase Cloud Music";
+  if(host==="y.qq.com"&&parts.some(x=>["songDetail","song"].includes(x)))return "QQ Music";
+  if(["kuwo.cn","www.kuwo.cn"].includes(host)&&parts.includes("play_detail"))return "Kuwo";
+  if(host==="wynk.in"&&parts[0]==="music"&&parts[1]==="song")return "Wynk";
+  if(["mixcloud.com","www.mixcloud.com"].includes(host)&&parts.length===2&&!["discover","live"].includes(parts[0]))return "Mixcloud";
+  if(["vk.com","music.vk.com"].includes(host)&&parts[0]==="music"&&parts[1]?.startsWith("audio"))return "VK Music";
+  if(["music.yandex.com","music.yandex.ru"].includes(host)&&parts.includes("track"))return "Yandex Music";
+  if((host==="bandcamp.com"||host==="www.bandcamp.com"||host.endsWith(".bandcamp.com"))&&parts.includes("track"))return "Bandcamp";
   throw new Error("Unsupported DSP or non-track URL");
 }
