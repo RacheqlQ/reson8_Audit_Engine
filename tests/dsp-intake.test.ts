@@ -62,7 +62,7 @@ describe("multi-DSP track-link intake", () => {
     ["https://music.amazon.com/albums/B0ALBUM/tracks/B0TRACK", "amazon_music", "B0TRACK"],
     ["https://www.boomplay.com/song/12345", "boomplay", "12345"],
     ["https://www.anghami.com/song/12345", "anghami", "12345"],
-    ["https://www.pandora.com/artist/name/song/title/12345", "pandora", "title"],
+    ["https://www.pandora.com/artist/name/song/title/12345", "pandora", "12345"],
     ["https://www.qobuz.com/us-en/track/12345", "qobuz", "12345"],
     ["https://www.napster.com/track/12345", "napster", "12345"],
     ["https://www.joox.com/song/12345", "joox", "12345"],
