@@ -395,7 +395,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
       });
     }
     const query = typeof request.query.query === "string" ? request.query.query.trim() : "";
-    if (query.length < 2 || query.length > 160 || /[\\u0000-\\u001f]/.test(query)) {
+    if (query.length < 2 || query.length > 160 || /[\u0000-\u001f]/.test(query)) {
       return reply.code(400).header("cache-control", "no-store").send({
         error: "METADATA_QUERY_INVALID",
         message: "Provide a track search query between 2 and 160 characters.",
