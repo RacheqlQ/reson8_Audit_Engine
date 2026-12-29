@@ -10,6 +10,8 @@ import type { CreateAuditJobDependencies } from "./jobs/create-audit-job.js";
 import { ensurePdfReport } from "./reports/pdf-output.js";
 import { getAssessmentProviderReadiness } from "./providers/provider-policy.js";
 import { LastFmClient } from "./providers/lastfm/client.js";
+import { LastFmMetricsClient } from "./providers/lastfm/metrics.js";
+import { buildArtistProjection, type EvidenceRecord } from "./intelligence/artist-intelligence.js";
 
 export interface AuditStore {
   createJobDependencies(): CreateAuditJobDependencies;
@@ -419,6 +421,71 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
         message: error instanceof Error && error.message === "LASTFM_API_KEY is not configured"
           ? "Last.fm metadata search is not configured."
           : "Last.fm metadata search is temporarily unavailable.",
+      });
+    }
+  });
+  app.get<{
+    Querystring: { artist?: string; genre?: string; market?: string };
+    Headers: { "x-reson8-operator-key"?: string };
+  }>("/v1/internal/metadata/artist/intelligence", async (request, reply) => {
+    if (!operatorAuthorized(request.headers["x-reson8-operator-key"])) {
+      return reply.code(401).header("cache-control", "no-store").send({
+        error: "OPERATOR_AUTH_REQUIRED", message: "Operator authorization is required.",
+      });
+    }
+    const artist = typeof request.query.artist === "string" ? request.query.artist.trim() : "";
+    if (artist.length < 2 || artist.length > 160 || /[\u0000-\u001f]/.test(artist)) {
+      return reply.code(400).header("cache-control", "no-store").send({
+        error: "ARTIST_QUERY_INVALID", message: "Provide an artist name between 2 and 160 characters.",
+      });
+    }
+    const genre = typeof request.query.genre === "string" ? request.query.genre.trim().slice(0, 80) : "";
+    const market = typeof request.query.market === "string" ? request.query.market.trim().slice(0, 80) : "";
+    try {
+      const metrics = await new LastFmMetricsClient().artistInfo(artist, AbortSignal.timeout(8_000));
+      const evidence: EvidenceRecord[] = [
+        ...(metrics.listeners === null ? [] : [{
+          id: "lastfm-community-listeners", subject: metrics.artist, metric: "lastfm_community_listeners",
+          value: metrics.listeners, unit: "Last.fm listeners", source: "Last.fm",
+          sourceUrl: metrics.url, retrievedAt: metrics.retrievedAt, kind: "community_indicator" as const,
+          confidence: 0.65, observed: true, notes: "Last.fm community platform indicator; not DSP reach or monthly listeners.",
+        }]),
+        ...(metrics.playcount === null ? [] : [{
+          id: "lastfm-community-playcount", subject: metrics.artist, metric: "lastfm_community_playcount",
+          value: metrics.playcount, unit: "Last.fm plays", source: "Last.fm",
+          sourceUrl: metrics.url, retrievedAt: metrics.retrievedAt, kind: "community_indicator" as const,
+          confidence: 0.65, observed: true, notes: "Last.fm community play count; not DSP streams.",
+        }]),
+      ];
+      const projection = buildArtistProjection({
+        artist: metrics.artist, evidence,
+        genreFit: genre ? 0.5 : null, releaseReadiness: null,
+        targetMarkets: market ? [market] : [],
+      });
+      return reply.header("cache-control", "private, no-store").send({
+        status: "available", artist: metrics.artist, source: "lastfm",
+        retrievedAt: metrics.retrievedAt, communityMetrics: metrics,
+        tags: metrics.tags, evidence, projection,
+        streaming: {
+          confirmedDspStreams: null, status: "not_available_from_this_source",
+          note: "Last.fm community play counts are not DSP stream totals. No DSP stream count is asserted.",
+        },
+        audience: {
+          verifiedEngagementRate: null, verifiedGeography: null, status: "partial",
+          note: "Public Last.fm listener indicators do not establish saves, shares, comments, monthly listeners or audience geography.",
+        },
+        placement: {
+          status: "requires_curator_or_playlist_evidence", opportunities: [],
+          note: "No placement is recommended without a sourced playlist or curator record and a verified submission route.",
+        },
+      });
+    } catch (error) {
+      request.log.warn({ event: "artist_intelligence_unavailable", provider: "lastfm" }, "artist intelligence provider unavailable");
+      return reply.code(503).header("cache-control", "no-store").send({
+        error: "ARTIST_INTELLIGENCE_UNAVAILABLE",
+        message: error instanceof Error && error.message === "LASTFM_API_KEY is not configured"
+          ? "Last.fm artist intelligence is not configured."
+          : "Artist intelligence is temporarily unavailable.",
       });
     }
   });
