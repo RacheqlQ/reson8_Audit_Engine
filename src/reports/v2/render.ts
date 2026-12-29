@@ -2976,7 +2976,7 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
  const artistEvidenceLine=[
   territory.status==="available"?completeCardCopy(territoryLine,65):"Territory ranking withheld: no dated provider-attributed data.",
   creditLine.length?"Source-returned contributor credits: "+creditLine.join("; "):creditStatus==="withheld_pending_commercial_permission"?"Contributor credits withheld pending commercial-use permission for the source.":"Contributor credits not returned by the configured source.",
-  communityParts.length?"Community and platform indicators: "+communityParts.join("; ")+". Not DSP streams, monthly listeners or engagement rate.":"",
+  communityParts.length?"Community and platform indicators: "+communityParts.join("; ")+". Community counters are not DSP stream totals; Chartmetric values are vendor-aggregated platform metrics, not first-party account exports or verified engagement rates.":"",
   mixcloudShowParts.length?"Mixcloud cloudcast-level indicators: "+mixcloudShowParts.join("; ")+". These describe the submitted show only, not artist-wide performance or DSP totals.":"",
   "Confirmed DSP streams, verified engagement and audience geography: unavailable.",
   rankedLeads.length?"Playlist relevance lead: "+rankedLeads[0]+".": "",
