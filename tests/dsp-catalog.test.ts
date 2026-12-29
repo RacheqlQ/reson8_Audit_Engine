@@ -23,6 +23,15 @@ describe("DSP catalog URL detection", () => {
     expect(detectDspPlatform("https://music.yandex.com/album/123/track/456")).toBe("yandex_music");
     expect(detectDspPlatform("https://artist.bandcamp.com/track/example")).toBe("bandcamp");
     expect(detectDspPlatform("https://www.shazam.com/song/123/example")).toBe("shazam");
+    expect(detectDspPlatform("https://y.qq.com/song/123")).toBe("qq_music");
+    expect(detectDspPlatform("https://www.kugou.com/song/123")).toBe("kugou");
+    expect(detectDspPlatform("https://www.kuwo.cn/play_detail/123")).toBe("kuwo");
+    expect(detectDspPlatform("https://gaana.com/song/example")).toBe("gaana");
+    expect(detectDspPlatform("https://www.jiosaavn.com/song/example")).toBe("jiosaavn");
+    expect(detectDspPlatform("https://wynk.in/music/song/example")).toBe("wynk");
+    expect(detectDspPlatform("https://www.mixcloud.com/artist/show")).toBe("mixcloud");
+    expect(detectDspPlatform("https://vk.com/music/album/123")).toBe("vk_music");
+    expect(detectDspPlatform("https://vk.com/artist")).toBe("unknown");
   });
 
 
@@ -40,6 +49,14 @@ describe("DSP catalog URL detection", () => {
       ["https://music.yandex.com/album/123/track/456", "yandex_music"],
       ["https://artist.bandcamp.com/track/example", "bandcamp"],
       ["https://www.shazam.com/song/123/example", "shazam"],
+      ["https://y.qq.com/song/123", "qq_music"],
+      ["https://www.kugou.com/song/123", "kugou"],
+      ["https://www.kuwo.cn/play_detail/123", "kuwo"],
+      ["https://gaana.com/song/example", "gaana"],
+      ["https://www.jiosaavn.com/song/example", "jiosaavn"],
+      ["https://wynk.in/music/song/example", "wynk"],
+      ["https://www.mixcloud.com/artist/show", "mixcloud"],
+      ["https://vk.com/music/album/123", "vk_music"],
     ] as const;
     for (const [url, platform] of urls) {
       const result = await collectCatalogMetadata(url);
@@ -48,6 +65,7 @@ describe("DSP catalog URL detection", () => {
       expect(result.raw.catalogLookup).toMatchObject({ status: "recognized_link_adapter_pending", platform });
       expect(result.title).toBeNull();
       expect(result.isrc).toBeNull();
+      expect(result.retrievedAt).toBeUndefined();
     }
   });
 
