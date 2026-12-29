@@ -459,7 +459,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
       ];
       const projection = buildArtistProjection({
         artist: metrics.artist, evidence,
-        genreFit: genre ? 0.5 : null, releaseReadiness: null,
+        genreFit: null, releaseReadiness: null,
         targetMarkets: market ? [market] : [],
       });
       return reply.header("cache-control", "private, no-store").send({
