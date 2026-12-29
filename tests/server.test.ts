@@ -304,6 +304,20 @@ describe("operator-only Chartmetric routes", () => {
       });
       expect(playlists.statusCode).toBe(503);
       expect(playlists.json()).toMatchObject({ error: "CHARTMETRIC_DISABLED" });
+
+      const research = await app.inject({
+        method: "GET", url: "/v1/internal/metadata/chartmetric/artist/123/research/tracks",
+        headers: { "x-reson8-operator-key": operatorKey },
+      });
+      expect(research.statusCode).toBe(503);
+      expect(research.json()).toMatchObject({ error: "CHARTMETRIC_DISABLED" });
+
+      const invalidResearch = await app.inject({
+        method: "GET", url: "/v1/internal/metadata/chartmetric/artist/123/research/private-endpoint",
+        headers: { "x-reson8-operator-key": operatorKey },
+      });
+      expect(invalidResearch.statusCode).toBe(400);
+      expect(invalidResearch.json()).toMatchObject({ error: "CHARTMETRIC_RESOURCE_INVALID" });
     } finally {
       await app.close();
       vi.unstubAllEnvs();
