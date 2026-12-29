@@ -2960,9 +2960,10 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
   return str(candidate.name,"")+" ("+(typeof item.relevanceScore==="number"?item.relevanceScore:"n/a")+"/100 relevance; not a placement)";
  }).filter(value=>!value.startsWith(" ("));
  const artistEvidenceLine=[
+  territory.status==="available"?completeCardCopy(territoryLine,65):"Territory ranking withheld: no dated provider-attributed data.",
   creditLine.length?"Source-returned contributor credits: "+creditLine.join("; "):creditStatus==="withheld_pending_commercial_permission"?"Contributor credits withheld pending commercial-use permission for the source.":"Contributor credits not returned by the configured source.",
   communityParts.length?"Last.fm community indicators: "+communityParts.join("; ")+". Not DSP streams, monthly listeners or engagement rate.":"",
-  "DSP streams, verified engagement and territory data: unavailable.",
+  "Confirmed DSP streams, verified engagement and audience geography: unavailable.",
   rankedLeads.length?"Playlist relevance lead: "+rankedLeads[0]+".": "",
  ].filter(Boolean).join(" ");
  const playlistLine=[
@@ -2991,7 +2992,7 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
   "Commercial plan: "+str(strategy.marketVerdict,"PROPOSED")+" · "+lifecycle+" · "+(syncStatus==="BLOCKED"?"SYNC BLOCKED":syncStatus==="READY"?"SYNC REVIEWED":"SYNC REVIEW REQUIRED")+" · release date "+releaseDateStatus+" · marketability and campaign performance are not scored without attributable telemetry.",
   commercialLaneSummary,
    "Audience: "+audienceLabel+". Artist proposition ("+positioningLabel+"): "+positioningStatement,
-  completeCardCopy(artistEvidenceLine || "Credits and audience evidence are not available from configured sources; do not infer DSP streams or audience engagement.",230),
+  completeCardCopy(artistEvidenceLine || "Territory ranking withheld; credits and audience evidence are not available from configured sources.",230),
   partnerLine+" Measurement plan: "+(kpis.join("; ")||"Define a baseline and KPI plan with source, metric, reporting period and decision trigger after artist objectives are approved; do not invent targets.")+". No stream, listener, revenue or conversion result is assumed.",
  ];
  return lines.map(line=>readerFacingCopy(sanitizePublicReportLine(completeCardCopy(line,230)))).filter(Boolean);
