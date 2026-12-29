@@ -1405,9 +1405,9 @@ export async function processAuditJob(
         ...projection.limitations,
       ];
       artistIntelligence = {
-        status: communityMetrics || listenBrainzMetrics || spotifyFollowers !== null || spotifyPopularity !== null || youtubeChannelMetrics || chartmetricProfile || chartmetricCandidate || contributorCredits.length ? "partial" : "unavailable",
+        status: communityMetrics || listenBrainzMetrics || spotifyFollowers !== null || spotifyPopularity !== null || youtubeChannelMetrics || mixcloudProfileMetrics || chartmetricProfile || chartmetricCandidate || contributorCredits.length ? "partial" : "unavailable",
         artist: reconciledArtist,
-        retrievedAt: communityMetrics?.retrievedAt ?? listenBrainzMetrics?.retrievedAt ?? spotifyProfileRetrievedAt ?? (typeof youtubeChannelMetrics?.retrievedAt === "string" ? youtubeChannelMetrics.retrievedAt : null) ?? chartmetricProfile?.retrievedAt ?? chartmetricCandidate?.retrievedAt ?? rawCredits[0]?.retrievedAt ?? null,
+        retrievedAt: communityMetrics?.retrievedAt ?? listenBrainzMetrics?.retrievedAt ?? spotifyProfileRetrievedAt ?? (typeof youtubeChannelMetrics?.retrievedAt === "string" ? youtubeChannelMetrics.retrievedAt : null) ?? (typeof mixcloudMetrics?.retrievedAt === "string" ? mixcloudMetrics.retrievedAt : null) ?? chartmetricProfile?.retrievedAt ?? chartmetricCandidate?.retrievedAt ?? rawCredits[0]?.retrievedAt ?? null,
         communityMetrics,
         listenBrainzMetrics,
         spotifyProfileMetrics: spotifyFollowers !== null || spotifyPopularity !== null ? { followers: spotifyFollowers, popularity: spotifyPopularity, sourceUrl: spotifyProfile?.sourceUrl ?? null, retrievedAt: spotifyProfileRetrievedAt } : null,
