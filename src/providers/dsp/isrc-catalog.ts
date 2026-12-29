@@ -3,6 +3,7 @@ import { SpotifyClient } from "../spotify/client.js";
 import { normalizeSpotifyTrack } from "../spotify/normalize.js";
 import { providerDecision } from "../provider-policy.js";
 import type { CatalogMetadata } from "./catalog.js";
+import { getDspCapability } from "./capabilities.js";
 
 export interface IsrcProviderOutcome {
   provider: "musicbrainz" | "spotify";
@@ -87,6 +88,7 @@ function musicBrainzMetadata(
     },
     evidenceStatus: uniqueIdentity && title && artist ? "recognized" : "partial",
     retrievedAt,
+    capabilities: getDspCapability("musicbrainz"),
   };
 }
 
@@ -134,6 +136,7 @@ export async function collectIsrcCatalogMetadata(
         const normalized = normalizeSpotifyTrack(sourceUrl, track);
         const source = {
           ...normalized,
+          capabilities: getDspCapability("spotify"),
           raw: { ...(normalized.raw ?? {}), lookupType: "isrc" },
           retrievedAt: new Date().toISOString(),
         };
