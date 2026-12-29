@@ -5,7 +5,7 @@ const CHANNEL = "UC1234567890123456789012";
 
 describe("YouTube Data API channel metrics", () => {
   it("returns public channel statistics without relabelling them as music streams", async () => {
-    const fetcher = vi.fn(async () => new Response(JSON.stringify({
+    const fetcher = vi.fn(async (_input: RequestInfo | URL) => new Response(JSON.stringify({
       items: [{
         id: CHANNEL,
         snippet: { title: "Example Artist", customUrl: "@example", country: "NG" },
