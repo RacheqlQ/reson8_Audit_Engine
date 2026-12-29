@@ -1062,7 +1062,9 @@ export async function processAuditJob(
       reconciliation: reconciliationEvidence(reconciliation, metadataSources),
       dspEvidenceCoverage: metadataSources.map((source) => ({
         platform: source.platform,
-        sourceUrl: source.sourceUrl,
+        // Keep coverage at platform level. User-submitted catalogue URLs can
+        // contain private item identifiers and are already represented in the
+        // separately sanitised catalogue/provenance evidence where appropriate.
         retrievedAt: source.retrievedAt ?? null,
         ...(source.capabilities ?? getDspCapability(source.platform)),
       })),
