@@ -32,7 +32,7 @@ Captured HARs and generated clients can contain live cookies, bearer tokens, CSR
 
 | Platform | Verified integration surface | Current Reson8 decision |
 |---|---|---|
-| Spotify | Official artist endpoint exposes follower totals, genres and a 0–100 platform popularity indicator. It does not expose raw artist stream totals or monthly-listener totals through that response. | Existing catalogue integration now retains followers and popularity as Spotify-specific public profile indicators, not streams or engagement rates. |
+| Spotify | Official Web API catalogue/search surfaces remain available subject to the current developer tier and endpoint rules. The supplied 2026 research reports removal of artist followers and artist/track popularity fields; it also identifies policy restrictions on scraping and derived listenership metrics. | Treat those removed fields as unavailable; never restore them from stale payloads. Do not use unofficial Spotify extraction for production A&R scoring, benchmarking or derived listenership. Re-check current tier, policy and counsel before any new commercial use. |
 | Mixcloud | Official read API documents public cloudcast/user resources, search, and offset/next-page navigation. Read access does not require authentication. | Added public cloudcast detail and bounded search adapters. The operator-only search route follows only same-origin Mixcloud pagination links and labels results as discovery leads, not confirmed tracklist appearances or placements. It records show-level plays/listeners/favourites separately from uploader-profile followers/listens. Uploader profile values enter artist-level evidence only on exact artist-name match. Mixcloud's API does not expose audio streams; the integration is metadata/discovery only. |
 | SoundCloud | Official API uses OAuth 2.1. Public resource access requires a registered application and client credentials; SoundCloud currently requires an Artist Pro subscription to register API applications. | Kept in scope, but no SoundCloud API calls or adapter activation are made under the current no-paid-subscription constraint. Revisit only if the account already has valid authorised app credentials and the owner approves the applicable terms. |
 | Amazon Music | The official developer programme and Web API documentation currently describe a closed beta. | Keep link recognition; no unsupported catalogue or audience calls. |
@@ -41,6 +41,21 @@ Captured HARs and generated clients can contain live cookies, bearer tokens, CSR
 | Chartmetric | Separate commercial API access and refresh-token credentials are required. | Existing adapter remains disabled by policy until the owner explicitly approves a paid plan and its contractual controls. |
 | Soundcharts / Luminate | Commercial vendor access and contract-specific permissions are required. | Retained as optional licensed-provider targets; no invented endpoints or inactive credentials. |
 
+
+## Research findings applied to the RAE task
+
+The 2026-12-29 research identifies open-source catalogue, credits, chart and community-enrichment tools, but does not establish a compliant open-source substitute for licensed cross-platform audience intelligence. Reverse API Engineer is a capture/client-development tool, not a hosted DSP data provider.
+
+Operational rules for this task:
+
+- Official/documented and artist-authorised sources are the production evidence lanes. Community and public-channel indicators remain separate contextual evidence.
+- Experimental reverse-engineered clients are not production evidence and cannot overwrite an official, licensed or artist-authorised value.
+- No Spotify scraper, private web-player endpoint, session-token workflow, or fingerprint-impersonation technique is used to bypass provider restrictions or obtain commercial listenership metrics.
+- Chartmetric remains disabled unless an authorised plan, contractual data-use rights and explicit owner approval are present. The existence of a client or operator route is not permission to make paid calls.
+- Open-source licence obligations must be reviewed before adding dependencies; GPL/AGPL components are not introduced merely because they appear in the research.
+- Daily/longitudinal trend analysis must use dated snapshots from permitted sources. A current observation is not a trend, and a single audit snapshot must not be described as historical momentum.
+
+The supplied research's reading of Spotify's policy and December 2026 tier changes is a product-risk input, not legal advice. Verify the live policy and contract scope before enabling any Spotify-derived analytics in a commercial workflow.
 
 ## Per-platform reverse-engineering register
 
