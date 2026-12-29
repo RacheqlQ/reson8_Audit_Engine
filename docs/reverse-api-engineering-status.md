@@ -8,6 +8,9 @@
 - Its public examples and generated clients cover unrelated services (including Apple Jobs, Ashby and Uber); no Spotify, SoundCloud, TIDAL, Deezer or other music-service capture/client was found in the inspected examples.
 - No `recording.har`, HAR fixture, or generated music-platform client was found in the Reson8 repository during this inspection.
 - No private music-platform endpoint is claimed as reverse-engineered by this PR. Existing service integrations are based on documented public APIs or current repository code.
+- The RAE credential-leak issue #191 was closed by merged upstream PR #224. That fix moved captured credentials into a local `.env` and added a post-generation secret scan that fails generation with `secret_in_output` if a generated file leaks credential literals. Use a reviewed current RAE release (the inspected repository documents 0.20.0), not an older build; still review generated clients and keep run directories/HARs outside source control.
+- RAE's current skill requires a real browser session to capture network traffic. Its own Chrome mode can use an operator's logged-in browser, while headless/Playwright capture is unauthenticated unless explicitly provisioned. A Chrome-mode run may not retain a HAR for later re-engineering. A generated client is accepted only after its report contains real sample records, warnings are reviewed, pagination is exercised, and a fresh response is reproduced.
+- A browser capture attempt from the current implementation environment was blocked before any provider request was sent; no HAR or generated music-service client was produced. This is an environment limitation, not evidence that provider endpoints are unavailable. No endpoint is marked reverse-engineered on that basis.
 
 ## What the reference tool establishes
 
