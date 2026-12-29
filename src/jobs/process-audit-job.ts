@@ -1262,7 +1262,7 @@ export async function processAuditJob(
         ...projection.limitations,
       ];
       artistIntelligence = {
-        status: communityMetrics || contributorCredits.length ? "partial" : "unavailable",
+        status: communityMetrics || listenBrainzMetrics || contributorCredits.length ? "partial" : "unavailable",
         artist: reconciledArtist,
         retrievedAt: communityMetrics?.retrievedAt ?? listenBrainzMetrics?.retrievedAt ?? rawCredits[0]?.retrievedAt ?? null,
         communityMetrics,
