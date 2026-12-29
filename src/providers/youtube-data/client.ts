@@ -11,6 +11,9 @@ export interface YouTubeChannelMetrics {
   sourceUrl: string;
   retrievedAt: string;
   metricMeaning: "public_youtube_channel_metrics_not_music_dsp_streams_or_listener_geography";
+  matchedVideoId?: string;
+  matchedVideoTitle?: string | null;
+  channelIdentityStatus?: "requires_operator_confirmation";
 }
 
 type Fetcher = typeof fetch;
@@ -52,6 +55,36 @@ export class YouTubeDataClient {
     const channelId = clean(snippet.channelId);
     if (!channelId) return null;
     return this.channelInfo(channelId, signal);
+  }
+
+  async videoChannelInfo(videoId: string, signal?: AbortSignal): Promise<YouTubeChannelMetrics | null> {
+    if (!this.apiKey) throw new Error("YOUTUBE_DATA_API_KEY is not configured");
+    if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) throw new Error("A valid YouTube video ID is required");
+    const url = new URL("https://youtube.googleapis.com/youtube/v3/videos");
+    url.searchParams.set("part", "snippet");
+    url.searchParams.set("id", videoId);
+    url.searchParams.set("key", this.apiKey);
+    const response = await this.fetcher(url, {
+      headers: { Accept: "application/json" },
+      signal,
+      redirect: "error",
+    });
+    if (!response.ok) throw new Error("YouTube Data API video lookup failed with HTTP " + response.status);
+    const payload = object(await response.json());
+    const items = Array.isArray(payload.items) ? payload.items : [];
+    const item = object(items[0]);
+    if (!items.length || clean(item.id) !== videoId) return null;
+    const snippet = object(item.snippet);
+    const channelId = clean(snippet.channelId);
+    if (!channelId) return null;
+    const channel = await this.channelInfo(channelId, signal);
+    if (!channel) return null;
+    return {
+      ...channel,
+      matchedVideoId: videoId,
+      matchedVideoTitle: clean(snippet.title),
+      channelIdentityStatus: "requires_operator_confirmation",
+    };
   }
 
   async channelInfo(channelId: string, signal?: AbortSignal): Promise<YouTubeChannelMetrics | null> {
