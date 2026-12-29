@@ -1258,13 +1258,16 @@ export async function processAuditJob(
         ? mixcloudMetrics.uploader as Record<string, unknown> : null;
       const mixcloudProfileMatches = Boolean(mixcloudUploader
         && matchesArtistChannelTitle(typeof mixcloudUploader.name === "string" ? mixcloudUploader.name : "", reconciledArtist));
-      const mixcloudProfileMetrics = mixcloudProfileMatches && mixcloudUploader ? {
+      const mixcloudProfileCandidate = mixcloudProfileMatches && mixcloudUploader ? {
         followerCount: typeof mixcloudUploader.followerCount === "number" ? mixcloudUploader.followerCount : null,
         listenCount: typeof mixcloudUploader.listenCount === "number" ? mixcloudUploader.listenCount : null,
         cloudcastCount: typeof mixcloudUploader.cloudcastCount === "number" ? mixcloudUploader.cloudcastCount : null,
         sourceUrl: typeof mixcloudUploader.url === "string" ? mixcloudUploader.url : null,
         retrievedAt: typeof mixcloudMetrics?.retrievedAt === "string" ? mixcloudMetrics.retrievedAt : null,
       } : null;
+      const mixcloudProfileMetrics = mixcloudProfileCandidate
+        && (mixcloudProfileCandidate.followerCount !== null || mixcloudProfileCandidate.listenCount !== null || mixcloudProfileCandidate.cloudcastCount !== null)
+        ? mixcloudProfileCandidate : null;
       const contributorCredits = normalizeContributorCredits(rawCredits.map(item => ({
         name: item.name, role: item.role, source: item.source,
         sourceUrl: item.sourceUrl, sourceId: item.artistId,
