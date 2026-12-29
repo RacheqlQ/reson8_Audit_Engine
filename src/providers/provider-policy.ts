@@ -98,7 +98,7 @@ export const PROVIDER_POLICY = {
   lastfm: {
     id: "lastfm", commercialStatus: "allowed", termsUrl: "https://www.last.fm/api/tos",
     attribution: "Attribute Last.fm and retrieval time; community tags are not editorial or measured audio facts.",
-    retention: "Cache only within Last.fm API terms; this integration excludes listener counts, play counts and other audience metrics.",
+    retention: "Cache only within Last.fm API terms. Listener and play counts may be retained only as Last.fm community indicators, never relabelled as DSP streams or total audience reach.",
     
     decisionNote: "Operational use explicitly authorized by the product owner; comply with Last.fm API terms, attribution, caching and deletion requirements.",
   },
