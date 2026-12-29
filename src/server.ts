@@ -465,7 +465,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     }
   });
   app.get<{
-    Querystring: { artist?: string; genre?: string; market?: string };
+    Querystring: { artist?: string; track?: string; genre?: string; market?: string };
     Headers: { "x-reson8-operator-key"?: string };
   }>("/v1/internal/metadata/artist/intelligence", async (request, reply) => {
     if (!operatorAuthorized(request.headers["x-reson8-operator-key"])) {
@@ -479,10 +479,20 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
         error: "ARTIST_QUERY_INVALID", message: "Provide an artist name between 2 and 160 characters.",
       });
     }
+    const track = typeof request.query.track === "string" ? request.query.track.trim() : "";
+    if (track.length > 160 || /[\\u0000-\\u001f]/.test(track)) {
+      return reply.code(400).header("cache-control", "no-store").send({
+        error: "TRACK_QUERY_INVALID", message: "Track title must be 160 characters or fewer.",
+      });
+    }
     const genre = typeof request.query.genre === "string" ? request.query.genre.trim().slice(0, 80) : "";
     const market = typeof request.query.market === "string" ? request.query.market.trim().slice(0, 80) : "";
     try {
-      const metrics = await new LastFmMetricsClient().artistInfo(artist, AbortSignal.timeout(8_000));
+      const client = new LastFmMetricsClient();
+      const [metrics, trackMetrics] = await Promise.all([
+        client.artistInfo(artist, AbortSignal.timeout(8_000)),
+        track ? client.trackInfo(artist, track, AbortSignal.timeout(8_000)) : Promise.resolve(null),
+      ]);
       const evidence: EvidenceRecord[] = [
         ...(metrics.listeners === null ? [] : [{
           id: "lastfm-community-listeners", subject: metrics.artist, metric: "lastfm_community_listeners",
@@ -505,7 +515,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
       return reply.header("cache-control", "private, no-store").send({
         status: "available", artist: metrics.artist, source: "lastfm",
         retrievedAt: metrics.retrievedAt, communityMetrics: metrics,
-        tags: metrics.tags, evidence, projection,
+        tags: metrics.tags, evidence, projection, trackCommunityMetrics: trackMetrics,
         streaming: {
           confirmedDspStreams: null, status: "not_available_from_this_source",
           note: "Last.fm community play counts are not DSP stream totals. No DSP stream count is asserted.",
