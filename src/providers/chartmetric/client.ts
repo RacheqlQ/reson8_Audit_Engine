@@ -24,10 +24,22 @@ export interface ChartmetricArtistProfile {
   metricMeaning: "vendor_aggregated_platform_metrics_not_direct_dsp_credentials_or_raw_first_party_analytics";
 }
 
-export type ChartmetricArtistResource =
-  | "urls" | "tracks" | "albums" | "relatedartists" | "cpp" | "artist-rank"
-  | "past-artist-rank" | "milestones" | "news" | "venues" | "career"
-  | "noteworthy-insights" | "cmStats";
+export const CHARTMETRIC_ARTIST_RESOURCES = [
+  "urls", "tracks", "albums", "relatedartists", "cpp", "artist-rank",
+  "past-artist-rank", "milestones", "news", "venues", "career",
+  "noteworthy-insights", "cmStats", "neighboring-artists",
+  "market-coverage-views-youtube", "tvmaze",
+  "events-upcoming", "events-past",
+  "top-tracks-cm", "top-tracks-youtubeforartist", "top-tracks-tiktok",
+  "charts-spotify-viral-daily", "charts-spotify-viral-weekly",
+  "charts-spotify-top-daily", "charts-spotify-top-weekly",
+  "charts-applemusic-top", "charts-applemusic-daily", "charts-applemusic-albums",
+  "charts-itunes-top", "charts-itunes-albums", "charts-shazam",
+  "charts-beatport", "charts-youtube", "charts-youtube-tracks",
+  "charts-youtube-videos", "charts-youtube-trends", "charts-amazon",
+] as const;
+
+export type ChartmetricArtistResource = typeof CHARTMETRIC_ARTIST_RESOURCES[number];
 
 const ARTIST_RESOURCE_PATHS: Record<ChartmetricArtistResource, string> = {
   urls: "/urls", tracks: "/tracks", albums: "/albums",
@@ -35,6 +47,29 @@ const ARTIST_RESOURCE_PATHS: Record<ChartmetricArtistResource, string> = {
   "past-artist-rank": "/past-artist-rank", milestones: "/milestones",
   news: "/news", venues: "/venues", career: "/career",
   "noteworthy-insights": "/noteworthy-insights", cmStats: "/cmStats",
+  "neighboring-artists": "/neighboring-artists",
+  "market-coverage-views-youtube": "/market-coverage-views/youtube",
+  tvmaze: "/tvmaze",
+  "events-upcoming": "/upcoming/events", "events-past": "/past/events",
+  "top-tracks-cm": "/top-tracks/cm",
+  "top-tracks-youtubeforartist": "/top-tracks/youtubeforartist",
+  "top-tracks-tiktok": "/top-tracks/tiktok",
+  "charts-spotify-viral-daily": "/spotify_viral_daily/charts",
+  "charts-spotify-viral-weekly": "/spotify_viral_weekly/charts",
+  "charts-spotify-top-daily": "/spotify_top_daily/charts",
+  "charts-spotify-top-weekly": "/spotify_top_weekly/charts",
+  "charts-applemusic-top": "/applemusic_top/charts",
+  "charts-applemusic-daily": "/applemusic_daily/charts",
+  "charts-applemusic-albums": "/applemusic_albums/charts",
+  "charts-itunes-top": "/itunes_top/charts",
+  "charts-itunes-albums": "/itunes_albums/charts",
+  "charts-shazam": "/shazam/charts",
+  "charts-beatport": "/beatport/charts",
+  "charts-youtube": "/youtube/charts",
+  "charts-youtube-tracks": "/youtube_tracks/charts",
+  "charts-youtube-videos": "/youtube_videos/charts",
+  "charts-youtube-trends": "/youtube_trends/charts",
+  "charts-amazon": "/amazon/charts",
 };
 
 type Fetcher = typeof fetch;
