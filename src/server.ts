@@ -9,6 +9,7 @@ import { createSupabaseAuditStore } from "./integrations/supabase-audit-store.js
 import type { CreateAuditJobDependencies } from "./jobs/create-audit-job.js";
 import { ensurePdfReport } from "./reports/pdf-output.js";
 import { getAssessmentProviderReadiness } from "./providers/provider-policy.js";
+import { LastFmClient } from "./providers/lastfm/client.js";
 
 export interface AuditStore {
   createJobDependencies(): CreateAuditJobDependencies;
@@ -380,6 +381,47 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
       provider, model, enabled, configured, usable, reason,
     })),
   }));
+
+  // Internal metadata discovery is operator-only and deliberately returns
+  // identity metadata, not Last.fm audience metrics or inferred market data.
+  app.get<{
+    Querystring: { query?: string };
+    Headers: { "x-reson8-operator-key"?: string };
+  }>("/v1/internal/metadata/track/search", async (request, reply) => {
+    if (!operatorAuthorized(request.headers["x-reson8-operator-key"])) {
+      return reply.code(401).header("cache-control", "no-store").send({
+        error: "OPERATOR_AUTH_REQUIRED",
+        message: "Operator authorization is required.",
+      });
+    }
+    const query = typeof request.query.query === "string" ? request.query.query.trim() : "";
+    if (query.length < 2 || query.length > 160 || /[\\u0000-\\u001f]/.test(query)) {
+      return reply.code(400).header("cache-control", "no-store").send({
+        error: "METADATA_QUERY_INVALID",
+        message: "Provide a track search query between 2 and 160 characters.",
+      });
+    }
+    try {
+      const candidates = await new LastFmClient().searchTracks(query, AbortSignal.timeout(8_000));
+      return reply.header("cache-control", "private, no-store").send({
+        status: candidates.length ? "available" : "no_matches",
+        query,
+        source: "lastfm",
+        retrievedAt: candidates[0]?.retrievedAt ?? new Date().toISOString(),
+        candidates,
+        includedFields: ["title", "artist", "url", "mbid", "retrievedAt"],
+        excludedFields: ["listeners", "playcount", "audience_metrics"],
+      });
+    } catch (error) {
+      request.log.warn({ event: "metadata_discovery_unavailable", provider: "lastfm" }, "metadata discovery provider unavailable");
+      return reply.code(503).header("cache-control", "no-store").send({
+        error: "METADATA_PROVIDER_UNAVAILABLE",
+        message: error instanceof Error && error.message === "LASTFM_API_KEY is not configured"
+          ? "Last.fm metadata search is not configured."
+          : "Last.fm metadata search is temporarily unavailable.",
+      });
+    }
+  });
   app.get<{
     Params: { jobId: string };
     Headers: { authorization?: string; "x-reson8-report-token"?: string };
