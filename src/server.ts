@@ -629,7 +629,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     const query = typeof request.query.q === "string" ? request.query.q.trim() : "";
     const limit = request.query.limit === undefined ? 20 : Number(request.query.limit);
     const pages = request.query.pages === undefined ? 2 : Number(request.query.pages);
-    if (query.length < 2 || query.length > 160 || /[\\u0000-\\u001f]/.test(query)) {
+    if (query.length < 2 || query.length > 160 || /[\u0000-\u001f]/.test(query)) {
       return reply.code(400).header("cache-control", "no-store").send({ error: "MIXCLOUD_QUERY_INVALID", message: "Provide a search phrase between 2 and 160 characters." });
     }
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 50 || !Number.isSafeInteger(pages) || pages < 1 || pages > 3) {
