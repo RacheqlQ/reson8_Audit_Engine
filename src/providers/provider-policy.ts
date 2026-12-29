@@ -121,19 +121,19 @@ export const PROVIDER_POLICY = {
     decisionNote: "Operational use explicitly authorized by the product owner; verify asset-level licences and provenance before ingesting or redistributing dataset content.",
   },
   chartmetric: {
-    id: "chartmetric", commercialStatus: "allowed", termsUrl: "https://chartmetric.com/",
+    id: "chartmetric", commercialStatus: "unverified", termsUrl: "https://chartmetric.com/",
     attribution: "Attribute vendor and retrieval date under an executed commercial agreement.",
     retention: "Follow contract-specific storage, caching and deletion clauses.",
     decisionNote: "Operational use explicitly authorized by the product owner; use only within applicable vendor agreement, attribution and data-retention terms.",
   },
   soundcharts: {
-    id: "soundcharts", commercialStatus: "allowed", termsUrl: "https://soundcharts.com/",
+    id: "soundcharts", commercialStatus: "unverified", termsUrl: "https://soundcharts.com/",
     attribution: "Attribute vendor and retrieval date under an executed commercial agreement.",
     retention: "Follow contract-specific storage, caching and deletion clauses.",
     decisionNote: "Operational use explicitly authorized by the product owner; use only within applicable vendor agreement, attribution and data-retention terms.",
   },
   luminate: {
-    id: "luminate", commercialStatus: "allowed", termsUrl: "https://luminatedata.com/",
+    id: "luminate", commercialStatus: "unverified", termsUrl: "https://luminatedata.com/",
     attribution: "Attribute vendor and retrieval date under an executed commercial agreement.",
     retention: "Follow contract-specific storage, caching and deletion clauses.",
     decisionNote: "Operational use explicitly authorized by the product owner; use only within applicable vendor agreement, attribution and data-retention terms.",
