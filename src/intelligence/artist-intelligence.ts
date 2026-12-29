@@ -75,7 +75,7 @@ export interface PlacementRecommendation {
 }
 
 export function matchesArtistChannelTitle(channelTitle: string, artistName: string): boolean {
-  const normalize = (value: string) => value.trim().replace(/\\s+-\\s+Topic$/i, "").replace(/\\s+/g, " ").toLocaleLowerCase();
+  const normalize = (value: string) => value.trim().replace(/\s+-\s+Topic$/i, "").replace(/\s+/g, " ").toLocaleLowerCase();
   const channel = normalize(channelTitle);
   const artist = normalize(artistName);
   return Boolean(channel && artist && channel === artist);
