@@ -312,6 +312,20 @@ describe("operator-only Chartmetric routes", () => {
       expect(research.statusCode).toBe(503);
       expect(research.json()).toMatchObject({ error: "CHARTMETRIC_DISABLED" });
 
+      const chartResearch = await app.inject({
+        method: "GET", url: "/v1/internal/metadata/chartmetric/artist/123/research/charts-spotify-top-weekly?since=2026-01-01&until=2026-01-31&limit=201",
+        headers: { "x-reson8-operator-key": operatorKey },
+      });
+      expect(chartResearch.statusCode).toBe(400);
+      expect(chartResearch.json()).toMatchObject({ error: "CHARTMETRIC_LIMIT_INVALID" });
+
+      const allowedChartResearch = await app.inject({
+        method: "GET", url: "/v1/internal/metadata/chartmetric/artist/123/research/charts-spotify-top-weekly?since=2026-01-01&until=2026-01-31&limit=20",
+        headers: { "x-reson8-operator-key": operatorKey },
+      });
+      expect(allowedChartResearch.statusCode).toBe(503);
+      expect(allowedChartResearch.json()).toMatchObject({ error: "CHARTMETRIC_DISABLED" });
+
       const invalidResearch = await app.inject({
         method: "GET", url: "/v1/internal/metadata/chartmetric/artist/123/research/private-endpoint",
         headers: { "x-reson8-operator-key": operatorKey },
