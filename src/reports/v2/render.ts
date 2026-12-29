@@ -2944,9 +2944,12 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
  const coverage=rec(plan.isrcCoverage);
  const artistIntelligence=rec(rec(input.evidence).artistIntelligence);
  const community=rec(artistIntelligence.communityMetrics);
+ const trackCommunity=rec(artistIntelligence.trackCommunityMetrics);
  const communityParts=[
   typeof community.listeners==="number"?"Last.fm listeners "+community.listeners.toLocaleString("en-US"):null,
-  typeof community.playcount==="number"?"Last.fm plays "+community.playcount.toLocaleString("en-US"):null,
+  typeof community.playcount==="number"?"Last.fm artist plays "+community.playcount.toLocaleString("en-US"):null,
+  typeof trackCommunity.listeners==="number"?"Last.fm track listeners "+trackCommunity.listeners.toLocaleString("en-US"):null,
+  typeof trackCommunity.playcount==="number"?"Last.fm track plays "+trackCommunity.playcount.toLocaleString("en-US"):null,
  ].filter((value):value is string=>Boolean(value));
  const creditStatus=str(artistIntelligence.contributorCreditStatus,"");
  const creditLine=arr(artistIntelligence.contributorCredits).slice(0,1).map(value=>{
