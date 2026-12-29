@@ -506,7 +506,6 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
           sourceUrl: metrics.url, retrievedAt: metrics.retrievedAt, kind: "community_indicator" as const,
           confidence: 0.65, observed: true, notes: "Last.fm community play count; not DSP streams.",
         }]),
-      ];
         ...(trackMetrics?.listeners == null ? [] : [{
           id: "lastfm-track-community-listeners", subject: metrics.artist + " — " + trackMetrics.title,
           metric: "lastfm_track_community_listeners", value: trackMetrics.listeners,
@@ -521,6 +520,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
           retrievedAt: trackMetrics.retrievedAt, kind: "community_indicator" as const,
           confidence: 0.65, observed: true, notes: "Track-level Last.fm community plays; not DSP stream totals.",
         }]),
+      ];
       const projection = buildArtistProjection({
         artist: metrics.artist, evidence,
         genreFit: null, releaseReadiness: null,
