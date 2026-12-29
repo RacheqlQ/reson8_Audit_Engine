@@ -1244,6 +1244,10 @@ export async function processAuditJob(
             new ListenBrainzClient().artistStats(communityMetrics.mbid!, "all_time", signal), false).catch(() => null)
         : null;
       const rawCredits = creditResult.status === "fulfilled" ? creditResult.value : [];
+      // Narrow before entering the map callback: TypeScript does not retain
+      // narrowing of a captured unknown value across a closure.
+      const artistForChannelMatch = typeof reconciledArtist === "string"
+        ? reconciledArtist.trim() : "";
       const youtubeChannelMetrics = metadataSources.map(source => {
         const value = source.raw && typeof source.raw === "object" && !Array.isArray(source.raw)
           ? (source.raw as Record<string, unknown>).youtubeChannelMetrics : null;
@@ -1251,8 +1255,8 @@ export async function processAuditJob(
           || (value as Record<string, unknown>).provider !== "youtube_data_api") return null;
         const channelTitle = typeof (value as Record<string, unknown>).channelTitle === "string"
           ? (value as Record<string, unknown>).channelTitle : "";
-        return typeof reconciledArtist === "string" && reconciledArtist.trim().length > 0
-          && matchesArtistChannelTitle(channelTitle, reconciledArtist)
+        return artistForChannelMatch.length > 0
+          && matchesArtistChannelTitle(channelTitle, artistForChannelMatch)
           ? value as Record<string, unknown> : null;
       }).find((value): value is Record<string, unknown> => value !== null) ?? null;
       const mixcloudMetrics = metadataSources.map(source => {
