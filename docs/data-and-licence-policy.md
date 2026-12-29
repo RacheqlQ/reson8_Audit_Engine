@@ -25,7 +25,7 @@
 | Gemini | LLM assessment fallback | allowed | Requires `GEMINI_API_KEY`; follow Google AI terms and data handling |
 | Ollama Cloud | LLM assessment fallback | allowed | Requires `OLLAMA_API_KEY`; use hosted cloud API only from the embedded worker |
 | AudD | Recording identification / metadata | allowed | Requires `AUDD_API` or `AUDD_API_TOKEN`; follow audio-processing, retention and deletion terms |
-| Spotify | Catalogue cross-reference, public playlist-catalog search and public artist profile indicators | allowed | Requires Spotify client credentials. `SPOTIFY_PLAYLIST_MARKET` defaults to `NG` and can be overridden. Search metadata is used only for deterministic matching and report display, never passed to Groq or another AI model. Public playlist item contents are not inspected. Display the Spotify icon and link back to each playlist; refresh/delete data in accordance with current Spotify terms and do not offer the metadata as a standalone product. |
+| Spotify | Catalogue cross-reference and only those public catalogue/search fields permitted by the current developer tier and policy | allowed for permitted catalogue use | Requires Spotify client credentials and current tier eligibility. Do not consume removed follower/popularity fields, scrape private endpoints, or derive listenership/benchmarking metrics from Spotify Content. `SPOTIFY_PLAYLIST_MARKET` defaults to `NG` and can be overridden only where the endpoint and current terms permit. Preserve attribution, refresh/deletion obligations and provider links. Re-verify the current Spotify policy and contract before any commercial analytics use. |
 | Apple Music / iTunes lookup | Catalogue cross-reference and playlist-catalog search | allowed | Track lookup uses the public catalogue. Playlist search requires optional `APPLE_MUSIC_DEVELOPER_TOKEN`; `APPLE_MUSIC_STOREFRONT` defaults to `ng`. Inspect only returned playlist track metadata for genre and exact ISRC presence; follow Apple attribution, caching and deletion requirements. |
 | YouTube Music oEmbed | Submitter-linked music metadata | allowed | Use only supported oEmbed metadata; comply with YouTube terms and attribution |
 | TIDAL | Catalogue metadata cross-reference | allowed | Requires TIDAL client credentials; comply with current API terms and data handling |
@@ -58,6 +58,15 @@ Registry operational enablement removes policy-based blocking for the specifical
 The executable register is `src/providers/provider-policy.ts`. The DSP catalogue dispatcher and embedded worker consult it before third-party calls. There are no `PROVIDER_ENABLED_<NAME>` variables or per-provider true/false opt-ins. Credentials are checked by each integration; missing credentials are reported as `not_configured`.
 
 Audio diagnostics are persisted in the existing fenced `sonic_dna` audit event payload; no database migration is required. `scripts/diagnostics-to-fixture.mjs` converts one exported event payload from stdin into a bounded Vitest fixture and deliberately selects only diagnostic fields. The downbeat grid is explicitly a four-beat diagnostic hypothesis, not a meter or downbeat detection claim.
+
+## Research-derived evidence controls
+
+- Licensed vendor data and artist-authorised account data are the only sources eligible to support commercial performance scoring. Public catalogue, community-listening, channel-view and experimental reverse-engineered signals are contextual evidence only.
+- An unofficial extractor is never promoted to production solely because it returns a response. Capture authorisation, provider terms, commercial redistribution rights, schema validation, secret scanning and independent tests are required.
+- A vendor aggregate (for example, Chartmetric) must retain vendor attribution and must not be relabelled as first-party DSP analytics.
+- Values with different units, scopes or reporting windows are not summed or compared. Conflicting values are retained for human review rather than silently overwritten.
+- A one-time observation is not a trend. Momentum requires dated, comparable snapshots; missing periods are not interpolated as observed values.
+- Public contributor relationships are source-listed credits, not proof of contractual ownership, publishing splits or rights clearance.
 
 ## Evidence labels in reports
 
