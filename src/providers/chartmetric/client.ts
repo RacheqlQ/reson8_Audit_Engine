@@ -105,6 +105,79 @@ export class ChartmetricClient {
     });
   }
 
+  async artistFanMetrics(
+    artistId: number,
+    source: "spotify" | "deezer" | "facebook" | "twitter" | "youtube_channel" | "youtube_artist" | "instagram" | "wikipedia" | "bandsintown" | "soundcloud" | "tiktok" | "twitch" | "line" | "melon" | "bilibili" | "snap",
+    options: { since?: string; until?: string; field?: string; latest?: boolean; interpolated?: boolean; cityId?: number; countryCode?: string } = {},
+    signal?: AbortSignal,
+  ): Promise<{ sourceUrl: string; retrievedAt: string; data: unknown }> {
+    if (!Number.isSafeInteger(artistId) || artistId < 2) throw new Error("A valid Chartmetric artist ID is required");
+    if (options.cityId !== undefined && options.countryCode) throw new Error("Chartmetric city and country filters are mutually exclusive");
+    if (options.cityId !== undefined && (!Number.isSafeInteger(options.cityId) || options.cityId < 0)) throw new Error("A valid Chartmetric city ID is required");
+    if (options.countryCode && !/^[A-Z]{2}$/.test(options.countryCode)) throw new Error("Country code must be ISO alpha-2 uppercase");
+    const query: Record<string, string> = {};
+    if (options.since) query.since = options.since;
+    if (options.until) query.until = options.until;
+    if (options.field) query.field = options.field;
+    if (options.latest !== undefined) query.latest = String(options.latest);
+    if (options.interpolated !== undefined) query.interpolated = String(options.interpolated);
+    if (options.cityId !== undefined) query.city_id = String(options.cityId);
+    if (options.countryCode) query.code2 = options.countryCode;
+    const path = "/api/artist/" + artistId + "/stat/" + source;
+    const payload = await this.get(path, query, signal);
+    return { sourceUrl: "https://api.chartmetric.com" + path, retrievedAt: new Date(this.now()).toISOString(), data: payload.obj ?? null };
+  }
+
+  async artistWherePeopleListen(
+    artistId: number,
+    options: { since?: string; until?: string; offset?: number; limit?: number; latest?: boolean; date?: string; includeEstimates?: boolean } = {},
+    signal?: AbortSignal,
+  ): Promise<{ sourceUrl: string; retrievedAt: string; data: unknown; estimatesIncluded: boolean }> {
+    if (!Number.isSafeInteger(artistId) || artistId < 2) throw new Error("A valid Chartmetric artist ID is required");
+    if (options.offset !== undefined && (!Number.isSafeInteger(options.offset) || options.offset < 0)) throw new Error("Chartmetric offset must be a non-negative integer");
+    if (options.limit !== undefined && (!Number.isSafeInteger(options.limit) || options.limit < 0 || options.limit > 50)) throw new Error("Chartmetric territory limit must be between 0 and 50");
+    const query: Record<string, string> = { includeEstimates: String(options.includeEstimates ?? false) };
+    if (options.since) query.since = options.since;
+    if (options.until) query.until = options.until;
+    if (options.offset !== undefined) query.offset = String(options.offset);
+    if (options.limit !== undefined) query.limit = String(options.limit);
+    if (options.latest !== undefined) query.latest = String(options.latest);
+    if (options.date) query.date = options.date;
+    const path = "/api/artist/" + artistId + "/where-people-listen";
+    const payload = await this.get(path, query, signal);
+    return {
+      sourceUrl: "https://api.chartmetric.com" + path,
+      retrievedAt: new Date(this.now()).toISOString(),
+      data: payload.obj ?? null,
+      estimatesIncluded: options.includeEstimates ?? false,
+    };
+  }
+
+  async artistPlaylists(
+    artistId: number,
+    platform: "spotify" | "applemusic" | "deezer" | "amazon" | "youtube" | "soundcloud",
+    status: "current" | "past",
+    options: { since?: string; until?: string; offset?: number; limit?: number; editorial?: boolean; indie?: boolean; majorCurator?: boolean; showPositionStats?: boolean } = {},
+    signal?: AbortSignal,
+  ): Promise<{ sourceUrl: string; retrievedAt: string; data: unknown }> {
+    if (!Number.isSafeInteger(artistId) || artistId < 2) throw new Error("A valid Chartmetric artist ID is required");
+    if (options.offset !== undefined && (!Number.isSafeInteger(options.offset) || options.offset < 0)) throw new Error("Chartmetric offset must be a non-negative integer");
+    if (options.limit !== undefined && (!Number.isSafeInteger(options.limit) || options.limit < 1 || options.limit > 100)) throw new Error("Chartmetric playlist limit must be between 1 and 100");
+    const query: Record<string, string> = {
+      editorial: String(options.editorial ?? false),
+      showPositionStats: String(options.showPositionStats ?? false),
+    };
+    if (options.since) query.since = options.since;
+    if (options.until) query.until = options.until;
+    if (options.offset !== undefined) query.offset = String(options.offset);
+    if (options.limit !== undefined) query.limit = String(options.limit);
+    if (options.indie !== undefined) query.indie = String(options.indie);
+    if (options.majorCurator !== undefined) query.majorCurator = String(options.majorCurator);
+    const path = "/api/artist/" + artistId + "/" + platform + "/" + status + "/playlists";
+    const payload = await this.get(path, query, signal);
+    return { sourceUrl: "https://api.chartmetric.com" + path, retrievedAt: new Date(this.now()).toISOString(), data: payload.obj ?? null };
+  }
+
   async artistProfile(artistId: number, signal?: AbortSignal): Promise<ChartmetricArtistProfile | null> {
     if (!Number.isSafeInteger(artistId) || artistId < 2) throw new Error("A valid Chartmetric artist ID is required");
     const payload = await this.get("/api/artist/" + artistId, {}, signal);
