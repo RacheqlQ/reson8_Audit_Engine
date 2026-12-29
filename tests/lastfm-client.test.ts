@@ -8,7 +8,7 @@ afterEach(() => {
 
 describe("Last.fm metadata discovery client", () => {
   it("normalizes track identity and deliberately excludes audience metrics", async () => {
-    const fetcher = vi.fn(async () => new Response(JSON.stringify({
+    const fetcher = vi.fn(async (_input: RequestInfo | URL) => new Response(JSON.stringify({
       results: { trackmatches: { track: [{
         name: "Example Song", artist: "Example Artist", url: "https://www.last.fm/music/Example/+tracks/Example",
         mbid: "recording-id", listeners: "12345", playcount: "98765",
@@ -31,7 +31,7 @@ describe("Last.fm metadata discovery client", () => {
   });
 
   it("normalizes artist search without exposing listener totals", async () => {
-    const fetcher = vi.fn(async () => new Response(JSON.stringify({
+    const fetcher = vi.fn(async (_input: RequestInfo | URL) => new Response(JSON.stringify({
       results: { artistmatches: { artist: [{ name: "Example Artist", url: "https://www.last.fm/music/Example+Artist", mbid: "artist-id", listeners: "5000" }] } },
     }), { status: 200 }));
     const result = await new LastFmClient("test-key", fetcher as typeof fetch).searchArtists("Example Artist");
@@ -41,12 +41,12 @@ describe("Last.fm metadata discovery client", () => {
 
   it("fails closed when credentials are missing or the provider returns an error", async () => {
     await expect(new LastFmClient("").searchTracks("Example Song")).rejects.toThrow("LASTFM_API_KEY is not configured");
-    const fetcher = vi.fn(async () => new Response(JSON.stringify({ error: 6, message: "Invalid parameters" }), { status: 200 }));
+    const fetcher = vi.fn(async (_input: RequestInfo | URL) => new Response(JSON.stringify({ error: 6, message: "Invalid parameters" }), { status: 200 }));
     await expect(new LastFmClient("test-key", fetcher as typeof fetch).searchTracks("Example Song")).rejects.toThrow("Last.fm API error 6");
   });
 
   it("rejects malformed queries and HTTP failures", async () => {
-    const fetcher = vi.fn(async () => new Response("unavailable", { status: 503 }));
+    const fetcher = vi.fn(async (_input: RequestInfo | URL) => new Response("unavailable", { status: 503 }));
     const client = new LastFmClient("test-key", fetcher as typeof fetch);
     await expect(client.searchTracks("x")).rejects.toThrow("2–160");
     await expect(client.searchTracks("Example Song")).rejects.toThrow("HTTP 503");
