@@ -327,7 +327,7 @@ describe("operator-only Chartmetric routes", () => {
       expect(allowedChartResearch.json()).toMatchObject({ error: "CHARTMETRIC_DISABLED" });
 
       const invalidResearch = await app.inject({
-        method: "GET", url: "/v1/internal/metadata/chartmetric/artist/123/research/private-endpoint",
+        method: "GET", url: "/v1/internal/metadata/chartmetric/artist/123/research/__unsupported_resource_probe__",
         headers: { "x-reson8-operator-key": operatorKey },
       });
       expect(invalidResearch.statusCode).toBe(400);
