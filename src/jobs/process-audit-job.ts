@@ -1184,12 +1184,13 @@ export async function processAuditJob(
         source.platform === "musicbrainz" && source.catalogId
         && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(source.catalogId),
       );
+      const creditSourcePermitted = providerDecision("musicbrainz").commercialStatus === "allowed";
       const [communityResult, creditResult] = await Promise.allSettled([
         process.env.LASTFM_API_KEY && providerDecision("lastfm").enabled
           ? awaitWithStage(deps, "artist_community_metrics", 8_000, signal =>
               new LastFmMetricsClient().artistInfo(reconciledArtist, signal), false)
           : Promise.resolve(null),
-        musicBrainzRecording && providerDecision("musicbrainz").enabled
+        creditSourcePermitted && musicBrainzRecording && providerDecision("musicbrainz").enabled
           ? awaitWithStage(deps, "contributor_credit_lookup", 8_000, signal =>
               new MusicBrainzCreditsClient().lookupRecordingCredits(musicBrainzRecording.catalogId!, signal), false)
           : Promise.resolve([]),
@@ -1221,7 +1222,7 @@ export async function processAuditJob(
       const projection = buildArtistProjection({ artist: reconciledArtist, evidence: intelligenceEvidence });
       const limitations = [
         ...(!communityMetrics ? ["Last.fm community indicators were unavailable or not configured."] : []),
-        ...(!contributorCredits.length ? ["No contributor relationships were returned by MusicBrainz; this does not prove that no credits exist."] : []),
+        ...(!creditSourcePermitted ? ["MusicBrainz contributor credits are withheld from client reports until commercial-use permission is confirmed; operator-only source lookup remains available."] : !contributorCredits.length ? ["No contributor relationships were returned by the permitted source; this does not prove that no credits exist."] : []),
         "Confirmed DSP stream totals, verified saves/shares/comments, monthly listeners and audience geography require separate authorised source data; they are not inferred here.",
         ...projection.limitations,
       ];
@@ -1230,7 +1231,8 @@ export async function processAuditJob(
         artist: reconciledArtist,
         retrievedAt: communityMetrics?.retrievedAt ?? rawCredits[0]?.retrievedAt ?? null,
         communityMetrics,
-        contributorCredits,
+        contributorCredits: creditSourcePermitted ? contributorCredits : [],
+        contributorCreditStatus: !creditSourcePermitted ? "withheld_pending_commercial_permission" : contributorCredits.length ? "available" : "no_credits_returned",
         evidence: intelligenceEvidence,
         projection,
         streaming: {
