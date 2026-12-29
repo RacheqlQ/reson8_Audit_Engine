@@ -35,3 +35,35 @@ describe("YouTube Data API channel metrics", () => {
     await expect(new YouTubeDataClient("").channelInfo(CHANNEL)).rejects.toThrow("YOUTUBE_DATA_API_KEY is not configured");
   });
 });
+
+describe("YouTube video-to-channel attribution", () => {
+  it("resolves the channel from the submitted video before reading channel statistics", async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/videos")) {
+        return new Response(JSON.stringify({ items: [{ id: "abcdefghijk", snippet: { channelId: CHANNEL } }] }), { status: 200 });
+      }
+      return new Response(JSON.stringify({
+        items: [{
+          id: CHANNEL, snippet: { title: "Example Artist", country: "NG" },
+          statistics: { subscriberCount: "25", viewCount: "1200", videoCount: "8", hiddenSubscriberCount: false },
+        }],
+      }), { status: 200 });
+    });
+    const result = await new YouTubeDataClient("test-key", fetcher as typeof fetch).videoChannelInfo("abcdefghijk");
+    expect(result).toMatchObject({
+      channelId: CHANNEL, channelTitle: "Example Artist", subscriberCount: 25,
+      totalChannelViews: 1200,
+    });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(new URL(String(fetcher.mock.calls[0][0])).pathname).toBe("/youtube/v3/videos");
+    expect(new URL(String(fetcher.mock.calls[1][0])).pathname).toBe("/youtube/v3/channels");
+  });
+
+  it("returns null when the video has no attributable channel", async () => {
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ items: [] }), { status: 200 }));
+    await expect(new YouTubeDataClient("test-key", fetcher as typeof fetch).videoChannelInfo("abcdefghijk"))
+      .resolves.toBeNull();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+});
