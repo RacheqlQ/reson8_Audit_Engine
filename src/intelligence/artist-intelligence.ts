@@ -127,17 +127,18 @@ export function buildArtistProjection(input: ProjectionInput, now = Date.now()):
     item.observed && item.confidence >= 0.35,
   );
   const metrics = new Set(usable.map(item => item.metric));
+  const sources = new Set(usable.map(item => item.source));
   const weighted = usable.map(item => item.confidence * freshness(item.retrievedAt, now));
   const evidenceQuality = weighted.length ? weighted.reduce((a, b) => a + b, 0) / weighted.length : 0;
   const coverage = Math.min(1, metrics.size / 5);
   const fit = input.genreFit == null ? null : clamp(input.genreFit);
   const readiness = input.releaseReadiness == null ? null : clamp(input.releaseReadiness);
   const factors = [evidenceQuality, coverage, fit, readiness].filter((v): v is number => v !== null);
-  const score = usable.length >= 2 && metrics.size >= 2
+  const score = usable.length >= 3 && metrics.size >= 3 && sources.size >= 2
     ? Math.round(100 * factors.reduce((a, b) => a + b, 0) / factors.length)
     : null;
-  const confidence = usable.length >= 6 && metrics.size >= 4 ? "high"
-    : usable.length >= 3 && metrics.size >= 2 ? "moderate" : "low";
+  const confidence = usable.length >= 6 && metrics.size >= 4 && sources.size >= 3 ? "high"
+    : usable.length >= 4 && metrics.size >= 3 && sources.size >= 2 ? "moderate" : "low";
   const band = score === null ? "insufficient_evidence"
     : score >= 75 ? "strong_signals" : score >= 50 ? "developing_signals" : "early_signals";
   const limitations: string[] = [];
