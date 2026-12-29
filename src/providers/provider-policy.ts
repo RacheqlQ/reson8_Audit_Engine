@@ -121,10 +121,10 @@ export const PROVIDER_POLICY = {
     decisionNote: "Operational use explicitly authorized by the product owner; verify asset-level licences and provenance before ingesting or redistributing dataset content.",
   },
   chartmetric: {
-    id: "chartmetric", commercialStatus: "unverified", termsUrl: "https://chartmetric.com/",
-    attribution: "Attribute vendor and retrieval date under an executed commercial agreement.",
-    retention: "Follow contract-specific storage, caching and deletion clauses.",
-    decisionNote: "Operational use explicitly authorized by the product owner; use only within applicable vendor agreement, attribution and data-retention terms.",
+    id: "chartmetric", commercialStatus: "unverified", operationalEnabled: false, termsUrl: "https://apidocs.chartmetric.com/",
+    attribution: "Attribute Chartmetric and retrieval date; retain source endpoint and metric definitions.",
+    retention: "Follow the active API plan, credit consumption, caching, refresh and contract-specific deletion clauses.",
+    decisionNote: "Adapter is implemented but disabled by default. Chartmetric API access is a separate subscription; enable only after the account owner supplies authorised API access and approves the applicable plan and costs.",
   },
   soundcharts: {
     id: "soundcharts", commercialStatus: "unverified", termsUrl: "https://soundcharts.com/",
