@@ -6,8 +6,8 @@ describe("DSP catalog URL detection", () => {
     expect(detectDspPlatform("https://open.spotify.com/track/123")).toBe("spotify");
     expect(detectDspPlatform("https://music.apple.com/us/album/x/1?i=2")).toBe("apple_music");
     expect(detectDspPlatform("https://music.youtube.com/watch?v=abc")).toBe("youtube_music");
-    expect(detectDspPlatform("https://www.youtube.com/watch?v=abc")).toBe("youtube_music");
-    expect(detectDspPlatform("https://youtu.be/abc")).toBe("youtube_music");
+    expect(detectDspPlatform("https://www.youtube.com/watch?v=abc")).toBe("unknown");
+    expect(detectDspPlatform("https://youtu.be/abc")).toBe("unknown");
     expect(detectDspPlatform("https://www.deezer.com/track/123")).toBe("deezer");
     expect(detectDspPlatform("https://tidal.com/browse/track/123")).toBe("tidal");
     expect(detectDspPlatform("https://audiomack.com/artist/song/track-title")).toBe("audiomack");
@@ -113,6 +113,8 @@ describe("DSP catalog URL detection", () => {
     expect(detectDspPlatform("https://example.com/track/123")).toBe("unknown");
     expect(detectDspPlatform("https://user:pass@open.spotify.com/track/123")).toBe("unknown");
     await expect(collectCatalogMetadata("https://www.youtube.com.evil.com/watch?v=abc")).rejects.toThrow("Unsupported DSP or catalog URL");
+    await expect(collectCatalogMetadata("https://www.youtube.com/watch?v=abc")).rejects.toThrow("Unsupported DSP or catalog URL");
+    await expect(collectCatalogMetadata("https://youtu.be/abc")).rejects.toThrow("Unsupported DSP or catalog URL");
     await expect(collectCatalogMetadata("https://tidal.com/playlist/406948b1-a8d4-493d-9672-90df47580540"))
       .rejects.toThrow("TIDAL playlist URLs are not supported for single-track audits");
   });
