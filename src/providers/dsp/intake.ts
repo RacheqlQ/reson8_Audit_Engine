@@ -187,7 +187,7 @@ function normalizeOne(input: string): NormalizedDspTrackLink {
     }
     case "youtube_music": {
       if (host !== "music.youtube.com" || url.pathname !== "/watch") {
-        throw new Error("Only individual YouTube Music track links are supported");
+        throw new Error("Only individual DSP track links are supported");
       }
       catalogId = requireTrackId(url.searchParams.get("v"));
       canonicalUrl = "https://music.youtube.com/watch?v=" + catalogId;
