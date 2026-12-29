@@ -32,7 +32,7 @@ describe("artist intelligence evidence model", () => {
     expect(result.limitations.join(" ")).toContain("No confirmed DSP stream totals");
   });
 
-  it("requires multiple evidence dimensions before returning a readiness signal", () => {
+  it("never turns community and catalogue indicators into a commercial performance score", () => {
     const result = buildArtistProjection({
       artist: "Test Artist",
       evidence: [
@@ -42,9 +42,43 @@ describe("artist intelligence evidence model", () => {
         { ...evidence("catalogue_release", "external_record"), source: "Catalogue" },
       ],
     }, Date.parse(now));
+    expect(result.score).toBeNull();
+    expect(result.band).toBe("insufficient_evidence");
+    expect(result.limitations.join(" ")).toContain("licensed or artist-authorised performance");
+  });
+
+  it("scores only distinct performance measures from licensed or artist-authorised sources", () => {
+    const measures = [
+      evidence("confirmed_dsp_streams"),
+      evidence("audience_engagement_rate"),
+      evidence("audience_geography"),
+      evidence("returning_listener_rate"),
+    ].map((item, index) => ({
+      ...item,
+      source: index < 2 ? "Artist dashboard" : "Licensed analytics",
+      metricClass: "performance" as const,
+      sourceLane: index < 2 ? "authorised_account" as const : "licensed" as const,
+      sourceScope: index < 2 ? "account_authorised" as const : "vendor_aggregated" as const,
+      identityConfidence: 1,
+    }));
+    const result = buildArtistProjection({ artist: "Test Artist", evidence: measures }, Date.parse(now));
     expect(result.score).not.toBeNull();
     expect(result.confidence).toBe("moderate");
-    expect(result.method).toContain("not a forecast");
+    expect(result.method).toContain("multiple independent licensed or artist-authorised");
+  });
+
+  it("preserves conflicting values for human review instead of silently choosing one", async () => {
+    const { reconcileEvidenceConflicts } = await import("../src/intelligence/artist-intelligence.js");
+    const conflicts = reconcileEvidenceConflicts([
+      { ...evidence("confirmed_dsp_streams"), metricClass: "performance", unit: "streams", value: 1200,
+        measurementWindow: { start: "2026-12-01T00:00:00.000Z", end: "2026-12-28T23:59:59.000Z" } },
+      { ...evidence("confirmed_dsp_streams"), id: "other-source", source: "Other provider", metricClass: "performance",
+        unit: "streams", value: 1180,
+        measurementWindow: { start: "2026-12-01T00:00:00.000Z", end: "2026-12-28T23:59:59.000Z" } },
+    ]);
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]?.resolution).toBe("human_review_required");
+    expect(conflicts[0]?.records.map(item => item.value)).toEqual([1200, 1180]);
   });
 
   it("normalizes contributor roles and deduplicates exact source records", () => {
@@ -55,6 +89,7 @@ describe("artist intelligence evidence model", () => {
     ]);
     expect(credits).toHaveLength(2);
     expect(credits.map(item => item.role)).toEqual(["producer", "lyricist"]);
+    expect(credits.every(item => item.confirmed === false && item.verificationStatus === "source_listed_unverified")).toBe(true);
   });
 
   it("ranks placement candidates only from supplied, attributable candidate evidence", () => {
