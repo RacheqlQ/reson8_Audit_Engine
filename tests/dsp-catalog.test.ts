@@ -55,7 +55,6 @@ describe("DSP catalog URL detection", () => {
       ["https://gaana.com/song/example", "gaana"],
       ["https://www.jiosaavn.com/song/example", "jiosaavn"],
       ["https://wynk.in/music/song/example", "wynk"],
-      ["https://www.mixcloud.com/artist/show", "mixcloud"],
       ["https://vk.com/music/album/123", "vk_music"],
     ] as const;
     for (const [url, platform] of urls) {
@@ -66,6 +65,46 @@ describe("DSP catalog URL detection", () => {
       expect(result.title).toBeNull();
       expect(result.isrc).toBeNull();
       expect(result.retrievedAt).toBeUndefined();
+    }
+  });
+
+  it("resolves a Mixcloud cloudcast and preserves show-level metric meaning", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      expect(String(input)).toBe("https://api.mixcloud.com/stunixx/night-vibes/");
+      return new Response(JSON.stringify({
+        key: "/stunixx/night-vibes/",
+        name: "Night Vibes",
+        url: "https://www.mixcloud.com/stunixx/night-vibes/",
+        play_count: 1200,
+        listener_count: 420,
+        favorite_count: 35,
+        tags: [{ name: "Afrobeats" }],
+        user: {
+          key: "/stunixx/", username: "stunixx", name: "Stunixx",
+          follower_count: 250, listen_count: 8000, cloudcast_count: 12,
+        },
+      }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const result = await collectCatalogMetadata("https://www.mixcloud.com/stunixx/night-vibes/");
+      expect(result).toMatchObject({
+        platform: "mixcloud",
+        artist: "Stunixx",
+        title: "Night Vibes",
+        genre: "Afrobeats",
+        evidenceStatus: "recognized",
+        raw: {
+          mixcloudMetrics: {
+            playCount: 1200,
+            listenerCount: 420,
+            uploader: { followerCount: 250, listenCount: 8000 },
+          },
+        },
+      });
+      expect(result.retrievedAt).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 
