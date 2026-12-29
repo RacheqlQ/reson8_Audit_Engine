@@ -64,9 +64,11 @@ function genericTrackId(platform: DspTrackPlatform, url: URL, segments: string[]
   switch (platform) {
     case "soundcloud": return segments.length === 2 && !segments.some(x => ["sets","likes","reposts"].includes(x)) ? segments.join("/") : null;
     case "amazon_music": return segmentAfter("tracks", "track", "songs", "song") ?? segments.find(x => /^(?:B0|amzn1\.)/i.test(x)) ?? null;
-    case "boomplay": case "anghami": case "joox": case "kugou": case "gaana": case "jiosaavn": case "shazam":
+    case "boomplay": case "anghami": case "joox": case "kugou": case "shazam":
       return segmentAfter("song", "track");
-    case "pandora": case "qobuz": case "napster": return segmentAfter("track", "song");
+    case "pandora": return segments[segments.length - 1] ?? null;
+    case "qobuz": case "napster": return segmentAfter("track", "song");
+    case "gaana": case "jiosaavn": return segments[segments.length - 1] ?? null;
     case "netease": return segments.includes("song") ? url.searchParams.get("id") : null;
     case "qq_music": return segmentAfter("songDetail", "song");
     case "kuwo": return segmentAfter("play_detail");
