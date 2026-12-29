@@ -6,7 +6,7 @@ import { AudiomackClient } from "../audiomack/client.js";
 import { providerDecision, type ProviderId } from "../provider-policy.js";
 import { YouTubeDataClient } from "../youtube-data/client.js";
 
-export type DspPlatform = "spotify" | "apple_music" | "youtube_music" | "deezer" | "tidal" | "audiomack" | "musicbrainz" | "unknown";
+export type DspPlatform = "spotify" | "apple_music" | "youtube_music" | "deezer" | "tidal" | "audiomack" | "soundcloud" | "amazon_music" | "boomplay" | "anghami" | "pandora" | "qobuz" | "napster" | "joox" | "netease" | "yandex_music" | "bandcamp" | "shazam" | "musicbrainz" | "unknown";
 
 export interface CatalogSonicProfile {
   provenance: "tidal_catalog_metadata";
@@ -31,12 +31,25 @@ export interface CatalogMetadata {
 
 const HOSTS: Record<string,DspPlatform> = {
   "open.spotify.com":"spotify","play.spotify.com":"spotify","music.apple.com":"apple_music","geo.music.apple.com":"apple_music",
-  "itunes.apple.com":"apple_music","music.youtube.com":"youtube_music","deezer.com":"deezer",
-  "www.deezer.com":"deezer","tidal.com":"tidal","listen.tidal.com":"tidal","audiomack.com":"audiomack","www.audiomack.com":"audiomack"
+  "itunes.apple.com":"apple_music","music.youtube.com":"youtube_music","youtube.com":"youtube_music","youtu.be":"youtube_music",
+  "deezer.com":"deezer","www.deezer.com":"deezer","tidal.com":"tidal","listen.tidal.com":"tidal",
+  "audiomack.com":"audiomack","www.audiomack.com":"audiomack",
+  "soundcloud.com":"soundcloud","www.soundcloud.com":"soundcloud","m.soundcloud.com":"soundcloud",
+  "music.amazon.com":"amazon_music","amazon.com":"amazon_music","music.amazon.co.uk":"amazon_music",
+  "boomplay.com":"boomplay","www.boomplay.com":"boomplay",
+  "anghami.com":"anghami","www.anghami.com":"anghami",
+  "pandora.com":"pandora","www.pandora.com":"pandora",
+  "qobuz.com":"qobuz","www.qobuz.com":"qobuz",
+  "napster.com":"napster","www.napster.com":"napster",
+  "joox.com":"joox","www.joox.com":"joox",
+  "music.163.com":"netease","y.qq.com":"joox",
+  "music.yandex.com":"yandex_music","music.yandex.ru":"yandex_music",
+  "bandcamp.com":"bandcamp","www.bandcamp.com":"bandcamp",
+  "shazam.com":"shazam","www.shazam.com":"shazam"
 };
 
 function normalizeUrl(input:string){const u=new URL(input.trim());if(u.protocol!=="https:")throw new Error("DSP URL must use HTTPS");if(u.username||u.password)throw new Error("DSP URL must not contain credentials");if(u.port)throw new Error("DSP URL must not use a custom port");if(!HOSTS[u.hostname.toLowerCase()])throw new Error("Unsupported DSP or catalog URL");return u;}
-function idFromPath(u:URL,p:DspPlatform){const a=u.pathname.split("/").filter(Boolean);if(p==="spotify"){const i=a.indexOf("track");return i>=0?a[i+1]??null:null;}if(p==="apple_music"){const song=a.indexOf("song"),album=a.indexOf("album");if(song>=0&&(album<0||song<album)){const first=a[song+1];const directId=/^\d+$/.test(first??"")?first:a[song+2];const queryId=u.searchParams.get("i");if(directId&&/^\d+$/.test(directId)&&(!queryId||queryId===directId))return directId;return null;}return u.searchParams.get("i");}if(p==="deezer"){const i=a.indexOf("track");return i>=0?a[i+1]??null:null;}if(p==="tidal"){const i=a.indexOf("track");return i>=0?a[i+1]??null:null;}if(p==="audiomack"){const artist=a[0],slug=a[1]==="song"?a[2]:a[1];return artist&&slug?`${artist}/${slug}`:null;}return u.searchParams.get("v")??(u.hostname==="youtu.be"?a[0]??null:null);}
+function idFromPath(u:URL,p:DspPlatform){const a=u.pathname.split("/").filter(Boolean);if(p==="spotify"){const i=a.indexOf("track");return i>=0?a[i+1]??null:null;}if(p==="apple_music"){const song=a.indexOf("song"),album=a.indexOf("album");if(song>=0&&(album<0||song<album)){const first=a[song+1];const directId=/^\d+$/.test(first??"")?first:a[song+2];const queryId=u.searchParams.get("i");if(directId&&/^\d+$/.test(directId)&&(!queryId||queryId===directId))return directId;return null;}return u.searchParams.get("i");}if(p==="deezer"){const i=a.indexOf("track");return i>=0?a[i+1]??null:null;}if(p==="tidal"){const i=a.indexOf("track");return i>=0?a[i+1]??null:null;}if(p==="audiomack"){const artist=a[0],slug=a[1]==="song"?a[2]:a[1];return artist&&slug?`${artist}/${slug}`:null;}if(p==="youtube_music")return u.searchParams.get("v")??(u.hostname==="youtu.be"?a[0]??null:null);if(p==="soundcloud")return a.length>=2?a.slice(0,2).join("/"):null;if(p==="amazon_music")return a.find(x=>/^(?:B0|amzn1\.)/i.test(x))??null;if(p==="boomplay"||p==="anghami"||p==="pandora"||p==="qobuz"||p==="napster"||p==="joox"||p==="netease"||p==="yandex_music"||p==="bandcamp"||p==="shazam")return a.length?a[a.length-1]:null;return null;}
 function base(p:DspPlatform,u:URL):CatalogMetadata{return{platform:p,sourceUrl:u.toString(),canonicalUrl:u.toString(),catalogId:idFromPath(u,p),artist:null,title:null,album:null,releaseDate:null,isrc:null,upc:null,catalogPopularity:null,catalogPopularityScale:null,label:null,genre:null,artworkUrl:null,previewUrl:null,externalIds:{},raw:{},evidenceStatus:"partial",sonicProfile:null};}
 
 async function spotify(u:URL, signal?:AbortSignal){
@@ -281,7 +294,7 @@ export async function collectCatalogMetadata(input:string, signal?:AbortSignal):
   const u=normalizeUrl(input);
   const platform=HOSTS[u.hostname.toLowerCase()];
   if (!platform || platform === "unknown") throw new Error("Unsupported DSP or catalog URL");
-  if (!idFromPath(u, platform)) {
+  if (!idFromPath(u, platform) && ["spotify", "apple_music", "youtube_music", "deezer", "tidal", "audiomack"].includes(platform)) {
     if (platform === "tidal" && u.pathname.split("/").filter(Boolean).includes("playlist")) {
       throw new Error("TIDAL playlist URLs are not supported for single-track audits. Submit a TIDAL track URL.");
     }
@@ -304,7 +317,16 @@ export async function collectCatalogMetadata(input:string, signal?:AbortSignal):
     case "youtube_music": metadata = await youtube(u,signal); break;
     case "tidal": metadata = await tidal(u,signal); break;
     case "audiomack": metadata = await audiomack(u,signal); break;
-    default: throw new Error("Unsupported DSP or catalog URL");
+    default:
+      metadata = base(platform, u);
+      metadata.raw = {
+        catalogLookup: {
+          status: "recognized_link_adapter_pending",
+          reason: "The platform link is accepted and identified, but no permitted catalogue API or authorised account connection is configured for metadata retrieval.",
+          platform,
+        },
+      };
+      break;
   }
   // Spotify's adapter intentionally returns a partial result when its API lookup
   // fails so the wider audit can continue. Do not timestamp that fallback as a
