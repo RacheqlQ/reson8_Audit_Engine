@@ -620,6 +620,39 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
   });
 
   app.get<{
+    Params: { artistId: string; resource: string };
+    Headers: { "x-reson8-operator-key"?: string };
+  }>("/v1/internal/metadata/chartmetric/artist/:artistId/research/:resource", async (request, reply) => {
+    if (!operatorAuthorized(request.headers["x-reson8-operator-key"])) {
+      return reply.code(401).header("cache-control", "no-store").send({ error: "OPERATOR_AUTH_REQUIRED", message: "Operator authorization is required." });
+    }
+    const artistId = Number(request.params.artistId);
+    const resources = ["urls", "tracks", "albums", "relatedartists", "cpp", "artist-rank", "past-artist-rank", "milestones", "news", "venues", "career", "noteworthy-insights", "cmStats"];
+    if (!/^\\d+$/.test(request.params.artistId) || !Number.isSafeInteger(artistId) || artistId < 2) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_ARTIST_ID_INVALID", message: "Provide a valid Chartmetric artist ID." });
+    }
+    if (!resources.includes(request.params.resource)) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_RESOURCE_INVALID", message: "Provide a supported Chartmetric artist research resource." });
+    }
+    if (!providerDecision("chartmetric").enabled) {
+      return reply.code(503).header("cache-control", "no-store").send({ error: "CHARTMETRIC_DISABLED", message: "Chartmetric is not enabled. API access requires a separately authorised plan." });
+    }
+    try {
+      const result = await new ChartmetricClient().artistResearchResource(
+        artistId, request.params.resource as Parameters<ChartmetricClient["artistResearchResource"]>[1],
+        {}, AbortSignal.timeout(8_000),
+      );
+      return reply.header("cache-control", "private, no-store").send({
+        status: "available", source: "Chartmetric", resource: request.params.resource, result,
+        note: "Chartmetric artist research is vendor-sourced. Catalog, profile, rank and career records are discovery evidence, not first-party artist analytics or confirmed commercial outcomes. API requests may consume paid credits.",
+      });
+    } catch {
+      request.log.warn({ event: "chartmetric_artist_research_unavailable", resource: request.params.resource }, "Chartmetric artist research unavailable");
+      return reply.code(503).header("cache-control", "no-store").send({ error: "CHARTMETRIC_RESEARCH_UNAVAILABLE", message: "Chartmetric artist research is unavailable or not included in the account's API scope." });
+    }
+  });
+
+  app.get<{
     Querystring: { q?: string; limit?: string; pages?: string };
     Headers: { "x-reson8-operator-key"?: string };
   }>("/v1/internal/metadata/mixcloud/search", async (request, reply) => {
