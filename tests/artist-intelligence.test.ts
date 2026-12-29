@@ -80,6 +80,26 @@ describe("artist intelligence evidence model", () => {
     expect(result.score).not.toBeNull();
   });
 
+  it("keeps separate reporting windows distinct without inflating metric coverage", () => {
+    const measures = [
+      { ...evidence("confirmed_dsp_streams"), id: "streams-week", source: "Artist dashboard",
+        value: 1000, unit: "streams", metricClass: "performance" as const,
+        sourceLane: "authorised_account" as const, sourceScope: "account_authorised" as const,
+        identityConfidence: 0.95, measurementWindow: { start: "2026-12-01T00:00:00.000Z", end: "2026-12-07T23:59:59.000Z" } },
+      { ...evidence("confirmed_dsp_streams"), id: "streams-month", source: "Artist dashboard",
+        value: 5000, unit: "streams", metricClass: "performance" as const,
+        sourceLane: "authorised_account" as const, sourceScope: "account_authorised" as const,
+        identityConfidence: 0.95, measurementWindow: { start: "2026-12-01T00:00:00.000Z", end: "2026-12-28T23:59:59.000Z" } },
+      { ...evidence("audience_engagement_rate"), source: "Artist dashboard", metricClass: "performance" as const,
+        sourceLane: "authorised_account" as const, sourceScope: "account_authorised" as const, identityConfidence: 0.95 },
+      { ...evidence("audience_geography"), source: "Licensed analytics", metricClass: "performance" as const,
+        sourceLane: "licensed" as const, sourceScope: "vendor_aggregated" as const, identityConfidence: 0.95 },
+    ];
+    const result = buildArtistProjection({ artist: "Test Artist", evidence: measures }, Date.parse(now));
+    expect(result.score).not.toBeNull();
+    expect(result.observedMetrics.filter(item => item.metric === "confirmed_dsp_streams")).toHaveLength(2);
+  });
+
   it("withholds scoring when identity confidence or source scope is missing or weak", () => {
     const measures = [
       { ...evidence("streams"), source: "A", metricClass: "performance" as const,
