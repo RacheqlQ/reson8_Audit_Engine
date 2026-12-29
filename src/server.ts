@@ -567,6 +567,9 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(artistMbid)) {
       return reply.code(400).header("cache-control", "no-store").send({ error: "ARTIST_MBID_INVALID", message: "Provide a valid MusicBrainz artist ID." });
     }
+    if (!providerDecision("listenbrainz").enabled) {
+      return reply.code(503).header("cache-control", "no-store").send({ error: "LISTENBRAINZ_DISABLED", message: "ListenBrainz is disabled by provider policy." });
+    }
     try {
       const metrics = await new ListenBrainzClient().artistStats(artistMbid, range, AbortSignal.timeout(8_000));
       return reply.header("cache-control", "private, no-store").send({
@@ -593,6 +596,9 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     const channelId = typeof request.query.channelId === "string" ? request.query.channelId.trim() : "";
     if (!/^UC[A-Za-z0-9_-]{22}$/.test(channelId)) {
       return reply.code(400).header("cache-control", "no-store").send({ error: "YOUTUBE_CHANNEL_ID_INVALID", message: "Provide a valid YouTube channel ID." });
+    }
+    if (!providerDecision("youtube_data_api").enabled) {
+      return reply.code(503).header("cache-control", "no-store").send({ error: "YOUTUBE_DATA_API_DISABLED", message: "YouTube Data API is disabled by provider policy." });
     }
     try {
       const metrics = await new YouTubeDataClient().channelInfo(channelId, AbortSignal.timeout(8_000));
