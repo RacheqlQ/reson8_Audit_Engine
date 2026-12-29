@@ -26,7 +26,7 @@ const payload = {
 
 describe("Mixcloud public API client", () => {
   it("reads public cloudcast and uploader profile indicators with their correct boundaries", async () => {
-    const fetcher = vi.fn(async () => new Response(JSON.stringify(payload), { status: 200 }));
+    const fetcher = vi.fn(async (_input: RequestInfo | URL) => new Response(JSON.stringify(payload), { status: 200 }));
     const client = new MixcloudClient(fetcher as typeof fetch, () => new Date("2026-12-29T08:00:00.000Z"));
     const result = await client.cloudcastInfo("https://www.mixcloud.com/stunixx/night-vibes/");
     expect(result).toMatchObject({
@@ -62,13 +62,13 @@ describe("Mixcloud public API client", () => {
   });
 
   it("does not accept a response for a different cloudcast", async () => {
-    const fetcher = vi.fn(async () => new Response(JSON.stringify({ ...payload, key: "/other/show/" }), { status: 200 }));
+    const fetcher = vi.fn(async (_input: RequestInfo | URL) => new Response(JSON.stringify({ ...payload, key: "/other/show/" }), { status: 200 }));
     const result = await new MixcloudClient(fetcher as typeof fetch).cloudcastInfo("https://www.mixcloud.com/stunixx/night-vibes/");
     expect(result).toBeNull();
   });
 
   it("reports HTTP failures without leaking response bodies", async () => {
-    const fetcher = vi.fn(async () => new Response("private", { status: 429 }));
+    const fetcher = vi.fn(async (_input: RequestInfo | URL) => new Response("private", { status: 429 }));
     await expect(new MixcloudClient(fetcher as typeof fetch).cloudcastInfo("https://www.mixcloud.com/stunixx/night-vibes/"))
       .rejects.toThrow("HTTP 429");
   });
