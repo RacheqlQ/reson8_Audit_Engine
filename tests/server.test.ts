@@ -285,7 +285,7 @@ describe("operator-only Chartmetric routes", () => {
       expect(invalid.statusCode).toBe(400);
 
       const fanMetrics = await app.inject({
-        method: "GET", url: "/v1/internal/metadata/chartmetric/artist/123/fan-metrics?source=spotify",
+        method: "GET", url: "/v1/internal/metadata/chartmetric/artist/123/fan-metrics?source=__unsupported_source_probe__",
         headers: { "x-reson8-operator-key": operatorKey },
       });
       expect(fanMetrics.statusCode).toBe(400);
