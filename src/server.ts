@@ -16,6 +16,7 @@ import { MusicBrainzCreditsClient } from "./providers/musicbrainz/credits.js";
 import { ChartmetricClient } from "./providers/chartmetric/client.js";
 import { ListenBrainzClient } from "./providers/listenbrainz/client.js";
 import { YouTubeDataClient } from "./providers/youtube-data/client.js";
+import { MixcloudClient } from "./providers/mixcloud/client.js";
 
 export interface AuditStore {
   createJobDependencies(): CreateAuditJobDependencies;
@@ -614,6 +615,41 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
       request.log.warn({ event: "chartmetric_artist_profile_unavailable" }, "Chartmetric artist profile unavailable");
       return reply.code(503).header("cache-control", "no-store").send({
         error: "CHARTMETRIC_PROFILE_UNAVAILABLE", message: "Chartmetric artist profile is temporarily unavailable.",
+      });
+    }
+  });
+
+  app.get<{
+    Querystring: { q?: string; limit?: string; pages?: string };
+    Headers: { "x-reson8-operator-key"?: string };
+  }>("/v1/internal/metadata/mixcloud/search", async (request, reply) => {
+    if (!operatorAuthorized(request.headers["x-reson8-operator-key"])) {
+      return reply.code(401).header("cache-control", "no-store").send({ error: "OPERATOR_AUTH_REQUIRED", message: "Operator authorization is required." });
+    }
+    const query = typeof request.query.q === "string" ? request.query.q.trim() : "";
+    const limit = request.query.limit === undefined ? 20 : Number(request.query.limit);
+    const pages = request.query.pages === undefined ? 2 : Number(request.query.pages);
+    if (query.length < 2 || query.length > 160 || /[\\u0000-\\u001f]/.test(query)) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "MIXCLOUD_QUERY_INVALID", message: "Provide a search phrase between 2 and 160 characters." });
+    }
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 50 || !Number.isSafeInteger(pages) || pages < 1 || pages > 3) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "MIXCLOUD_PAGING_INVALID", message: "Limit must be 1–50 and pages must be 1–3." });
+    }
+    if (!providerDecision("mixcloud").enabled) {
+      return reply.code(503).header("cache-control", "no-store").send({ error: "MIXCLOUD_DISABLED", message: "Mixcloud is disabled by provider policy." });
+    }
+    try {
+      const results = await new MixcloudClient().searchCloudcasts(query, limit, pages, AbortSignal.timeout(8_000));
+      return reply.header("cache-control", "private, no-store").send({
+        status: results.items.length ? "available" : "no_match",
+        source: "Mixcloud",
+        ...results,
+        note: "Search hits are discovery leads only. A show title, tag or uploader match does not confirm that the artist's recording appears in its tracklist or that a placement exists.",
+      });
+    } catch {
+      request.log.warn({ event: "mixcloud_cloudcast_search_unavailable" }, "Mixcloud cloudcast search unavailable");
+      return reply.code(503).header("cache-control", "no-store").send({
+        error: "MIXCLOUD_SEARCH_UNAVAILABLE", message: "Mixcloud cloudcast search is temporarily unavailable.",
       });
     }
   });
