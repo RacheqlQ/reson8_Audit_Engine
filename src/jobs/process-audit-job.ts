@@ -20,6 +20,7 @@ import type { PlaylistDiscoveryInput, PlaylistDiscoveryResult } from "../provide
 import { normalizeIsrc } from "../providers/musicbrainz/client.js";
 import { providerDecision } from "../providers/provider-policy.js";
 import { LastFmMetricsClient } from "../providers/lastfm/metrics.js";
+import { ListenBrainzClient } from "../providers/listenbrainz/client.js";
 import { MusicBrainzCreditsClient } from "../providers/musicbrainz/credits.js";
 import { buildArtistProjection, normalizeContributorCredits, rankPlacementOpportunities, type EvidenceRecord, type PlacementCandidate } from "../intelligence/artist-intelligence.js";
 import { getAuditSourceReadinessError } from "../audio/master-audio-evidence.js";
@@ -1201,6 +1202,11 @@ export async function processAuditJob(
       ]);
       const communityMetrics = communityResult.status === "fulfilled" ? communityResult.value : null;
       const trackCommunityMetrics = trackResult.status === "fulfilled" ? trackResult.value : null;
+      const listenBrainzMetrics = communityMetrics?.mbid && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(communityMetrics.mbid)
+        && providerDecision("listenbrainz").enabled
+        ? await awaitWithStage(deps, "listenbrainz_artist_metrics", 8_000, signal =>
+            new ListenBrainzClient().artistStats(communityMetrics.mbid!, "all_time", signal), false).catch(() => null)
+        : null;
       const rawCredits = creditResult.status === "fulfilled" ? creditResult.value : [];
       const contributorCredits = normalizeContributorCredits(rawCredits.map(item => ({
         name: item.name, role: item.role, source: item.source,
@@ -1223,6 +1229,14 @@ export async function processAuditJob(
           confidence: 0.65, observed: true,
           notes: "Last.fm community play count; not DSP stream totals.",
         }]),
+        ...(listenBrainzMetrics ? [{
+          id: "listenbrainz-community-listens", subject: reconciledArtist,
+          metric: "listenbrainz_community_listens", value: listenBrainzMetrics.totalListenCount,
+          unit: "ListenBrainz listens", source: "ListenBrainz", sourceUrl: listenBrainzMetrics.sourceUrl,
+          retrievedAt: listenBrainzMetrics.retrievedAt, kind: "community_indicator" as const,
+          confidence: 0.55, observed: true,
+          notes: "ListenBrainz community listen count; not DSP streams or unique audience. Named listener identities are discarded.",
+        }] : []),
       ];
       if (trackCommunityMetrics?.listeners !== null && trackCommunityMetrics) intelligenceEvidence.push({
         id: "lastfm-track-community-listeners", subject: reconciledArtist + " — " + trackCommunityMetrics.title,
@@ -1241,6 +1255,7 @@ export async function processAuditJob(
       const projection = buildArtistProjection({ artist: reconciledArtist, evidence: intelligenceEvidence });
       const limitations = [
         ...(!communityMetrics ? ["Last.fm artist-level community indicators were unavailable or not configured."] : []),
+        ...(communityMetrics?.mbid && !listenBrainzMetrics ? ["ListenBrainz aggregate artist-listening data was unavailable for the matched MusicBrainz artist identity."] : []),
         ...(assessmentIdentity.title && !trackCommunityMetrics ? ["Last.fm track-level community indicators were unavailable or not configured."] : []),
         ...(!creditSourcePermitted ? ["MusicBrainz contributor credits are withheld from client reports until commercial-use permission is confirmed; operator-only source lookup remains available."] : !contributorCredits.length ? ["No contributor relationships were returned by the permitted source; this does not prove that no credits exist."] : []),
         "Confirmed DSP stream totals, verified saves/shares/comments, monthly listeners and audience geography require separate authorised source data; they are not inferred here.",
@@ -1249,8 +1264,9 @@ export async function processAuditJob(
       artistIntelligence = {
         status: communityMetrics || contributorCredits.length ? "partial" : "unavailable",
         artist: reconciledArtist,
-        retrievedAt: communityMetrics?.retrievedAt ?? rawCredits[0]?.retrievedAt ?? null,
+        retrievedAt: communityMetrics?.retrievedAt ?? listenBrainzMetrics?.retrievedAt ?? rawCredits[0]?.retrievedAt ?? null,
         communityMetrics,
+        listenBrainzMetrics,
         trackCommunityMetrics,
         contributorCredits: creditSourcePermitted ? contributorCredits : [],
         contributorCreditStatus: !creditSourcePermitted ? "withheld_pending_commercial_permission" : contributorCredits.length ? "available" : "no_credits_returned",
@@ -1259,7 +1275,7 @@ export async function processAuditJob(
         streaming: {
           confirmedDspStreams: null,
           status: "not_available_from_configured_sources",
-          note: "Last.fm play counts are community indicators, not DSP stream totals.",
+          note: "Last.fm and ListenBrainz counts are community-platform indicators, not DSP stream totals, unique audience or market share.",
         },
         audience: {
           verifiedEngagementRate: null,
