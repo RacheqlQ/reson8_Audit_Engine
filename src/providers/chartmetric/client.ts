@@ -1,0 +1,131 @@
+export interface ChartmetricArtistCandidate {
+  id: number;
+  name: string;
+  imageUrl: string | null;
+  isni: string | null;
+  spotifyFollowers: number | null;
+  spotifyMonthlyListeners: number | null;
+  chartmetricArtistScore: number | null;
+}
+
+export interface ChartmetricArtistProfile {
+  provider: "chartmetric";
+  id: number;
+  name: string;
+  isni: string | null;
+  countryCode: string | null;
+  chartmetricRank: number | null;
+  chartmetricScore: number | null;
+  platformStatistics: Record<string, unknown> | null;
+  sourceUrl: string;
+  retrievedAt: string;
+  metricMeaning: "vendor_aggregated_platform_metrics_not_direct_dsp_credentials_or_raw_first_party_analytics";
+}
+
+type Fetcher = typeof fetch;
+type TokenPayload = { token?: unknown; expires_in?: unknown };
+const object = (value: unknown): Record<string, unknown> =>
+  value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+const clean = (value: unknown): string | null =>
+  typeof value === "string" && value.trim() ? value.trim() : null;
+const finite = (value: unknown): number | null => {
+  const parsed = typeof value === "number" || typeof value === "string" ? Number(value) : NaN;
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+};
+const safeId = (value: unknown): number | null => {
+  const parsed = finite(value);
+  return parsed !== null && Number.isSafeInteger(parsed) && parsed >= 2 ? parsed : null;
+};
+
+/**
+ * Optional Chartmetric adapter. It is not called by the audit worker unless the
+ * operator explicitly enables the provider and configures a valid refresh token.
+ * API access is a separate Chartmetric subscription and may consume credits.
+ */
+export class ChartmetricClient {
+  private accessToken: string | null = null;
+  private tokenExpiresAt = 0;
+
+  constructor(
+    private readonly refreshToken = process.env.CHARTMETRIC_REFRESH_TOKEN?.trim(),
+    private readonly fetcher: Fetcher = fetch,
+    private readonly now: () => number = () => Date.now(),
+  ) {}
+
+  private async bearer(signal?: AbortSignal): Promise<string> {
+    if (!this.refreshToken) throw new Error("CHARTMETRIC_REFRESH_TOKEN is not configured");
+    if (this.accessToken && this.now() < this.tokenExpiresAt - 60_000) return this.accessToken;
+    const response = await this.fetcher("https://api.chartmetric.com/api/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ refreshtoken: this.refreshToken }),
+      signal,
+      redirect: "error",
+    });
+    if (!response.ok) throw new Error("Chartmetric token exchange failed with HTTP " + response.status);
+    const payload = object(await response.json()) as TokenPayload;
+    const token = clean(payload.token);
+    const expiresIn = finite(payload.expires_in);
+    if (!token || expiresIn === null || expiresIn <= 0) throw new Error("Chartmetric token response was incomplete");
+    this.accessToken = token;
+    this.tokenExpiresAt = this.now() + expiresIn * 1000;
+    return token;
+  }
+
+  private async get(path: string, query: Record<string, string>, signal?: AbortSignal): Promise<Record<string, unknown>> {
+    const token = await this.bearer(signal);
+    const url = new URL("https://api.chartmetric.com" + path);
+    for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
+    const response = await this.fetcher(url, {
+      headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+      signal,
+      redirect: "error",
+    });
+    if (!response.ok) throw new Error("Chartmetric request failed with HTTP " + response.status);
+    return object(await response.json());
+  }
+
+  async searchArtists(query: string, signal?: AbortSignal): Promise<ChartmetricArtistCandidate[]> {
+    const normalized = query.trim();
+    if (!normalized || normalized.length > 100) throw new Error("Chartmetric artist search requires 1–100 characters");
+    const payload = await this.get("/api/search", { q: normalized, limit: "10", type: "artists" }, signal);
+    const obj = object(payload.obj);
+    const artists = Array.isArray(obj.artists) ? obj.artists : [];
+    return artists.flatMap((entry): ChartmetricArtistCandidate[] => {
+      const row = object(entry);
+      const id = safeId(row.id);
+      const name = clean(row.name);
+      if (id === null || !name) return [];
+      return [{
+        id, name, imageUrl: clean(row.image_url), isni: clean(row.isni),
+        spotifyFollowers: finite(row.sp_followers),
+        spotifyMonthlyListeners: finite(row.sp_monthly_listeners),
+        chartmetricArtistScore: finite(row.cm_artist_score),
+      }];
+    });
+  }
+
+  async artistProfile(artistId: number, signal?: AbortSignal): Promise<ChartmetricArtistProfile | null> {
+    if (!Number.isSafeInteger(artistId) || artistId < 2) throw new Error("A valid Chartmetric artist ID is required");
+    const payload = await this.get("/api/artist/" + artistId, {}, signal);
+    const row = object(payload.obj);
+    const id = safeId(row.id);
+    const name = clean(row.name);
+    if (id !== artistId || !name) return null;
+    const statistics = row.cm_statistics;
+    return {
+      provider: "chartmetric",
+      id,
+      name,
+      isni: clean(row.isni),
+      countryCode: clean(row.code2),
+      chartmetricRank: finite(row.cm_artist_rank),
+      chartmetricScore: finite(row.cm_artist_score),
+      platformStatistics: statistics && typeof statistics === "object" && !Array.isArray(statistics)
+        ? statistics as Record<string, unknown> : null,
+      sourceUrl: "https://apidocs.chartmetric.com/reference/tag/artist/get/api/artist/id",
+      retrievedAt: new Date(this.now()).toISOString(),
+      metricMeaning: "vendor_aggregated_platform_metrics_not_direct_dsp_credentials_or_raw_first_party_analytics",
+    };
+  }
+}
