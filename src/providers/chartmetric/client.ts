@@ -24,6 +24,19 @@ export interface ChartmetricArtistProfile {
   metricMeaning: "vendor_aggregated_platform_metrics_not_direct_dsp_credentials_or_raw_first_party_analytics";
 }
 
+export type ChartmetricArtistResource =
+  | "urls" | "tracks" | "albums" | "relatedartists" | "cpp" | "artist-rank"
+  | "past-artist-rank" | "milestones" | "news" | "venues" | "career"
+  | "noteworthy-insights" | "cmStats";
+
+const ARTIST_RESOURCE_PATHS: Record<ChartmetricArtistResource, string> = {
+  urls: "/urls", tracks: "/tracks", albums: "/albums",
+  relatedartists: "/relatedartists", cpp: "/cpp", "artist-rank": "/artist-rank",
+  "past-artist-rank": "/past-artist-rank", milestones: "/milestones",
+  news: "/news", venues: "/venues", career: "/career",
+  "noteworthy-insights": "/noteworthy-insights", cmStats: "/cmStats",
+};
+
 type Fetcher = typeof fetch;
 type TokenPayload = { token?: unknown; expires_in?: unknown };
 const object = (value: unknown): Record<string, unknown> =>
@@ -182,6 +195,33 @@ export class ChartmetricClient {
     const path = "/api/artist/" + artistId + "/" + platform + "/" + status + "/playlists";
     const payload = await this.get(path, query, signal);
     return { sourceUrl: "https://api.chartmetric.com" + path + "?" + new URLSearchParams(query).toString(), retrievedAt: new Date(this.now()).toISOString(), data: payload.obj ?? null };
+  }
+
+  async artistResearchResource(
+    artistId: number,
+    resource: ChartmetricArtistResource,
+    options: { since?: string; until?: string; offset?: number; limit?: number; date?: string } = {},
+    signal?: AbortSignal,
+  ): Promise<{ sourceUrl: string; retrievedAt: string; data: unknown }> {
+    if (!Number.isSafeInteger(artistId) || artistId < 2) throw new Error("A valid Chartmetric artist ID is required");
+    const pathSuffix = ARTIST_RESOURCE_PATHS[resource];
+    if (!pathSuffix) throw new Error("Unsupported Chartmetric artist research resource");
+    if (options.offset !== undefined && (!Number.isSafeInteger(options.offset) || options.offset < 0)) throw new Error("Chartmetric offset must be a non-negative integer");
+    if (options.limit !== undefined && (!Number.isSafeInteger(options.limit) || options.limit < 1 || options.limit > 100)) throw new Error("Chartmetric limit must be between 1 and 100");
+    const query: Record<string, string> = {};
+    if (options.since) query.since = options.since;
+    if (options.until) query.until = options.until;
+    if (options.offset !== undefined) query.offset = String(options.offset);
+    if (options.limit !== undefined) query.limit = String(options.limit);
+    if (options.date) query.date = options.date;
+    const path = "/api/artist/" + artistId + pathSuffix;
+    const payload = await this.get(path, query, signal);
+    const suffix = Object.keys(query).length ? "?" + new URLSearchParams(query).toString() : "";
+    return {
+      sourceUrl: "https://api.chartmetric.com" + path + suffix,
+      retrievedAt: new Date(this.now()).toISOString(),
+      data: payload.obj ?? null,
+    };
   }
 
   async artistProfile(artistId: number, signal?: AbortSignal): Promise<ChartmetricArtistProfile | null> {
