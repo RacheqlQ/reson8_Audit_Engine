@@ -2946,10 +2946,11 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
  const community=rec(artistIntelligence.communityMetrics);
  const trackCommunity=rec(artistIntelligence.trackCommunityMetrics);
  const listenBrainz=rec(artistIntelligence.listenBrainzMetrics);
- const spotifyProfile=rec(artistIntelligence.spotifyProfileMetrics);
  const mixcloudProfile=rec(artistIntelligence.mixcloudProfileMetrics);
  const mixcloudShow=rec(artistIntelligence.mixcloudCloudcastMetrics);
  const chartmetricProfile=rec(artistIntelligence.chartmetricProfile);
+ const artistProjection=rec(artistIntelligence.projection);
+ const artistEvidenceConflicts=arr(artistIntelligence.evidenceConflicts);
  const chartmetricCandidate=rec(artistIntelligence.chartmetricCandidate);
  const chartmetricPlatformParts=Object.entries(rec(chartmetricProfile.platformStatistics)).flatMap(([platform,value])=>{
   const fields=Object.entries(rec(value)).filter((entry):entry is [string,number]=>typeof entry[1]==="number"&&Number.isFinite(entry[1])).slice(0,2);
@@ -2966,8 +2967,6 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
   typeof community.listeners==="number"?"Last.fm listeners "+community.listeners.toLocaleString("en-US"):null,
   typeof community.playcount==="number"?"Last.fm artist plays "+community.playcount.toLocaleString("en-US"):null,
   typeof listenBrainz.totalListenCount==="number"?"ListenBrainz community listens "+listenBrainz.totalListenCount.toLocaleString("en-US"):null,
-  typeof spotifyProfile.followers==="number"?"Spotify followers "+spotifyProfile.followers.toLocaleString("en-US"):null,
-  typeof spotifyProfile.popularity==="number"?"Spotify popularity "+spotifyProfile.popularity+"/100":null,
   typeof mixcloudProfile.followerCount==="number"?"Mixcloud uploader followers "+mixcloudProfile.followerCount.toLocaleString("en-US"):null,
   typeof mixcloudProfile.listenCount==="number"?"Mixcloud uploader listens "+mixcloudProfile.listenCount.toLocaleString("en-US"):null,
   chartmetricSummary.length?"Chartmetric vendor indicators: "+chartmetricSummary.join("; "):null,
@@ -2992,7 +2991,9 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
   creditLine.length?"Source-returned contributor credits: "+creditLine.join("; "):creditStatus==="withheld_pending_commercial_permission"?"Contributor credits withheld pending commercial-use permission for the source.":"Contributor credits not returned by the configured source.",
   communityParts.length?"Community and platform indicators: "+communityParts.join("; ")+". Community counters are not DSP stream totals; Chartmetric values are vendor-aggregated platform metrics, not first-party account exports or verified engagement rates.":"",
   mixcloudShowParts.length?"Mixcloud cloudcast-level indicators: "+mixcloudShowParts.join("; ")+". These describe the submitted show only, not artist-wide performance or DSP totals.":"",
-  "Confirmed DSP streams, verified engagement and audience geography: unavailable.",
+  typeof artistProjection.score==="number"?"Commercial performance evidence score: "+artistProjection.score+"/100 (licensed or artist-authorised measures only).":"Commercial performance score withheld: qualifying multi-source licensed or artist-authorised performance evidence is not available.",
+  artistEvidenceConflicts.length?"Source measurements conflict for "+artistEvidenceConflicts.length+" metric group(s); no provider value was silently preferred.":"",
+  "Confirmed DSP streams, verified engagement and audience geography: unavailable unless separately supplied by an authorised source.",
   rankedLeads.length?"Playlist relevance lead: "+rankedLeads[0]+".": "",
  ].filter(Boolean).join(" ");
  const playlistLine=[
