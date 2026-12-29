@@ -58,7 +58,30 @@ async function spotify(u:URL, signal?:AbortSignal){
         const genres = Array.isArray(artist.genres)
           ? artist.genres.filter((value): value is string => typeof value === "string" && value.trim().length > 0)
           : [];
-        if (genres.length) normalized = { ...normalized, genre: genres[0], raw: { ...normalized.raw, artistGenres: genres } };
+        const followerStats = artist.followers && typeof artist.followers === "object"
+          ? artist.followers as Record<string, unknown> : {};
+        const followers = typeof followerStats.total === "number" && Number.isSafeInteger(followerStats.total) && followerStats.total >= 0
+          ? followerStats.total : null;
+        const popularity = typeof artist.popularity === "number" && Number.isFinite(artist.popularity) && artist.popularity >= 0 && artist.popularity <= 100
+          ? artist.popularity : null;
+        normalized = {
+          ...normalized,
+          ...(genres.length ? { genre: genres[0] } : {}),
+          raw: {
+            ...normalized.raw,
+            artistGenres: genres,
+            artistProfile: {
+              provider: "spotify",
+              artistId,
+              followers,
+              popularity,
+              genres,
+              sourceUrl: "https://open.spotify.com/artist/" + encodeURIComponent(artistId),
+              retrievedAt: new Date().toISOString(),
+              metricMeaning: "spotify_public_artist_profile_metrics_not_streams_or_monthly_listeners",
+            },
+          },
+        };
       } catch (error) {
         if (signal?.aborted) throw signal.reason;
         // Track metadata remains valid if optional artist-genre enrichment is unavailable.
