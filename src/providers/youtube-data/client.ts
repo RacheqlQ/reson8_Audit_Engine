@@ -31,6 +31,29 @@ export class YouTubeDataClient {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
+  async videoChannelInfo(videoId: string, signal?: AbortSignal): Promise<YouTubeChannelMetrics | null> {
+    if (!this.apiKey) throw new Error("YOUTUBE_DATA_API_KEY is not configured");
+    if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) throw new Error("A valid YouTube video ID is required");
+    const url = new URL("https://youtube.googleapis.com/youtube/v3/videos");
+    url.searchParams.set("part", "snippet");
+    url.searchParams.set("id", videoId);
+    url.searchParams.set("key", this.apiKey);
+    const response = await this.fetcher(url, {
+      headers: { Accept: "application/json" },
+      signal,
+      redirect: "error",
+    });
+    if (!response.ok) throw new Error("YouTube Data API video lookup failed with HTTP " + response.status);
+    const payload = object(await response.json());
+    const items = Array.isArray(payload.items) ? payload.items : [];
+    const item = object(items[0]);
+    if (!items.length || clean(item.id) !== videoId) return null;
+    const snippet = object(item.snippet);
+    const channelId = clean(snippet.channelId);
+    if (!channelId) return null;
+    return this.channelInfo(channelId, signal);
+  }
+
   async channelInfo(channelId: string, signal?: AbortSignal): Promise<YouTubeChannelMetrics | null> {
     if (!this.apiKey) throw new Error("YOUTUBE_DATA_API_KEY is not configured");
     if (!/^UC[A-Za-z0-9_-]{22}$/.test(channelId)) throw new Error("A valid YouTube channel ID is required");
