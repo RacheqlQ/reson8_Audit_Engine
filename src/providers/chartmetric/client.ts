@@ -87,8 +87,8 @@ export class ChartmetricClient {
     return object(await response.json());
   }
 
-  async searchArtists(query: string, signal?: AbortSignal): Promise<ChartmetricArtistCandidate[]> {
-    const normalized = query.trim();
+  async searchArtists(artistQuery: string, signal?: AbortSignal): Promise<ChartmetricArtistCandidate[]> {
+    const normalized = artistQuery.trim();
     if (!normalized || normalized.length > 100) throw new Error("Chartmetric artist search requires 1–100 characters");
     const query = { q: normalized, limit: "10", type: "artists" };
     const payload = await this.get("/api/search", query, signal);
