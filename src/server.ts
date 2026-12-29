@@ -13,7 +13,7 @@ import { LastFmClient } from "./providers/lastfm/client.js";
 import { LastFmMetricsClient } from "./providers/lastfm/metrics.js";
 import { buildArtistProjection, normalizeContributorCredits, type EvidenceRecord } from "./intelligence/artist-intelligence.js";
 import { MusicBrainzCreditsClient } from "./providers/musicbrainz/credits.js";
-import { ChartmetricClient } from "./providers/chartmetric/client.js";
+import { CHARTMETRIC_ARTIST_RESOURCES, ChartmetricClient } from "./providers/chartmetric/client.js";
 import { ListenBrainzClient } from "./providers/listenbrainz/client.js";
 import { YouTubeDataClient } from "./providers/youtube-data/client.js";
 import { MixcloudClient } from "./providers/mixcloud/client.js";
@@ -621,13 +621,14 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
 
   app.get<{
     Params: { artistId: string; resource: string };
+    Querystring: { since?: string; until?: string; offset?: string; limit?: string; date?: string };
     Headers: { "x-reson8-operator-key"?: string };
   }>("/v1/internal/metadata/chartmetric/artist/:artistId/research/:resource", async (request, reply) => {
     if (!operatorAuthorized(request.headers["x-reson8-operator-key"])) {
       return reply.code(401).header("cache-control", "no-store").send({ error: "OPERATOR_AUTH_REQUIRED", message: "Operator authorization is required." });
     }
     const artistId = Number(request.params.artistId);
-    const resources = ["urls", "tracks", "albums", "relatedartists", "cpp", "artist-rank", "past-artist-rank", "milestones", "news", "venues", "career", "noteworthy-insights", "cmStats"];
+    const resources: readonly string[] = CHARTMETRIC_ARTIST_RESOURCES;
     if (!/^\d+$/.test(request.params.artistId) || !Number.isSafeInteger(artistId) || artistId < 2) {
       return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_ARTIST_ID_INVALID", message: "Provide a valid Chartmetric artist ID." });
     }
@@ -637,10 +638,19 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     if (!providerDecision("chartmetric").enabled) {
       return reply.code(503).header("cache-control", "no-store").send({ error: "CHARTMETRIC_DISABLED", message: "Chartmetric is not enabled. API access requires a separately authorised plan." });
     }
+    const offset = request.query.offset === undefined ? undefined : Number(request.query.offset);
+    const limit = request.query.limit === undefined ? undefined : Number(request.query.limit);
+    if (offset !== undefined && (!Number.isSafeInteger(offset) || offset < 0)) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_OFFSET_INVALID", message: "Offset must be a non-negative integer." });
+    }
+    if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1 || limit > (request.params.resource === "tracks" || request.params.resource === "albums" ? 200 : 100))) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_LIMIT_INVALID", message: "Limit is outside the documented range for this resource." });
+    }
     try {
       const result = await new ChartmetricClient().artistResearchResource(
         artistId, request.params.resource as Parameters<ChartmetricClient["artistResearchResource"]>[1],
-        {}, AbortSignal.timeout(8_000),
+        { since: request.query.since, until: request.query.until, offset, limit, date: request.query.date },
+        AbortSignal.timeout(8_000),
       );
       return reply.header("cache-control", "private, no-store").send({
         status: "available", source: "Chartmetric", resource: request.params.resource, result,
