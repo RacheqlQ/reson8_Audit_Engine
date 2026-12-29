@@ -1177,10 +1177,11 @@ export async function processAuditJob(
       projection: null,
       limitations: ["Artist intelligence was not available from the configured public sources."],
     };
-    const reconciledArtist = assessmentIdentity.artist
+    const assessmentArtist = assessmentIdentity.artist;
+    const reconciledArtist = typeof assessmentArtist === "string" && assessmentArtist.trim().length > 0
       && !conflictedFields.has("artist")
       && assessmentReconciliation.reconciledRecordingFields.includes("artist")
-      ? assessmentIdentity.artist : null;
+      ? assessmentArtist.trim() : null;
     if (reconciledArtist) {
       const musicBrainzRecording = metadataSources.find(source =>
         source.platform === "musicbrainz" && source.catalogId
