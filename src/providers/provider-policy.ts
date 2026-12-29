@@ -156,6 +156,12 @@ export const PROVIDER_POLICY = {
     retention: "Follow applicable Deezer API terms for permitted collection, caching, display, refresh and deletion.",
     decisionNote: "Operational use explicitly authorized by the product owner; verify and comply with Deezer API permissions and applicable commercial terms.",
   },
+  mixcloud: {
+    id: "mixcloud", commercialStatus: "allowed", termsUrl: "https://www.mixcloud.com/developers/",
+    attribution: "Attribute Mixcloud and link to the source cloudcast and uploader profile.",
+    retention: "Retain only public cloudcast and uploader metadata needed for the audit; refresh periodically and follow current Mixcloud API terms.",
+    decisionNote: "Public read-only API access is documented without authentication; cloudcast plays and uploader profile totals must remain Mixcloud-specific indicators, never DSP streams or unique artist audience.",
+  },
 } as const satisfies Record<string, ProviderPolicy>;
 
 export type ProviderId = keyof typeof PROVIDER_POLICY;
