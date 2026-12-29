@@ -1321,12 +1321,13 @@ export async function processAuditJob(
         ...projection.limitations,
       ];
       artistIntelligence = {
-        status: communityMetrics || listenBrainzMetrics || spotifyFollowers !== null || spotifyPopularity !== null || contributorCredits.length ? "partial" : "unavailable",
+        status: communityMetrics || listenBrainzMetrics || spotifyFollowers !== null || spotifyPopularity !== null || youtubeChannelMetrics || contributorCredits.length ? "partial" : "unavailable",
         artist: reconciledArtist,
-        retrievedAt: communityMetrics?.retrievedAt ?? listenBrainzMetrics?.retrievedAt ?? spotifyProfileRetrievedAt ?? rawCredits[0]?.retrievedAt ?? null,
+        retrievedAt: communityMetrics?.retrievedAt ?? listenBrainzMetrics?.retrievedAt ?? spotifyProfileRetrievedAt ?? (typeof youtubeChannelMetrics?.retrievedAt === "string" ? youtubeChannelMetrics.retrievedAt : null) ?? rawCredits[0]?.retrievedAt ?? null,
         communityMetrics,
         listenBrainzMetrics,
         spotifyProfileMetrics: spotifyFollowers !== null || spotifyPopularity !== null ? { followers: spotifyFollowers, popularity: spotifyPopularity, sourceUrl: spotifyProfile?.sourceUrl ?? null, retrievedAt: spotifyProfileRetrievedAt } : null,
+        youtubeChannelMetrics,
         trackCommunityMetrics,
         contributorCredits: creditSourcePermitted ? contributorCredits : [],
         contributorCreditStatus: !creditSourcePermitted ? "withheld_pending_commercial_permission" : contributorCredits.length ? "available" : "no_credits_returned",
