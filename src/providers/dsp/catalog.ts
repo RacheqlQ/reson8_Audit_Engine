@@ -85,12 +85,10 @@ async function spotify(u:URL, signal?:AbortSignal){
         const genres = Array.isArray(artist.genres)
           ? artist.genres.filter((value): value is string => typeof value === "string" && value.trim().length > 0)
           : [];
-        const followerStats = artist.followers && typeof artist.followers === "object"
-          ? artist.followers as Record<string, unknown> : {};
-        const followers = typeof followerStats.total === "number" && Number.isSafeInteger(followerStats.total) && followerStats.total >= 0
-          ? followerStats.total : null;
-        const popularity = typeof artist.popularity === "number" && Number.isFinite(artist.popularity) && artist.popularity >= 0 && artist.popularity <= 100
-          ? artist.popularity : null;
+        // Spotify removed artist followers and popularity from the Web API response contract in February 2026.
+        // Keep explicit nulls; do not consume stale or undocumented fields if a proxy happens to return them.
+        const followers = null;
+        const popularity = null;
         normalized = {
           ...normalized,
           ...(genres.length ? { genre: genres[0] } : {}),
