@@ -2942,12 +2942,33 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
   return str(item.name,"")+" ("+str(item.provider,"provider")+", "+status+")";
  }).filter(Boolean);
  const coverage=rec(plan.isrcCoverage);
+ const artistIntelligence=rec(rec(input.evidence).artistIntelligence);
+ const community=rec(artistIntelligence.communityMetrics);
+ const communityParts=[
+  typeof community.listeners==="number"?"Last.fm listeners "+community.listeners.toLocaleString("en-US"):null,
+  typeof community.playcount==="number"?"Last.fm plays "+community.playcount.toLocaleString("en-US"):null,
+ ].filter((value):value is string=>Boolean(value));
+ const creditLine=arr(artistIntelligence.contributorCredits).slice(0,3).map(value=>{
+  const credit=rec(value);return str(credit.name,"")+" — "+str(credit.role,"").replace(/_/g," ");
+ }).filter(value=>!value.startsWith(" — "));
+ const rankedLeads=arr(rec(artistIntelligence.placement).opportunities).slice(0,2).map(value=>{
+  const item=rec(value),candidate=rec(item.candidate);
+  return str(candidate.name,"")+" ("+(typeof item.relevanceScore==="number"?item.relevanceScore:"n/a")+"/100 relevance; not a placement)";
+ }).filter(value=>!value.startsWith(" ("));
+ const artistEvidenceLine=[
+  creditLine.length?"Source-returned contributor credits: "+creditLine.join("; "):"",
+  communityParts.length?"Last.fm community indicators: "+communityParts.join("; ")+". Not DSP streams, monthly listeners or engagement rate.":"",
+  "Confirmed DSP streams, verified saves/shares/comments and audience geography: unavailable from the configured sources.",
+  rankedLeads.length?"Ranked catalogue leads: "+rankedLeads.join("; ")+".": "",
+ ].filter(Boolean).join(" ");
  const playlistLine=[
   presence.length?"Catalogue playlist records: "+presence.join("; "):"",
   targets.length?"Research leads only: "+targets.join("; "):"",
   !presence.length&&!targets.length?"No provider playlist leads were returned. Action: prepare category-level research from official platform and curator sources; record source, date, eligibility and submission route.":"",
   str(coverage.boundaryNote,"Catalogue presence is not proof of audience demand or editorial placement."),
+  artistEvidenceLine,
  ].filter(Boolean).join(" ");
+
  const partnerCriteria=arr(strategy.partnerFitCriteria).map(value=>str(value,"")).filter(Boolean).slice(0,1);
  const rightsGates=arr(strategy.catalogueAndRightsGates).map(value=>str(value,"")).filter(Boolean).slice(0,2);
  const sync=rec(strategy.syncFit);
