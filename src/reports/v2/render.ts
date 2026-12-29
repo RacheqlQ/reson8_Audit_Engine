@@ -2942,12 +2942,68 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
   return str(item.name,"")+" ("+str(item.provider,"provider")+", "+status+")";
  }).filter(Boolean);
  const coverage=rec(plan.isrcCoverage);
+ const artistIntelligence=rec(rec(input.evidence).artistIntelligence);
+ const community=rec(artistIntelligence.communityMetrics);
+ const trackCommunity=rec(artistIntelligence.trackCommunityMetrics);
+ const listenBrainz=rec(artistIntelligence.listenBrainzMetrics);
+ const mixcloudProfile=rec(artistIntelligence.mixcloudProfileMetrics);
+ const mixcloudShow=rec(artistIntelligence.mixcloudCloudcastMetrics);
+ const chartmetricProfile=rec(artistIntelligence.chartmetricProfile);
+ const artistProjection=rec(artistIntelligence.projection);
+ const artistEvidenceConflicts=arr(artistIntelligence.evidenceConflicts);
+ const chartmetricCandidate=rec(artistIntelligence.chartmetricCandidate);
+ const chartmetricPlatformParts=Object.entries(rec(chartmetricProfile.platformStatistics)).flatMap(([platform,value])=>{
+  const fields=Object.entries(rec(value)).filter((entry):entry is [string,number]=>typeof entry[1]==="number"&&Number.isFinite(entry[1])).slice(0,2);
+  return fields.map(([field,metricValue])=>platform+" "+field.replace(/_/g," ")+" "+metricValue.toLocaleString("en-US"));
+ }).slice(0,4);
+ const chartmetricSummary=[
+  typeof chartmetricCandidate.spotifyMonthlyListeners==="number"?"Spotify monthly listeners "+chartmetricCandidate.spotifyMonthlyListeners.toLocaleString("en-US"):null,
+  typeof chartmetricCandidate.spotifyFollowers==="number"?"Spotify followers "+chartmetricCandidate.spotifyFollowers.toLocaleString("en-US"):null,
+  typeof chartmetricProfile.chartmetricScore==="number"?"cross-platform score "+chartmetricProfile.chartmetricScore.toLocaleString("en-US"):null,
+  typeof chartmetricProfile.chartmetricRank==="number"?"cross-platform rank "+chartmetricProfile.chartmetricRank.toLocaleString("en-US"):null,
+  chartmetricPlatformParts.length?"platform counters/ranks "+chartmetricPlatformParts.join(", "):null,
+ ].filter((value):value is string=>Boolean(value));
+ const communityParts=[
+  typeof community.listeners==="number"?"Last.fm listeners "+community.listeners.toLocaleString("en-US"):null,
+  typeof community.playcount==="number"?"Last.fm artist plays "+community.playcount.toLocaleString("en-US"):null,
+  typeof listenBrainz.totalListenCount==="number"?"ListenBrainz community listens "+listenBrainz.totalListenCount.toLocaleString("en-US"):null,
+  typeof mixcloudProfile.followerCount==="number"?"Mixcloud uploader followers "+mixcloudProfile.followerCount.toLocaleString("en-US"):null,
+  typeof mixcloudProfile.listenCount==="number"?"Mixcloud uploader listens "+mixcloudProfile.listenCount.toLocaleString("en-US"):null,
+  chartmetricSummary.length?"Chartmetric vendor indicators: "+chartmetricSummary.join("; "):null,
+  typeof trackCommunity.listeners==="number"?"Last.fm track listeners "+trackCommunity.listeners.toLocaleString("en-US"):null,
+  typeof trackCommunity.playcount==="number"?"Last.fm track plays "+trackCommunity.playcount.toLocaleString("en-US"):null,
+ ].filter((value):value is string=>Boolean(value));
+ const mixcloudShowParts=[
+  typeof mixcloudShow.playCount==="number"?"show plays "+mixcloudShow.playCount.toLocaleString("en-US"):null,
+  typeof mixcloudShow.listenerCount==="number"?"show listeners "+mixcloudShow.listenerCount.toLocaleString("en-US"):null,
+  typeof mixcloudShow.favoriteCount==="number"?"show favourites "+mixcloudShow.favoriteCount.toLocaleString("en-US"):null,
+ ].filter((value):value is string=>Boolean(value));
+ const creditStatus=str(artistIntelligence.contributorCreditStatus,"");
+ const creditLine=arr(artistIntelligence.contributorCredits).slice(0,1).map(value=>{
+  const credit=rec(value);return str(credit.name,"")+" — "+str(credit.role,"").replace(/_/g," ");
+ }).filter(value=>!value.startsWith(" — "));
+ const rankedLeads=arr(rec(artistIntelligence.placement).opportunities).slice(0,2).map(value=>{
+  const item=rec(value),candidate=rec(item.candidate);
+  return str(candidate.name,"")+" ("+(typeof item.relevanceScore==="number"?item.relevanceScore:"n/a")+"/100 relevance; not a placement)";
+ }).filter(value=>!value.startsWith(" ("));
+ const artistEvidenceLine=[
+  territory.status==="available"?completeCardCopy(territoryLine,65):"Territory ranking withheld: no dated provider-attributed data.",
+  creditLine.length?"Source-returned contributor credits: "+creditLine.join("; "):creditStatus==="withheld_pending_commercial_permission"?"Contributor credits withheld pending commercial-use permission for the source.":"Contributor credits not returned by the configured source.",
+  communityParts.length?"Community and platform indicators: "+communityParts.join("; ")+". Community counters are not DSP stream totals; Chartmetric values are vendor-aggregated platform metrics, not first-party account exports or verified engagement rates.":"",
+  mixcloudShowParts.length?"Mixcloud cloudcast-level indicators: "+mixcloudShowParts.join("; ")+". These describe the submitted show only, not artist-wide performance or DSP totals.":"",
+  typeof artistProjection.score==="number"?"Commercial performance evidence score: "+artistProjection.score+"/100 (licensed or artist-authorised measures only).":"Commercial performance score withheld: qualifying multi-source licensed or artist-authorised performance evidence is not available.",
+  artistEvidenceConflicts.length?"Source measurements conflict for "+artistEvidenceConflicts.length+" metric group(s); no provider value was silently preferred.":"",
+  "Confirmed DSP streams, verified engagement and audience geography: unavailable unless separately supplied by an authorised source.",
+  rankedLeads.length?"Playlist relevance lead: "+rankedLeads[0]+".": "",
+ ].filter(Boolean).join(" ");
  const playlistLine=[
   presence.length?"Catalogue playlist records: "+presence.join("; "):"",
   targets.length?"Research leads only: "+targets.join("; "):"",
   !presence.length&&!targets.length?"No provider playlist leads were returned. Action: prepare category-level research from official platform and curator sources; record source, date, eligibility and submission route.":"",
   str(coverage.boundaryNote,"Catalogue presence is not proof of audience demand or editorial placement."),
+  artistEvidenceLine,
  ].filter(Boolean).join(" ");
+
  const partnerCriteria=arr(strategy.partnerFitCriteria).map(value=>str(value,"")).filter(Boolean).slice(0,1);
  const rightsGates=arr(strategy.catalogueAndRightsGates).map(value=>str(value,"")).filter(Boolean).slice(0,2);
  const sync=rec(strategy.syncFit);
@@ -2966,7 +3022,7 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
   "Commercial plan: "+str(strategy.marketVerdict,"PROPOSED")+" · "+lifecycle+" · "+(syncStatus==="BLOCKED"?"SYNC BLOCKED":syncStatus==="READY"?"SYNC REVIEWED":"SYNC REVIEW REQUIRED")+" · release date "+releaseDateStatus+" · marketability and campaign performance are not scored without attributable telemetry.",
   commercialLaneSummary,
    "Audience: "+audienceLabel+". Artist proposition ("+positioningLabel+"): "+positioningStatement,
-  territoryLine+" "+playlistLine,
+  completeCardCopy(territoryLine + " " + (artistEvidenceLine || "Credits and audience evidence are not available from configured sources."),230),
   partnerLine+" Measurement plan: "+(kpis.join("; ")||"Define a baseline and KPI plan with source, metric, reporting period and decision trigger after artist objectives are approved; do not invent targets.")+". No stream, listener, revenue or conversion result is assumed.",
  ];
  return lines.map(line=>readerFacingCopy(sanitizePublicReportLine(completeCardCopy(line,230)))).filter(Boolean);

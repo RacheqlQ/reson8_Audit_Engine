@@ -6,7 +6,7 @@ type SpotifyTrack = {
   album?: { id?: unknown; name?: unknown; release_date?: unknown; external_urls?: { spotify?: unknown }; images?: Array<{ url?: unknown }> };
   external_ids?: { isrc?: unknown; upc?: unknown; ean?: unknown };
   external_urls?: { spotify?: unknown };
-  duration_ms?: unknown; preview_url?: unknown; popularity?: unknown; is_playable?: unknown;
+  duration_ms?: unknown; preview_url?: unknown; is_playable?: unknown;
 };
 
 const stringValue = (value: unknown): string | null =>
@@ -37,8 +37,10 @@ export function normalizeSpotifyTrack(sourceUrl: string, track: SpotifyTrack): C
     releaseDate: stringValue(album?.release_date),
     isrc,
     upc,
-    catalogPopularity: typeof track.popularity === "number" && Number.isFinite(track.popularity) ? track.popularity : null,
-    catalogPopularityScale: typeof track.popularity === "number" && Number.isFinite(track.popularity) ? "0_100" : null,
+    // Spotify removed track popularity from the Web API response contract in February 2026.
+    // Keep the field explicitly unavailable rather than consuming stale undocumented payloads.
+    catalogPopularity: null,
+    catalogPopularityScale: null,
     label: null,
     genre: null,
     artworkUrl: stringValue(album?.images?.[0]?.url),

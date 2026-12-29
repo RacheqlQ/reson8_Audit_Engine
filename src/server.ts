@@ -8,7 +8,15 @@ import { MAX_AUDIO_FILE_BYTES, validateAudioDuration, validateAudioSignature, va
 import { createSupabaseAuditStore } from "./integrations/supabase-audit-store.js";
 import type { CreateAuditJobDependencies } from "./jobs/create-audit-job.js";
 import { ensurePdfReport } from "./reports/pdf-output.js";
-import { getAssessmentProviderReadiness } from "./providers/provider-policy.js";
+import { getAssessmentProviderReadiness, providerDecision } from "./providers/provider-policy.js";
+import { LastFmClient } from "./providers/lastfm/client.js";
+import { LastFmMetricsClient } from "./providers/lastfm/metrics.js";
+import { buildArtistProjection, normalizeContributorCredits, type EvidenceRecord } from "./intelligence/artist-intelligence.js";
+import { MusicBrainzCreditsClient } from "./providers/musicbrainz/credits.js";
+import { CHARTMETRIC_ARTIST_RESOURCES, ChartmetricClient } from "./providers/chartmetric/client.js";
+import { ListenBrainzClient } from "./providers/listenbrainz/client.js";
+import { YouTubeDataClient } from "./providers/youtube-data/client.js";
+import { MixcloudClient } from "./providers/mixcloud/client.js";
 
 export interface AuditStore {
   createJobDependencies(): CreateAuditJobDependencies;
@@ -380,6 +388,499 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
       provider, model, enabled, configured, usable, reason,
     })),
   }));
+
+  // Internal metadata discovery is operator-only and deliberately returns
+  // identity metadata, not Last.fm audience metrics or inferred market data.
+  app.get<{
+    Querystring: { query?: string };
+    Headers: { "x-reson8-operator-key"?: string };
+  }>("/v1/internal/metadata/track/search", async (request, reply) => {
+    if (!operatorAuthorized(request.headers["x-reson8-operator-key"])) {
+      return reply.code(401).header("cache-control", "no-store").send({
+        error: "OPERATOR_AUTH_REQUIRED",
+        message: "Operator authorization is required.",
+      });
+    }
+    const query = typeof request.query.query === "string" ? request.query.query.trim() : "";
+    if (query.length < 2 || query.length > 160 || /[\u0000-\u001f]/.test(query)) {
+      return reply.code(400).header("cache-control", "no-store").send({
+        error: "METADATA_QUERY_INVALID",
+        message: "Provide a track search query between 2 and 160 characters.",
+      });
+    }
+    try {
+      const candidates = await new LastFmClient().searchTracks(query, AbortSignal.timeout(8_000));
+      return reply.header("cache-control", "private, no-store").send({
+        status: candidates.length ? "available" : "no_matches",
+        query,
+        source: "lastfm",
+        retrievedAt: candidates[0]?.retrievedAt ?? new Date().toISOString(),
+        candidates,
+        includedFields: ["title", "artist", "url", "mbid", "retrievedAt"],
+        excludedFields: ["listeners", "playcount", "audience_metrics"],
+      });
+    } catch (error) {
+      request.log.warn({ event: "metadata_discovery_unavailable", provider: "lastfm" }, "metadata discovery provider unavailable");
+      return reply.code(503).header("cache-control", "no-store").send({
+        error: "METADATA_PROVIDER_UNAVAILABLE",
+        message: error instanceof Error && error.message === "LASTFM_API_KEY is not configured"
+          ? "Last.fm metadata search is not configured."
+          : "Last.fm metadata search is temporarily unavailable.",
+      });
+    }
+  });
+  app.get<{
+    Querystring: { recordingId?: string };
+    Headers: { "x-reson8-operator-key"?: string };
+  }>("/v1/internal/metadata/track/credits", async (request, reply) => {
+    if (!operatorAuthorized(request.headers["x-reson8-operator-key"])) {
+      return reply.code(401).header("cache-control", "no-store").send({
+        error: "OPERATOR_AUTH_REQUIRED", message: "Operator authorization is required.",
+      });
+    }
+    const recordingId = typeof request.query.recordingId === "string" ? request.query.recordingId.trim() : "";
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(recordingId)) {
+      return reply.code(400).header("cache-control", "no-store").send({
+        error: "RECORDING_ID_INVALID", message: "Provide a valid MusicBrainz recording ID.",
+      });
+    }
+    try {
+      const rawCredits = await new MusicBrainzCreditsClient().lookupRecordingCredits(recordingId, AbortSignal.timeout(8_000));
+      const credits = normalizeContributorCredits(rawCredits.map(item => ({
+        name: item.name, role: item.role, source: item.source,
+        sourceUrl: item.sourceUrl, sourceId: item.artistId,
+      })));
+      return reply.header("cache-control", "private, no-store").send({
+        status: credits.length ? "available" : "no_credits_returned",
+        recordingId, source: "musicbrainz",
+        sourceUrl: "https://musicbrainz.org/recording/" + recordingId,
+        retrievedAt: rawCredits[0]?.retrievedAt ?? new Date().toISOString(),
+        credits,
+        note: credits.length
+          ? "Credits are only those explicitly returned by the MusicBrainz recording relationships; an empty result does not prove that no contributors exist."
+          : "No contributor relationships were returned. Credits have not been inferred.",
+      });
+    } catch (error) {
+      request.log.warn({ event: "recording_credits_unavailable", provider: "musicbrainz" }, "recording credits provider unavailable");
+      return reply.code(503).header("cache-control", "no-store").send({
+        error: "RECORDING_CREDITS_UNAVAILABLE",
+        message: "Recording credits are temporarily unavailable.",
+      });
+    }
+  });
+  app.get<{
+    Querystring: { artist?: string; track?: string; genre?: string; market?: string };
+    Headers: { "x-reson8-operator-key"?: string };
+  }>("/v1/internal/metadata/artist/intelligence", async (request, reply) => {
+    if (!operatorAuthorized(request.headers["x-reson8-operator-key"])) {
+      return reply.code(401).header("cache-control", "no-store").send({
+        error: "OPERATOR_AUTH_REQUIRED", message: "Operator authorization is required.",
+      });
+    }
+    const artist = typeof request.query.artist === "string" ? request.query.artist.trim() : "";
+    if (artist.length < 2 || artist.length > 160 || /[\u0000-\u001f]/.test(artist)) {
+      return reply.code(400).header("cache-control", "no-store").send({
+        error: "ARTIST_QUERY_INVALID", message: "Provide an artist name between 2 and 160 characters.",
+      });
+    }
+    const track = typeof request.query.track === "string" ? request.query.track.trim() : "";
+    if (track.length > 160 || /[\u0000-\u001f]/.test(track)) {
+      return reply.code(400).header("cache-control", "no-store").send({
+        error: "TRACK_QUERY_INVALID", message: "Track title must be 160 characters or fewer.",
+      });
+    }
+    const genre = typeof request.query.genre === "string" ? request.query.genre.trim().slice(0, 80) : "";
+    const market = typeof request.query.market === "string" ? request.query.market.trim().slice(0, 80) : "";
+    try {
+      const client = new LastFmMetricsClient();
+      const [metrics, trackMetrics] = await Promise.all([
+        client.artistInfo(artist, AbortSignal.timeout(8_000)),
+        track ? client.trackInfo(artist, track, AbortSignal.timeout(8_000)) : Promise.resolve(null),
+      ]);
+      const evidence: EvidenceRecord[] = [
+        ...(metrics.listeners === null ? [] : [{
+          id: "lastfm-community-listeners", subject: metrics.artist, metric: "lastfm_community_listeners",
+          value: metrics.listeners, unit: "Last.fm listeners", source: "Last.fm",
+          sourceUrl: metrics.url, retrievedAt: metrics.retrievedAt, kind: "community_indicator" as const,
+          confidence: 0.65, observed: true, notes: "Last.fm community platform indicator; not DSP reach or monthly listeners.",
+        }]),
+        ...(metrics.playcount === null ? [] : [{
+          id: "lastfm-community-playcount", subject: metrics.artist, metric: "lastfm_community_playcount",
+          value: metrics.playcount, unit: "Last.fm plays", source: "Last.fm",
+          sourceUrl: metrics.url, retrievedAt: metrics.retrievedAt, kind: "community_indicator" as const,
+          confidence: 0.65, observed: true, notes: "Last.fm community play count; not DSP streams.",
+        }]),
+        ...(trackMetrics?.listeners == null ? [] : [{
+          id: "lastfm-track-community-listeners", subject: metrics.artist + " — " + trackMetrics.title,
+          metric: "lastfm_track_community_listeners", value: trackMetrics.listeners,
+          unit: "Last.fm listeners", source: "Last.fm", sourceUrl: trackMetrics.url,
+          retrievedAt: trackMetrics.retrievedAt, kind: "community_indicator" as const,
+          confidence: 0.65, observed: true, notes: "Track-level Last.fm community listeners; not unique DSP listeners.",
+        }]),
+        ...(trackMetrics?.playcount == null ? [] : [{
+          id: "lastfm-track-community-playcount", subject: metrics.artist + " — " + trackMetrics.title,
+          metric: "lastfm_track_community_playcount", value: trackMetrics.playcount,
+          unit: "Last.fm plays", source: "Last.fm", sourceUrl: trackMetrics.url,
+          retrievedAt: trackMetrics.retrievedAt, kind: "community_indicator" as const,
+          confidence: 0.65, observed: true, notes: "Track-level Last.fm community plays; not DSP stream totals.",
+        }]),
+      ];
+      const projection = buildArtistProjection({
+        artist: metrics.artist, evidence,
+        genreFit: null, releaseReadiness: null,
+        targetMarkets: market ? [market] : [],
+      });
+      return reply.header("cache-control", "private, no-store").send({
+        status: "available", artist: metrics.artist, source: "lastfm",
+        retrievedAt: metrics.retrievedAt, communityMetrics: metrics,
+        tags: metrics.tags, evidence, projection, trackCommunityMetrics: trackMetrics,
+        streaming: {
+          confirmedDspStreams: null, status: "not_available_from_this_source",
+          note: "Last.fm community play counts are not DSP stream totals. No DSP stream count is asserted.",
+        },
+        audience: {
+          verifiedEngagementRate: null, verifiedGeography: null, status: "partial",
+          note: "Public Last.fm listener indicators do not establish saves, shares, comments, monthly listeners or audience geography.",
+        },
+        placement: {
+          status: "requires_curator_or_playlist_evidence", opportunities: [],
+          note: "No placement is recommended without a sourced playlist or curator record and a verified submission route.",
+        },
+      });
+    } catch (error) {
+      request.log.warn({ event: "artist_intelligence_unavailable", provider: "lastfm" }, "artist intelligence provider unavailable");
+      return reply.code(503).header("cache-control", "no-store").send({
+        error: "ARTIST_INTELLIGENCE_UNAVAILABLE",
+        message: error instanceof Error && error.message === "LASTFM_API_KEY is not configured"
+          ? "Last.fm artist intelligence is not configured."
+          : "Artist intelligence is temporarily unavailable.",
+      });
+    }
+  });
+  app.get<{
+    Querystring: { artist?: string };
+    Headers: { "x-reson8-operator-key"?: string };
+  }>("/v1/internal/metadata/chartmetric/search", async (request, reply) => {
+    if (!operatorAuthorized(request.headers["x-reson8-operator-key"])) {
+      return reply.code(401).header("cache-control", "no-store").send({ error: "OPERATOR_AUTH_REQUIRED", message: "Operator authorization is required." });
+    }
+    const artist = typeof request.query.artist === "string" ? request.query.artist.trim() : "";
+    if (artist.length < 2 || artist.length > 100 || /[\u0000-\u001f]/.test(artist)) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_QUERY_INVALID", message: "Provide an artist name between 2 and 100 characters." });
+    }
+    if (!providerDecision("chartmetric").enabled) {
+      return reply.code(503).header("cache-control", "no-store").send({
+        error: "CHARTMETRIC_DISABLED",
+        message: "Chartmetric is not enabled. API access requires a separately authorised Chartmetric API plan.",
+      });
+    }
+    try {
+      const candidates = await new ChartmetricClient().searchArtists(artist, AbortSignal.timeout(8_000));
+      return reply.header("cache-control", "private, no-store").send({
+        status: "available", source: "Chartmetric", query: artist, candidates,
+        note: "Search results are candidates, not identity matches. Select the correct artist before requesting a profile. API requests may consume paid credits.",
+      });
+    } catch {
+      request.log.warn({ event: "chartmetric_artist_search_unavailable" }, "Chartmetric artist search unavailable");
+      return reply.code(503).header("cache-control", "no-store").send({
+        error: "CHARTMETRIC_SEARCH_UNAVAILABLE", message: "Chartmetric artist search is temporarily unavailable.",
+      });
+    }
+  });
+
+  app.get<{
+    Params: { artistId: string };
+    Headers: { "x-reson8-operator-key"?: string };
+  }>("/v1/internal/metadata/chartmetric/artist/:artistId", async (request, reply) => {
+    if (!operatorAuthorized(request.headers["x-reson8-operator-key"])) {
+      return reply.code(401).header("cache-control", "no-store").send({ error: "OPERATOR_AUTH_REQUIRED", message: "Operator authorization is required." });
+    }
+    const artistId = Number(request.params.artistId);
+    if (!/^\d+$/.test(request.params.artistId) || !Number.isSafeInteger(artistId) || artistId < 2) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_ARTIST_ID_INVALID", message: "Provide a valid Chartmetric artist ID." });
+    }
+    if (!providerDecision("chartmetric").enabled) {
+      return reply.code(503).header("cache-control", "no-store").send({
+        error: "CHARTMETRIC_DISABLED",
+        message: "Chartmetric is not enabled. API access requires a separately authorised Chartmetric API plan.",
+      });
+    }
+    try {
+      const profile = await new ChartmetricClient().artistProfile(artistId, AbortSignal.timeout(8_000));
+      return reply.header("cache-control", "private, no-store").send({
+        status: profile ? "available" : "no_match", source: "Chartmetric", profile,
+        note: "Chartmetric aggregates platform counters and ranks. Values remain vendor-sourced and must not be relabelled as first-party DSP analytics. API requests may consume paid credits.",
+      });
+    } catch {
+      request.log.warn({ event: "chartmetric_artist_profile_unavailable" }, "Chartmetric artist profile unavailable");
+      return reply.code(503).header("cache-control", "no-store").send({
+        error: "CHARTMETRIC_PROFILE_UNAVAILABLE", message: "Chartmetric artist profile is temporarily unavailable.",
+      });
+    }
+  });
+
+  app.get<{
+    Params: { artistId: string; resource: string };
+    Querystring: { since?: string; until?: string; offset?: string; limit?: string; date?: string };
+    Headers: { "x-reson8-operator-key"?: string };
+  }>("/v1/internal/metadata/chartmetric/artist/:artistId/research/:resource", async (request, reply) => {
+    if (!operatorAuthorized(request.headers["x-reson8-operator-key"])) {
+      return reply.code(401).header("cache-control", "no-store").send({ error: "OPERATOR_AUTH_REQUIRED", message: "Operator authorization is required." });
+    }
+    const artistId = Number(request.params.artistId);
+    const resources: readonly string[] = CHARTMETRIC_ARTIST_RESOURCES;
+    if (!/^\d+$/.test(request.params.artistId) || !Number.isSafeInteger(artistId) || artistId < 2) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_ARTIST_ID_INVALID", message: "Provide a valid Chartmetric artist ID." });
+    }
+    if (!resources.includes(request.params.resource)) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_RESOURCE_INVALID", message: "Provide a supported Chartmetric artist research resource." });
+    }
+    const offset = request.query.offset === undefined ? undefined : Number(request.query.offset);
+    const limit = request.query.limit === undefined ? undefined : Number(request.query.limit);
+    if (offset !== undefined && (!Number.isSafeInteger(offset) || offset < 0)) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_OFFSET_INVALID", message: "Offset must be a non-negative integer." });
+    }
+    if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1 || limit > (request.params.resource === "tracks" || request.params.resource === "albums" ? 200 : 100))) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_LIMIT_INVALID", message: "Limit is outside the documented range for this resource." });
+    }
+    if (!providerDecision("chartmetric").enabled) {
+      return reply.code(503).header("cache-control", "no-store").send({ error: "CHARTMETRIC_DISABLED", message: "Chartmetric is not enabled. API access requires a separately authorised plan." });
+    }
+    try {
+      const result = await new ChartmetricClient().artistResearchResource(
+        artistId, request.params.resource as Parameters<ChartmetricClient["artistResearchResource"]>[1],
+        { since: request.query.since, until: request.query.until, offset, limit, date: request.query.date },
+        AbortSignal.timeout(8_000),
+      );
+      return reply.header("cache-control", "private, no-store").send({
+        status: "available", source: "Chartmetric", resource: request.params.resource, result,
+        note: "Chartmetric artist research is vendor-sourced. Catalog, profile, rank and career records are discovery evidence, not first-party artist analytics or confirmed commercial outcomes. API requests may consume paid credits.",
+      });
+    } catch {
+      request.log.warn({ event: "chartmetric_artist_research_unavailable", resource: request.params.resource }, "Chartmetric artist research unavailable");
+      return reply.code(503).header("cache-control", "no-store").send({ error: "CHARTMETRIC_RESEARCH_UNAVAILABLE", message: "Chartmetric artist research is unavailable or not included in the account's API scope." });
+    }
+  });
+
+  app.get<{
+    Querystring: { q?: string; limit?: string; pages?: string };
+    Headers: { "x-reson8-operator-key"?: string };
+  }>("/v1/internal/metadata/mixcloud/search", async (request, reply) => {
+    if (!operatorAuthorized(request.headers["x-reson8-operator-key"])) {
+      return reply.code(401).header("cache-control", "no-store").send({ error: "OPERATOR_AUTH_REQUIRED", message: "Operator authorization is required." });
+    }
+    const query = typeof request.query.q === "string" ? request.query.q.trim() : "";
+    const limit = request.query.limit === undefined ? 20 : Number(request.query.limit);
+    const pages = request.query.pages === undefined ? 2 : Number(request.query.pages);
+    if (query.length < 2 || query.length > 160 || /[\u0000-\u001f]/.test(query)) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "MIXCLOUD_QUERY_INVALID", message: "Provide a search phrase between 2 and 160 characters." });
+    }
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 50 || !Number.isSafeInteger(pages) || pages < 1 || pages > 3) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "MIXCLOUD_PAGING_INVALID", message: "Limit must be 1–50 and pages must be 1–3." });
+    }
+    if (!providerDecision("mixcloud").enabled) {
+      return reply.code(503).header("cache-control", "no-store").send({ error: "MIXCLOUD_DISABLED", message: "Mixcloud is disabled by provider policy." });
+    }
+    try {
+      const results = await new MixcloudClient().searchCloudcasts(query, limit, pages, AbortSignal.timeout(8_000));
+      return reply.header("cache-control", "private, no-store").send({
+        status: results.items.length ? "available" : "no_match",
+        source: "Mixcloud",
+        ...results,
+        note: "Search hits are discovery leads only. A show title, tag or uploader match does not confirm that the artist's recording appears in its tracklist or that a placement exists.",
+      });
+    } catch {
+      request.log.warn({ event: "mixcloud_cloudcast_search_unavailable" }, "Mixcloud cloudcast search unavailable");
+      return reply.code(503).header("cache-control", "no-store").send({
+        error: "MIXCLOUD_SEARCH_UNAVAILABLE", message: "Mixcloud cloudcast search is temporarily unavailable.",
+      });
+    }
+  });
+
+  app.get<{
+    Params: { artistId: string };
+    Querystring: { source?: string; field?: string; since?: string; until?: string; latest?: string; interpolated?: string; cityId?: string; countryCode?: string };
+    Headers: { "x-reson8-operator-key"?: string };
+  }>("/v1/internal/metadata/chartmetric/artist/:artistId/fan-metrics", async (request, reply) => {
+    if (!operatorAuthorized(request.headers["x-reson8-operator-key"])) {
+      return reply.code(401).header("cache-control", "no-store").send({ error: "OPERATOR_AUTH_REQUIRED", message: "Operator authorization is required." });
+    }
+    const artistId = Number(request.params.artistId);
+    const source = request.query.source ?? "";
+    const sources = ["spotify", "deezer", "facebook", "twitter", "youtube_channel", "youtube_artist", "instagram", "wikipedia", "bandsintown", "soundcloud", "tiktok", "twitch", "line", "melon", "bilibili", "snap"];
+    if (!/^\d+$/.test(request.params.artistId) || !Number.isSafeInteger(artistId) || artistId < 2) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_ARTIST_ID_INVALID", message: "Provide a valid Chartmetric artist ID." });
+    }
+    if (!sources.includes(source)) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_SOURCE_INVALID", message: "Provide a supported Chartmetric fan-metrics source." });
+    }
+    const cityId = request.query.cityId === undefined ? undefined : Number(request.query.cityId);
+    if (cityId !== undefined && (!Number.isSafeInteger(cityId) || cityId < 0)) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_CITY_INVALID", message: "Provide a valid Chartmetric city ID." });
+    }
+    if (request.query.countryCode && !/^[A-Za-z]{2}$/.test(request.query.countryCode)) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_COUNTRY_INVALID", message: "Provide an ISO alpha-2 country code." });
+    }
+    if (!providerDecision("chartmetric").enabled) {
+      return reply.code(503).header("cache-control", "no-store").send({ error: "CHARTMETRIC_DISABLED", message: "Chartmetric is not enabled. API access requires a separately authorised plan." });
+    }
+    try {
+      const metrics = await new ChartmetricClient().artistFanMetrics(artistId, source as Parameters<ChartmetricClient["artistFanMetrics"]>[1], {
+        field: request.query.field, since: request.query.since, until: request.query.until,
+        latest: request.query.latest === undefined ? undefined : request.query.latest === "true",
+        interpolated: request.query.interpolated === undefined ? undefined : request.query.interpolated === "true",
+        cityId, countryCode: request.query.countryCode?.toUpperCase(),
+      }, AbortSignal.timeout(8_000));
+      return reply.header("cache-control", "private, no-store").send({ status: "available", source: "Chartmetric", metrics });
+    } catch {
+      request.log.warn({ event: "chartmetric_fan_metrics_unavailable" }, "Chartmetric fan metrics unavailable");
+      return reply.code(503).header("cache-control", "no-store").send({ error: "CHARTMETRIC_FAN_METRICS_UNAVAILABLE", message: "Chartmetric fan metrics are temporarily unavailable or not included in the account's API scope." });
+    }
+  });
+
+  app.get<{
+    Params: { artistId: string };
+    Querystring: { since?: string; until?: string; offset?: string; limit?: string; latest?: string; date?: string; includeEstimates?: string };
+    Headers: { "x-reson8-operator-key"?: string };
+  }>("/v1/internal/metadata/chartmetric/artist/:artistId/territory", async (request, reply) => {
+    if (!operatorAuthorized(request.headers["x-reson8-operator-key"])) {
+      return reply.code(401).header("cache-control", "no-store").send({ error: "OPERATOR_AUTH_REQUIRED", message: "Operator authorization is required." });
+    }
+    const artistId = Number(request.params.artistId);
+    if (!/^\d+$/.test(request.params.artistId) || !Number.isSafeInteger(artistId) || artistId < 2) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_ARTIST_ID_INVALID", message: "Provide a valid Chartmetric artist ID." });
+    }
+    if (!providerDecision("chartmetric").enabled) {
+      return reply.code(503).header("cache-control", "no-store").send({ error: "CHARTMETRIC_DISABLED", message: "Chartmetric is not enabled. This audience-geography endpoint is premium." });
+    }
+    try {
+      const result = await new ChartmetricClient().artistWherePeopleListen(artistId, {
+        since: request.query.since, until: request.query.until,
+        offset: request.query.offset === undefined ? undefined : Number(request.query.offset),
+        limit: request.query.limit === undefined ? undefined : Number(request.query.limit),
+        latest: request.query.latest === undefined ? undefined : request.query.latest === "true",
+        date: request.query.date,
+        includeEstimates: request.query.includeEstimates === "true",
+      }, AbortSignal.timeout(8_000));
+      return reply.header("cache-control", "private, no-store").send({
+        status: "available", source: "Chartmetric", result,
+        note: "This premium endpoint reports Spotify listener geography. Estimated city/country rows are excluded by default; when requested, the response retains each is_estimate flag and must distinguish estimates from observed platform data.",
+      });
+    } catch {
+      request.log.warn({ event: "chartmetric_territory_unavailable" }, "Chartmetric territory data unavailable");
+      return reply.code(503).header("cache-control", "no-store").send({ error: "CHARTMETRIC_TERRITORY_UNAVAILABLE", message: "Chartmetric territory data are unavailable or not included in the account's API scope." });
+    }
+  });
+
+  app.get<{
+    Params: { artistId: string };
+    Querystring: { platform?: string; status?: string; since?: string; until?: string; offset?: string; limit?: string; editorial?: string; indie?: string; majorCurator?: string; showPositionStats?: string };
+    Headers: { "x-reson8-operator-key"?: string };
+  }>("/v1/internal/metadata/chartmetric/artist/:artistId/playlists", async (request, reply) => {
+    if (!operatorAuthorized(request.headers["x-reson8-operator-key"])) {
+      return reply.code(401).header("cache-control", "no-store").send({ error: "OPERATOR_AUTH_REQUIRED", message: "Operator authorization is required." });
+    }
+    const artistId = Number(request.params.artistId);
+    const platforms = ["spotify", "applemusic", "deezer", "amazon", "youtube", "soundcloud"];
+    const statuses = ["current", "past"];
+    if (!/^\d+$/.test(request.params.artistId) || !Number.isSafeInteger(artistId) || artistId < 2) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_ARTIST_ID_INVALID", message: "Provide a valid Chartmetric artist ID." });
+    }
+    if (!platforms.includes(request.query.platform ?? "") || !statuses.includes(request.query.status ?? "")) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_PLAYLIST_FILTER_INVALID", message: "Provide a supported platform and current/past status." });
+    }
+    if (!providerDecision("chartmetric").enabled) {
+      return reply.code(503).header("cache-control", "no-store").send({ error: "CHARTMETRIC_DISABLED", message: "Chartmetric is not enabled. Artist playlist intelligence is a premium endpoint." });
+    }
+    try {
+      const result = await new ChartmetricClient().artistPlaylists(
+        artistId,
+        request.query.platform as Parameters<ChartmetricClient["artistPlaylists"]>[1],
+        request.query.status as "current" | "past",
+        {
+          since: request.query.since, until: request.query.until,
+          offset: request.query.offset === undefined ? undefined : Number(request.query.offset),
+          limit: request.query.limit === undefined ? undefined : Number(request.query.limit),
+          editorial: request.query.editorial === undefined ? undefined : request.query.editorial === "true",
+          indie: request.query.indie === undefined ? undefined : request.query.indie === "true",
+          majorCurator: request.query.majorCurator === undefined ? undefined : request.query.majorCurator === "true",
+          showPositionStats: request.query.showPositionStats === undefined ? undefined : request.query.showPositionStats === "true",
+        }, AbortSignal.timeout(8_000),
+      );
+      return reply.header("cache-control", "private, no-store").send({
+        status: "available", source: "Chartmetric", result,
+        note: "Playlist membership is historical/current catalogue evidence, not guaranteed acceptance or future placement. API access and this endpoint may consume premium credits.",
+      });
+    } catch {
+      request.log.warn({ event: "chartmetric_playlist_intelligence_unavailable" }, "Chartmetric playlist intelligence unavailable");
+      return reply.code(503).header("cache-control", "no-store").send({ error: "CHARTMETRIC_PLAYLISTS_UNAVAILABLE", message: "Chartmetric playlist data are unavailable or not included in the account's API scope." });
+    }
+  });
+
+  app.get<{
+    Querystring: { artistMbid?: string; range?: "all_time" | "year" | "month" | "week" | "this_week" | "this_month" | "this_year" | "half_yearly" | "quarter" };
+    Headers: { "x-reson8-operator-key"?: string };
+  }>("/v1/internal/metadata/listenbrainz/artist", async (request, reply) => {
+    if (!operatorAuthorized(request.headers["x-reson8-operator-key"])) {
+      return reply.code(401).header("cache-control", "no-store").send({ error: "OPERATOR_AUTH_REQUIRED", message: "Operator authorization is required." });
+    }
+    const artistMbid = typeof request.query.artistMbid === "string" ? request.query.artistMbid.trim() : "";
+    const range = request.query.range ?? "all_time";
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(artistMbid)) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "ARTIST_MBID_INVALID", message: "Provide a valid MusicBrainz artist ID." });
+    }
+    if (!providerDecision("listenbrainz").enabled) {
+      return reply.code(503).header("cache-control", "no-store").send({ error: "LISTENBRAINZ_DISABLED", message: "ListenBrainz is disabled by provider policy." });
+    }
+    try {
+      const metrics = await new ListenBrainzClient().artistStats(artistMbid, range, AbortSignal.timeout(8_000));
+      return reply.header("cache-control", "private, no-store").send({
+        status: metrics ? "available" : "no_data",
+        source: "ListenBrainz",
+        metrics,
+        note: "ListenBrainz listens represent activity submitted by its community, not DSP streams, unique listeners, market share or total artist audience. Named top-listener identities are discarded.",
+      });
+    } catch {
+      request.log.warn({ event: "listenbrainz_artist_metrics_unavailable" }, "ListenBrainz artist metrics unavailable");
+      return reply.code(503).header("cache-control", "no-store").send({
+        error: "LISTENBRAINZ_UNAVAILABLE", message: "ListenBrainz artist statistics are temporarily unavailable.",
+      });
+    }
+  });
+
+  app.get<{
+    Querystring: { channelId?: string };
+    Headers: { "x-reson8-operator-key"?: string };
+  }>("/v1/internal/metadata/youtube/channel", async (request, reply) => {
+    if (!operatorAuthorized(request.headers["x-reson8-operator-key"])) {
+      return reply.code(401).header("cache-control", "no-store").send({ error: "OPERATOR_AUTH_REQUIRED", message: "Operator authorization is required." });
+    }
+    const channelId = typeof request.query.channelId === "string" ? request.query.channelId.trim() : "";
+    if (!/^UC[A-Za-z0-9_-]{22}$/.test(channelId)) {
+      return reply.code(400).header("cache-control", "no-store").send({ error: "YOUTUBE_CHANNEL_ID_INVALID", message: "Provide a valid YouTube channel ID." });
+    }
+    if (!providerDecision("youtube_data_api").enabled) {
+      return reply.code(503).header("cache-control", "no-store").send({ error: "YOUTUBE_DATA_API_DISABLED", message: "YouTube Data API is disabled by provider policy." });
+    }
+    try {
+      const metrics = await new YouTubeDataClient().channelInfo(channelId, AbortSignal.timeout(8_000));
+      return reply.header("cache-control", "private, no-store").send({
+        status: metrics ? "available" : "no_match",
+        source: "YouTube Data API",
+        metrics,
+        note: "Channel subscribers and video views are public YouTube channel metrics, not music DSP streams, monthly listeners or audience geography. Channel country is creator profile metadata, not listener location.",
+      });
+    } catch (error) {
+      request.log.warn({ event: "youtube_channel_metrics_unavailable" }, "YouTube channel metrics unavailable");
+      return reply.code(503).header("cache-control", "no-store").send({
+        error: "YOUTUBE_CHANNEL_METRICS_UNAVAILABLE",
+        message: error instanceof Error && error.message === "YOUTUBE_DATA_API_KEY is not configured"
+          ? "YouTube Data API is not configured."
+          : "YouTube channel metrics are temporarily unavailable.",
+      });
+    }
+  });
+
   app.get<{
     Params: { jobId: string };
     Headers: { authorization?: string; "x-reson8-report-token"?: string };

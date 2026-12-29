@@ -57,6 +57,32 @@ describe("multi-DSP track-link intake", () => {
     expect(() => normalizeDspTrackLinks([url])).toThrow("Unsupported DSP or catalog URL");
   });
 
+  it.each([
+    ["https://soundcloud.com/artist/track-name", "soundcloud", "artist/track-name"],
+    ["https://music.amazon.com/albums/B0ALBUM/tracks/B0TRACK", "amazon_music", "B0TRACK"],
+    ["https://www.boomplay.com/song/12345", "boomplay", "12345"],
+    ["https://www.anghami.com/song/12345", "anghami", "12345"],
+    ["https://www.pandora.com/artist/name/song/title/12345", "pandora", "12345"],
+    ["https://www.qobuz.com/us-en/track/12345", "qobuz", "12345"],
+    ["https://www.napster.com/track/12345", "napster", "12345"],
+    ["https://www.joox.com/song/12345", "joox", "12345"],
+    ["https://music.163.com/song?id=12345", "netease", "12345"],
+    ["https://y.qq.com/songDetail/AbCd", "qq_music", "AbCd"],
+    ["https://www.kugou.com/song/AbCd", "kugou", "AbCd"],
+    ["https://www.kuwo.cn/play_detail/12345", "kuwo", "12345"],
+    ["https://gaana.com/song/example/12345", "gaana", "12345"],
+    ["https://www.jiosaavn.com/song/example/AbCd", "jiosaavn", "AbCd"],
+    ["https://wynk.in/music/song/example/AbCd", "wynk", "AbCd"],
+    ["https://www.mixcloud.com/artist/cloudcast/", "mixcloud", "artist/cloudcast"],
+    ["https://vk.com/music/audio-123", "vk_music", "audio-123"],
+    ["https://music.yandex.com/album/123/track/456", "yandex_music", "456"],
+    ["https://artist.bandcamp.com/track/example", "bandcamp", "example"],
+    ["https://www.shazam.com/song/12345", "shazam", "12345"],
+  ])("accepts a supported DSP track link: %s", (url, platform, catalogId) => {
+    expect(normalizeDspTrackLinks([url])).toEqual([expect.objectContaining({ platform, catalogId })]);
+    expect(() => detectTrackPlatform(url)).not.toThrow();
+  });
+
   it("rejects more than eight submitted links before provider work", () => {
     const links = Array.from({ length: 9 }, (_, index) => `https://open.spotify.com/track/track-${index}`);
     expect(() => normalizeDspTrackLinks(links)).toThrow("A maximum of 8 DSP track links is allowed");

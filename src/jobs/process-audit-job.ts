@@ -19,6 +19,12 @@ import { collectIsrcCatalogMetadata, type IsrcCatalogLookup, type IsrcProviderOu
 import type { PlaylistDiscoveryInput, PlaylistDiscoveryResult } from "../providers/dsp/playlist-discovery.js";
 import { normalizeIsrc } from "../providers/musicbrainz/client.js";
 import { providerDecision } from "../providers/provider-policy.js";
+import { getDspCapability } from "../providers/dsp/capabilities.js";
+import { LastFmMetricsClient } from "../providers/lastfm/metrics.js";
+import { ListenBrainzClient } from "../providers/listenbrainz/client.js";
+import { ChartmetricClient } from "../providers/chartmetric/client.js";
+import { MusicBrainzCreditsClient } from "../providers/musicbrainz/credits.js";
+import { buildArtistProjection, matchesArtistChannelTitle, normalizeContributorCredits, rankPlacementOpportunities, reconcileEvidenceConflicts, type EvidenceRecord, type PlacementCandidate } from "../intelligence/artist-intelligence.js";
 import { getAuditSourceReadinessError } from "../audio/master-audio-evidence.js";
 import { buildMarketPlacementPlan, buildPlaylistMoodContext } from "../strategy/market-placement.js";
 import { resolveMarketingLifecycle } from "../strategy/release-lifecycle.js";
@@ -1054,6 +1060,14 @@ export async function processAuditJob(
         : identity.sourceProviders.length > 0 ? "RECOGNIZED" : null,
       identity: identityEvidence(identity),
       reconciliation: reconciliationEvidence(reconciliation, metadataSources),
+      dspEvidenceCoverage: metadataSources.map((source) => ({
+        platform: source.platform,
+        // Keep coverage at platform level. User-submitted catalogue URLs can
+        // contain private item identifiers and are already represented in the
+        // separately sanitised catalogue/provenance evidence where appropriate.
+        retrievedAt: source.retrievedAt ?? null,
+        ...(source.capabilities ?? getDspCapability(source.platform)),
+      })),
       genreClassification,
       metadataSourcesChecked: [
         ...catalogResults.map((result) => result.link.platform),
@@ -1163,6 +1177,289 @@ export async function processAuditJob(
         }
       }
     }
+    // Artist intelligence is optional enrichment. Only a reconciled artist
+    // identity is queried; missing providers never block the audio/catalogue audit.
+    let artistIntelligence: Record<string, unknown> = {
+      status: "partial",
+      communityMetrics: null,
+      contributorCredits: [],
+      projection: null,
+      limitations: ["Artist intelligence was not available from the configured public sources."],
+    };
+    const assessmentArtist = assessmentIdentity.artist;
+    const assessmentTitle = assessmentIdentity.title;
+    const reconciledArtist = typeof assessmentArtist === "string" && assessmentArtist.trim().length > 0
+      && !conflictedFields.has("artist")
+      && assessmentReconciliation.reconciledRecordingFields.includes("artist")
+      ? assessmentArtist.trim() : null;
+    const reconciledTitle = typeof assessmentTitle === "string" && assessmentTitle.trim().length > 0
+      && !conflictedFields.has("title")
+      && assessmentReconciliation.reconciledRecordingFields.includes("title")
+      ? assessmentTitle.trim() : null;
+    if (reconciledArtist) {
+      const musicBrainzRecording = metadataSources.find(source =>
+        source.platform === "musicbrainz" && source.catalogId
+        && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(source.catalogId),
+      );
+      const creditSourcePermitted = providerDecision("musicbrainz").commercialStatus === "allowed";
+      const [communityResult, trackResult, creditResult, chartmetricResult] = await Promise.allSettled([
+        process.env.LASTFM_API_KEY && providerDecision("lastfm").enabled
+          ? awaitWithStage(deps, "artist_community_metrics", 8_000, signal =>
+              new LastFmMetricsClient().artistInfo(reconciledArtist, signal), false)
+          : Promise.resolve(null),
+        process.env.LASTFM_API_KEY && providerDecision("lastfm").enabled && reconciledTitle
+          ? awaitWithStage(deps, "track_community_metrics", 8_000, signal =>
+              new LastFmMetricsClient().trackInfo(reconciledArtist, reconciledTitle!, signal), false)
+          : Promise.resolve(null),
+        creditSourcePermitted && musicBrainzRecording && providerDecision("musicbrainz").enabled
+          ? awaitWithStage(deps, "contributor_credit_lookup", 8_000, signal =>
+              new MusicBrainzCreditsClient().lookupRecordingCredits(musicBrainzRecording.catalogId!, signal), false)
+          : Promise.resolve([]),
+        process.env.CHARTMETRIC_REFRESH_TOKEN && providerDecision("chartmetric").enabled
+          ? awaitWithStage(deps, "chartmetric_artist_intelligence", 8_000, async signal => {
+              const client = new ChartmetricClient();
+              const candidates = await client.searchArtists(reconciledArtist, signal);
+              const exact = candidates.filter(candidate =>
+                candidate.name.trim().toLocaleLowerCase() === reconciledArtist.trim().toLocaleLowerCase(),
+              );
+              if (exact.length !== 1) return null;
+              const candidate = exact[0];
+              const profile = await client.artistProfile(candidate.id, signal);
+              return profile ? { profile, candidate } : null;
+            }, false)
+          : Promise.resolve(null),
+      ]);
+      const communityMetrics = communityResult.status === "fulfilled" ? communityResult.value : null;
+      const trackCommunityMetrics = trackResult.status === "fulfilled" ? trackResult.value : null;
+      const chartmetricEnrichment = chartmetricResult.status === "fulfilled" ? chartmetricResult.value : null;
+      const chartmetricProfile = chartmetricEnrichment?.profile ?? null;
+      const chartmetricCandidate = chartmetricEnrichment?.candidate ?? null;
+      // Spotify's current developer contract does not provide these legacy public
+      // artist follower/popularity fields. Ignore stale raw payloads rather than
+      // resurrecting them into an artist projection or client report.
+      const listenBrainzMetrics = communityMetrics?.artist.trim().toLocaleLowerCase() === reconciledArtist.trim().toLocaleLowerCase()
+        && communityMetrics?.mbid && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(communityMetrics.mbid)
+        && providerDecision("listenbrainz").enabled
+        ? await awaitWithStage(deps, "listenbrainz_artist_metrics", 8_000, signal =>
+            new ListenBrainzClient().artistStats(communityMetrics.mbid!, "all_time", signal), false).catch(() => null)
+        : null;
+      const rawCredits = creditResult.status === "fulfilled" ? creditResult.value : [];
+      // Narrow before entering the map callback: TypeScript does not retain
+      // narrowing of a captured unknown value across a closure.
+      const artistForChannelMatch = typeof reconciledArtist === "string"
+        ? reconciledArtist.trim() : "";
+      const youtubeChannelMetrics = metadataSources.map(source => {
+        const value = source.raw && typeof source.raw === "object" && !Array.isArray(source.raw)
+          ? (source.raw as Record<string, unknown>).youtubeChannelMetrics : null;
+        if (!value || typeof value !== "object" || Array.isArray(value)
+          || (value as Record<string, unknown>).provider !== "youtube_data_api") return null;
+        const rawChannelTitle = (value as Record<string, unknown>).channelTitle;
+        const channelTitle: string = typeof rawChannelTitle === "string" ? rawChannelTitle : "";
+        return artistForChannelMatch.length > 0
+          && matchesArtistChannelTitle(channelTitle, artistForChannelMatch)
+          ? value as Record<string, unknown> : null;
+      }).find((value): value is Record<string, unknown> => value !== null) ?? null;
+      const mixcloudMetrics = metadataSources.map(source => {
+        const value = source.raw && typeof source.raw === "object" && !Array.isArray(source.raw)
+          ? (source.raw as Record<string, unknown>).mixcloudMetrics : null;
+        if (!value || typeof value !== "object" || Array.isArray(value)
+          || (value as Record<string, unknown>).provider !== "mixcloud") return null;
+        return value as Record<string, unknown>;
+      }).find((value): value is Record<string, unknown> => value !== null) ?? null;
+      const mixcloudUploader = mixcloudMetrics?.uploader && typeof mixcloudMetrics.uploader === "object"
+        ? mixcloudMetrics.uploader as Record<string, unknown> : null;
+      const mixcloudProfileMatches = Boolean(mixcloudUploader
+        && matchesArtistChannelTitle(typeof mixcloudUploader.name === "string" ? mixcloudUploader.name : "", reconciledArtist));
+      const mixcloudProfileCandidate = mixcloudProfileMatches && mixcloudUploader ? {
+        followerCount: typeof mixcloudUploader.followerCount === "number" ? mixcloudUploader.followerCount : null,
+        listenCount: typeof mixcloudUploader.listenCount === "number" ? mixcloudUploader.listenCount : null,
+        cloudcastCount: typeof mixcloudUploader.cloudcastCount === "number" ? mixcloudUploader.cloudcastCount : null,
+        sourceUrl: typeof mixcloudUploader.url === "string" ? mixcloudUploader.url : null,
+        retrievedAt: typeof mixcloudMetrics?.retrievedAt === "string" ? mixcloudMetrics.retrievedAt : null,
+      } : null;
+      const mixcloudProfileMetrics = mixcloudProfileCandidate
+        && (mixcloudProfileCandidate.followerCount !== null || mixcloudProfileCandidate.listenCount !== null || mixcloudProfileCandidate.cloudcastCount !== null)
+        ? mixcloudProfileCandidate : null;
+      const contributorCredits = normalizeContributorCredits(rawCredits.map(item => ({
+        name: item.name, role: item.role, source: item.source,
+        sourceUrl: item.sourceUrl, sourceId: item.artistId,
+      })));
+      const intelligenceEvidence: EvidenceRecord[] = [
+        ...(communityMetrics?.listeners === null || !communityMetrics ? [] : [{
+          id: "lastfm-community-listeners", subject: reconciledArtist,
+          metric: "lastfm_community_listeners", value: communityMetrics.listeners,
+          unit: "Last.fm listeners", source: "Last.fm", sourceUrl: communityMetrics.url,
+          retrievedAt: communityMetrics.retrievedAt, kind: "community_indicator" as const,
+          confidence: 0.65, observed: true,
+          notes: "Last.fm community platform indicator; not DSP reach or monthly listeners.",
+        }]),
+        ...(communityMetrics?.playcount === null || !communityMetrics ? [] : [{
+          id: "lastfm-community-playcount", subject: reconciledArtist,
+          metric: "lastfm_community_playcount", value: communityMetrics.playcount,
+          unit: "Last.fm plays", source: "Last.fm", sourceUrl: communityMetrics.url,
+          retrievedAt: communityMetrics.retrievedAt, kind: "community_indicator" as const,
+          confidence: 0.65, observed: true,
+          notes: "Last.fm community play count; not DSP stream totals.",
+        }]),
+        ...(listenBrainzMetrics ? [{
+          id: "listenbrainz-community-listens", subject: reconciledArtist,
+          metric: "listenbrainz_community_listens", value: listenBrainzMetrics.totalListenCount,
+          unit: "ListenBrainz listens", source: "ListenBrainz", sourceUrl: listenBrainzMetrics.sourceUrl,
+          retrievedAt: listenBrainzMetrics.retrievedAt, kind: "community_indicator" as const,
+          confidence: 0.55, observed: true,
+          notes: "ListenBrainz community listen count; not DSP streams or unique audience. Named listener identities are discarded.",
+        }] : []),
+        ...(typeof mixcloudProfileMetrics?.followerCount === "number" && mixcloudProfileMetrics.retrievedAt ? [{
+          id: "mixcloud-uploader-followers", subject: reconciledArtist,
+          metric: "mixcloud_uploader_followers", value: mixcloudProfileMetrics.followerCount,
+          unit: "Mixcloud uploader followers", source: "Mixcloud",
+          sourceUrl: mixcloudProfileMetrics.sourceUrl, retrievedAt: mixcloudProfileMetrics.retrievedAt,
+          kind: "community_indicator" as const, confidence: 0.7, observed: true,
+          notes: "Public Mixcloud uploader profile followers; not unique listeners, monthly listeners or DSP audience.",
+        }] : []),
+        ...(typeof mixcloudProfileMetrics?.listenCount === "number" && mixcloudProfileMetrics.retrievedAt ? [{
+          id: "mixcloud-uploader-listens", subject: reconciledArtist,
+          metric: "mixcloud_uploader_listens", value: mixcloudProfileMetrics.listenCount,
+          unit: "Mixcloud uploader profile listens", source: "Mixcloud",
+          sourceUrl: mixcloudProfileMetrics.sourceUrl, retrievedAt: mixcloudProfileMetrics.retrievedAt,
+          kind: "community_indicator" as const, confidence: 0.65, observed: true,
+          notes: "Public Mixcloud uploader profile listen counter; not unique listeners or DSP streams.",
+        }] : []),
+        ...(typeof youtubeChannelMetrics?.subscriberCount === "number" ? [{
+          id: "youtube-channel-subscribers", subject: reconciledArtist,
+          metric: "youtube_channel_subscribers", value: youtubeChannelMetrics.subscriberCount,
+          unit: "YouTube channel subscribers", source: "YouTube Data API",
+          sourceUrl: typeof youtubeChannelMetrics.sourceUrl === "string" ? youtubeChannelMetrics.sourceUrl : null,
+          retrievedAt: typeof youtubeChannelMetrics.retrievedAt === "string" ? youtubeChannelMetrics.retrievedAt : new Date().toISOString(),
+          kind: "external_record" as const, confidence: 0.8, observed: true,
+          notes: "Public subscriber count for the channel linked to the submitted YouTube video; not music DSP listeners or audience geography.",
+        }] : []),
+        ...(typeof youtubeChannelMetrics?.totalChannelViews === "number" ? [{
+          id: "youtube-channel-views", subject: reconciledArtist,
+          metric: "youtube_channel_total_views", value: youtubeChannelMetrics.totalChannelViews,
+          unit: "YouTube channel views", source: "YouTube Data API",
+          sourceUrl: typeof youtubeChannelMetrics.sourceUrl === "string" ? youtubeChannelMetrics.sourceUrl : null,
+          retrievedAt: typeof youtubeChannelMetrics.retrievedAt === "string" ? youtubeChannelMetrics.retrievedAt : new Date().toISOString(),
+          kind: "external_record" as const, confidence: 0.8, observed: true,
+          notes: "Lifetime public views across the linked YouTube channel; not track-level plays or music DSP streams.",
+        }] : []),
+        ...(typeof chartmetricCandidate?.spotifyMonthlyListeners === "number" ? [{
+          id: "chartmetric-spotify-monthly-listeners", subject: reconciledArtist,
+          metric: "chartmetric_spotify_monthly_listeners", value: chartmetricCandidate.spotifyMonthlyListeners,
+          unit: "Spotify monthly listeners (Chartmetric-sourced)", source: "Chartmetric",
+          sourceUrl: chartmetricCandidate.sourceUrl, retrievedAt: chartmetricCandidate.retrievedAt,
+          kind: "external_record" as const, confidence: 0.7, observed: true,
+          notes: "Chartmetric-sourced Spotify monthly-listener metric; vendor-aggregated, not a direct Spotify for Artists export or stream total.",
+        }] : []),
+        ...(typeof chartmetricCandidate?.spotifyFollowers === "number" ? [{
+          id: "chartmetric-spotify-followers", subject: reconciledArtist,
+          metric: "chartmetric_spotify_followers", value: chartmetricCandidate.spotifyFollowers,
+          unit: "Spotify followers (Chartmetric-sourced)", source: "Chartmetric",
+          sourceUrl: chartmetricCandidate.sourceUrl, retrievedAt: chartmetricCandidate.retrievedAt,
+          kind: "external_record" as const, confidence: 0.7, observed: true,
+          notes: "Chartmetric-sourced Spotify follower metric; vendor-aggregated and not a direct Spotify for Artists export.",
+        }] : []),
+        ...(typeof chartmetricProfile?.chartmetricScore === "number" ? [{
+          id: "chartmetric-artist-score", subject: reconciledArtist,
+          metric: "chartmetric_artist_score", value: chartmetricProfile.chartmetricScore,
+          unit: "Chartmetric artist score", source: "Chartmetric",
+          sourceUrl: chartmetricProfile.sourceUrl, retrievedAt: chartmetricProfile.retrievedAt,
+          kind: "external_record" as const, confidence: 0.75, observed: true,
+          notes: "Vendor-computed cross-platform artist score; not a direct DSP stream count, engagement rate or independent first-party metric.",
+        }] : []),
+        ...(typeof chartmetricProfile?.chartmetricRank === "number" ? [{
+          id: "chartmetric-artist-rank", subject: reconciledArtist,
+          metric: "chartmetric_artist_rank", value: chartmetricProfile.chartmetricRank,
+          unit: "Chartmetric artist rank", source: "Chartmetric",
+          sourceUrl: chartmetricProfile.sourceUrl, retrievedAt: chartmetricProfile.retrievedAt,
+          kind: "external_record" as const, confidence: 0.75, observed: true,
+          notes: "Vendor-computed cross-platform rank; ranking is relative to Chartmetric's methodology and coverage.",
+        }] : []),
+      ];
+      if (trackCommunityMetrics?.listeners !== null && trackCommunityMetrics) intelligenceEvidence.push({
+        id: "lastfm-track-community-listeners", subject: reconciledArtist + " — " + trackCommunityMetrics.title,
+        metric: "lastfm_track_community_listeners", value: trackCommunityMetrics.listeners,
+        unit: "Last.fm listeners", source: "Last.fm", sourceUrl: trackCommunityMetrics.url,
+        retrievedAt: trackCommunityMetrics.retrievedAt, kind: "community_indicator",
+        confidence: 0.65, observed: true, notes: "Track-level Last.fm community listeners; not DSP streams or unique DSP listeners.",
+      });
+      if (trackCommunityMetrics?.playcount !== null && trackCommunityMetrics) intelligenceEvidence.push({
+        id: "lastfm-track-community-playcount", subject: reconciledArtist + " — " + trackCommunityMetrics.title,
+        metric: "lastfm_track_community_playcount", value: trackCommunityMetrics.playcount,
+        unit: "Last.fm plays", source: "Last.fm", sourceUrl: trackCommunityMetrics.url,
+        retrievedAt: trackCommunityMetrics.retrievedAt, kind: "community_indicator",
+        confidence: 0.65, observed: true, notes: "Track-level Last.fm community plays; not DSP stream totals.",
+      });
+      const provenanceEvidence: EvidenceRecord[] = intelligenceEvidence.map(item => {
+        const isChartmetric = item.source === "Chartmetric";
+        const isYoutube = item.source === "YouTube Data API";
+        const isMixcloud = item.source === "Mixcloud";
+        const isLastFm = item.source === "Last.fm";
+        const metricClass: EvidenceRecord["metricClass"] = isYoutube ? "channel"
+          : /monthly_listeners|followers/.test(item.metric) ? "audience"
+          : /playcount|plays|listens/.test(item.metric) ? "other" : "other";
+        return {
+          ...item,
+          sourceLane: (isChartmetric ? "licensed" : isYoutube ? "official_public" : "community") as EvidenceRecord["sourceLane"],
+          metricClass,
+          sourceScope: (isChartmetric ? "vendor_aggregated" : isYoutube || isMixcloud || isLastFm ? "public" : "unknown") as EvidenceRecord["sourceScope"],
+          identityConfidence: isYoutube || isMixcloud ? 0.95 : isChartmetric ? 0.85 : 0.65,
+          estimated: false,
+        };
+      });
+      const evidenceConflicts = reconcileEvidenceConflicts(provenanceEvidence);
+      const projection = buildArtistProjection({ artist: reconciledArtist, evidence: provenanceEvidence });
+      const limitations = [
+        ...(!communityMetrics ? ["Last.fm artist-level community indicators were unavailable or not configured."] : []),
+        ...(communityMetrics?.mbid && !listenBrainzMetrics ? ["ListenBrainz aggregate artist-listening data was unavailable for the matched MusicBrainz artist identity."] : []),
+        ...(assessmentIdentity.title && !trackCommunityMetrics ? ["Last.fm track-level community indicators were unavailable or not configured."] : []),
+        ...(!youtubeChannelMetrics ? ["YouTube channel metrics were unavailable; channel statistics are included only when a submitted YouTube video resolves to a channel and the Data API is configured."] : []),
+        ...(providerDecision("chartmetric").enabled && !chartmetricProfile ? ["Chartmetric returned no unique exact artist match or its authorised API data was unavailable."] : []),
+        ...(!creditSourcePermitted ? ["MusicBrainz contributor credits are withheld from client reports until commercial-use permission is confirmed; operator-only source lookup remains available."] : !contributorCredits.length ? ["No contributor relationships were returned by the permitted source; this does not prove that no credits exist."] : []),
+        "Confirmed DSP stream totals, verified saves/shares/comments, monthly listeners and audience geography require separate authorised source data; they are not inferred here.",
+        ...projection.limitations,
+      ];
+      artistIntelligence = {
+        status: communityMetrics || listenBrainzMetrics || youtubeChannelMetrics || mixcloudProfileMetrics || chartmetricProfile || chartmetricCandidate || contributorCredits.length ? "partial" : "unavailable",
+        artist: reconciledArtist,
+        retrievedAt: communityMetrics?.retrievedAt ?? listenBrainzMetrics?.retrievedAt ?? (typeof youtubeChannelMetrics?.retrievedAt === "string" ? youtubeChannelMetrics.retrievedAt : null) ?? (typeof mixcloudMetrics?.retrievedAt === "string" ? mixcloudMetrics.retrievedAt : null) ?? chartmetricProfile?.retrievedAt ?? chartmetricCandidate?.retrievedAt ?? rawCredits[0]?.retrievedAt ?? null,
+        communityMetrics,
+        listenBrainzMetrics,
+        youtubeChannelMetrics,
+        mixcloudCloudcastMetrics: mixcloudMetrics,
+        mixcloudProfileMetrics,
+        chartmetricProfile,
+        chartmetricCandidate,
+        trackCommunityMetrics,
+        contributorCredits: creditSourcePermitted ? contributorCredits : [],
+        contributorCreditStatus: !creditSourcePermitted ? "withheld_pending_commercial_permission" : contributorCredits.length ? "available" : "no_credits_returned",
+        evidence: provenanceEvidence,
+        evidenceConflicts,
+        snapshot: {
+          schemaVersion: "1.0.0",
+          capturedAt: new Date().toISOString(),
+          identity: { artist: reconciledArtist, isrc: assessmentIdentity.isrc, upc: assessmentIdentity.upc },
+          metricCount: provenanceEvidence.length,
+          historyStatus: "per_audit_snapshot; longitudinal history requires retained prior audit snapshots",
+        },
+        projection,
+        streaming: {
+          confirmedDspStreams: null,
+          status: "not_available_from_configured_sources",
+          note: "Last.fm and ListenBrainz counts are community-platform indicators, not DSP stream totals, unique audience or market share.",
+        },
+        audience: {
+          verifiedEngagementRate: null,
+          verifiedGeography: null,
+          status: "not_available_from_configured_sources",
+        },
+        placement: {
+          status: "requires_sourced_curator_and_submission_data",
+          opportunities: [],
+        },
+        limitations,
+      };
+    }
     const sourceReconciliation = evidence.reconciliation && typeof evidence.reconciliation === "object"
       ? evidence.reconciliation as Record<string, unknown> : {};
     const sourceReleaseContextDifferences = Array.isArray(sourceReconciliation.releaseContextDifferences)
@@ -1271,7 +1568,10 @@ export async function processAuditJob(
         : assessmentIdentity.sourceProviders.length > 0 ? "RECOGNIZED" : null,
       identity: identityEvidence(assessmentIdentity),
       reconciliation: assessmentReconciliationEvidence,
+      dspEvidenceCoverage: evidence.dspEvidenceCoverage,
       ...(externalResearch ? { externalResearch } : {}),
+      // Third-party artist intelligence remains in the report evidence envelope only.
+      // Do not forward provider metrics to an LLM until each source explicitly permits that use.
       genreClassification,
       metadataSourcesChecked,
       musicBrainzCommunityTags,
@@ -1360,6 +1660,30 @@ export async function processAuditJob(
     await awaitWithStage(deps, "assessment_persist", 15_000, (signal) => deps.saveAssessment(jobId, job.claimToken, assessment, signal));
 
     const playlistDiscovery = await playlistDiscoveryPromise;
+    const placementGenres = [
+      genreClassification.primaryGenre,
+      ...genreClassification.adjacentLanes,
+    ].filter((value): value is string => typeof value === "string" && value.trim().length > 0);
+    const placementCandidates: PlacementCandidate[] = (playlistDiscovery?.candidates ?? []).map(candidate => ({
+      id: candidate.provider + ":" + candidate.id,
+      name: candidate.name,
+      source: candidate.provider,
+      sourceUrl: candidate.sourceUrl,
+      genres: [...candidate.genreMatches, ...candidate.moodMatches],
+      markets: [],
+      editorialStatus: "unknown",
+      acceptingSubmissions: null,
+    }));
+    const placementRecommendations = rankPlacementOpportunities(placementGenres, [], placementCandidates);
+    artistIntelligence = {
+      ...artistIntelligence,
+      placement: {
+        status: placementRecommendations.length ? "ranked_public_playlist_leads" : "no_sourced_playlist_candidates",
+        opportunities: placementRecommendations,
+        note: "Relevance ranking uses returned catalogue genre/mood matches only. It does not imply curator interest, editorial approval, audience reach or guaranteed placement.",
+      },
+    };
+
 
     // The report-facing evidence retains source attribution and conflicts,
     // but excludes provider-internal Spotify identifiers and raw submitted URLs.
@@ -1445,6 +1769,7 @@ export async function processAuditJob(
       metadataSourcesChecked,
       musicBrainzCommunityTags,
       musicBrainzCommunityTagsNote: "MusicBrainz community tags are user-contributed annotations, not verified genre labels or audio measurements; use only as secondary context.",
+      artistIntelligence,
     };
     const executionMode = hasMaster && hasCatalog ? "combined" : hasMaster ? "master" : "dsp_link";
     let realMasterContract: RealMasterAuditContract | null = null;

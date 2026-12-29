@@ -11,13 +11,110 @@ describe("DSP catalog URL detection", () => {
     expect(detectDspPlatform("https://www.deezer.com/track/123")).toBe("deezer");
     expect(detectDspPlatform("https://tidal.com/browse/track/123")).toBe("tidal");
     expect(detectDspPlatform("https://audiomack.com/artist/song/track-title")).toBe("audiomack");
+    expect(detectDspPlatform("https://soundcloud.com/artist/track-title")).toBe("soundcloud");
+    expect(detectDspPlatform("https://music.amazon.com/albums/B0ABC12345")).toBe("amazon_music");
+    expect(detectDspPlatform("https://www.boomplay.com/songs/123456")).toBe("boomplay");
+    expect(detectDspPlatform("https://play.anghami.com/song/123456")).toBe("anghami");
+    expect(detectDspPlatform("https://www.pandora.com/artist/example/123")).toBe("pandora");
+    expect(detectDspPlatform("https://www.qobuz.com/album/example/123")).toBe("qobuz");
+    expect(detectDspPlatform("https://www.napster.com/artist/example/album/123")).toBe("napster");
+    expect(detectDspPlatform("https://www.joox.com/song/abc")).toBe("joox");
+    expect(detectDspPlatform("https://music.163.com/song?id=123")).toBe("netease");
+    expect(detectDspPlatform("https://music.yandex.com/album/123/track/456")).toBe("yandex_music");
+    expect(detectDspPlatform("https://artist.bandcamp.com/track/example")).toBe("bandcamp");
+    expect(detectDspPlatform("https://www.shazam.com/song/123/example")).toBe("shazam");
+    expect(detectDspPlatform("https://y.qq.com/song/123")).toBe("qq_music");
+    expect(detectDspPlatform("https://www.kugou.com/song/123")).toBe("kugou");
+    expect(detectDspPlatform("https://www.kuwo.cn/play_detail/123")).toBe("kuwo");
+    expect(detectDspPlatform("https://gaana.com/song/example")).toBe("gaana");
+    expect(detectDspPlatform("https://www.jiosaavn.com/song/example")).toBe("jiosaavn");
+    expect(detectDspPlatform("https://wynk.in/music/song/example")).toBe("wynk");
+    expect(detectDspPlatform("https://www.mixcloud.com/artist/show")).toBe("mixcloud");
+    expect(detectDspPlatform("https://vk.com/music/album/123")).toBe("vk_music");
+    expect(detectDspPlatform("https://vk.com/artist")).toBe("unknown");
+  });
+
+
+  it("accepts additional DSP links without inventing unavailable catalogue metadata", async () => {
+    const urls = [
+      ["https://soundcloud.com/artist/track-title", "soundcloud"],
+      ["https://music.amazon.com/albums/B0ABC12345", "amazon_music"],
+      ["https://www.boomplay.com/songs/123456", "boomplay"],
+      ["https://play.anghami.com/song/123456", "anghami"],
+      ["https://www.pandora.com/artist/example/123", "pandora"],
+      ["https://www.qobuz.com/album/example/123", "qobuz"],
+      ["https://www.napster.com/artist/example/album/123", "napster"],
+      ["https://www.joox.com/song/abc", "joox"],
+      ["https://music.163.com/song?id=123", "netease"],
+      ["https://music.yandex.com/album/123/track/456", "yandex_music"],
+      ["https://artist.bandcamp.com/track/example", "bandcamp"],
+      ["https://www.shazam.com/song/123/example", "shazam"],
+      ["https://y.qq.com/song/123", "qq_music"],
+      ["https://www.kugou.com/song/123", "kugou"],
+      ["https://www.kuwo.cn/play_detail/123", "kuwo"],
+      ["https://gaana.com/song/example", "gaana"],
+      ["https://www.jiosaavn.com/song/example", "jiosaavn"],
+      ["https://wynk.in/music/song/example", "wynk"],
+      ["https://vk.com/music/album/123", "vk_music"],
+    ] as const;
+    for (const [url, platform] of urls) {
+      const result = await collectCatalogMetadata(url);
+      expect(result.platform).toBe(platform);
+      expect(result.evidenceStatus).toBe("partial");
+      expect(result.raw.catalogLookup).toMatchObject({ status: "recognized_link_adapter_pending", platform });
+      expect(result.title).toBeNull();
+      expect(result.isrc).toBeNull();
+      expect(result.retrievedAt).toBeUndefined();
+    }
+  });
+
+  it("resolves a Mixcloud cloudcast and preserves show-level metric meaning", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      expect(String(input)).toBe("https://api.mixcloud.com/stunixx/night-vibes/");
+      return new Response(JSON.stringify({
+        key: "/stunixx/night-vibes/",
+        name: "Night Vibes",
+        url: "https://www.mixcloud.com/stunixx/night-vibes/",
+        play_count: 1200,
+        listener_count: 420,
+        favorite_count: 35,
+        tags: [{ name: "Afrobeats" }],
+        user: {
+          key: "/stunixx/", username: "stunixx", name: "Stunixx",
+          follower_count: 250, listen_count: 8000, cloudcast_count: 12,
+        },
+      }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const result = await collectCatalogMetadata("https://www.mixcloud.com/stunixx/night-vibes/");
+      expect(result).toMatchObject({
+        platform: "mixcloud",
+        artist: "Stunixx",
+        title: "Night Vibes",
+        genre: "Afrobeats",
+        evidenceStatus: "recognized",
+        raw: {
+          mixcloudMetrics: {
+            playCount: 1200,
+            listenerCount: 420,
+            uploader: { followerCount: 250, listenCount: 8000 },
+          },
+        },
+      });
+      expect(result.retrievedAt).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("rejects unsupported or unsafe URLs and TIDAL playlists", async () => {
     expect(detectDspPlatform("http://open.spotify.com/track/123")).toBe("unknown");
     expect(detectDspPlatform("https://example.com/track/123")).toBe("unknown");
     expect(detectDspPlatform("https://user:pass@open.spotify.com/track/123")).toBe("unknown");
+    await expect(collectCatalogMetadata("https://www.youtube.com.evil.com/watch?v=abc")).rejects.toThrow("Unsupported DSP or catalog URL");
     await expect(collectCatalogMetadata("https://www.youtube.com/watch?v=abc")).rejects.toThrow("Unsupported DSP or catalog URL");
+    await expect(collectCatalogMetadata("https://youtu.be/abc")).rejects.toThrow("Unsupported DSP or catalog URL");
     await expect(collectCatalogMetadata("https://tidal.com/playlist/406948b1-a8d4-493d-9672-90df47580540"))
       .rejects.toThrow("TIDAL playlist URLs are not supported for single-track audits");
   });
