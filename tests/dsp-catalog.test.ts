@@ -6,11 +6,49 @@ describe("DSP catalog URL detection", () => {
     expect(detectDspPlatform("https://open.spotify.com/track/123")).toBe("spotify");
     expect(detectDspPlatform("https://music.apple.com/us/album/x/1?i=2")).toBe("apple_music");
     expect(detectDspPlatform("https://music.youtube.com/watch?v=abc")).toBe("youtube_music");
-    expect(detectDspPlatform("https://www.youtube.com/watch?v=abc")).toBe("unknown");
-    expect(detectDspPlatform("https://youtu.be/abc")).toBe("unknown");
+    expect(detectDspPlatform("https://www.youtube.com/watch?v=abc")).toBe("youtube_music");
+    expect(detectDspPlatform("https://youtu.be/abc")).toBe("youtube_music");
     expect(detectDspPlatform("https://www.deezer.com/track/123")).toBe("deezer");
     expect(detectDspPlatform("https://tidal.com/browse/track/123")).toBe("tidal");
     expect(detectDspPlatform("https://audiomack.com/artist/song/track-title")).toBe("audiomack");
+    expect(detectDspPlatform("https://soundcloud.com/artist/track-title")).toBe("soundcloud");
+    expect(detectDspPlatform("https://music.amazon.com/albums/B0ABC12345")).toBe("amazon_music");
+    expect(detectDspPlatform("https://www.boomplay.com/songs/123456")).toBe("boomplay");
+    expect(detectDspPlatform("https://play.anghami.com/song/123456")).toBe("anghami");
+    expect(detectDspPlatform("https://www.pandora.com/artist/example/123")).toBe("pandora");
+    expect(detectDspPlatform("https://www.qobuz.com/album/example/123")).toBe("qobuz");
+    expect(detectDspPlatform("https://www.napster.com/artist/example/album/123")).toBe("napster");
+    expect(detectDspPlatform("https://www.joox.com/song/abc")).toBe("joox");
+    expect(detectDspPlatform("https://music.163.com/song?id=123")).toBe("netease");
+    expect(detectDspPlatform("https://music.yandex.com/album/123/track/456")).toBe("yandex_music");
+    expect(detectDspPlatform("https://artist.bandcamp.com/track/example")).toBe("bandcamp");
+    expect(detectDspPlatform("https://www.shazam.com/song/123/example")).toBe("shazam");
+  });
+
+
+  it("accepts additional DSP links without inventing unavailable catalogue metadata", async () => {
+    const urls = [
+      ["https://soundcloud.com/artist/track-title", "soundcloud"],
+      ["https://music.amazon.com/albums/B0ABC12345", "amazon_music"],
+      ["https://www.boomplay.com/songs/123456", "boomplay"],
+      ["https://play.anghami.com/song/123456", "anghami"],
+      ["https://www.pandora.com/artist/example/123", "pandora"],
+      ["https://www.qobuz.com/album/example/123", "qobuz"],
+      ["https://www.napster.com/artist/example/album/123", "napster"],
+      ["https://www.joox.com/song/abc", "joox"],
+      ["https://music.163.com/song?id=123", "netease"],
+      ["https://music.yandex.com/album/123/track/456", "yandex_music"],
+      ["https://artist.bandcamp.com/track/example", "bandcamp"],
+      ["https://www.shazam.com/song/123/example", "shazam"],
+    ] as const;
+    for (const [url, platform] of urls) {
+      const result = await collectCatalogMetadata(url);
+      expect(result.platform).toBe(platform);
+      expect(result.evidenceStatus).toBe("partial");
+      expect(result.raw.catalogLookup).toMatchObject({ status: "recognized_link_adapter_pending", platform });
+      expect(result.title).toBeNull();
+      expect(result.isrc).toBeNull();
+    }
   });
 
   it("rejects unsupported or unsafe URLs and TIDAL playlists", async () => {
