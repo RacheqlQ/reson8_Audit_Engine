@@ -74,6 +74,13 @@ export interface PlacementRecommendation {
   status: "high_relevance" | "possible_fit" | "insufficient_match";
 }
 
+export function matchesArtistChannelTitle(channelTitle: string, artistName: string): boolean {
+  const normalize = (value: string) => value.trim().replace(/\\s+-\\s+Topic$/i, "").replace(/\\s+/g, " ").toLocaleLowerCase();
+  const channel = normalize(channelTitle);
+  const artist = normalize(artistName);
+  return Boolean(channel && artist && channel === artist);
+}
+
 const clamp = (n: number, min = 0, max = 1) => Math.max(min, Math.min(max, n));
 const validDate = (value: string) => Number.isFinite(Date.parse(value));
 const freshness = (retrievedAt: string, now: number): number => {
