@@ -3,7 +3,7 @@ import { ListenBrainzClient } from "../src/providers/listenbrainz/client.js";
 
 describe("ListenBrainz artist metrics", () => {
   it("keeps aggregate community listens and discards listener identities", async () => {
-    const fetcher = vi.fn(async () => new Response(JSON.stringify({
+    const fetcher = vi.fn(async (_input: RequestInfo | URL) => new Response(JSON.stringify({
       payload: {
         artist_mbid: "123e4567-e89b-42d3-a456-426614174000",
         artist_name: "Example Artist",
