@@ -1393,9 +1393,9 @@ export async function processAuditJob(
           : /playcount|plays|listens/.test(item.metric) ? "other" : "other";
         return {
           ...item,
-          sourceLane: isChartmetric ? "licensed" : isYoutube ? "official_public" : "community",
+          sourceLane: (isChartmetric ? "licensed" : isYoutube ? "official_public" : "community") as EvidenceRecord["sourceLane"],
           metricClass,
-          sourceScope: isChartmetric ? "vendor_aggregated" : isYoutube || isMixcloud || isLastFm ? "public" : "unknown",
+          sourceScope: (isChartmetric ? "vendor_aggregated" : isYoutube || isMixcloud || isLastFm ? "public" : "unknown") as EvidenceRecord["sourceScope"],
           identityConfidence: isYoutube || isMixcloud ? 0.95 : isChartmetric ? 0.85 : 0.65,
           estimated: false,
         };
