@@ -307,7 +307,7 @@ export const DSP_CAPABILITY_REGISTRY = {
     catalogue: linkOnly,
     artistProfile: pending,
     credits: pending,
-    streamCounts: artistExport,
+    streamCounts: unavailable,
     audienceEngagement: artistExport,
     audienceGeography: artistExport,
     playlistPlacements: unavailable,
