@@ -48,7 +48,13 @@ const HOSTS: Record<string,DspPlatform> = {
   "shazam.com":"shazam","www.shazam.com":"shazam"
 };
 
-function normalizeUrl(input:string){const u=new URL(input.trim());if(u.protocol!=="https:")throw new Error("DSP URL must use HTTPS");if(u.username||u.password)throw new Error("DSP URL must not contain credentials");if(u.port)throw new Error("DSP URL must not use a custom port");if(!HOSTS[u.hostname.toLowerCase()])throw new Error("Unsupported DSP or catalog URL");return u;}
+function platformForHost(hostname: string): DspPlatform | undefined {
+  const host = hostname.toLowerCase();
+  return HOSTS[host]
+    ?? (host.endsWith(".bandcamp.com") ? "bandcamp" : undefined)
+    ?? (host === "play.anghami.com" ? "anghami" : undefined);
+}
+function normalizeUrl(input:string){const u=new URL(input.trim());if(u.protocol!=="https:")throw new Error("DSP URL must use HTTPS");if(u.username||u.password)throw new Error("DSP URL must not contain credentials");if(u.port)throw new Error("DSP URL must not use a custom port");if(!platformForHost(u.hostname))throw new Error("Unsupported DSP or catalog URL");return u;}
 function idFromPath(u:URL,p:DspPlatform){const a=u.pathname.split("/").filter(Boolean);if(p==="spotify"){const i=a.indexOf("track");return i>=0?a[i+1]??null:null;}if(p==="apple_music"){const song=a.indexOf("song"),album=a.indexOf("album");if(song>=0&&(album<0||song<album)){const first=a[song+1];const directId=/^\d+$/.test(first??"")?first:a[song+2];const queryId=u.searchParams.get("i");if(directId&&/^\d+$/.test(directId)&&(!queryId||queryId===directId))return directId;return null;}return u.searchParams.get("i");}if(p==="deezer"){const i=a.indexOf("track");return i>=0?a[i+1]??null:null;}if(p==="tidal"){const i=a.indexOf("track");return i>=0?a[i+1]??null:null;}if(p==="audiomack"){const artist=a[0],slug=a[1]==="song"?a[2]:a[1];return artist&&slug?`${artist}/${slug}`:null;}if(p==="youtube_music")return u.searchParams.get("v")??(u.hostname==="youtu.be"?a[0]??null:null);if(p==="soundcloud")return a.length>=2?a.slice(0,2).join("/"):null;if(p==="amazon_music")return a.find(x=>/^(?:B0|amzn1\.)/i.test(x))??null;if(p==="boomplay"||p==="anghami"||p==="pandora"||p==="qobuz"||p==="napster"||p==="joox"||p==="netease"||p==="yandex_music"||p==="bandcamp"||p==="shazam")return a.length?a[a.length-1]:null;return null;}
 function base(p:DspPlatform,u:URL):CatalogMetadata{return{platform:p,sourceUrl:u.toString(),canonicalUrl:u.toString(),catalogId:idFromPath(u,p),artist:null,title:null,album:null,releaseDate:null,isrc:null,upc:null,catalogPopularity:null,catalogPopularityScale:null,label:null,genre:null,artworkUrl:null,previewUrl:null,externalIds:{},raw:{},evidenceStatus:"partial",sonicProfile:null};}
 
@@ -292,7 +298,7 @@ const PROVIDER_BY_PLATFORM: Partial<Record<DspPlatform, ProviderId>> = {
 export async function collectCatalogMetadata(input:string, signal?:AbortSignal):Promise<CatalogMetadata>{
   signal?.throwIfAborted();
   const u=normalizeUrl(input);
-  const platform=HOSTS[u.hostname.toLowerCase()];
+  const platform=platformForHost(u.hostname);
   if (!platform || platform === "unknown") throw new Error("Unsupported DSP or catalog URL");
   if (!idFromPath(u, platform) && ["spotify", "apple_music", "youtube_music", "deezer", "tidal", "audiomack"].includes(platform)) {
     if (platform === "tidal" && u.pathname.split("/").filter(Boolean).includes("playlist")) {
@@ -339,4 +345,4 @@ export async function collectCatalogMetadata(input:string, signal?:AbortSignal):
   if (!spotifyLookupFailed) metadata.retrievedAt ??= new Date().toISOString();
   return metadata;
 }
-export function detectDspPlatform(input:string):DspPlatform{try{return HOSTS[normalizeUrl(input).hostname.toLowerCase()]??"unknown";}catch{return"unknown";}}
+export function detectDspPlatform(input:string):DspPlatform{try{return platformForHost(normalizeUrl(input).hostname)??"unknown";}catch{return"unknown";}}
