@@ -66,4 +66,23 @@ describe("YouTube video-to-channel attribution", () => {
       .resolves.toBeNull();
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
+  it("resolves a submitted video to its uploader channel but flags identity for operator review", async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        items: [{ id: "dQw4w9WgXcQ", snippet: { channelId: CHANNEL, title: "Example track video" } }],
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        items: [{
+          id: CHANNEL, snippet: { title: "Uploader channel" },
+          statistics: { subscriberCount: "250", viewCount: "12000", videoCount: "8", hiddenSubscriberCount: false },
+        }],
+      }), { status: 200 }));
+    const result = await new YouTubeDataClient("test-key", fetcher as typeof fetch).videoChannelInfo("dQw4w9WgXcQ");
+    expect(result).toMatchObject({
+      channelId: CHANNEL, channelTitle: "Uploader channel", matchedVideoId: "dQw4w9WgXcQ",
+      matchedVideoTitle: "Example track video", channelIdentityStatus: "requires_operator_confirmation",
+    });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
 });
