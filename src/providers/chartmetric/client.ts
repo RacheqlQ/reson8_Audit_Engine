@@ -122,12 +122,16 @@ export class ChartmetricClient {
     return token;
   }
 
-  private async get(path: string, query: Record<string, string>, signal?: AbortSignal): Promise<Record<string, unknown>> {
+  private async get(path: string, query: Record<string, string>, signal?: AbortSignal, options: { acceptPartialData?: boolean } = {}): Promise<Record<string, unknown>> {
     const token = await this.bearer(signal);
     const url = new URL("https://api.chartmetric.com" + path);
     for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
     const response = await this.fetcher(url, {
-      headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+      headers: {
+        Authorization: "Bearer " + token,
+        Accept: "application/json",
+        ...(options.acceptPartialData ? { "x-accept-partial-data": "true" } : {}),
+      },
       signal,
       redirect: "error",
     });
@@ -242,7 +246,8 @@ export class ChartmetricClient {
     const pathSuffix = ARTIST_RESOURCE_PATHS[resource];
     if (!pathSuffix) throw new Error("Unsupported Chartmetric artist research resource");
     if (options.offset !== undefined && (!Number.isSafeInteger(options.offset) || options.offset < 0)) throw new Error("Chartmetric offset must be a non-negative integer");
-    if (options.limit !== undefined && (!Number.isSafeInteger(options.limit) || options.limit < 1 || options.limit > 100)) throw new Error("Chartmetric limit must be between 1 and 100");
+    const maxLimit = resource === "tracks" || resource === "albums" ? 200 : 100;
+    if (options.limit !== undefined && (!Number.isSafeInteger(options.limit) || options.limit < 1 || options.limit > maxLimit)) throw new Error("Chartmetric limit must be between 1 and " + maxLimit);
     const query: Record<string, string> = {};
     if (options.since) query.since = options.since;
     if (options.until) query.until = options.until;
@@ -261,7 +266,8 @@ export class ChartmetricClient {
 
   async artistProfile(artistId: number, signal?: AbortSignal): Promise<ChartmetricArtistProfile | null> {
     if (!Number.isSafeInteger(artistId) || artistId < 2) throw new Error("A valid Chartmetric artist ID is required");
-    const payload = await this.get("/api/artist/" + artistId, {}, signal);
+    // Chartmetric documents this header for artist metadata while its Elasticsearch cache rebuilds.
+    const payload = await this.get("/api/artist/" + artistId, {}, signal, { acceptPartialData: true });
     const row = object(payload.obj);
     const id = safeId(row.id);
     const name = clean(row.name);
