@@ -1202,6 +1202,17 @@ export async function processAuditJob(
       ]);
       const communityMetrics = communityResult.status === "fulfilled" ? communityResult.value : null;
       const trackCommunityMetrics = trackResult.status === "fulfilled" ? trackResult.value : null;
+      const spotifyProfileSource = metadataSources.find(source =>
+        source.platform === "spotify" && source.raw.artistProfile && typeof source.raw.artistProfile === "object",
+      );
+      const spotifyProfile = spotifyProfileSource?.raw.artistProfile && typeof spotifyProfileSource.raw.artistProfile === "object"
+        ? spotifyProfileSource.raw.artistProfile as Record<string, unknown> : null;
+      const spotifyFollowers = typeof spotifyProfile?.followers === "number" && Number.isSafeInteger(spotifyProfile.followers) && spotifyProfile.followers >= 0
+        ? spotifyProfile.followers : null;
+      const spotifyPopularity = typeof spotifyProfile?.popularity === "number" && Number.isFinite(spotifyProfile.popularity) && spotifyProfile.popularity >= 0 && spotifyProfile.popularity <= 100
+        ? spotifyProfile.popularity : null;
+      const spotifyProfileRetrievedAt = typeof spotifyProfile?.retrievedAt === "string" && Number.isFinite(Date.parse(spotifyProfile.retrievedAt))
+        ? spotifyProfile.retrievedAt : null;
       const listenBrainzMetrics = communityMetrics?.mbid && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(communityMetrics.mbid)
         && providerDecision("listenbrainz").enabled
         ? await awaitWithStage(deps, "listenbrainz_artist_metrics", 8_000, signal =>
@@ -1237,6 +1248,24 @@ export async function processAuditJob(
           confidence: 0.55, observed: true,
           notes: "ListenBrainz community listen count; not DSP streams or unique audience. Named listener identities are discarded.",
         }] : []),
+        ...(spotifyFollowers === null || !spotifyProfileRetrievedAt ? [] : [{
+          id: "spotify-public-artist-followers", subject: reconciledArtist,
+          metric: "spotify_artist_followers", value: spotifyFollowers,
+          unit: "Spotify followers", source: "Spotify",
+          sourceUrl: typeof spotifyProfile?.sourceUrl === "string" ? spotifyProfile.sourceUrl : null,
+          retrievedAt: spotifyProfileRetrievedAt, kind: "community_indicator" as const,
+          confidence: 0.75, observed: true,
+          notes: "Public Spotify artist follower count; not monthly listeners, streams or verified engagement.",
+        }]),
+        ...(spotifyPopularity === null || !spotifyProfileRetrievedAt ? [] : [{
+          id: "spotify-public-artist-popularity", subject: reconciledArtist,
+          metric: "spotify_artist_popularity", value: spotifyPopularity,
+          unit: "Spotify popularity (0–100)", source: "Spotify",
+          sourceUrl: typeof spotifyProfile?.sourceUrl === "string" ? spotifyProfile.sourceUrl : null,
+          retrievedAt: spotifyProfileRetrievedAt, kind: "community_indicator" as const,
+          confidence: 0.65, observed: true,
+          notes: "Spotify's platform popularity indicator; not a stream count, listener count or engagement rate.",
+        }]),
       ];
       if (trackCommunityMetrics?.listeners !== null && trackCommunityMetrics) intelligenceEvidence.push({
         id: "lastfm-track-community-listeners", subject: reconciledArtist + " — " + trackCommunityMetrics.title,
@@ -1267,6 +1296,7 @@ export async function processAuditJob(
         retrievedAt: communityMetrics?.retrievedAt ?? listenBrainzMetrics?.retrievedAt ?? rawCredits[0]?.retrievedAt ?? null,
         communityMetrics,
         listenBrainzMetrics,
+        spotifyProfileMetrics: spotifyProfile ? { followers: spotifyFollowers, popularity: spotifyPopularity, sourceUrl: spotifyProfile.sourceUrl ?? null, retrievedAt: spotifyProfileRetrievedAt } : null,
         trackCommunityMetrics,
         contributorCredits: creditSourcePermitted ? contributorCredits : [],
         contributorCreditStatus: !creditSourcePermitted ? "withheld_pending_commercial_permission" : contributorCredits.length ? "available" : "no_credits_returned",
