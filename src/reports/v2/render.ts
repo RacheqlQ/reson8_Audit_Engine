@@ -2947,14 +2947,23 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
  const trackCommunity=rec(artistIntelligence.trackCommunityMetrics);
  const listenBrainz=rec(artistIntelligence.listenBrainzMetrics);
  const spotifyProfile=rec(artistIntelligence.spotifyProfileMetrics);
+ const mixcloudProfile=rec(artistIntelligence.mixcloudProfileMetrics);
+ const mixcloudShow=rec(artistIntelligence.mixcloudCloudcastMetrics);
  const communityParts=[
   typeof community.listeners==="number"?"Last.fm listeners "+community.listeners.toLocaleString("en-US"):null,
   typeof community.playcount==="number"?"Last.fm artist plays "+community.playcount.toLocaleString("en-US"):null,
   typeof listenBrainz.totalListenCount==="number"?"ListenBrainz community listens "+listenBrainz.totalListenCount.toLocaleString("en-US"):null,
   typeof spotifyProfile.followers==="number"?"Spotify followers "+spotifyProfile.followers.toLocaleString("en-US"):null,
   typeof spotifyProfile.popularity==="number"?"Spotify popularity "+spotifyProfile.popularity+"/100":null,
+  typeof mixcloudProfile.followerCount==="number"?"Mixcloud uploader followers "+mixcloudProfile.followerCount.toLocaleString("en-US"):null,
+  typeof mixcloudProfile.listenCount==="number"?"Mixcloud uploader listens "+mixcloudProfile.listenCount.toLocaleString("en-US"):null,
   typeof trackCommunity.listeners==="number"?"Last.fm track listeners "+trackCommunity.listeners.toLocaleString("en-US"):null,
   typeof trackCommunity.playcount==="number"?"Last.fm track plays "+trackCommunity.playcount.toLocaleString("en-US"):null,
+ ].filter((value):value is string=>Boolean(value));
+ const mixcloudShowParts=[
+  typeof mixcloudShow.playCount==="number"?"show plays "+mixcloudShow.playCount.toLocaleString("en-US"):null,
+  typeof mixcloudShow.listenerCount==="number"?"show listeners "+mixcloudShow.listenerCount.toLocaleString("en-US"):null,
+  typeof mixcloudShow.favoriteCount==="number"?"show favourites "+mixcloudShow.favoriteCount.toLocaleString("en-US"):null,
  ].filter((value):value is string=>Boolean(value));
  const creditStatus=str(artistIntelligence.contributorCreditStatus,"");
  const creditLine=arr(artistIntelligence.contributorCredits).slice(0,1).map(value=>{
@@ -2967,7 +2976,8 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
  const artistEvidenceLine=[
   territory.status==="available"?completeCardCopy(territoryLine,65):"Territory ranking withheld: no dated provider-attributed data.",
   creditLine.length?"Source-returned contributor credits: "+creditLine.join("; "):creditStatus==="withheld_pending_commercial_permission"?"Contributor credits withheld pending commercial-use permission for the source.":"Contributor credits not returned by the configured source.",
-  communityParts.length?"Last.fm community indicators: "+communityParts.join("; ")+". Not DSP streams, monthly listeners or engagement rate.":"",
+  communityParts.length?"Community and platform indicators: "+communityParts.join("; ")+". Not DSP streams, monthly listeners or engagement rate.":"",
+  mixcloudShowParts.length?"Mixcloud cloudcast-level indicators: "+mixcloudShowParts.join("; ")+". These describe the submitted show only, not artist-wide performance or DSP totals.":"",
   "Confirmed DSP streams, verified engagement and audience geography: unavailable.",
   rankedLeads.length?"Playlist relevance lead: "+rankedLeads[0]+".": "",
  ].filter(Boolean).join(" ");
