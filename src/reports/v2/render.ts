@@ -2949,6 +2949,19 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
  const spotifyProfile=rec(artistIntelligence.spotifyProfileMetrics);
  const mixcloudProfile=rec(artistIntelligence.mixcloudProfileMetrics);
  const mixcloudShow=rec(artistIntelligence.mixcloudCloudcastMetrics);
+ const chartmetricProfile=rec(artistIntelligence.chartmetricProfile);
+ const chartmetricCandidate=rec(artistIntelligence.chartmetricCandidate);
+ const chartmetricPlatformParts=Object.entries(rec(chartmetricProfile.platformStatistics)).flatMap(([platform,value])=>{
+  const fields=Object.entries(rec(value)).filter((entry):entry is [string,number]=>typeof entry[1]==="number"&&Number.isFinite(entry[1])).slice(0,2);
+  return fields.map(([field,metricValue])=>platform+" "+field.replace(/_/g," ")+" "+metricValue.toLocaleString("en-US"));
+ }).slice(0,4);
+ const chartmetricSummary=[
+  typeof chartmetricCandidate.spotifyMonthlyListeners==="number"?"Spotify monthly listeners "+chartmetricCandidate.spotifyMonthlyListeners.toLocaleString("en-US"):null,
+  typeof chartmetricCandidate.spotifyFollowers==="number"?"Spotify followers "+chartmetricCandidate.spotifyFollowers.toLocaleString("en-US"):null,
+  typeof chartmetricProfile.chartmetricScore==="number"?"cross-platform score "+chartmetricProfile.chartmetricScore.toLocaleString("en-US"):null,
+  typeof chartmetricProfile.chartmetricRank==="number"?"cross-platform rank "+chartmetricProfile.chartmetricRank.toLocaleString("en-US"):null,
+  chartmetricPlatformParts.length?"platform counters/ranks "+chartmetricPlatformParts.join(", "):null,
+ ].filter((value):value is string=>Boolean(value));
  const communityParts=[
   typeof community.listeners==="number"?"Last.fm listeners "+community.listeners.toLocaleString("en-US"):null,
   typeof community.playcount==="number"?"Last.fm artist plays "+community.playcount.toLocaleString("en-US"):null,
@@ -2957,6 +2970,7 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
   typeof spotifyProfile.popularity==="number"?"Spotify popularity "+spotifyProfile.popularity+"/100":null,
   typeof mixcloudProfile.followerCount==="number"?"Mixcloud uploader followers "+mixcloudProfile.followerCount.toLocaleString("en-US"):null,
   typeof mixcloudProfile.listenCount==="number"?"Mixcloud uploader listens "+mixcloudProfile.listenCount.toLocaleString("en-US"):null,
+  chartmetricSummary.length?"Chartmetric vendor indicators: "+chartmetricSummary.join("; "):null,
   typeof trackCommunity.listeners==="number"?"Last.fm track listeners "+trackCommunity.listeners.toLocaleString("en-US"):null,
   typeof trackCommunity.playcount==="number"?"Last.fm track plays "+trackCommunity.playcount.toLocaleString("en-US"):null,
  ].filter((value):value is string=>Boolean(value));
