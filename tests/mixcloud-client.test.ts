@@ -52,6 +52,49 @@ describe("Mixcloud public API client", () => {
     expect(String(fetcher.mock.calls[0][0])).toBe("https://api.mixcloud.com/stunixx/night-vibes/");
   });
 
+  it("searches public cloudcasts with bounded next-page traversal", async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        data: [{
+          key: "/curator/afrobeats-session/",
+          name: "Afrobeats Session",
+          url: "https://www.mixcloud.com/curator/afrobeats-session/",
+          tags: [{ name: "Afrobeats" }],
+          user: { key: "/curator/", name: "Curator" },
+          play_count: 900, listener_count: 250, favorite_count: 20,
+        }],
+        paging: { next: "https://api.mixcloud.com/search/?q=Stunixx&type=cloudcast&limit=20&offset=20" },
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        data: [{
+          key: "/another/late-night/",
+          name: "Late Night",
+          url: "https://www.mixcloud.com/another/late-night/",
+          user: { key: "/another/", name: "Another Curator" },
+          play_count: 100,
+        }],
+        paging: { next: null },
+      }), { status: 200 }));
+    const result = await new MixcloudClient(fetcher as typeof fetch).searchCloudcasts("Stunixx", 20, 2);
+    expect(result).toMatchObject({
+      query: "Stunixx", pagesFetched: 2, hasMore: false,
+      items: [
+        { name: "Afrobeats Session", uploaderName: "Curator", playCount: 900, tags: ["Afrobeats"] },
+        { name: "Late Night", uploaderName: "Another Curator", playCount: 100 },
+      ],
+    });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not follow a pagination link to another origin", async () => {
+    const fetcher = vi.fn(async (_input: RequestInfo | URL) => new Response(JSON.stringify({
+      data: [], paging: { next: "https://attacker.example/search/?q=Stunixx&type=cloudcast" },
+    }), { status: 200 }));
+    const result = await new MixcloudClient(fetcher as typeof fetch).searchCloudcasts("Stunixx", 20, 3);
+    expect(result).toMatchObject({ pagesFetched: 1, hasMore: false, items: [] });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
   it("rejects non-Mixcloud, credential-bearing and non-cloudcast URLs", async () => {
     const fetcher = vi.fn(async () => new Response(JSON.stringify(payload), { status: 200 }));
     const client = new MixcloudClient(fetcher as typeof fetch);
