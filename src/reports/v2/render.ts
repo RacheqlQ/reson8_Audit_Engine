@@ -2946,10 +2946,13 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
  const community=rec(artistIntelligence.communityMetrics);
  const trackCommunity=rec(artistIntelligence.trackCommunityMetrics);
  const listenBrainz=rec(artistIntelligence.listenBrainzMetrics);
+ const spotifyProfile=rec(artistIntelligence.spotifyProfileMetrics);
  const communityParts=[
   typeof community.listeners==="number"?"Last.fm listeners "+community.listeners.toLocaleString("en-US"):null,
   typeof community.playcount==="number"?"Last.fm artist plays "+community.playcount.toLocaleString("en-US"):null,
   typeof listenBrainz.totalListenCount==="number"?"ListenBrainz community listens "+listenBrainz.totalListenCount.toLocaleString("en-US"):null,
+  typeof spotifyProfile.followers==="number"?"Spotify followers "+spotifyProfile.followers.toLocaleString("en-US"):null,
+  typeof spotifyProfile.popularity==="number"?"Spotify popularity "+spotifyProfile.popularity+"/100":null,
   typeof trackCommunity.listeners==="number"?"Last.fm track listeners "+trackCommunity.listeners.toLocaleString("en-US"):null,
   typeof trackCommunity.playcount==="number"?"Last.fm track plays "+trackCommunity.playcount.toLocaleString("en-US"):null,
  ].filter((value):value is string=>Boolean(value));
