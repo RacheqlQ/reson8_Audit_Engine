@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DSP_CAPABILITY_REGISTRY, getDspCapability, getDspEvidenceGaps } from "../src/providers/dsp/capabilities.js";
+import { collectCatalogMetadata } from "../src/providers/dsp/catalog.js";
 
 describe("DSP evidence capability registry", () => {
   it("defines an explicit capability record for every recognised DSP", () => {
@@ -11,6 +12,13 @@ describe("DSP evidence capability registry", () => {
       "shazam", "musicbrainz", "unknown",
     ];
     expect(Object.keys(DSP_CAPABILITY_REGISTRY).sort()).toEqual([...platforms].sort());
+  });
+
+  it("attaches the evidence coverage record to recognised but unintegrated DSP links", async () => {
+    const metadata = await collectCatalogMetadata("https://www.boomplay.com/song/12345");
+    expect(metadata.capabilities?.catalogue).toBe("link_recognition_only");
+    expect(metadata.capabilities?.streamCounts).toBe("artist_authorized_export");
+    expect(metadata.raw.catalogLookup).toMatchObject({ status: "recognized_link_adapter_pending" });
   });
 
   it("does not confuse Spotify catalogue access with private stream analytics", () => {
