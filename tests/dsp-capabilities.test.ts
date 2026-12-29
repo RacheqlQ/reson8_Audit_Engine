@@ -32,12 +32,13 @@ describe("DSP evidence capability registry", () => {
   it("keeps YouTube public channel counters distinct from music stream counts", () => {
     const youtube = getDspCapability("youtube_music");
     expect(youtube.artistProfile).toBe("public_channel_indicators");
-    expect(youtube.streamCounts).toBe("artist_authorized_export");
+    expect(youtube.streamCounts).toBe("pending_authorized_capture");
   });
 
   it("keeps Mixcloud community counters distinct from DSP streams and geography", () => {
     const mixcloud = getDspCapability("mixcloud");
-    expect(mixcloud.streamCounts).toBe("community_metrics");
+    expect(mixcloud.streamCounts).toBe("not_publicly_available");
+    expect(mixcloud.audienceEngagement).toBe("community_metrics");
     expect(mixcloud.audienceGeography).toBe("not_publicly_available");
   });
 
