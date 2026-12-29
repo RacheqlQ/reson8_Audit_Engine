@@ -19,6 +19,9 @@ import { collectIsrcCatalogMetadata, type IsrcCatalogLookup, type IsrcProviderOu
 import type { PlaylistDiscoveryInput, PlaylistDiscoveryResult } from "../providers/dsp/playlist-discovery.js";
 import { normalizeIsrc } from "../providers/musicbrainz/client.js";
 import { providerDecision } from "../providers/provider-policy.js";
+import { LastFmMetricsClient } from "../providers/lastfm/metrics.js";
+import { MusicBrainzCreditsClient } from "../providers/musicbrainz/credits.js";
+import { buildArtistProjection, normalizeContributorCredits, type EvidenceRecord } from "../intelligence/artist-intelligence.js";
 import { getAuditSourceReadinessError } from "../audio/master-audio-evidence.js";
 import { buildMarketPlacementPlan, buildPlaylistMoodContext } from "../strategy/market-placement.js";
 import { resolveMarketingLifecycle } from "../strategy/release-lifecycle.js";
@@ -1163,6 +1166,90 @@ export async function processAuditJob(
         }
       }
     }
+    // Artist intelligence is optional enrichment. Only a reconciled artist
+    // identity is queried; missing providers never block the audio/catalogue audit.
+    let artistIntelligence: Record<string, unknown> = {
+      status: "partial",
+      communityMetrics: null,
+      contributorCredits: [],
+      projection: null,
+      limitations: ["Artist intelligence was not available from the configured public sources."],
+    };
+    const reconciledArtist = assessmentIdentity.artist
+      && !conflictedFields.has("artist")
+      && assessmentReconciliation.reconciledRecordingFields.includes("artist")
+      ? assessmentIdentity.artist : null;
+    if (reconciledArtist) {
+      const musicBrainzRecording = metadataSources.find(source =>
+        source.platform === "musicbrainz" && source.catalogId
+        && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(source.catalogId),
+      );
+      const [communityResult, creditResult] = await Promise.allSettled([
+        process.env.LASTFM_API_KEY && providerDecision("lastfm").enabled
+          ? awaitWithStage(deps, "artist_community_metrics", 8_000, signal =>
+              new LastFmMetricsClient().artistInfo(reconciledArtist, signal), false)
+          : Promise.resolve(null),
+        musicBrainzRecording && providerDecision("musicbrainz").enabled
+          ? awaitWithStage(deps, "contributor_credit_lookup", 8_000, signal =>
+              new MusicBrainzCreditsClient().lookupRecordingCredits(musicBrainzRecording.catalogId!, signal), false)
+          : Promise.resolve([]),
+      ]);
+      const communityMetrics = communityResult.status === "fulfilled" ? communityResult.value : null;
+      const rawCredits = creditResult.status === "fulfilled" ? creditResult.value : [];
+      const contributorCredits = normalizeContributorCredits(rawCredits.map(item => ({
+        name: item.name, role: item.role, source: item.source,
+        sourceUrl: item.sourceUrl, sourceId: item.artistId,
+      })));
+      const intelligenceEvidence: EvidenceRecord[] = [
+        ...(communityMetrics?.listeners === null || !communityMetrics ? [] : [{
+          id: "lastfm-community-listeners", subject: reconciledArtist,
+          metric: "lastfm_community_listeners", value: communityMetrics.listeners,
+          unit: "Last.fm listeners", source: "Last.fm", sourceUrl: communityMetrics.url,
+          retrievedAt: communityMetrics.retrievedAt, kind: "community_indicator" as const,
+          confidence: 0.65, observed: true,
+          notes: "Last.fm community platform indicator; not DSP reach or monthly listeners.",
+        }]),
+        ...(communityMetrics?.playcount === null || !communityMetrics ? [] : [{
+          id: "lastfm-community-playcount", subject: reconciledArtist,
+          metric: "lastfm_community_playcount", value: communityMetrics.playcount,
+          unit: "Last.fm plays", source: "Last.fm", sourceUrl: communityMetrics.url,
+          retrievedAt: communityMetrics.retrievedAt, kind: "community_indicator" as const,
+          confidence: 0.65, observed: true,
+          notes: "Last.fm community play count; not DSP stream totals.",
+        }]),
+      ];
+      const projection = buildArtistProjection({ artist: reconciledArtist, evidence: intelligenceEvidence });
+      const limitations = [
+        ...(!communityMetrics ? ["Last.fm community indicators were unavailable or not configured."] : []),
+        ...(!contributorCredits.length ? ["No contributor relationships were returned by MusicBrainz; this does not prove that no credits exist."] : []),
+        "Confirmed DSP stream totals, verified saves/shares/comments, monthly listeners and audience geography require separate authorised source data; they are not inferred here.",
+        ...projection.limitations,
+      ];
+      artistIntelligence = {
+        status: communityMetrics || contributorCredits.length ? "partial" : "unavailable",
+        artist: reconciledArtist,
+        retrievedAt: communityMetrics?.retrievedAt ?? rawCredits[0]?.retrievedAt ?? null,
+        communityMetrics,
+        contributorCredits,
+        evidence: intelligenceEvidence,
+        projection,
+        streaming: {
+          confirmedDspStreams: null,
+          status: "not_available_from_configured_sources",
+          note: "Last.fm play counts are community indicators, not DSP stream totals.",
+        },
+        audience: {
+          verifiedEngagementRate: null,
+          verifiedGeography: null,
+          status: "not_available_from_configured_sources",
+        },
+        placement: {
+          status: "requires_sourced_curator_and_submission_data",
+          opportunities: [],
+        },
+        limitations,
+      };
+    }
     const sourceReconciliation = evidence.reconciliation && typeof evidence.reconciliation === "object"
       ? evidence.reconciliation as Record<string, unknown> : {};
     const sourceReleaseContextDifferences = Array.isArray(sourceReconciliation.releaseContextDifferences)
@@ -1272,6 +1359,7 @@ export async function processAuditJob(
       identity: identityEvidence(assessmentIdentity),
       reconciliation: assessmentReconciliationEvidence,
       ...(externalResearch ? { externalResearch } : {}),
+      artistIntelligence,
       genreClassification,
       metadataSourcesChecked,
       musicBrainzCommunityTags,
@@ -1445,6 +1533,7 @@ export async function processAuditJob(
       metadataSourcesChecked,
       musicBrainzCommunityTags,
       musicBrainzCommunityTagsNote: "MusicBrainz community tags are user-contributed annotations, not verified genre labels or audio measurements; use only as secondary context.",
+      artistIntelligence,
     };
     const executionMode = hasMaster && hasCatalog ? "combined" : hasMaster ? "master" : "dsp_link";
     let realMasterContract: RealMasterAuditContract | null = null;
