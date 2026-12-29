@@ -629,7 +629,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     const artistId = Number(request.params.artistId);
     const source = request.query.source ?? "";
     const sources = ["spotify", "deezer", "facebook", "twitter", "youtube_channel", "youtube_artist", "instagram", "wikipedia", "bandsintown", "soundcloud", "tiktok", "twitch", "line", "melon", "bilibili", "snap"];
-    if (!/^\\d+$/.test(request.params.artistId) || !Number.isSafeInteger(artistId) || artistId < 2) {
+    if (!/^\d+$/.test(request.params.artistId) || !Number.isSafeInteger(artistId) || artistId < 2) {
       return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_ARTIST_ID_INVALID", message: "Provide a valid Chartmetric artist ID." });
     }
     if (!sources.includes(source)) {
@@ -668,7 +668,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
       return reply.code(401).header("cache-control", "no-store").send({ error: "OPERATOR_AUTH_REQUIRED", message: "Operator authorization is required." });
     }
     const artistId = Number(request.params.artistId);
-    if (!/^\\d+$/.test(request.params.artistId) || !Number.isSafeInteger(artistId) || artistId < 2) {
+    if (!/^\d+$/.test(request.params.artistId) || !Number.isSafeInteger(artistId) || artistId < 2) {
       return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_ARTIST_ID_INVALID", message: "Provide a valid Chartmetric artist ID." });
     }
     if (!providerDecision("chartmetric").enabled) {
@@ -704,7 +704,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     const artistId = Number(request.params.artistId);
     const platforms = ["spotify", "applemusic", "deezer", "amazon", "youtube", "soundcloud"];
     const statuses = ["current", "past"];
-    if (!/^\\d+$/.test(request.params.artistId) || !Number.isSafeInteger(artistId) || artistId < 2) {
+    if (!/^\d+$/.test(request.params.artistId) || !Number.isSafeInteger(artistId) || artistId < 2) {
       return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_ARTIST_ID_INVALID", message: "Provide a valid Chartmetric artist ID." });
     }
     if (!platforms.includes(request.query.platform ?? "") || !statuses.includes(request.query.status ?? "")) {
