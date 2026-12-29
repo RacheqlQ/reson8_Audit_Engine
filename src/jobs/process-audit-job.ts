@@ -1207,13 +1207,18 @@ export async function processAuditJob(
               const exact = candidates.filter(candidate =>
                 candidate.name.trim().toLocaleLowerCase() === reconciledArtist.trim().toLocaleLowerCase(),
               );
-              return exact.length === 1 ? client.artistProfile(exact[0].id, signal) : null;
+              if (exact.length !== 1) return null;
+              const candidate = exact[0];
+              const profile = await client.artistProfile(candidate.id, signal);
+              return profile ? { profile, candidate } : null;
             }, false)
           : Promise.resolve(null),
       ]);
       const communityMetrics = communityResult.status === "fulfilled" ? communityResult.value : null;
       const trackCommunityMetrics = trackResult.status === "fulfilled" ? trackResult.value : null;
-      const chartmetricProfile = chartmetricResult.status === "fulfilled" ? chartmetricResult.value : null;
+      const chartmetricEnrichment = chartmetricResult.status === "fulfilled" ? chartmetricResult.value : null;
+      const chartmetricProfile = chartmetricEnrichment?.profile ?? null;
+      const chartmetricCandidate = chartmetricEnrichment?.candidate ?? null;
       const spotifyProfileSource = metadataSources.find(source =>
         source.platform === "spotify" && source.raw.artistProfile && typeof source.raw.artistProfile === "object",
       );
@@ -1307,6 +1312,22 @@ export async function processAuditJob(
           kind: "external_record" as const, confidence: 0.8, observed: true,
           notes: "Lifetime public views across the linked YouTube channel; not track-level plays or music DSP streams.",
         }] : []),
+        ...(typeof chartmetricCandidate?.spotifyMonthlyListeners === "number" ? [{
+          id: "chartmetric-spotify-monthly-listeners", subject: reconciledArtist,
+          metric: "chartmetric_spotify_monthly_listeners", value: chartmetricCandidate.spotifyMonthlyListeners,
+          unit: "Spotify monthly listeners (Chartmetric-sourced)", source: "Chartmetric",
+          sourceUrl: chartmetricCandidate.sourceUrl, retrievedAt: chartmetricCandidate.retrievedAt,
+          kind: "external_record" as const, confidence: 0.7, observed: true,
+          notes: "Chartmetric-sourced Spotify monthly-listener metric; vendor-aggregated, not a direct Spotify for Artists export or stream total.",
+        }] : []),
+        ...(typeof chartmetricCandidate?.spotifyFollowers === "number" ? [{
+          id: "chartmetric-spotify-followers", subject: reconciledArtist,
+          metric: "chartmetric_spotify_followers", value: chartmetricCandidate.spotifyFollowers,
+          unit: "Spotify followers (Chartmetric-sourced)", source: "Chartmetric",
+          sourceUrl: chartmetricCandidate.sourceUrl, retrievedAt: chartmetricCandidate.retrievedAt,
+          kind: "external_record" as const, confidence: 0.7, observed: true,
+          notes: "Chartmetric-sourced Spotify follower metric; vendor-aggregated and not a direct Spotify for Artists export.",
+        }] : []),
         ...(typeof chartmetricProfile?.chartmetricScore === "number" ? [{
           id: "chartmetric-artist-score", subject: reconciledArtist,
           metric: "chartmetric_artist_score", value: chartmetricProfile.chartmetricScore,
@@ -1350,14 +1371,15 @@ export async function processAuditJob(
         ...projection.limitations,
       ];
       artistIntelligence = {
-        status: communityMetrics || listenBrainzMetrics || spotifyFollowers !== null || spotifyPopularity !== null || youtubeChannelMetrics || chartmetricProfile || contributorCredits.length ? "partial" : "unavailable",
+        status: communityMetrics || listenBrainzMetrics || spotifyFollowers !== null || spotifyPopularity !== null || youtubeChannelMetrics || chartmetricProfile || chartmetricCandidate || contributorCredits.length ? "partial" : "unavailable",
         artist: reconciledArtist,
-        retrievedAt: communityMetrics?.retrievedAt ?? listenBrainzMetrics?.retrievedAt ?? spotifyProfileRetrievedAt ?? (typeof youtubeChannelMetrics?.retrievedAt === "string" ? youtubeChannelMetrics.retrievedAt : null) ?? chartmetricProfile?.retrievedAt ?? rawCredits[0]?.retrievedAt ?? null,
+        retrievedAt: communityMetrics?.retrievedAt ?? listenBrainzMetrics?.retrievedAt ?? spotifyProfileRetrievedAt ?? (typeof youtubeChannelMetrics?.retrievedAt === "string" ? youtubeChannelMetrics.retrievedAt : null) ?? chartmetricProfile?.retrievedAt ?? chartmetricCandidate?.retrievedAt ?? rawCredits[0]?.retrievedAt ?? null,
         communityMetrics,
         listenBrainzMetrics,
         spotifyProfileMetrics: spotifyFollowers !== null || spotifyPopularity !== null ? { followers: spotifyFollowers, popularity: spotifyPopularity, sourceUrl: spotifyProfile?.sourceUrl ?? null, retrievedAt: spotifyProfileRetrievedAt } : null,
         youtubeChannelMetrics,
         chartmetricProfile,
+        chartmetricCandidate,
         trackCommunityMetrics,
         contributorCredits: creditSourcePermitted ? contributorCredits : [],
         contributorCreditStatus: !creditSourcePermitted ? "withheld_pending_commercial_permission" : contributorCredits.length ? "available" : "no_credits_returned",
