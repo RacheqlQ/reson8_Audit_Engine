@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildArtistProjection,
+  matchesArtistChannelTitle,
   normalizeContributorCredits,
   rankPlacementOpportunities,
   validateEvidence,
@@ -66,5 +67,17 @@ describe("artist intelligence evidence model", () => {
     expect(ranked[0].candidate.id).toBe("p1");
     expect(ranked[0].status).toBe("high_relevance");
     expect(ranked[1].evidenceGaps.length).toBeGreaterThan(0);
+  });
+});
+
+describe("artist channel identity matching", () => {
+  it("matches exact channel titles case-insensitively and the official Topic suffix", () => {
+    expect(matchesArtistChannelTitle("Stunixx", "STUNIXX")).toBe(true);
+    expect(matchesArtistChannelTitle("Stunixx - Topic", "Stunixx")).toBe(true);
+  });
+
+  it("does not attribute a different uploader channel to the artist", () => {
+    expect(matchesArtistChannelTitle("Afrobeats Uploads", "Stunixx")).toBe(false);
+    expect(matchesArtistChannelTitle("", "Stunixx")).toBe(false);
   });
 });
