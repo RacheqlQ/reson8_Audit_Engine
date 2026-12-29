@@ -75,6 +75,10 @@ jobs:
           tests/groq-client.test.ts
           tests/gemini-evidence-score-adaptive.test.ts
           tests/groq-assessment-deadline.test.ts
+          tests/mixcloud-client.test.ts
+          tests/dsp-catalog.test.ts
+          tests/artist-intelligence-additional-routes.test.ts
+          tests/provider-policy.test.ts
 
       - name: Run test suite
         if: always()
