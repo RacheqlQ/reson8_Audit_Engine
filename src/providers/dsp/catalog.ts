@@ -42,7 +42,7 @@ const HOSTS: Record<string,DspPlatform> = {
   "qobuz.com":"qobuz","www.qobuz.com":"qobuz",
   "napster.com":"napster","www.napster.com":"napster",
   "joox.com":"joox","www.joox.com":"joox",
-  "music.163.com":"netease","y.qq.com":"qq_music","y.qq.com":"qq_music",
+  "music.163.com":"netease","y.qq.com":"qq_music",
   "kugou.com":"kugou","www.kugou.com":"kugou","kuwo.cn":"kuwo","www.kuwo.cn":"kuwo",
   "gaana.com":"gaana","www.gaana.com":"gaana","jiosaavn.com":"jiosaavn","www.jiosaavn.com":"jiosaavn","wynk.in":"wynk",
   "mixcloud.com":"mixcloud","www.mixcloud.com":"mixcloud","vk.com":"vk_music","music.vk.com":"vk_music",
