@@ -1219,6 +1219,13 @@ export async function processAuditJob(
             new ListenBrainzClient().artistStats(communityMetrics.mbid!, "all_time", signal), false).catch(() => null)
         : null;
       const rawCredits = creditResult.status === "fulfilled" ? creditResult.value : [];
+      const youtubeChannelMetrics = metadataSources.map(source => {
+        const value = source.raw && typeof source.raw === "object" && !Array.isArray(source.raw)
+          ? (source.raw as Record<string, unknown>).youtubeChannelMetrics : null;
+        return value && typeof value === "object" && !Array.isArray(value)
+          && (value as Record<string, unknown>).provider === "youtube_data_api"
+          ? value as Record<string, unknown> : null;
+      }).find((value): value is Record<string, unknown> => value !== null) ?? null;
       const contributorCredits = normalizeContributorCredits(rawCredits.map(item => ({
         name: item.name, role: item.role, source: item.source,
         sourceUrl: item.sourceUrl, sourceId: item.artistId,
@@ -1266,6 +1273,24 @@ export async function processAuditJob(
           confidence: 0.65, observed: true,
           notes: "Spotify's platform popularity indicator; not a stream count, listener count or engagement rate.",
         }]),
+        ...(typeof youtubeChannelMetrics?.subscriberCount === "number" ? [{
+          id: "youtube-channel-subscribers", subject: reconciledArtist,
+          metric: "youtube_channel_subscribers", value: youtubeChannelMetrics.subscriberCount,
+          unit: "YouTube channel subscribers", source: "YouTube Data API",
+          sourceUrl: typeof youtubeChannelMetrics.sourceUrl === "string" ? youtubeChannelMetrics.sourceUrl : null,
+          retrievedAt: typeof youtubeChannelMetrics.retrievedAt === "string" ? youtubeChannelMetrics.retrievedAt : new Date().toISOString(),
+          kind: "external_record" as const, confidence: 0.8, observed: true,
+          notes: "Public subscriber count for the channel linked to the submitted YouTube video; not music DSP listeners or audience geography.",
+        }] : []),
+        ...(typeof youtubeChannelMetrics?.totalChannelViews === "number" ? [{
+          id: "youtube-channel-views", subject: reconciledArtist,
+          metric: "youtube_channel_total_views", value: youtubeChannelMetrics.totalChannelViews,
+          unit: "YouTube channel views", source: "YouTube Data API",
+          sourceUrl: typeof youtubeChannelMetrics.sourceUrl === "string" ? youtubeChannelMetrics.sourceUrl : null,
+          retrievedAt: typeof youtubeChannelMetrics.retrievedAt === "string" ? youtubeChannelMetrics.retrievedAt : new Date().toISOString(),
+          kind: "external_record" as const, confidence: 0.8, observed: true,
+          notes: "Lifetime public views across the linked YouTube channel; not track-level plays or music DSP streams.",
+        }] : []),
       ];
       if (trackCommunityMetrics?.listeners !== null && trackCommunityMetrics) intelligenceEvidence.push({
         id: "lastfm-track-community-listeners", subject: reconciledArtist + " — " + trackCommunityMetrics.title,
@@ -1286,6 +1311,7 @@ export async function processAuditJob(
         ...(!communityMetrics ? ["Last.fm artist-level community indicators were unavailable or not configured."] : []),
         ...(communityMetrics?.mbid && !listenBrainzMetrics ? ["ListenBrainz aggregate artist-listening data was unavailable for the matched MusicBrainz artist identity."] : []),
         ...(assessmentIdentity.title && !trackCommunityMetrics ? ["Last.fm track-level community indicators were unavailable or not configured."] : []),
+        ...(!youtubeChannelMetrics ? ["YouTube channel metrics were unavailable; channel statistics are included only when a submitted YouTube video resolves to a channel and the Data API is configured."] : []),
         ...(!creditSourcePermitted ? ["MusicBrainz contributor credits are withheld from client reports until commercial-use permission is confirmed; operator-only source lookup remains available."] : !contributorCredits.length ? ["No contributor relationships were returned by the permitted source; this does not prove that no credits exist."] : []),
         "Confirmed DSP stream totals, verified saves/shares/comments, monthly listeners and audience geography require separate authorised source data; they are not inferred here.",
         ...projection.limitations,
