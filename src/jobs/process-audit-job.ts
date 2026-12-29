@@ -1562,6 +1562,7 @@ export async function processAuditJob(
         : assessmentIdentity.sourceProviders.length > 0 ? "RECOGNIZED" : null,
       identity: identityEvidence(assessmentIdentity),
       reconciliation: assessmentReconciliationEvidence,
+      dspEvidenceCoverage: evidence.dspEvidenceCoverage,
       ...(externalResearch ? { externalResearch } : {}),
       // Third-party artist intelligence remains in the report evidence envelope only.
       // Do not forward provider metrics to an LLM until each source explicitly permits that use.
