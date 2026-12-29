@@ -628,7 +628,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     }
     const artistId = Number(request.params.artistId);
     const resources = ["urls", "tracks", "albums", "relatedartists", "cpp", "artist-rank", "past-artist-rank", "milestones", "news", "venues", "career", "noteworthy-insights", "cmStats"];
-    if (!/^\\d+$/.test(request.params.artistId) || !Number.isSafeInteger(artistId) || artistId < 2) {
+    if (!/^\d+$/.test(request.params.artistId) || !Number.isSafeInteger(artistId) || artistId < 2) {
       return reply.code(400).header("cache-control", "no-store").send({ error: "CHARTMETRIC_ARTIST_ID_INVALID", message: "Provide a valid Chartmetric artist ID." });
     }
     if (!resources.includes(request.params.resource)) {
