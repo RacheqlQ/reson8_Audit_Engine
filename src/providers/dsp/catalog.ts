@@ -5,6 +5,7 @@ import { normalizeTidalTrack } from "../tidal/normalize.js";
 import { AudiomackClient } from "../audiomack/client.js";
 import { providerDecision, type ProviderId } from "../provider-policy.js";
 import { YouTubeDataClient } from "../youtube-data/client.js";
+import { MixcloudClient } from "../mixcloud/client.js";
 
 export type DspPlatform = "spotify" | "apple_music" | "youtube_music" | "deezer" | "tidal" | "audiomack" | "soundcloud" | "amazon_music" | "boomplay" | "anghami" | "pandora" | "qobuz" | "napster" | "joox" | "netease" | "qq_music" | "kugou" | "kuwo" | "gaana" | "jiosaavn" | "wynk" | "mixcloud" | "vk_music" | "yandex_music" | "bandcamp" | "shazam" | "musicbrainz" | "unknown";
 
@@ -59,7 +60,7 @@ function platformForHost(hostname: string): DspPlatform | undefined {
     ?? (host === "play.anghami.com" ? "anghami" : undefined);
 }
 function normalizeUrl(input:string){const u=new URL(input.trim());if(u.protocol!=="https:")throw new Error("DSP URL must use HTTPS");if(u.username||u.password)throw new Error("DSP URL must not contain credentials");if(u.port)throw new Error("DSP URL must not use a custom port");const platform=platformForHost(u.hostname);if(!platform||(platform==="vk_music"&&!u.pathname.startsWith("/music")))throw new Error("Unsupported DSP or catalog URL");return u;}
-function idFromPath(u:URL,p:DspPlatform){const a=u.pathname.split("/").filter(Boolean);if(p==="spotify"){const i=a.indexOf("track");return i>=0?a[i+1]??null:null;}if(p==="apple_music"){const song=a.indexOf("song"),album=a.indexOf("album");if(song>=0&&(album<0||song<album)){const first=a[song+1];const directId=/^\d+$/.test(first??"")?first:a[song+2];const queryId=u.searchParams.get("i");if(directId&&/^\d+$/.test(directId)&&(!queryId||queryId===directId))return directId;return null;}return u.searchParams.get("i");}if(p==="deezer"){const i=a.indexOf("track");return i>=0?a[i+1]??null:null;}if(p==="tidal"){const i=a.indexOf("track");return i>=0?a[i+1]??null:null;}if(p==="audiomack"){const artist=a[0],slug=a[1]==="song"?a[2]:a[1];return artist&&slug?`${artist}/${slug}`:null;}if(p==="youtube_music")return u.searchParams.get("v")??(u.hostname==="youtu.be"?a[0]??null:null);if(p==="soundcloud")return a.length>=2?a.slice(0,2).join("/"):null;if(p==="amazon_music")return a.find(x=>/^(?:B0|amzn1\.)/i.test(x))??null;if(p==="netease")return u.searchParams.get("id")??(a.length?a[a.length-1]:null);if(p==="shazam"){const i=a.indexOf("song");return i>=0?a[i+1]??null:null;}if(p==="boomplay"||p==="anghami"||p==="pandora"||p==="qobuz"||p==="napster"||p==="joox"||p==="qq_music"||p==="kugou"||p==="kuwo"||p==="gaana"||p==="jiosaavn"||p==="wynk"||p==="mixcloud"||p==="vk_music"||p==="yandex_music"||p==="bandcamp")return a.length?a[a.length-1]:null;return null;}
+function idFromPath(u:URL,p:DspPlatform){const a=u.pathname.split("/").filter(Boolean);if(p==="spotify"){const i=a.indexOf("track");return i>=0?a[i+1]??null:null;}if(p==="apple_music"){const song=a.indexOf("song"),album=a.indexOf("album");if(song>=0&&(album<0||song<album)){const first=a[song+1];const directId=/^\d+$/.test(first??"")?first:a[song+2];const queryId=u.searchParams.get("i");if(directId&&/^\d+$/.test(directId)&&(!queryId||queryId===directId))return directId;return null;}return u.searchParams.get("i");}if(p==="deezer"){const i=a.indexOf("track");return i>=0?a[i+1]??null:null;}if(p==="tidal"){const i=a.indexOf("track");return i>=0?a[i+1]??null:null;}if(p==="audiomack"){const artist=a[0],slug=a[1]==="song"?a[2]:a[1];return artist&&slug?`${artist}/${slug}`:null;}if(p==="youtube_music")return u.searchParams.get("v")??(u.hostname==="youtu.be"?a[0]??null:null);if(p==="soundcloud")return a.length>=2?a.slice(0,2).join("/"):null;if(p==="mixcloud")return a.length===2?a.join("/"):null;if(p==="amazon_music")return a.find(x=>/^(?:B0|amzn1\.)/i.test(x))??null;if(p==="netease")return u.searchParams.get("id")??(a.length?a[a.length-1]:null);if(p==="shazam"){const i=a.indexOf("song");return i>=0?a[i+1]??null:null;}if(p==="boomplay"||p==="anghami"||p==="pandora"||p==="qobuz"||p==="napster"||p==="joox"||p==="qq_music"||p==="kugou"||p==="kuwo"||p==="gaana"||p==="jiosaavn"||p==="wynk"||p==="mixcloud"||p==="vk_music"||p==="yandex_music"||p==="bandcamp")return a.length?a[a.length-1]:null;return null;}
 function base(p:DspPlatform,u:URL):CatalogMetadata{return{platform:p,sourceUrl:u.toString(),canonicalUrl:u.toString(),catalogId:idFromPath(u,p),artist:null,title:null,album:null,releaseDate:null,isrc:null,upc:null,catalogPopularity:null,catalogPopularityScale:null,label:null,genre:null,artworkUrl:null,previewUrl:null,externalIds:{},raw:{},evidenceStatus:"partial",sonicProfile:null};}
 
 async function spotify(u:URL, signal?:AbortSignal){
@@ -271,6 +272,23 @@ async function audiomack(u:URL, signal?:AbortSignal) {
   metadata.evidenceStatus = metadata.title && metadata.artist ? "recognized" : "partial";
   return metadata;
 }
+async function mixcloud(u:URL, signal?:AbortSignal) {
+  const metadata = base("mixcloud", u);
+  const metrics = await new MixcloudClient().cloudcastInfo(u.toString(), signal);
+  if (!metrics) throw new Error("Mixcloud cloudcast metadata did not match the submitted URL");
+  metadata.catalogId = metrics.key;
+  metadata.title = metrics.name;
+  metadata.artist = metrics.uploader.name;
+  metadata.primaryArtist = metrics.uploader.name;
+  metadata.album = null;
+  metadata.genre = metrics.tags[0] ?? null;
+  metadata.canonicalUrl = metrics.url;
+  metadata.externalIds.mixcloud = metrics.key;
+  metadata.raw = { mixcloudMetrics: metrics };
+  metadata.evidenceStatus = metadata.title && metadata.artist ? "recognized" : "partial";
+  return metadata;
+}
+
 async function youtube(u:URL, signal?:AbortSignal){
   const m=base("youtube_music",u);
   const r=await fetch("https://www.youtube.com/oembed?url="+encodeURIComponent(u.toString())+"&format=json", { signal, redirect: "error" });
@@ -295,7 +313,7 @@ async function youtube(u:URL, signal?:AbortSignal){
 }
 
 const PROVIDER_BY_PLATFORM: Partial<Record<DspPlatform, ProviderId>> = {
-  spotify: "spotify", apple_music: "apple_music", deezer: "deezer",
+  spotify: "spotify", apple_music: "apple_music", deezer: "deezer", mixcloud: "mixcloud",
   youtube_music: "youtube_music", tidal: "tidal", audiomack: "audiomack",
 };
 
@@ -327,6 +345,7 @@ export async function collectCatalogMetadata(input:string, signal?:AbortSignal):
     case "youtube_music": metadata = await youtube(u,signal); break;
     case "tidal": metadata = await tidal(u,signal); break;
     case "audiomack": metadata = await audiomack(u,signal); break;
+    case "mixcloud": metadata = await mixcloud(u,signal); break;
     default:
       metadata = base(platform, u);
       metadata.raw = {
