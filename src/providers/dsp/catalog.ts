@@ -30,7 +30,7 @@ export interface CatalogMetadata {
   /** UTC collector timestamp recorded after a successful provider adapter result; not a provider-supplied timestamp. */
   retrievedAt?: string;
   /** Conservative evidence coverage; does not imply that a private source is connected. */
-  capabilities: DspCapability;
+  capabilities?: DspCapability;
 }
 
 const HOSTS: Record<string,DspPlatform> = {
