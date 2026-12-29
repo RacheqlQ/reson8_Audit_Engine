@@ -11,7 +11,8 @@ import { ensurePdfReport } from "./reports/pdf-output.js";
 import { getAssessmentProviderReadiness } from "./providers/provider-policy.js";
 import { LastFmClient } from "./providers/lastfm/client.js";
 import { LastFmMetricsClient } from "./providers/lastfm/metrics.js";
-import { buildArtistProjection, type EvidenceRecord } from "./intelligence/artist-intelligence.js";
+import { buildArtistProjection, normalizeContributorCredits, type EvidenceRecord } from "./intelligence/artist-intelligence.js";
+import { MusicBrainzCreditsClient } from "./providers/musicbrainz/credits.js";
 
 export interface AuditStore {
   createJobDependencies(): CreateAuditJobDependencies;
@@ -421,6 +422,45 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
         message: error instanceof Error && error.message === "LASTFM_API_KEY is not configured"
           ? "Last.fm metadata search is not configured."
           : "Last.fm metadata search is temporarily unavailable.",
+      });
+    }
+  });
+  app.get<{
+    Querystring: { recordingId?: string };
+    Headers: { "x-reson8-operator-key"?: string };
+  }>("/v1/internal/metadata/track/credits", async (request, reply) => {
+    if (!operatorAuthorized(request.headers["x-reson8-operator-key"])) {
+      return reply.code(401).header("cache-control", "no-store").send({
+        error: "OPERATOR_AUTH_REQUIRED", message: "Operator authorization is required.",
+      });
+    }
+    const recordingId = typeof request.query.recordingId === "string" ? request.query.recordingId.trim() : "";
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(recordingId)) {
+      return reply.code(400).header("cache-control", "no-store").send({
+        error: "RECORDING_ID_INVALID", message: "Provide a valid MusicBrainz recording ID.",
+      });
+    }
+    try {
+      const rawCredits = await new MusicBrainzCreditsClient().lookupRecordingCredits(recordingId, AbortSignal.timeout(8_000));
+      const credits = normalizeContributorCredits(rawCredits.map(item => ({
+        name: item.name, role: item.role, source: item.source,
+        sourceUrl: item.sourceUrl, sourceId: item.artistId,
+      })));
+      return reply.header("cache-control", "private, no-store").send({
+        status: credits.length ? "available" : "no_credits_returned",
+        recordingId, source: "musicbrainz",
+        sourceUrl: "https://musicbrainz.org/recording/" + recordingId,
+        retrievedAt: rawCredits[0]?.retrievedAt ?? new Date().toISOString(),
+        credits,
+        note: credits.length
+          ? "Credits are only those explicitly returned by the MusicBrainz recording relationships; an empty result does not prove that no contributors exist."
+          : "No contributor relationships were returned. Credits have not been inferred.",
+      });
+    } catch (error) {
+      request.log.warn({ event: "recording_credits_unavailable", provider: "musicbrainz" }, "recording credits provider unavailable");
+      return reply.code(503).header("cache-control", "no-store").send({
+        error: "RECORDING_CREDITS_UNAVAILABLE",
+        message: "Recording credits are temporarily unavailable.",
       });
     }
   });
