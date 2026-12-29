@@ -5,6 +5,17 @@ export type EvidenceKind =
   | "model_prediction"
   | "strategic_synthesis";
 
+export type EvidenceLane =
+  | "licensed"
+  | "authorised_account"
+  | "official_public"
+  | "community"
+  | "experimental";
+
+export type EvidenceMetricClass =
+  | "identity" | "credits" | "performance" | "audience" | "engagement"
+  | "geography" | "playlist" | "channel" | "creative" | "other";
+
 export interface EvidenceRecord<T = unknown> {
   id: string;
   subject: string;
@@ -18,6 +29,27 @@ export interface EvidenceRecord<T = unknown> {
   confidence: number;
   observed: boolean;
   notes: string | null;
+  /** How the source was obtained; never infer this from a metric name. */
+  sourceLane?: EvidenceLane;
+  /** Semantic class prevents unlike measurements from being combined. */
+  metricClass?: EvidenceMetricClass;
+  /** Explicit reporting window; null means the provider did not specify one. */
+  measurementWindow?: { start: string | null; end: string | null; label?: string | null } | null;
+  /** Identity match quality for the artist/recording this value is attributed to. */
+  identityConfidence?: number | null;
+  /** Estimated/vendor-modelled values remain distinguishable from observations. */
+  estimated?: boolean;
+  sourceScope?: "public" | "account_authorised" | "vendor_aggregated" | "unknown";
+  endpoint?: string | null;
+}
+
+export interface EvidenceConflict {
+  key: string;
+  metric: string;
+  unit: string | null;
+  measurementWindow: EvidenceRecord["measurementWindow"];
+  records: Array<{ id: string; source: string; value: unknown; sourceUrl: string | null }>;
+  resolution: "human_review_required";
 }
 
 export type CreditRole =
@@ -33,6 +65,7 @@ export interface ContributorCredit {
   sourceId: string | null;
   confidence: number;
   confirmed: boolean;
+  verificationStatus: "source_listed_unverified";
 }
 
 export interface ProjectionInput {
@@ -49,7 +82,10 @@ export interface ArtistProjection {
   band: "strong_signals" | "developing_signals" | "early_signals" | "insufficient_evidence";
   confidence: "high" | "moderate" | "low";
   evidenceCount: number;
-  observedMetrics: Array<{ metric: string; value: unknown; unit: string | null; source: string; retrievedAt: string }>;
+  observedMetrics: Array<{
+    metric: string; value: unknown; unit: string | null; source: string;
+    retrievedAt: string; sourceLane: EvidenceLane | null; metricClass: EvidenceMetricClass | null;
+  }>;
   limitations: string[];
   method: string;
 }
@@ -75,7 +111,7 @@ export interface PlacementRecommendation {
 }
 
 export function matchesArtistChannelTitle(channelTitle: string, artistName: string): boolean {
-  const normalize = (value: string) => value.trim().replace(/\s+-\s+Topic$/i, "").replace(/\s+/g, " ").toLocaleLowerCase();
+  const normalize = (value: string) => value.trim().replace(/\\s+-\\s+Topic$/i, "").replace(/\\s+/g, " ").toLocaleLowerCase();
   const channel = normalize(channelTitle);
   const artist = normalize(artistName);
   return Boolean(channel && artist && channel === artist);
@@ -84,7 +120,7 @@ export function matchesArtistChannelTitle(channelTitle: string, artistName: stri
 const clamp = (n: number, min = 0, max = 1) => Math.max(min, Math.min(max, n));
 const validDate = (value: string) => Number.isFinite(Date.parse(value));
 const freshness = (retrievedAt: string, now: number): number => {
-  if (!validDate(retrievedAt)) return 0.25;
+  if (!validDate(retrievedAt)) return 0;
   const ageDays = Math.max(0, (now - Date.parse(retrievedAt)) / 86_400_000);
   return ageDays <= 7 ? 1 : ageDays <= 30 ? 0.8 : ageDays <= 90 ? 0.55 : 0.25;
 };
@@ -98,7 +134,40 @@ export function validateEvidence<T>(record: EvidenceRecord<T>): EvidenceRecord<T
   if (record.kind === "model_prediction" || record.kind === "strategic_synthesis") {
     if (record.observed) throw new Error("Predictions and strategic synthesis cannot be marked as observed");
   }
+  if (record.identityConfidence !== undefined && record.identityConfidence !== null
+      && (!Number.isFinite(record.identityConfidence) || record.identityConfidence < 0 || record.identityConfidence > 1)) {
+    throw new Error("Evidence identity confidence must be between 0 and 1");
+  }
+  if (record.measurementWindow) {
+    for (const bound of [record.measurementWindow.start, record.measurementWindow.end]) {
+      if (bound !== null && !validDate(bound)) throw new Error("Evidence measurement window contains an invalid date");
+    }
+    if (record.measurementWindow.start && record.measurementWindow.end
+        && Date.parse(record.measurementWindow.start) > Date.parse(record.measurementWindow.end)) {
+      throw new Error("Evidence measurement window start must not follow its end");
+    }
+  }
   return record;
+}
+
+/** Preserve all competing observations; never silently overwrite one provider with another. */
+export function reconcileEvidenceConflicts(records: EvidenceRecord[]): EvidenceConflict[] {
+  const groups = new Map<string, EvidenceRecord[]>();
+  for (const record of records.map(validateEvidence)) {
+    const window = record.measurementWindow;
+    const key = [record.subject.trim().toLocaleLowerCase(), record.metric, record.unit ?? "",
+      window?.start ?? "", window?.end ?? "", window?.label ?? ""].join("|");
+    groups.set(key, [...(groups.get(key) ?? []), record]);
+  }
+  return [...groups.entries()].flatMap(([key, rows]) => {
+    const distinct = new Set(rows.map(row => JSON.stringify(row.value)));
+    return distinct.size > 1 && rows.length > 1 ? [{
+      key, metric: rows[0]!.metric, unit: rows[0]!.unit,
+      measurementWindow: rows[0]!.measurementWindow ?? null,
+      records: rows.map(row => ({ id: row.id, source: row.source, value: row.value, sourceUrl: row.sourceUrl })),
+      resolution: "human_review_required" as const,
+    }] : [];
+  });
 }
 
 export function normalizeContributorCredits(
@@ -121,45 +190,64 @@ export function normalizeContributorCredits(
     if (unique.has(key)) continue;
     unique.set(key, {
       name, role, source: row.source, sourceUrl: row.sourceUrl ?? null,
-      sourceId: row.sourceId ?? null, confidence: 0.75, confirmed: true,
+      sourceId: row.sourceId ?? null, confidence: 0.5, confirmed: false,
+      verificationStatus: "source_listed_unverified",
     });
   }
   return [...unique.values()];
 }
 
+/**
+ * This is deliberately not a commercial-potential forecast. A score is withheld
+ * unless multiple independent licensed/artist-authorised performance measures
+ * exist. Community, public-channel, catalogue and vendor rank indicators remain
+ * visible as context but cannot manufacture a commercial performance score.
+ */
 export function buildArtistProjection(input: ProjectionInput, now = Date.now()): ArtistProjection {
   const evidence = input.evidence.map(validateEvidence);
   const usable = evidence.filter(item =>
     item.kind !== "strategic_synthesis" && item.kind !== "model_prediction" &&
-    item.observed && item.confidence >= 0.35,
+    item.observed && !item.estimated && item.confidence >= 0.35,
   );
-  const metrics = new Set(usable.map(item => item.metric));
-  const sources = new Set(usable.map(item => item.source));
-  const weighted = usable.map(item => item.confidence * freshness(item.retrievedAt, now));
+  const performance = usable.filter(item =>
+    item.metricClass === "performance"
+    && (item.sourceLane === "licensed" || item.sourceLane === "authorised_account")
+    && item.identityConfidence !== 0
+    && item.sourceScope !== "unknown",
+  );
+  const metrics = new Set(performance.map(item => item.metric));
+  const sources = new Set(performance.map(item => item.source));
+  const weighted = performance.map(item => item.confidence * freshness(item.retrievedAt, now));
   const evidenceQuality = weighted.length ? weighted.reduce((a, b) => a + b, 0) / weighted.length : 0;
-  const coverage = Math.min(1, metrics.size / 5);
-  const fit = input.genreFit == null ? null : clamp(input.genreFit);
-  const readiness = input.releaseReadiness == null ? null : clamp(input.releaseReadiness);
-  const factors = [evidenceQuality, coverage, fit, readiness].filter((v): v is number => v !== null);
-  const score = usable.length >= 3 && metrics.size >= 3 && sources.size >= 2
-    ? Math.round(100 * factors.reduce((a, b) => a + b, 0) / factors.length)
+  const coverage = Math.min(1, metrics.size / 4);
+  const score = performance.length >= 4 && metrics.size >= 3 && sources.size >= 2
+    ? Math.round(100 * ((evidenceQuality + coverage) / 2))
     : null;
-  const confidence = usable.length >= 6 && metrics.size >= 4 && sources.size >= 3 ? "high"
-    : usable.length >= 3 && metrics.size >= 3 && sources.size >= 2 ? "moderate" : "low";
+  const confidence = score === null ? "low"
+    : performance.length >= 8 && metrics.size >= 4 && sources.size >= 3 ? "high" : "moderate";
   const band = score === null ? "insufficient_evidence"
     : score >= 75 ? "strong_signals" : score >= 50 ? "developing_signals" : "early_signals";
   const limitations: string[] = [];
-  if (!metrics.has("confirmed_dsp_streams")) limitations.push("No confirmed DSP stream totals were available; community listening indicators are not DSP streams.");
-  if (!metrics.has("audience_engagement_rate")) limitations.push("No verified saves, shares, comments or engagement-rate dataset was supplied.");
-  if (!metrics.has("audience_geography")) limitations.push("No verified audience-geography evidence was available.");
-  if (usable.length < 3) limitations.push("The evidence base is too small for a dependable commercial forecast.");
+  if (!performance.some(item => item.metric === "confirmed_dsp_streams")) {
+    limitations.push("No confirmed DSP stream totals from licensed or artist-authorised sources were available.");
+  }
+  if (!performance.some(item => item.metric === "audience_engagement_rate")) {
+    limitations.push("No verified saves, shares, comments or engagement-rate dataset was supplied.");
+  }
+  if (!performance.some(item => item.metric === "audience_geography")) {
+    limitations.push("No verified audience-geography evidence was available.");
+  }
+  if (score === null) {
+    limitations.push("Commercial performance scoring is withheld until at least three distinct licensed or artist-authorised performance metrics from two independent sources are available.");
+  }
   return {
     artist: input.artist, score, band, confidence, evidenceCount: usable.length,
     observedMetrics: usable.map(item => ({
-      metric: item.metric, value: item.value, unit: item.unit, source: item.source, retrievedAt: item.retrievedAt,
+      metric: item.metric, value: item.value, unit: item.unit, source: item.source,
+      retrievedAt: item.retrievedAt, sourceLane: item.sourceLane ?? null, metricClass: item.metricClass ?? null,
     })),
     limitations,
-    method: "Transparent evidence coverage and freshness score. It is a readiness signal, not a forecast of streams, revenue, or guaranteed outcomes.",
+    method: "Evidence coverage and freshness are reported separately from commercial potential. A commercial performance score requires multiple independent licensed or artist-authorised performance measures; this is not a forecast of streams, revenue or guaranteed outcomes.",
   };
 }
 
