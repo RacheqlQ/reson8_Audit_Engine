@@ -480,7 +480,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
       });
     }
     const track = typeof request.query.track === "string" ? request.query.track.trim() : "";
-    if (track.length > 160 || /[\\u0000-\\u001f]/.test(track)) {
+    if (track.length > 160 || /[\u0000-\u001f]/.test(track)) {
       return reply.code(400).header("cache-control", "no-store").send({
         error: "TRACK_QUERY_INVALID", message: "Track title must be 160 characters or fewer.",
       });
@@ -507,6 +507,20 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
           confidence: 0.65, observed: true, notes: "Last.fm community play count; not DSP streams.",
         }]),
       ];
+        ...(trackMetrics?.listeners == null ? [] : [{
+          id: "lastfm-track-community-listeners", subject: metrics.artist + " — " + trackMetrics.title,
+          metric: "lastfm_track_community_listeners", value: trackMetrics.listeners,
+          unit: "Last.fm listeners", source: "Last.fm", sourceUrl: trackMetrics.url,
+          retrievedAt: trackMetrics.retrievedAt, kind: "community_indicator" as const,
+          confidence: 0.65, observed: true, notes: "Track-level Last.fm community listeners; not unique DSP listeners.",
+        }]),
+        ...(trackMetrics?.playcount == null ? [] : [{
+          id: "lastfm-track-community-playcount", subject: metrics.artist + " — " + trackMetrics.title,
+          metric: "lastfm_track_community_playcount", value: trackMetrics.playcount,
+          unit: "Last.fm plays", source: "Last.fm", sourceUrl: trackMetrics.url,
+          retrievedAt: trackMetrics.retrievedAt, kind: "community_indicator" as const,
+          confidence: 0.65, observed: true, notes: "Track-level Last.fm community plays; not DSP stream totals.",
+        }]),
       const projection = buildArtistProjection({
         artist: metrics.artist, evidence,
         genreFit: null, releaseReadiness: null,
