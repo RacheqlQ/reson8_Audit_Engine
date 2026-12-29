@@ -31,6 +31,8 @@ describe("Chartmetric API adapter", () => {
       id: 123, name: "Example Artist", spotifyFollowers: 500, spotifyMonthlyListeners: 2500,
     })]);
     const profile = await client.artistProfile(123);
+    const artistRequest = fetcher.mock.calls.find(call => new URL(String(call[0])).pathname === "/api/artist/123");
+    expect(new Headers(artistRequest?.[1]?.headers).get("x-accept-partial-data")).toBe("true");
     expect(profile).toMatchObject({
       provider: "chartmetric", id: 123, name: "Example Artist", countryCode: "NG",
       chartmetricRank: 900, platformStatistics: { spotify: { followers: 500 }, boomplay: { followers: 50 } },
@@ -96,6 +98,26 @@ describe("Chartmetric platform, audience and playlist endpoints", () => {
     expect(urls.data).toMatchObject([{ domain: "spotify" }]);
     expect(cpp.data).toMatchObject({ score: 71, rank: 900 });
     expect(fetcher).toHaveBeenCalledTimes(4);
+  });
+
+  it("uses documented artist routes for charts, events, discovery and paginated catalogue", async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/api/token") return new Response(JSON.stringify({ token: "token", expires_in: 3600 }), { status: 200 });
+      return new Response(JSON.stringify({ obj: { ok: true, path: url.pathname, query: Object.fromEntries(url.searchParams) } }), { status: 200 });
+    });
+    const client = new ChartmetricClient("refresh-token", fetcher as typeof fetch, () => 1_800_000_000_000);
+    const charts = await client.artistResearchResource(123, "charts-spotify-top-weekly", { since: "2026-01-01", until: "2026-01-31" });
+    const tracks = await client.artistResearchResource(123, "tracks", { offset: 200, limit: 200 });
+    const events = await client.artistResearchResource(123, "events-upcoming");
+    const topTracks = await client.artistResearchResource(123, "top-tracks-tiktok", { limit: 10 });
+    expect(charts.sourceUrl).toContain("/api/artist/123/spotify_top_weekly/charts?");
+    expect(charts.data).toMatchObject({ ok: true, path: "/api/artist/123/spotify_top_weekly/charts" });
+    expect(tracks.sourceUrl).toContain("/api/artist/123/tracks?offset=200&limit=200");
+    expect(events.sourceUrl).toBe("https://api.chartmetric.com/api/artist/123/upcoming/events");
+    expect(topTracks.sourceUrl).toBe("https://api.chartmetric.com/api/artist/123/top-tracks/tiktok?limit=10");
+    await expect(client.artistResearchResource(123, "tracks", { limit: 201 })).rejects.toThrow("between 1 and 200");
+    expect(fetcher).toHaveBeenCalledTimes(5);
   });
 
   it("rejects invalid territory and playlist request bounds before making calls", async () => {
