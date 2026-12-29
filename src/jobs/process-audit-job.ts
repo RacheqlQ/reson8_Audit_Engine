@@ -1249,7 +1249,8 @@ export async function processAuditJob(
           || (value as Record<string, unknown>).provider !== "youtube_data_api") return null;
         const channelTitle = typeof (value as Record<string, unknown>).channelTitle === "string"
           ? (value as Record<string, unknown>).channelTitle : "";
-        return reconciledArtist && matchesArtistChannelTitle(channelTitle, reconciledArtist)
+        return typeof reconciledArtist === "string" && reconciledArtist.trim().length > 0
+          && matchesArtistChannelTitle(channelTitle, reconciledArtist)
           ? value as Record<string, unknown> : null;
       }).find((value): value is Record<string, unknown> => value !== null) ?? null;
       const mixcloudMetrics = metadataSources.map(source => {
