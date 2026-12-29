@@ -19,6 +19,7 @@ import { collectIsrcCatalogMetadata, type IsrcCatalogLookup, type IsrcProviderOu
 import type { PlaylistDiscoveryInput, PlaylistDiscoveryResult } from "../providers/dsp/playlist-discovery.js";
 import { normalizeIsrc } from "../providers/musicbrainz/client.js";
 import { providerDecision } from "../providers/provider-policy.js";
+import { getDspCapability } from "../providers/dsp/capabilities.js";
 import { LastFmMetricsClient } from "../providers/lastfm/metrics.js";
 import { ListenBrainzClient } from "../providers/listenbrainz/client.js";
 import { ChartmetricClient } from "../providers/chartmetric/client.js";
@@ -1059,6 +1060,12 @@ export async function processAuditJob(
         : identity.sourceProviders.length > 0 ? "RECOGNIZED" : null,
       identity: identityEvidence(identity),
       reconciliation: reconciliationEvidence(reconciliation, metadataSources),
+      dspEvidenceCoverage: metadataSources.map((source) => ({
+        platform: source.platform,
+        sourceUrl: source.sourceUrl,
+        retrievedAt: source.retrievedAt ?? null,
+        ...(source.capabilities ?? getDspCapability(source.platform)),
+      })),
       genreClassification,
       metadataSourcesChecked: [
         ...catalogResults.map((result) => result.link.platform),
