@@ -4,7 +4,7 @@ import { ensurePdfReport } from "../src/reports/pdf-output.js";
 
 vi.mock("../src/reports/pdf-output.js", () => ({
   ensurePdfReport: vi.fn(async () => new TextEncoder().encode("%PDF-1.4\\nmock report bytes")),
-  REPORT_RENDERER_VERSION: "reson8-report-v2-2026-12-18.1",
+  REPORT_RENDERER_VERSION: "reson8-report-v2-2026-12-30.1",
 }));
 
 const originalUrl = process.env.SUPABASE_URL;
@@ -115,7 +115,7 @@ describe("persisted human listening review report regeneration", () => {
     expect(learningEventIndex).toBeGreaterThan(-1);
     expect(events.slice(learningEventIndex + 1).some(event => event.event_type === "report_generated")).toBe(false);
     expect(events.filter(event => event.event_type === "report_generated").slice(1).every(event =>
-      (event.payload as any)?.rendererVersion === "reson8-report-v2-2026-12-18.1"
+      (event.payload as any)?.rendererVersion === "reson8-report-v2-2026-12-30.1"
     )).toBe(true);
     expect((events[learningEventIndex].payload as any)).toMatchObject({
       revision: 1, sampleVersion: 1, fullVersion: 1,
@@ -233,8 +233,8 @@ describe("persisted human listening review report regeneration", () => {
     expect(report.bytes[0]).toBe(0x25);
     expect(reports.some(row => row.version === 2 && row.tier === "full")).toBe(true);
     expect(uploaded).toHaveLength(1);
-    const refreshedEvent = events.find(event => (event.payload as any)?.rendererVersion === "reson8-report-v2-2026-12-18.1");
-    expect(refreshedEvent?.payload).toMatchObject({ tier: "full", rendererVersion: "reson8-report-v2-2026-12-18.1" });
+    const refreshedEvent = events.find(event => (event.payload as any)?.rendererVersion === "reson8-report-v2-2026-12-30.1");
+    expect(refreshedEvent?.payload).toMatchObject({ tier: "full", rendererVersion: "reson8-report-v2-2026-12-30.1" });
     expect(vi.mocked(ensurePdfReport)).toHaveBeenCalledWith(reportInput, "full");
   });
 
