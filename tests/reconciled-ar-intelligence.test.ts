@@ -2,8 +2,27 @@ import { describe, expect, it } from "vitest";
 import { buildReconciledArIntelligence } from "../src/reports/v2/reconciled-ar-intelligence.js";
 import { buildCommercialStrategyLines, buildMandatoryArAnswerLines, buildSwotSmartLines } from "../src/reports/v2/render.js";
 import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
+import { philloAuditInput } from "../scripts/fixtures/phillo-audit-input.mjs";
 
 describe("zero-cost reconciled A&R intelligence", () => {
+  it("reconciles Phillo's Apple Music date from the linked catalogue snapshot without inventing cross-DSP confirmation", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.generatedAt = "2026-12-30T00:00:00.000Z";
+    const result = buildReconciledArIntelligence({
+      evidence: input.evidence,
+      sonicDna: input.sonicDna,
+      assessment: input.assessment ?? {},
+      generatedAt: input.generatedAt,
+    });
+    expect(result.releaseDate).toMatchObject({
+      verdict: "DETERMINED",
+      date: "2025-08-24",
+      context: "POST-RELEASE",
+    });
+    expect(result.marketingContext.lifecycle).toBe("POST_RELEASE");
+    expect(result.marketingContext.identityConfidence).toBe("UNVERIFIED");
+  });
+
   it("keeps the executive A&R release-date and marketing lifecycle on the same post-release branch when catalogue identity is verified", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.generatedAt = "2026-12-30T00:00:00.000Z";
