@@ -4,6 +4,31 @@ import { buildCommercialStrategyLines, buildMandatoryArAnswerLines, buildSwotSma
 import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 
 describe("zero-cost reconciled A&R intelligence", () => {
+  it("keeps the executive A&R release-date and marketing lifecycle on the same post-release branch when catalogue identity is verified", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.generatedAt = "2026-12-30T00:00:00.000Z";
+    input.evidence.releaseDate = "2025-08-24";
+    input.evidence.catalogSources = [{
+      platform: "apple_music",
+      catalogId: "apple-track-1",
+      canonicalUrl: "https://music.apple.com/us/song/released-track/123456",
+      releaseDate: "2025-08-24",
+      status: "recognized",
+    }];
+    input.evidence.reconciliation = {
+      identity: { artist: "Example Artist", title: "Released Track" },
+      reconciledFields: ["artist", "title", "releaseDate"],
+    };
+    const result = buildReconciledArIntelligence(input);
+    expect(result.releaseDate).toMatchObject({
+      verdict: "DETERMINED",
+      context: "POST-RELEASE",
+      date: "2025-08-24",
+    });
+    expect(result.marketingContext.lifecycle).toBe("POST_RELEASE");
+    expect(result.marketingContext.dspLinkSupplied).toBe(false);
+  });
+
   it("returns all eight mandatory A&R answers with evidence boundaries", () => {
     const input = structuredClone(fullAudioFixture) as any;
     const result = buildReconciledArIntelligence(input);
