@@ -2786,23 +2786,28 @@ describe("v2 report structure and release framing regressions", () => {
     expect(plan).not.toMatch(/not supplied/i);
   });
 
-  it("requires field-level release-date reconciliation even when a catalogue record is recognized", () => {
+  it("uses the Apple Music release date only when its catalogue record is linked to the audited track", () => {
     const input = structuredClone(philloAuditInput) as any;
+    const recognizedTrackSources = input.evidence.catalogSources;
+    input.evidence.catalogSources = [];
     const pending = reportV2Render.buildReleaseDateStatus(input);
     expect(pending.verdict).toBe("UNVERIFIED");
     expect(reportV2Render.buildCoverReleaseDateLabel(input)).toBe("Release date pending");
+
+    input.evidence.catalogSources = recognizedTrackSources;
     input.evidence.reconciliation = {
       ...(input.evidence.reconciliation ?? {}),
-      reconciledFields: ["releaseDate"],
+      reconciledFields: [],
     };
-    expect(reportV2Render.buildReleaseDateStatus(input).verdict).toBe("UNVERIFIED");
     input.evidence.metadataSources = [
-      { platform: "apple_music", catalogId: "1834560222", artist: "Stunixx", title: "Phillo", canonicalUrl: "https://music.apple.com/ng/album/phillo/1834560217?i=1834560222", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
-      { platform: "tidal", catalogId: "tidal-date-1", artist: "Stunixx", title: "Phillo", canonicalUrl: "https://listen.tidal.com/track/tidal-date-1", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+      { platform: "tidal", catalogId: "tidal-date-1", artist: "Stunixx", title: "Phillo", canonicalUrl: "https://listen.tidal.com/track/tidal-date-1", releaseDate: "2025-08-25", evidenceStatus: "recognized" },
     ];
     const determined = reportV2Render.buildReleaseDateStatus(input);
-    expect(determined.verdict).toBe("DETERMINED");
-    expect(determined.context).toBe("POST-RELEASE");
+    expect(determined).toMatchObject({
+      verdict: "DETERMINED",
+      date: "2025-08-24",
+      context: "POST-RELEASE",
+    });
     expect(determined.source).toContain("Apple Music");
     expect(reportV2Render.buildCoverReleaseDateLabel(input)).toBe("2025-08-24");
     expect(reportV2Render.buildIdentityReconciliationRows(input).find(row => row.field === "Album")?.status).toBe("Conflict");
