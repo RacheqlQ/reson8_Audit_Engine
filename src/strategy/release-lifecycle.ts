@@ -40,7 +40,7 @@ function hasTraceableCataloguePresence(sources: UnknownRecord[], identity: Unkno
     const status = String(source.status ?? source.evidenceClass ?? source.evidenceStatus ?? source.evidence_status ?? "").toLowerCase();
     const sourceArtist = text(source.artist) ?? text(source.canonicalArtist);
     const sourceTitle = text(source.title) ?? text(source.trackTitle) ?? text(source.canonicalTitle);
-    const normalizeIdentity = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const normalizeIdentity = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
     // If the provider adapter returned artist/title, require an exact normalized
     // match. Some recognized catalogue adapters expose only a track ID + canonical
     // URL; those remain usable only alongside reconciled artist/title identity here.
@@ -80,7 +80,7 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
     ? record(record(evidence.reconciliation).identity) : record(evidence.identity);
   const expectedArtist = text(identity.artist) ?? text(identity.canonicalArtist) ?? text(evidence.artist);
   const expectedTitle = text(identity.title) ?? text(identity.canonicalTitle) ?? text(evidence.title);
-  const normalizeIdentity = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const normalizeIdentity = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
   const sourceIdentityMatches = (item: UnknownRecord) => {
     if (!expectedArtist && !expectedTitle) return true;
     const artist = text(item.artist) ?? text(item.canonicalArtist);
