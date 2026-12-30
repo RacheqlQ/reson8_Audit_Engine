@@ -38,7 +38,13 @@ function hasTraceableCataloguePresence(sources: UnknownRecord[], identity: Unkno
     const catalogId = text(source.catalogId) ?? text(source.catalog_id);
     const canonicalUrl = text(source.canonicalUrl) ?? text(source.sourceUrl) ?? text(source.url);
     const status = String(source.status ?? source.evidenceClass ?? source.evidenceStatus ?? source.evidence_status ?? "").toLowerCase();
-    if (!canonicalUrl || !["recognized", "matched", "cross_checked", "reconciled", "confirmed", "verified"].includes(status)) return false;
+    const sourceArtist = text(source.artist) ?? text(source.canonicalArtist);
+    const sourceTitle = text(source.title) ?? text(source.trackTitle) ?? text(source.canonicalTitle);
+    const normalizeIdentity = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (!canonicalUrl || !sourceArtist || !sourceTitle
+      || normalizeIdentity(sourceArtist) !== normalizeIdentity(artist)
+      || normalizeIdentity(sourceTitle) !== normalizeIdentity(title)
+      || !["recognized", "matched", "cross_checked", "reconciled", "confirmed", "verified"].includes(status)) return false;
     const match = canonicalUrl.match(/^https:\/\/([^/?#]+)(?:[/?#]|$)/i);
     if (!match || match[1].includes("@")) return false;
     const hostname = match[1].replace(/:\d+$/, "").toLowerCase();
