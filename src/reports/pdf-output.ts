@@ -1,7 +1,7 @@
 import { type AuditReportInput, type AuditReportTier } from "./generate-audit-report.js";
 import { generateAuditReportV2 } from "./v2/render.js";
 
-export const REPORT_RENDERER_VERSION = "reson8-report-v2-2026-12-30.1";
+export const REPORT_RENDERER_VERSION = "reson8-report-v2-2026-12-30.2";
 
 export function isPdf(bytes: Uint8Array): boolean {
   return bytes.length >= 5

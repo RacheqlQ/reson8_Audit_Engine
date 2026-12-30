@@ -216,7 +216,11 @@ describe("cover and identity reconciliation consistency", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.releaseDate = "1982-11-30";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
-    input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
+    input.evidence.reconciliation = {
+      ...(input.evidence.reconciliation ?? {}),
+      identity: { artist: "Fixture Artist", title: "Fixture Track" },
+      reconciledFields: [...new Set([...(input.evidence.reconciliation?.reconciledFields ?? []), "artist", "title", "releaseDate"])],
+    };
     expect(buildCoverReleaseDateLabel(input)).toBe("Release date pending");
   });
 });
@@ -1691,7 +1695,11 @@ describe("v2 decision and date framing", () => {
       { platform: "apple_music", catalogId: "apple-generated-date", releaseDate: "2025-06-01", evidenceStatus: "recognized" },
       { platform: "tidal", catalogId: "tidal-generated-date", releaseDate: "2025-06-01", evidenceStatus: "recognized" },
     ];
-    input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
+    input.evidence.reconciliation = {
+      ...(input.evidence.reconciliation ?? {}),
+      identity: { artist: "Fixture Artist", title: "Fixture Track" },
+      reconciledFields: [...new Set([...(input.evidence.reconciliation?.reconciledFields ?? []), "artist", "title", "releaseDate"])],
+    };
     expect(buildReleaseFramingLine(input)).toContain("Target release date");
     input.generatedAt = "2025-12-01T00:00:00.000Z";
     expect(buildReleaseFramingLine(input)).toContain("POST-RELEASE");
@@ -1775,10 +1783,14 @@ describe("reader-facing A&R report editorial standard", () => {
     input.evidence.releaseDate = "1982-11-30";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
     input.evidence.metadataSources = [
-      { platform: "apple_music", catalogId: "apple-editorial-date", releaseDate: "1982-11-30", evidenceStatus: "recognized" },
-      { platform: "tidal", catalogId: "tidal-editorial-date", releaseDate: "1982-11-30", evidenceStatus: "recognized" },
+      { platform: "apple_music", catalogId: "apple-editorial-date", artist: "Fixture Artist", title: "Fixture Track", canonicalUrl: "https://music.apple.com/us/song/fixture-track/apple-editorial-date", releaseDate: "1982-11-30", evidenceStatus: "recognized" },
+      { platform: "tidal", catalogId: "tidal-editorial-date", artist: "Fixture Artist", title: "Fixture Track", canonicalUrl: "https://listen.tidal.com/track/tidal-editorial-date", releaseDate: "1982-11-30", evidenceStatus: "recognized" },
     ];
-    input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
+    input.evidence.reconciliation = {
+      ...(input.evidence.reconciliation ?? {}),
+      identity: { artist: "Fixture Artist", title: "Fixture Track" },
+      reconciledFields: [...new Set([...(input.evidence.reconciliation?.reconciledFields ?? []), "artist", "title", "releaseDate"])],
+    };
     const cover = buildCoverReleaseDateLabel(input);
     const framing = buildReleaseFramingLine(input);
     expect(cover).toBe("1982-11-30");
@@ -2758,7 +2770,11 @@ describe("v2 report structure and release framing regressions", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.releaseDate = "2025-08-24";
     input.evidence.dspLink = "https://open.spotify.com/track/lifecycle-fixture";
-    input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
+    input.evidence.reconciliation = {
+      ...(input.evidence.reconciliation ?? {}),
+      identity: { artist: "Fixture Artist", title: "Fixture Track" },
+      reconciledFields: [...new Set([...(input.evidence.reconciliation?.reconciledFields ?? []), "artist", "title", "releaseDate"])],
+    };
     input.generatedAt = "2026-11-21T00:00:00.000Z";
     input.assessment.executionPlan = { days30: "Review", days60: "Re-activate", days90: "" };
     const plan = reportV2Render.buildDays6190Plan(input);
@@ -2770,23 +2786,28 @@ describe("v2 report structure and release framing regressions", () => {
     expect(plan).not.toMatch(/not supplied/i);
   });
 
-  it("requires field-level release-date reconciliation even when a catalogue record is recognized", () => {
+  it("uses the Apple Music release date only when its catalogue record is linked to the audited track", () => {
     const input = structuredClone(philloAuditInput) as any;
+    const recognizedTrackSources = input.evidence.catalogSources;
+    input.evidence.catalogSources = [];
     const pending = reportV2Render.buildReleaseDateStatus(input);
     expect(pending.verdict).toBe("UNVERIFIED");
     expect(reportV2Render.buildCoverReleaseDateLabel(input)).toBe("Release date pending");
+
+    input.evidence.catalogSources = recognizedTrackSources;
     input.evidence.reconciliation = {
       ...(input.evidence.reconciliation ?? {}),
-      reconciledFields: ["releaseDate"],
+      reconciledFields: [],
     };
-    expect(reportV2Render.buildReleaseDateStatus(input).verdict).toBe("UNVERIFIED");
     input.evidence.metadataSources = [
-      { platform: "apple_music", catalogId: "apple-date-1", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
-      { platform: "tidal", catalogId: "tidal-date-1", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+      { platform: "tidal", catalogId: "tidal-date-1", artist: "Stunixx", title: "Phillo", canonicalUrl: "https://listen.tidal.com/track/tidal-date-1", releaseDate: "2025-08-25", evidenceStatus: "recognized" },
     ];
     const determined = reportV2Render.buildReleaseDateStatus(input);
-    expect(determined.verdict).toBe("DETERMINED");
-    expect(determined.context).toBe("POST-RELEASE");
+    expect(determined).toMatchObject({
+      verdict: "DETERMINED",
+      date: "2025-08-24",
+      context: "POST-RELEASE",
+    });
     expect(determined.source).toContain("Apple Music");
     expect(reportV2Render.buildCoverReleaseDateLabel(input)).toBe("2025-08-24");
     expect(reportV2Render.buildIdentityReconciliationRows(input).find(row => row.field === "Album")?.status).toBe("Conflict");
@@ -2798,10 +2819,14 @@ describe("v2 report structure and release framing regressions", () => {
     input.generatedAt = "2026-11-21T00:00:00.000Z";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
     input.evidence.metadataSources = [
-      { platform: "apple_music", catalogId: "apple-date-2", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
-      { platform: "tidal", catalogId: "tidal-date-2", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+      { platform: "apple_music", catalogId: "apple-date-2", artist: "Fixture Artist", title: "Fixture Track", canonicalUrl: "https://music.apple.com/us/song/fixture-track/apple-date-2", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+      { platform: "tidal", catalogId: "tidal-date-2", artist: "Fixture Artist", title: "Fixture Track", canonicalUrl: "https://listen.tidal.com/track/tidal-date-2", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
     ];
-    input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
+    input.evidence.reconciliation = {
+      ...(input.evidence.reconciliation ?? {}),
+      identity: { artist: "Fixture Artist", title: "Fixture Track" },
+      reconciledFields: [...new Set([...(input.evidence.reconciliation?.reconciledFields ?? []), "artist", "title", "releaseDate"])],
+    };
     const status = reportV2Render.buildReleaseDateStatus(input);
     expect(status.verdict).toBe("DETERMINED");
     expect(status.context).toBe("POST-RELEASE");
@@ -2811,16 +2836,45 @@ describe("v2 report structure and release framing regressions", () => {
 
 
 describe("v2 final-page and executive report contracts", () => {
+  it("discloses when no verified comparable recordings exist and renders source-attributed records when supplied", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    expect(reportV2Render.buildComparableRecordingLines(input)).toEqual([]);
+    input.evidence.verifiedComparables = [{
+      title: "Reference Recording",
+      year: 2024,
+      lane: "Afro Soul",
+      similarity: 78,
+      basis: "Source-linked recording identity and documented style comparison",
+      source: "Authorised market research record",
+    }];
+    expect(reportV2Render.buildComparableRecordingLines(input)).toEqual([
+      "Reference Recording (2024) — Afro Soul; source-supplied similarity 78/100. Basis: Source-linked recording identity and documented style comparison. Source: Authorised market research record.",
+    ]);
+  });
+
+  it("keeps long creative findings complete on the executive cover instead of clipping mid-sentence", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.assessment.creativeIdentity = "The master yields 24 candidate sections across the.";
+    const brief = reportV2Render.buildExecutiveCoverBrief(input);
+    expect(brief).toContain("Primary creative opportunity: Confirm the hook and section arc by listening.");
+    expect(brief).not.toMatch(/Primary creative opportunity:[^.]*across the\./i);
+    expect(brief).not.toMatch(/Primary creative opportunity:[^.]*\.\.\./i);
+  });
+
   it("builds an executive brief without placeholder text when metadata and audio evidence exist", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.dspLink = "https://open.spotify.com/track/executive-summary-fixture";
     input.evidence.releaseDate = "2025-08-24";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
     input.evidence.metadataSources = [
-      { platform: "apple_music", catalogId: "apple-date-3", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
-      { platform: "tidal", catalogId: "tidal-date-3", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+      { platform: "apple_music", catalogId: "apple-date-3", artist: "Fixture Artist", title: "Fixture Track", canonicalUrl: "https://music.apple.com/us/song/fixture-track/apple-date-3", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+      { platform: "tidal", catalogId: "tidal-date-3", artist: "Fixture Artist", title: "Fixture Track", canonicalUrl: "https://listen.tidal.com/track/tidal-date-3", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
     ];
-    input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
+    input.evidence.reconciliation = {
+      ...(input.evidence.reconciliation ?? {}),
+      identity: { artist: "Fixture Artist", title: "Fixture Track" },
+      reconciledFields: [...new Set([...(input.evidence.reconciliation?.reconciledFields ?? []), "artist", "title", "releaseDate"])],
+    };
     input.generatedAt = "2026-11-21T00:00:00.000Z";
     input.assessment.executiveSummary = "Executive summary not supplied.";
     const summary = reportV2Render.buildExecutiveSummary(input);
@@ -2835,10 +2889,14 @@ describe("v2 final-page and executive report contracts", () => {
     input.evidence.releaseDate = "2025-08-24";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
     input.evidence.metadataSources = [
-      { platform: "apple_music", catalogId: "apple-date-4", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
-      { platform: "tidal", catalogId: "tidal-date-4", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+      { platform: "apple_music", catalogId: "apple-date-4", artist: "Fixture Artist", title: "Fixture Track", canonicalUrl: "https://music.apple.com/us/song/fixture-track/apple-date-4", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+      { platform: "tidal", catalogId: "tidal-date-4", artist: "Fixture Artist", title: "Fixture Track", canonicalUrl: "https://listen.tidal.com/track/tidal-date-4", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
     ];
-    input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
+    input.evidence.reconciliation = {
+      ...(input.evidence.reconciliation ?? {}),
+      identity: { artist: "Fixture Artist", title: "Fixture Track" },
+      reconciledFields: [...new Set([...(input.evidence.reconciliation?.reconciledFields ?? []), "artist", "title", "releaseDate"])],
+    };
     const release = buildIdentityReconciliationRows(input).find((row: any) => row.field === "Release date");
     expect(release).toMatchObject({ value: "2025-08-24", status: "DETERMINED", source: "Apple Music (canonical) + Tidal (same date)" });
   });
@@ -2936,7 +2994,11 @@ describe("post-release campaign framing", () => {
     input.evidence.dspLink = "https://open.spotify.com/track/campaign-framing-fixture";
     input.evidence.releaseDate = "2025-08-24";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
-    input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
+    input.evidence.reconciliation = {
+      ...(input.evidence.reconciliation ?? {}),
+      identity: { artist: "Fixture Artist", title: "Fixture Track" },
+      reconciledFields: [...new Set([...(input.evidence.reconciliation?.reconciledFields ?? []), "artist", "title", "releaseDate"])],
+    };
     input.generatedAt = "2026-11-21T00:00:00.000Z";
     const labels = reportV2Render.buildReleaseCampaignLabels(input);
     expect(labels.preRelease).toMatch(/historical; already passed/i);

@@ -1,5 +1,5 @@
 import { isReliableKey, isReliableTempo } from "../evidence-guardrails.js";
-import { isReleaseDateIndependentlyReconciled, resolveMarketingLifecycle } from "../../strategy/release-lifecycle.js";
+import { getCatalogueEvidenceSources, isReleaseDateIndependentlyReconciled, resolveMarketingLifecycle } from "../../strategy/release-lifecycle.js";
 export type ReleaseDateStatus = {
   verdict: "DETERMINED" | "UNVERIFIED";
   context: "POST-RELEASE" | "UPCOMING" | "SOURCE-REPORTED RELEASE DATE" | "RELEASE DATE NOT RECONCILED";
@@ -77,15 +77,22 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
     ?? text(releaseDateProvenance.provider)
     ?? text(record(reconciliationIdentity.fieldProvenance).releaseDate)
     ?? "";
-  const sourceRecords = [
-    ...(Array.isArray(evidence.metadataSources) ? evidence.metadataSources : []),
-    ...(Array.isArray(evidence.catalogSources) ? evidence.catalogSources : []),
-  ].map(record);
+  const sourceRecords = getCatalogueEvidenceSources(evidence).map(record);
+  const expectedArtist = text(reconciliationIdentity.artist) ?? text(reconciliationIdentity.canonicalArtist) ?? text(evidence.artist);
+  const expectedTitle = text(reconciliationIdentity.title) ?? text(reconciliationIdentity.canonicalTitle) ?? text(evidence.title);
+  const normalizeIdentity = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
   const dateClaims = sourceRecords.flatMap(item => {
     const provider = text(item.platform) ?? text(item.provider) ?? text(item.source);
     const date = (text(item.releaseDate) ?? text(record(item.fields).releaseDate) ?? text(record(item.metadata).releaseDate)
       ?? text(record(item.catalogMetadata).releaseDate) ?? "").slice(0, 10);
-    return provider && validCalendarDate(date)
+    const sourceArtist = text(item.artist) ?? text(item.canonicalArtist);
+    const sourceTitle = text(item.title) ?? text(item.trackTitle) ?? text(item.canonicalTitle);
+    const identityMatches = (!sourceArtist && !sourceTitle) || (!expectedArtist && !expectedTitle)
+      ? true
+      : Boolean(expectedArtist && expectedTitle && sourceArtist && sourceTitle
+        && normalizeIdentity(expectedArtist) === normalizeIdentity(sourceArtist)
+        && normalizeIdentity(expectedTitle) === normalizeIdentity(sourceTitle));
+    return provider && validCalendarDate(date) && identityMatches
       && !/^(?:reconciled_tracks|catalogue|catalog|source_returned|unknown|unavailable)$/i.test(provider)
       ? [{ provider, date }]
       : [];
@@ -135,9 +142,13 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
   }
   const auditDate = typeof generatedAt === "string" ? generatedAt.slice(0, 10) : "";
   const auditValid = validCalendarDate(auditDate);
+  const isHistorical = auditValid && date < auditDate;
+  // Date reconciliation and campaign lifecycle are separate decisions: a
+  // source-backed date can be determined while release activation remains
+  // pre-release until the recording identity and catalogue destination align.
   return {
     verdict: "DETERMINED",
-    context: auditValid && date < auditDate ? "POST-RELEASE" : "UPCOMING",
+    context: isHistorical ? "POST-RELEASE" : "UPCOMING",
     date,
     source,
   };

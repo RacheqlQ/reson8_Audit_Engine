@@ -34,7 +34,36 @@ describe("shared marketing lifecycle resolver", () => {
     expect(result.lifecycle).toBe("PRE_RELEASE");
     expect(result.dspLinkSupplied).toBe(false);
     expect(result.releaseDateDetermined).toBe(true);
-    expect(result.nextGate).toMatch(/no DSP link was supplied/i);
+    expect(result.nextGate).toMatch(/historical release date is source-reconciled, but the recording is not linked to a verified catalogue identity/i);
+  });
+
+
+  it("selects POST_RELEASE for a master-only intake when a historical date and exact source-linked catalogue identity are reconciled", () => {
+    const result = resolveMarketingLifecycle({
+      evidence: {
+        releaseDate: "2025-08-24",
+        catalogSources: [{
+          platform: "apple_music",
+          catalogId: "apple-track-1",
+          artist: "Example Artist",
+          title: "Released Track",
+          canonicalUrl: "https://music.apple.com/us/song/released-track/123456",
+          releaseDate: "2025-08-24",
+          status: "recognized",
+        }],
+        reconciliation: {
+          identity: { artist: "Example Artist", title: "Released Track" },
+          reconciledFields: ["artist", "title", "releaseDate"],
+        },
+      },
+      generatedAt: "2026-12-30T00:00:00.000Z",
+      executionMode: "master",
+    });
+    expect(result.lifecycle).toBe("POST_RELEASE");
+    expect(result.dspLinkSupplied).toBe(false);
+    expect(result.identityConfidence).toBe("UNVERIFIED");
+    expect(result.releaseDateDetermined).toBe(true);
+    expect(result.nextGate).toMatch(/historical release date and source-linked catalogue identity/i);
   });
 
   it("does not determine a release date from one recognized catalogue alone", () => {
@@ -77,7 +106,7 @@ describe("shared marketing lifecycle resolver", () => {
     expect(result.releaseDateDetermined).toBe(true);
   });
 
-  it("does not treat catalogue presence as a supplied DSP link", () => {
+  it("treats a source-linked catalogue record for reconciled artist and title as post-release without calling it a supplied DSP link", () => {
     const result = resolveMarketingLifecycle({
       evidence: {
         reconciliation: {
@@ -87,15 +116,112 @@ describe("shared marketing lifecycle resolver", () => {
         catalogSources: [{
           platform: "apple_music",
           catalogId: "1834560222",
-          canonicalUrl: "https://music.apple.com/us/album/released-track/1834560222",
+          canonicalUrl: "https://music.apple.com/us/album/released-track/1834560222?i=1834560222",
+          status: "recognized",
+        }],
+      },
+      executionMode: "master",
+    });
+    expect(result.lifecycle).toBe("POST_RELEASE");
+    expect(result.dspLinkSupplied).toBe(false);
+    expect(result.identityConfidence).toBe("UNVERIFIED");
+    expect(result.nextGate).toMatch(/source-linked catalogue record/i);
+  });
+
+  it("uses matching provider field provenance and a linked track record for master-only lifecycle", () => {
+    const result = resolveMarketingLifecycle({
+      evidence: {
+        artist: "Stunixx",
+        title: "Phillo",
+        catalogPlatform: "apple_music",
+        catalogId: "1834560222",
+        catalogMetadata: {
+          artistName: "Stunixx",
+          trackName: "Phillo",
+          releaseDate: "2025-08-24",
+          trackId: 1834560222,
+        },
+        fieldProvenance: {},
+        reconciliation: {
+          fieldProvenance: { artist: "apple_music", title: "apple_music" },
+        },
+        catalogSources: [{
+          platform: "apple_music",
+          catalogId: "1834560222",
+          canonicalUrl: "https://music.apple.com/ng/album/phillo/1834560217?i=1834560222",
+          status: "recognized",
+        }],
+      },
+      executionMode: "master",
+      generatedAt: "2026-12-30T00:00:00.000Z",
+    });
+    expect(result).toMatchObject({
+      lifecycle: "POST_RELEASE",
+      dspLinkSupplied: false,
+      identityConfidence: "UNVERIFIED",
+      releaseDateDetermined: true,
+    });
+  });
+
+  it("rejects an album-only catalogue page without a track identity", () => {
+    const result = resolveMarketingLifecycle({
+      evidence: {
+        reconciliation: {
+          identity: { artist: "Example Artist", title: "Released Track" },
+          reconciledFields: ["artist", "title"],
+        },
+        catalogSources: [{
+          platform: "apple_music",
+          catalogId: "1834560222",
+          canonicalUrl: "https://music.apple.com/us/album/collection/1834560217",
           status: "recognized",
         }],
       },
       executionMode: "master",
     });
     expect(result.lifecycle).toBe("PRE_RELEASE");
-    expect(result.dspLinkSupplied).toBe(false);
-    expect(result.nextGate).toMatch(/pre-release campaign/i);
+  });
+
+  it("does not collapse distinct non-Latin recording identities during catalogue matching", () => {
+    const result = resolveMarketingLifecycle({
+      evidence: {
+        reconciliation: {
+          identity: { artist: "東京アーティスト", title: "夜の歌" },
+          reconciledFields: ["artist", "title"],
+        },
+        catalogSources: [{
+          platform: "apple_music",
+          catalogId: "non-latin-track",
+          artist: "東京アーティスト",
+          title: "朝の歌",
+          canonicalUrl: "https://music.apple.com/jp/song/non-latin-track/123456",
+          status: "recognized",
+        }],
+      },
+      executionMode: "master",
+    });
+    expect(result.lifecycle).toBe("PRE_RELEASE");
+  });
+
+  it("rejects a source-linked catalogue record whose artist or title differs from the reconciled identity", () => {
+    const result = resolveMarketingLifecycle({
+      evidence: {
+        reconciliation: {
+          identity: { artist: "Example Artist", title: "Released Track" },
+          reconciledFields: ["artist", "title"],
+        },
+        catalogSources: [{
+          platform: "apple_music",
+          catalogId: "apple-other-track",
+          artist: "Different Artist",
+          title: "Different Track",
+          canonicalUrl: "https://music.apple.com/us/song/different-track/123456",
+          status: "recognized",
+        }],
+      },
+      executionMode: "master",
+    });
+    expect(result.lifecycle).toBe("PRE_RELEASE");
   });
 
   it("requires reconciled artist and title fields before a catalogue record changes lifecycle", () => {

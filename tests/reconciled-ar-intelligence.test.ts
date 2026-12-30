@@ -2,8 +2,105 @@ import { describe, expect, it } from "vitest";
 import { buildReconciledArIntelligence } from "../src/reports/v2/reconciled-ar-intelligence.js";
 import { buildCommercialStrategyLines, buildMandatoryArAnswerLines, buildSwotSmartLines } from "../src/reports/v2/render.js";
 import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
+import { philloAuditInput } from "../scripts/fixtures/phillo-audit-input.mjs";
 
 describe("zero-cost reconciled A&R intelligence", () => {
+  it("reconciles Phillo's Apple Music date from the linked catalogue snapshot without inventing cross-DSP confirmation", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.generatedAt = "2026-12-30T00:00:00.000Z";
+    const result = buildReconciledArIntelligence({
+      evidence: input.evidence,
+      sonicDna: input.sonicDna,
+      assessment: input.assessment ?? {},
+      generatedAt: input.generatedAt,
+    });
+    expect(result.releaseDate).toMatchObject({
+      verdict: "DETERMINED",
+      date: "2025-08-24",
+      context: "POST-RELEASE",
+    });
+    expect(result.marketingContext.lifecycle).toBe("POST_RELEASE");
+    expect(result.marketingContext.identityConfidence).toBe("UNVERIFIED");
+  });
+
+  it("keeps the executive A&R release-date and marketing lifecycle on the same post-release branch when catalogue identity is verified", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.generatedAt = "2026-12-30T00:00:00.000Z";
+    input.evidence.releaseDate = "2025-08-24";
+    input.evidence.catalogSources = [{
+      platform: "apple_music",
+      catalogId: "apple-track-1",
+      artist: "Example Artist",
+      title: "Released Track",
+      canonicalUrl: "https://music.apple.com/us/song/released-track/123456",
+      releaseDate: "2025-08-24",
+      status: "recognized",
+    }];
+    input.evidence.reconciliation = {
+      identity: { artist: "Example Artist", title: "Released Track" },
+      reconciledFields: ["artist", "title", "releaseDate"],
+    };
+    const result = buildReconciledArIntelligence(input);
+    expect(result.releaseDate).toMatchObject({
+      verdict: "DETERMINED",
+      context: "POST-RELEASE",
+      date: "2025-08-24",
+    });
+    expect(result.marketingContext.lifecycle).toBe("POST_RELEASE");
+    expect(result.marketingContext.dspLinkSupplied).toBe(false);
+  });
+
+  it("does not label a historical date post-release when the catalogue record belongs to a different artist or title", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.generatedAt = "2026-12-30T00:00:00.000Z";
+    input.evidence.releaseDate = "2025-08-24";
+    input.evidence.artist = "Example Artist";
+    input.evidence.title = "Released Track";
+    input.evidence.catalogSources = [{
+      platform: "apple_music",
+      catalogId: "apple-other-track",
+      artist: "Different Artist",
+      title: "Different Track",
+      canonicalUrl: "https://music.apple.com/us/song/different-track/123456",
+      releaseDate: "2025-08-24",
+      status: "recognized",
+    }];
+    input.evidence.reconciliation = {
+      identity: { artist: "Example Artist", title: "Released Track" },
+      reconciledFields: ["artist", "title", "releaseDate"],
+    };
+    const result = buildReconciledArIntelligence(input);
+    expect(result.releaseDate).toMatchObject({
+      verdict: "UNVERIFIED",
+      context: "SOURCE-REPORTED RELEASE DATE",
+    });
+    expect(result.marketingContext.lifecycle).toBe("PRE_RELEASE");
+  });
+
+  it("rejects release-date claims from a non-Latin catalogue record with a different title", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.generatedAt = "2026-12-30T00:00:00.000Z";
+    input.evidence.artist = "東京アーティスト";
+    input.evidence.title = "夜の歌";
+    input.evidence.releaseDate = "2025-08-24";
+    input.evidence.reconciliation = {
+      identity: { artist: "東京アーティスト", title: "夜の歌" },
+      reconciledFields: ["artist", "title", "releaseDate"],
+    };
+    input.evidence.metadataSources = [{
+      platform: "apple_music",
+      catalogId: "non-latin-track",
+      artist: "東京アーティスト",
+      title: "朝の歌",
+      canonicalUrl: "https://music.apple.com/jp/song/non-latin-track/123456",
+      releaseDate: "2025-08-24",
+      evidenceStatus: "recognized",
+    }];
+    const result = buildReconciledArIntelligence(input);
+    expect(result.releaseDate.verdict).toBe("UNVERIFIED");
+    expect(result.marketingContext.lifecycle).toBe("PRE_RELEASE");
+  });
+
   it("returns all eight mandatory A&R answers with evidence boundaries", () => {
     const input = structuredClone(fullAudioFixture) as any;
     const result = buildReconciledArIntelligence(input);
@@ -165,15 +262,18 @@ describe("zero-cost reconciled A&R intelligence", () => {
     input.generatedAt = "2026-12-04T00:00:00.000Z";
     input.evidence.releaseDate = "1982-11-30";
     input.evidence.fieldProvenance = { releaseDate: "reconciled_tracks" };
-    input.evidence.reconciliation = { reconciledFields: [] };
+    input.evidence.reconciliation = {
+      identity: { artist: "Fixture Artist", title: "Fixture Track" },
+      reconciledFields: ["artist", "title"],
+    };
     expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("UNVERIFIED");
-    input.evidence.reconciliation.reconciledFields = ["releaseDate"];
+    input.evidence.reconciliation.reconciledFields = ["artist", "title", "releaseDate"];
     expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("UNVERIFIED");
     input.evidence.fieldProvenance.releaseDate = "apple_music";
     expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("UNVERIFIED");
     input.evidence.metadataSources = [
-      { platform: "apple_music", catalogId: "apple-release-1", releaseDate: "1982-11-30", evidenceStatus: "recognized" },
-      { platform: "tidal", catalogId: "tidal-release-1", releaseDate: "1982-11-30", evidenceStatus: "recognized" },
+      { platform: "apple_music", catalogId: "apple-release-1", artist: "Fixture Artist", title: "Fixture Track", canonicalUrl: "https://music.apple.com/us/song/fixture-track/apple-release-1", releaseDate: "1982-11-30", evidenceStatus: "recognized" },
+      { platform: "tidal", catalogId: "tidal-release-1", artist: "Fixture Artist", title: "Fixture Track", canonicalUrl: "https://listen.tidal.com/track/tidal-release-1", releaseDate: "1982-11-30", evidenceStatus: "recognized" },
     ];
     expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("DETERMINED");
   });
@@ -185,9 +285,13 @@ describe("zero-cost reconciled A&R intelligence", () => {
     // is the designated release-date authority for the canonical report field.
     input.evidence.releaseDate = "1982-11-30";
     input.evidence.fieldProvenance = { releaseDate: "tidal" };
+    input.evidence.reconciliation = {
+      identity: { artist: "Fixture Artist", title: "Fixture Track" },
+      reconciledFields: ["artist", "title", "releaseDate"],
+    };
     input.evidence.metadataSources = [
-      { provider: "apple_music", releaseDate: "1982-11-29", catalogId: "apple-release-1", evidenceStatus: "recognized" },
-      { provider: "tidal", releaseDate: "1982-11-30", catalogId: "tidal-release-1", evidenceStatus: "recognized" },
+      { provider: "apple_music", artist: "Fixture Artist", title: "Fixture Track", releaseDate: "1982-11-29", catalogId: "apple-release-1", evidenceStatus: "recognized" },
+      { provider: "tidal", artist: "Fixture Artist", title: "Fixture Track", releaseDate: "1982-11-30", catalogId: "tidal-release-1", evidenceStatus: "recognized" },
     ];
     const result = buildReconciledArIntelligence(input).releaseDate;
     expect(result.verdict).toBe("DETERMINED");
@@ -421,12 +525,13 @@ describe("release-date reconciliation versus platform availability context", () 
     input.evidence.releaseDate = "2025-08-24";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
     input.evidence.reconciliation = {
-      reconciledFields: ["releaseDate"],
+      identity: { artist: "Fixture Artist", title: "Fixture Track" },
+      reconciledFields: ["artist", "title", "releaseDate"],
       releaseContextDifferences: [{ field: "releaseDate", values: ["2025-08-24", "2025-08-25"] }],
     };
     input.evidence.metadataSources = [
-      { platform: "apple_music", catalogId: "apple-availability", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
-      { platform: "tidal", catalogId: "tidal-availability", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+      { platform: "apple_music", catalogId: "apple-availability", artist: "Fixture Artist", title: "Fixture Track", canonicalUrl: "https://music.apple.com/us/song/fixture-track/apple-availability", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+      { platform: "tidal", catalogId: "tidal-availability", artist: "Fixture Artist", title: "Fixture Track", canonicalUrl: "https://listen.tidal.com/track/tidal-availability", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
     ];
     input.evidence.catalogSources = [];
     expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("DETERMINED");

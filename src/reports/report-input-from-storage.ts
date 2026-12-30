@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { AuditReportInput } from "./generate-audit-report.js";
 import { buildMarketPlacementPlan } from "../strategy/market-placement.js";
-import { isReleaseDateIndependentlyReconciled } from "../strategy/release-lifecycle.js";
+import { isReleaseDateIndependentlyReconciled, resolveMarketingLifecycle } from "../strategy/release-lifecycle.js";
 import { parseHumanKeyReview } from "../audio/tonal-resolution.js";
 
 type JsonRecord = Record<string, unknown>;
@@ -50,7 +50,9 @@ function catalogMetadataFromEvent(event: StoredEvent): JsonRecord {
     platform: string(payload.platform),
     catalogId: string(payload.catalogId),
     provider: string(payload.provider) || string(payload.platform),
-    evidenceStatus: string(event.status),
+    canonicalUrl: string(payload.resolvedCanonicalUrl) || string(payload.canonicalUrl) || string(payload.sourceUrl),
+    sourceUrl: string(payload.sourceUrl) || string(payload.canonicalUrl),
+    evidenceStatus: string(event.status) || string(payload.status),
     raw,
     fields,
   };
@@ -249,8 +251,8 @@ export function buildStoredAuditReportInput(input: {
     const payload = record(event.payload);
     return {
       ...payload,
-      provider: string(payload.provider) || string(payload.platform),
-      status: string(event.status) || "recorded",
+      ...catalogMetadataFromEvent(event),
+      status: string(event.status) || string(payload.status) || "recorded",
     };
   });
   const providers = unique(metadataSources.map((source) => string(source.provider)));
@@ -587,6 +589,10 @@ export function buildStoredAuditReportInput(input: {
     reportInputRecovery: "PERSISTED_AUDIT_REPLAY",
     ...(Object.keys(humanListeningReview).length ? { humanListeningReview: { ...humanListeningReview, revision: listeningReviewPayload.revision ?? null, submittedAt: listeningReviewPayload.submittedAt ?? null } } : {}),
   };
+  // Keep the stored projection's lifecycle aligned with the same identity +
+  // catalogue rules used by the V2 report. A source-reconciled date alone does
+  // not activate a campaign; a traceable matching catalogue record can.
+  evidence.releaseContext = resolveMarketingLifecycle({ evidence, executionMode, generatedAt }).lifecycle;
 
   const marketPlacement = buildMarketPlacementPlan({ executionMode, evidence, sonicDna, playlistDiscovery });
   const tonalResolution = record(harmonicFeatures.tonalResolution);
