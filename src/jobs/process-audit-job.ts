@@ -1510,6 +1510,8 @@ export async function processAuditJob(
         platform: result.link.platform,
         catalogId: result.link.catalogId,
         canonicalUrl: result.link.canonicalUrl,
+        artist: result.metadata?.artist ?? null,
+        title: result.metadata?.title ?? null,
         status: result.status,
         reason: catalogLookupReason(result.status),
       })),
