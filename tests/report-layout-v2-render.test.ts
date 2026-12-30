@@ -4660,6 +4660,16 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     expect(guidance).toContain("5.08 LU");
   });
 
+  it("does not pass through panning or phase-coherence advice without stereo-specific measurements", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.assessment.productionArrangementGuidance = "Pan rhythmic elements opposite each other and check phase coherence before delivery. Refine the low-frequency instrumentation and transient response.";
+    input.sonicDna.channels = 2;
+    input.sonicDna.zeroCrossingRate = 0.116;
+    const guidance = (reportV2Render as any).buildProductionArrangementGuidance(input);
+    expect(guidance).not.toMatch(/pan rhythmic elements|phase coherence/i);
+    expect(guidance).toMatch(/Refine the low-frequency instrumentation/i);
+  });
+
   it("replaces advice to reduce limiting for a positive true-peak reading with output-gain correction", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.assessment.productionArrangementGuidance = "Address the true peak violation of 0.8 dBFS by reducing overall output limiting to achieve a safe ceiling of -1.0 dBFS. Refine the low-frequency instrumentation and transient response.";
