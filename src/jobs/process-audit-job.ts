@@ -1503,6 +1503,8 @@ export async function processAuditJob(
       canonicalUrl: string | null;
       status: string;
       reason: string;
+      artist?: string | null;
+      title?: string | null;
     }> = [
       ...catalogResults.filter((result) => result.link.platform !== "spotify").map((result) => ({
         platform: result.link.platform,
@@ -1515,6 +1517,8 @@ export async function processAuditJob(
         platform: source.platform,
         catalogId: source.catalogId,
         canonicalUrl: source.canonicalUrl,
+        artist: source.artist,
+        title: source.title,
         status: source.evidenceStatus,
         reason: source.evidenceStatus === "recognized"
           ? "MusicBrainz returned a single recording match for the supplied ISRC."
