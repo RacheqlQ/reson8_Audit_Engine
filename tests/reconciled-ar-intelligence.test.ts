@@ -219,9 +219,12 @@ describe("zero-cost reconciled A&R intelligence", () => {
     input.generatedAt = "2026-12-04T00:00:00.000Z";
     input.evidence.releaseDate = "1982-11-30";
     input.evidence.fieldProvenance = { releaseDate: "reconciled_tracks" };
-    input.evidence.reconciliation = { reconciledFields: [] };
+    input.evidence.reconciliation = {
+      identity: { artist: "Fixture Artist", title: "Fixture Track" },
+      reconciledFields: ["artist", "title"],
+    };
     expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("UNVERIFIED");
-    input.evidence.reconciliation.reconciledFields = ["releaseDate"];
+    input.evidence.reconciliation.reconciledFields = ["artist", "title", "releaseDate"];
     expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("UNVERIFIED");
     input.evidence.fieldProvenance.releaseDate = "apple_music";
     expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("UNVERIFIED");
@@ -239,6 +242,10 @@ describe("zero-cost reconciled A&R intelligence", () => {
     // is the designated release-date authority for the canonical report field.
     input.evidence.releaseDate = "1982-11-30";
     input.evidence.fieldProvenance = { releaseDate: "tidal" };
+    input.evidence.reconciliation = {
+      identity: { artist: "Fixture Artist", title: "Fixture Track" },
+      reconciledFields: ["artist", "title", "releaseDate"],
+    };
     input.evidence.metadataSources = [
       { provider: "apple_music", artist: "Fixture Artist", title: "Fixture Track", releaseDate: "1982-11-29", catalogId: "apple-release-1", evidenceStatus: "recognized" },
       { provider: "tidal", artist: "Fixture Artist", title: "Fixture Track", releaseDate: "1982-11-30", catalogId: "tidal-release-1", evidenceStatus: "recognized" },
@@ -475,7 +482,8 @@ describe("release-date reconciliation versus platform availability context", () 
     input.evidence.releaseDate = "2025-08-24";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
     input.evidence.reconciliation = {
-      reconciledFields: ["releaseDate"],
+      identity: { artist: "Fixture Artist", title: "Fixture Track" },
+      reconciledFields: ["artist", "title", "releaseDate"],
       releaseContextDifferences: [{ field: "releaseDate", values: ["2025-08-24", "2025-08-25"] }],
     };
     input.evidence.metadataSources = [
