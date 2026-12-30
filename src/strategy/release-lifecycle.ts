@@ -44,9 +44,11 @@ function hasTraceableCataloguePresence(sources: UnknownRecord[], identity: Unkno
     // If the provider adapter returned artist/title, require an exact normalized
     // match. Some recognized catalogue adapters expose only a track ID + canonical
     // URL; those remain usable only alongside reconciled artist/title identity here.
+    const sourceIdentityPresent = Boolean(sourceArtist || sourceTitle);
     if (!canonicalUrl
-      || (sourceArtist && normalizeIdentity(sourceArtist) !== normalizeIdentity(artist))
-      || (sourceTitle && normalizeIdentity(sourceTitle) !== normalizeIdentity(title))
+      || (sourceIdentityPresent && (!sourceArtist || !sourceTitle
+        || normalizeIdentity(sourceArtist) !== normalizeIdentity(artist)
+        || normalizeIdentity(sourceTitle) !== normalizeIdentity(title)))
       || !["recognized", "matched", "cross_checked", "reconciled", "confirmed", "verified"].includes(status)) return false;
     const match = canonicalUrl.match(/^https:\/\/([^/?#]+)(?:[/?#]|$)/i);
     if (!match || match[1].includes("@")) return false;
