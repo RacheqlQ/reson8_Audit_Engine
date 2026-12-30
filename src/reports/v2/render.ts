@@ -2274,8 +2274,11 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const defaultSummary="A&R review: "+artist+" — "+title+albumClause+". "+releaseClause+" "+identityClause+" "+keyCandidateClause+" "+keyAgreement+" "+(genre?"Primary style direction: "+genre+". ":"")+(audioDetails.length?"Recording measurements: "+audioDetails.join(", ")+". ":"Recording measurements: no reportable master-signal measurements were available; complete signal analysis before making recording-level claims. ")+signalClause+" Commercial performance, audience demand and campaign outcomes are not inferred from audio or metadata.";
  return normalizeTempoKeyCopy(sanitizeExecutiveSummaryIdentityClaims(defaultSummary,input),input,data);
 }
-export function buildComparableRecordingLines(input: AuditReportInput): string[] {
-  const comparables = adaptReportV2(input).comparables ?? [];
+export function buildComparableRecordingLines(
+  input: AuditReportInput,
+  data: ReportV2Data = adaptReportV2(input),
+): string[] {
+  const comparables = data.comparables ?? [];
   return comparables.map(item =>
     item.title + " (" + item.year + ") — " + item.lane
       + "; source-supplied similarity " + item.similarity + "/100"
@@ -4227,7 +4230,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   // The five full-report narrative sections follow the seven core analytical pages.
   const genreDisclosure=buildGenreReconciliationDisclosure(input);
   const releaseDisclosure=buildCampaignIdentityDisclosure(input);
-  const comparableRecordingLines=buildComparableRecordingLines(input);
+  const comparableRecordingLines=buildComparableRecordingLines(input,data);
   const comparableBlocks:Block[]=[
    ...(genreDisclosure?[paragraph("Genre direction",genreDisclosure)]:[]),
    ...(hasAssessmentCopy(a.laneHypothesis)?[paragraph("Comparable lane hypothesis",a.laneHypothesis)]:[]),
