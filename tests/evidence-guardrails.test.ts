@@ -195,6 +195,22 @@ describe("Phillo evidence guardrails", () => {
     expect(result.scorecard.tempoLaneFit.rationale).not.toContain("did not pass the confidence gate");
   });
 
+  it("does not promote a canonical key when window consensus or resolver diagnostics are weak or missing", () => {
+    const base = {
+      status: "CONFIRMED",
+      tonic: "B",
+      mode: "minor",
+      validWindowCount: 16,
+      bootstrapShare: 0.99,
+      windowAgreement: 0.5,
+      runnerUpMargin: 0.08,
+      thresholds: { minWindows: 3, minBootstrapShare: 0.8, minWindowAgreement: 0.7, minRunnerUpMargin: 0.025 },
+    };
+    expect(isReliableKey({ key: "B", mode: "minor", tonalResolution: base })).toBe(false);
+    expect(isReliableKey({ key: "B", mode: "minor", tonalResolution: { ...base, windowAgreement: 0.8 } })).toBe(true);
+    expect(isReliableKey({ key: "B", mode: "minor", tonalResolution: { ...base, windowAgreement: 0.8, bootstrapShare: undefined } })).toBe(false);
+  });
+
   it("enforces the approved key reportability floors while retaining lower provisional candidates", () => {
     expect(isReliableKey({ key: "C", mode: "major", keyConfidence: 0.8, keySegmentAgreement: 0.8 })).toBe(true);
     expect(isReliableKey({ key: "C", mode: "major", keyConfidence: 0.799, keySegmentAgreement: 0.95 })).toBe(false);
