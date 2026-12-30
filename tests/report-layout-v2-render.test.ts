@@ -2846,6 +2846,12 @@ describe("v2 final-page and executive report contracts", () => {
       similarity: 78,
       basis: "Source-linked recording identity and documented style comparison",
       source: "Authorised market research record",
+      provider: "apple_music",
+      sourceUrl: "https://music.apple.com/us/song/reference-recording/123456",
+      catalogId: "123456",
+      artist: "Reference Artist",
+      recordingTitle: "Reference Recording",
+      verificationStatus: "verified",
     }];
     expect(reportV2Render.buildComparableRecordingLines(input)).toEqual([
       "Reference Recording (2024) — Afro Soul; source-supplied similarity 78/100. Basis: Source-linked recording identity and documented style comparison. Source: Authorised market research record.",
