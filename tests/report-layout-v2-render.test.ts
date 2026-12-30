@@ -2838,6 +2838,7 @@ describe("v2 report structure and release framing regressions", () => {
 describe("v2 final-page and executive report contracts", () => {
   it("keeps long creative findings complete on the executive cover instead of clipping mid-sentence", () => {
     const input = structuredClone(philloAuditInput) as any;
+    input.assessment.creativeIdentity = "The master yields 24 candidate sections across the.";
     const brief = reportV2Render.buildExecutiveCoverBrief(input);
     expect(brief).toContain("Primary creative opportunity: Confirm the hook and section arc by listening.");
     expect(brief).not.toMatch(/Primary creative opportunity:[^.]*across the\./i);
