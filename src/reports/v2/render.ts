@@ -2274,6 +2274,15 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const defaultSummary="A&R review: "+artist+" — "+title+albumClause+". "+releaseClause+" "+identityClause+" "+keyCandidateClause+" "+keyAgreement+" "+(genre?"Primary style direction: "+genre+". ":"")+(audioDetails.length?"Recording measurements: "+audioDetails.join(", ")+". ":"Recording measurements: no reportable master-signal measurements were available; complete signal analysis before making recording-level claims. ")+signalClause+" Commercial performance, audience demand and campaign outcomes are not inferred from audio or metadata.";
  return normalizeTempoKeyCopy(sanitizeExecutiveSummaryIdentityClaims(defaultSummary,input),input,data);
 }
+export function buildComparableRecordingLines(input: AuditReportInput): string[] {
+  const comparables = adaptReportV2(input).comparables ?? [];
+  return comparables.map(item =>
+    item.title + " (" + item.year + ") — " + item.lane
+      + "; source-supplied similarity " + item.similarity + "/100"
+      + ". Basis: " + item.basis + ". Source: " + item.source + ".",
+  );
+}
+
 export function buildExecutiveCoverBrief(input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):string{
  const evidence=rec(input.evidence),assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),evidence,rec(input.tonalResolution));
  const confidence=finite(assessment.confidence)?Math.max(0,Math.min(1,Number(assessment.confidence))):null;
@@ -4218,11 +4227,15 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   // The five full-report narrative sections follow the seven core analytical pages.
   const genreDisclosure=buildGenreReconciliationDisclosure(input);
   const releaseDisclosure=buildCampaignIdentityDisclosure(input);
+  const comparableRecordingLines=buildComparableRecordingLines(input);
   const comparableBlocks:Block[]=[
    ...(genreDisclosure?[paragraph("Genre direction",genreDisclosure)]:[]),
    ...(hasAssessmentCopy(a.laneHypothesis)?[paragraph("Comparable lane hypothesis",a.laneHypothesis)]:[]),
+   ...(comparableRecordingLines.length
+     ?[list("Verified comparable recordings",comparableRecordingLines)]
+     :[paragraph("Comparable recordings","No verified, source-attributed comparable recordings were supplied for this audit. The genre and lane are working hypotheses only; no named recording comparisons, similarity scores, stream totals or playlist placements are asserted. Next step: after recording identity is confirmed, source reference recordings and document time-coded listening comparisons.")]),
    ...(arr(a.referencesToVerify).filter(hasAssessmentCopy).length
-     ?[list("Reference recordings to compare",arr(a.referencesToVerify).filter(hasAssessmentCopy),"Select verified recordings after human listening and identity checks; compare audible arrangement, vocal/instrument balance, pulse and production with time-coded notes.")]
+     ?[list("Reference recordings to source and verify",arr(a.referencesToVerify).filter(hasAssessmentCopy),"These are research tasks, not confirmed comparable records. Source each candidate, verify its release identity and document time-coded listening comparisons before using it as a reference.")]
      :[]),
    ...(hasAssessmentCopy(a.verificationMethod)?[paragraph("Comparison method",a.verificationMethod)]:[]),
    ...(releaseDisclosure?[paragraph("Release identity",releaseDisclosure)]:[])
