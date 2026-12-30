@@ -310,8 +310,8 @@ describe("zero-cost reconciled A&R intelligence", () => {
       reconciledFields: ["artist", "title", "releaseDate"],
     };
     input.evidence.metadataSources = [
-      { provider: "apple_music", artist: "Fixture Artist", title: "Fixture Track", releaseDate: "1982-11-29", catalogId: "apple-release-1", evidenceStatus: "recognized" },
-      { provider: "tidal", artist: "Fixture Artist", title: "Fixture Track", releaseDate: "1982-11-30", catalogId: "tidal-release-1", evidenceStatus: "recognized" },
+      { provider: "apple_music", artist: "Fixture Artist", title: "Fixture Track", releaseDate: "1982-11-29", catalogId: "apple-release-1", canonicalUrl: "https://music.apple.com/us/song/fixture-track/apple-release-1", evidenceStatus: "recognized" },
+      { provider: "tidal", artist: "Fixture Artist", title: "Fixture Track", releaseDate: "1982-11-30", catalogId: "tidal-release-1", canonicalUrl: "https://listen.tidal.com/track/tidal-release-1", evidenceStatus: "recognized" },
     ];
     const result = buildReconciledArIntelligence(input).releaseDate;
     expect(result.verdict).toBe("DETERMINED");
