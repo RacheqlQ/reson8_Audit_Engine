@@ -45,6 +45,8 @@ describe("shared marketing lifecycle resolver", () => {
         catalogSources: [{
           platform: "apple_music",
           catalogId: "apple-track-1",
+          artist: "Example Artist",
+          title: "Released Track",
           canonicalUrl: "https://music.apple.com/us/song/released-track/123456",
           releaseDate: "2025-08-24",
           status: "recognized",
@@ -124,6 +126,27 @@ describe("shared marketing lifecycle resolver", () => {
     expect(result.dspLinkSupplied).toBe(false);
     expect(result.identityConfidence).toBe("UNVERIFIED");
     expect(result.nextGate).toMatch(/source-linked catalogue record/i);
+  });
+
+  it("rejects a source-linked catalogue record whose artist or title differs from the reconciled identity", () => {
+    const result = resolveMarketingLifecycle({
+      evidence: {
+        reconciliation: {
+          identity: { artist: "Example Artist", title: "Released Track" },
+          reconciledFields: ["artist", "title"],
+        },
+        catalogSources: [{
+          platform: "apple_music",
+          catalogId: "apple-other-track",
+          artist: "Different Artist",
+          title: "Different Track",
+          canonicalUrl: "https://music.apple.com/us/song/different-track/123456",
+          status: "recognized",
+        }],
+      },
+      executionMode: "master",
+    });
+    expect(result.lifecycle).toBe("PRE_RELEASE");
   });
 
   it("requires reconciled artist and title fields before a catalogue record changes lifecycle", () => {
