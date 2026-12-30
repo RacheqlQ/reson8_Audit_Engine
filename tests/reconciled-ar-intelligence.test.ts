@@ -31,6 +31,33 @@ describe("zero-cost reconciled A&R intelligence", () => {
     expect(result.marketingContext.dspLinkSupplied).toBe(false);
   });
 
+  it("does not label a historical date post-release when the catalogue record belongs to a different artist or title", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.generatedAt = "2026-12-30T00:00:00.000Z";
+    input.evidence.releaseDate = "2025-08-24";
+    input.evidence.artist = "Example Artist";
+    input.evidence.title = "Released Track";
+    input.evidence.catalogSources = [{
+      platform: "apple_music",
+      catalogId: "apple-other-track",
+      artist: "Different Artist",
+      title: "Different Track",
+      canonicalUrl: "https://music.apple.com/us/song/different-track/123456",
+      releaseDate: "2025-08-24",
+      status: "recognized",
+    }];
+    input.evidence.reconciliation = {
+      identity: { artist: "Example Artist", title: "Released Track" },
+      reconciledFields: ["artist", "title", "releaseDate"],
+    };
+    const result = buildReconciledArIntelligence(input);
+    expect(result.releaseDate).toMatchObject({
+      verdict: "UNVERIFIED",
+      context: "SOURCE-REPORTED RELEASE DATE",
+    });
+    expect(result.marketingContext.lifecycle).toBe("PRE_RELEASE");
+  });
+
   it("returns all eight mandatory A&R answers with evidence boundaries", () => {
     const input = structuredClone(fullAudioFixture) as any;
     const result = buildReconciledArIntelligence(input);
