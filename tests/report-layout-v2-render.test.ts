@@ -4221,6 +4221,8 @@ describe("Page 10 arrangement reference consistency", () => {
     const line = reportV2Render.buildArrangementReferenceLine(input);
     expect(line).toMatch(/measured section intervals are shown on page 3/i);
     expect(line).toMatch(/transition cues are shown on page 3/i);
+    expect(line).toMatch(/limited segmentation coverage/i);
+    expect(line).toMatch(/2 measured intervals/i);
   });
 
   it("reports transition cues only when Page 3 can map them to a reportable sequence", () => {
