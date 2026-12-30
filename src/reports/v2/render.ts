@@ -3627,18 +3627,26 @@ export function buildProductionArrangementGuidance(input:AuditReportInput):strin
   /(?:integrated loudness|LUFS|loudness range|\bLRA\b|dynamic range)/i.test(sentence)&&
   /(?:compression|frequency spectrum|frequency balance|spectral balance)/i.test(sentence)
  );
+ // Channel count and zero-crossing rate do not establish stereo placement,
+ // width, phase coherence or mono compatibility. No validated stereo-specific
+ // measurement is currently part of this report input contract, so remove
+ // prescriptive claims in these areas rather than presenting them as findings.
+ const unsupportedStereoAdvice=rawSentences.some(sentence=>
+  /\b(?:pan|panning|stereo placement|stereo width|phase coherence|phase cancellation|mono compatibility)\b/i.test(sentence)
+ );
  const withoutUnsupportedMasterClaim=raw
   .replace(/The observed master exhibits[\s\S]*?frequency spectrum[^.]*\.?/i,"");
  const sentences=withoutUnsupportedMasterClaim.split(/(?<=[.!?])\s+(?=[A-Z])/).filter(Boolean);
  const isUnsupportedTruePeakLimiterSentence=(sentence:string)=>unsupportedTruePeakLimiterAdvice&&/true[- ]peak/i.test(sentence)&&/\blimit(?:er|ing)\b/i.test(sentence)&&
   /\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b/i.test(sentence);
  const sanitizedRaw=sentences.filter(sentence=>!isUnsupportedTruePeakLimiterSentence(sentence)).join(" ").trim();
- const unsupported=sanitizedRaw!==raw||unsupportedLoudnessInference||unsupportedTruePeakLimiterAdvice;
+ const unsupported=sanitizedRaw!==raw||unsupportedLoudnessInference||unsupportedTruePeakLimiterAdvice||unsupportedStereoAdvice;
  if(!unsupported)return raw?readerFacingCopy(raw):"No track-specific production guidance is supported. Review mix translation, vocal/instrument balance, dynamics, true peak, loudness and ending against the delivery specification, then obtain engineering sign-off; measurements alone do not certify quality.";
  const retained=sentences.filter(sentence=>
   !isUnsupportedTruePeakLimiterSentence(sentence)&&
   !(/(?:integrated loudness|LUFS|loudness range|\bLRA\b|dynamic range)/i.test(sentence)&&
-    /(?:compression|frequency spectrum|frequency balance|spectral balance)/i.test(sentence))
+    /(?:compression|frequency spectrum|frequency balance|spectral balance)/i.test(sentence))&&
+  !/\b(?:pan|panning|stereo placement|stereo width|phase coherence|phase cancellation|mono compatibility)\b/i.test(sentence)
  ).join(" ").trim();
  const loudness=finite(audio.loudnessLufs)?"Integrated loudness "+Number(audio.loudnessLufs).toFixed(2)+" LUFS":"Integrated loudness";
  const range=finite(audio.loudnessRangeLu)?"; loudness range "+Number(audio.loudnessRangeLu).toFixed(2)+" LU":"";
@@ -3649,7 +3657,10 @@ export function buildProductionArrangementGuidance(input:AuditReportInput):strin
     ?"The reported true-peak reading is "+signedReading(Number(audio.truePeakDbfs))+" dBTP; reduce output gain and remeasure against the delivery ceiling. Do not infer a limiter setting from this reading alone."
     :"Compare the true-peak reading with the delivery ceiling; adjust output gain and remeasure rather than reducing limiting by assumption.")
   :"";
- return readerFacingCopy([retained,unsupportedLoudnessInference?correction:"",truePeakCorrection].filter(Boolean).join(" "));
+ const stereoCorrection=unsupportedStereoAdvice
+  ?"Stereo placement, width, phase coherence and mono compatibility are not established by channel count or zero-crossing rate; assess these separately through stereo-specific measurement and critical listening."
+  :"";
+ return readerFacingCopy([retained,unsupportedLoudnessInference?correction:"",truePeakCorrection,stereoCorrection].filter(Boolean).join(" "));
 }
 export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  const parts:string[]=[];
