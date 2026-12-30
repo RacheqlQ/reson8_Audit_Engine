@@ -90,7 +90,7 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
       ?? text(record(item.catalogMetadata).releaseDate) ?? "").slice(0, 10);
     const sourceArtist = text(item.artist) ?? text(item.canonicalArtist);
     const sourceTitle = text(item.title) ?? text(item.trackTitle) ?? text(item.canonicalTitle);
-    const identityMatches = !expectedArtist && !expectedTitle
+    const identityMatches = (!sourceArtist && !sourceTitle) || (!expectedArtist && !expectedTitle)
       ? true
       : Boolean(expectedArtist && expectedTitle && sourceArtist && sourceTitle
         && normalizeIdentity(expectedArtist) === normalizeIdentity(sourceArtist)
