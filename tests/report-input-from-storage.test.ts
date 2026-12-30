@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildStoredAuditReportInput, compactStoredReportReplayInput } from "../src/reports/report-input-from-storage.js";
+import { resolveMarketingLifecycle } from "../src/strategy/release-lifecycle.js";
 
 describe("stored audit report input recovery", () => {
   it("rebuilds a report input from persisted audio, identity, catalog and assessment records", () => {
@@ -86,6 +87,65 @@ describe("stored audit report input recovery", () => {
     expect(input?.marketPlacement.commercialStrategy.releaseDateVerdict).toBe("UNDETERMINED");
     expect(input?.vocalAndSectionPageData).toEqual({ sections: [] });
     expect((input?.assessment as unknown as Record<string, unknown>)?.humanVocalReview).toEqual(review);
+  });
+
+  it("normalizes nested catalogue fields and canonical URLs before lifecycle evaluation", () => {
+    const input = buildStoredAuditReportInput({
+      job: {
+        id: "job-catalogue-lifecycle",
+        source_type: "master_audio",
+        completed_at: "2026-12-30T00:00:00.000Z",
+      },
+      sonicDna: { raw_features: {} },
+      assessment: { assessment: { executiveSummary: "Stored assessment." } },
+      events: [
+        {
+          event_type: "catalog_ingestion",
+          status: "recognized",
+          created_at: "2026-12-29T12:00:00.000Z",
+          payload: {
+            platform: "apple_music",
+            catalogId: "123456789",
+            canonicalUrl: "https://music.apple.com/us/song/released-track/123456789",
+            resolvedCanonicalUrl: "https://music.apple.com/us/song/released-track/123456789",
+            fields: {
+              artist: "Example Artist",
+              title: "Released Track",
+              releaseDate: "2025-08-24",
+            },
+          },
+        },
+        {
+          event_type: "evidence_reconciliation",
+          status: "reconciled",
+          payload: {
+            identity: {
+              artist: "Example Artist",
+              title: "Released Track",
+              releaseDate: "2025-08-24",
+            },
+            reconciledFields: ["artist", "title", "releaseDate"],
+            conflicts: [],
+          },
+        },
+      ],
+    });
+    expect(input?.evidence.metadataSources[0]).toMatchObject({
+      platform: "apple_music",
+      provider: "apple_music",
+      artist: "Example Artist",
+      title: "Released Track",
+      canonicalUrl: "https://music.apple.com/us/song/released-track/123456789",
+      status: "recognized",
+    });
+    expect(resolveMarketingLifecycle({
+      evidence: input!.evidence,
+      generatedAt: input!.generatedAt,
+      executionMode: "master",
+    })).toMatchObject({
+      lifecycle: "POST_RELEASE",
+      dspLinkSupplied: false,
+    });
   });
 
   it("recovers the strongest track-level catalogue event when the job snapshot contains only an ISRC lookup", () => {
