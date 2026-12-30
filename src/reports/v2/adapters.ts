@@ -200,7 +200,8 @@ function axesFrom(source: UnknownRecord | null): ReportV2Data["sonicAxes"] {
   return result;
 }
 function comparablesFrom(source: UnknownRecord | null): Comparable[] | null {
-  const raw = source?.verifiedComparables ?? source?.comparables ?? source?.marketComparables;
+  // Only explicitly verified, source-attributed records are reportable as comparables.
+  const raw = source?.verifiedComparables;
   if (!Array.isArray(raw) || raw.length === 0) return null;
   const result: Comparable[] = [];
   for (const itemValue of raw.slice(0, MAX_REPORT_COMPARABLES)) {
