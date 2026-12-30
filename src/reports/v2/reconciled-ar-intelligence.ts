@@ -1,5 +1,5 @@
 import { isReliableKey, isReliableTempo } from "../evidence-guardrails.js";
-import { isReleaseDateIndependentlyReconciled, resolveMarketingLifecycle } from "../../strategy/release-lifecycle.js";
+import { getCatalogueEvidenceSources, isReleaseDateIndependentlyReconciled, resolveMarketingLifecycle } from "../../strategy/release-lifecycle.js";
 export type ReleaseDateStatus = {
   verdict: "DETERMINED" | "UNVERIFIED";
   context: "POST-RELEASE" | "UPCOMING" | "SOURCE-REPORTED RELEASE DATE" | "RELEASE DATE NOT RECONCILED";
@@ -77,10 +77,7 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
     ?? text(releaseDateProvenance.provider)
     ?? text(record(reconciliationIdentity.fieldProvenance).releaseDate)
     ?? "";
-  const sourceRecords = [
-    ...(Array.isArray(evidence.metadataSources) ? evidence.metadataSources : []),
-    ...(Array.isArray(evidence.catalogSources) ? evidence.catalogSources : []),
-  ].map(record);
+  const sourceRecords = getCatalogueEvidenceSources(evidence).map(record);
   const expectedArtist = text(reconciliationIdentity.artist) ?? text(reconciliationIdentity.canonicalArtist) ?? text(evidence.artist);
   const expectedTitle = text(reconciliationIdentity.title) ?? text(reconciliationIdentity.canonicalTitle) ?? text(evidence.title);
   const normalizeIdentity = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
