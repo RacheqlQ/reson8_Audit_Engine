@@ -34,7 +34,7 @@ describe("shared marketing lifecycle resolver", () => {
     expect(result.lifecycle).toBe("PRE_RELEASE");
     expect(result.dspLinkSupplied).toBe(false);
     expect(result.releaseDateDetermined).toBe(true);
-    expect(result.nextGate).toMatch(/no DSP link was supplied/i);
+    expect(result.nextGate).toMatch(/historical release date is source-reconciled, but the recording is not linked to a verified catalogue identity/i);
   });
 
 
