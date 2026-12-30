@@ -180,6 +180,24 @@ describe("shared marketing lifecycle resolver", () => {
     expect(result.releaseDateDetermined).toBe(true);
   });
 
+
+  it("uses the canonical Apple Music source date when the top-level releaseDate projection is absent", () => {
+    const result = resolveMarketingLifecycle({
+      evidence: {
+        catalogSources: [
+          { platform: "apple_music", catalogId: "apple-source-date", releaseDate: "2025-08-24", status: "recognized" },
+          { platform: "tidal", catalogId: "tidal-source-date", releaseDate: "2025-08-25", status: "recognized" },
+        ],
+        reconciliation: { reconciledFields: ["releaseDate"] },
+      },
+      generatedAt: "2026-12-30T18:00:00.000Z",
+      executionMode: "master",
+    });
+    expect(result.lifecycle).toBe("POST_RELEASE");
+    expect(result.releaseDateDetermined).toBe(true);
+    expect(result.dspLinkSupplied).toBe(false);
+  });
+
   it("does not infer a released lifecycle from an unverified historical date", () => {
     const result = resolveMarketingLifecycle({
       evidence: { releaseDate: "2025-08-24" },
