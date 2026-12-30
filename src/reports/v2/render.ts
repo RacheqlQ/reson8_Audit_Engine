@@ -2302,19 +2302,22 @@ export function buildExecutiveCoverBrief(input:AuditReportInput,data:ReportV2Dat
   :opportunityCandidate||"No supported creative opportunity; complete a listening review.";
  const strength=creative.strengths[0]??"Not established; complete a human listening review.";
  const priorityRisk=creative.risks[0]??creative.businessRisks[0]??"No specific risk is evidenced; verify rights and identity.";
- const coverPhrase=(value:string,max:number)=>{
+ const coverPhrase=(value:string,max:number,fallback:string)=>{
   const clean=readerFacingCopy(sanitizePublicReportLine(value));
   const complete=completeCardCopy(clean,max);
-  return complete.length<=max?complete:boundedCardCopy(clean,max);
+  // The executive cover is a decision summary, not a place to truncate a
+  // long narrative sentence. Use a complete concise fallback when no full
+  // sentence fits the available copy budget.
+  return complete.length>0&&complete.length<=max?complete:fallback;
  };
  const evidenceBasis=hasSubmittedMasterAudio(evidence,rec(input.sonicDna))
   ?"master measurements and source records"
   :"supplied records only; audio conclusions withheld";
  const fields=[
   "Executive verdict: PROPOSED.",
-  opportunity?"Primary creative opportunity: "+coverPhrase(opportunity,60):"",
-  "Strongest evidence-backed strength: "+coverPhrase(strength,60),
-  "Priority creative or delivery risk: "+coverPhrase(priorityRisk,60),
+  opportunity?"Primary creative opportunity: "+coverPhrase(opportunity,60,"Confirm the hook and section arc by listening."): "",
+  "Strongest evidence-backed strength: "+coverPhrase(strength,60,"Not established; complete a human listening review."),
+  "Priority creative or delivery risk: "+coverPhrase(priorityRisk,60,"Verify rights, identity and master approval."),
   "Release readiness: "+(readiness?.status??"NOT ASSESSED")+".",
   "Assessment status: "+(confidence===null?"not supplied":"proposed; evidence-led")+".",
   "Evidence: "+evidenceBasis+"; no audience or commercial outcomes inferred."
