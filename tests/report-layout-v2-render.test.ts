@@ -4666,7 +4666,8 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     input.sonicDna.channels = 2;
     input.sonicDna.zeroCrossingRate = 0.116;
     const guidance = (reportV2Render as any).buildProductionArrangementGuidance(input);
-    expect(guidance).not.toMatch(/pan rhythmic elements|phase coherence/i);
+    expect(guidance).not.toMatch(/pan rhythmic elements opposite each other and check phase coherence/i);
+    expect(guidance).toMatch(/Stereo placement, width, phase coherence and mono compatibility are not established/i);
     expect(guidance).toMatch(/Refine the low-frequency instrumentation/i);
   });
 
