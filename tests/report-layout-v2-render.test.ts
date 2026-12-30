@@ -4222,22 +4222,23 @@ describe("Page 10 arrangement reference consistency", () => {
 
   it("describes section labels and transition cues only when those records are present", () => {
     const input = structuredClone(fullAudioFixture) as any;
+    const twoIntervalArrangement = {
+      status: "INFERRED_PROVISIONAL",
+      sections: [
+        { id: "S1", displayLabel: "Section 1", startSeconds: 0, endSeconds: 20 },
+        { id: "S2", displayLabel: "Section 2", startSeconds: 20, endSeconds: 40 },
+      ],
+      transitions: [
+        { id: "T1", timestampSeconds: 20, fromLabel: "Section 1", toLabel: "Section 2" },
+      ],
+      vocalSummary: { intervals: [], coverageRatio: 0 },
+    };
     input.sonicDna = {
       ...input.sonicDna,
-      vocalArrangementAnalysis: {
-        arrangementAnalysis: {
-          status: "INFERRED_PROVISIONAL",
-          sections: [
-            { id: "S1", displayLabel: "Section 1", startSeconds: 0, endSeconds: 20 },
-            { id: "S2", displayLabel: "Section 2", startSeconds: 20, endSeconds: 40 },
-          ],
-          transitions: [
-            { id: "T1", timestampSeconds: 20, fromLabel: "Section 1", toLabel: "Section 2" },
-          ],
-          vocalSummary: { intervals: [], coverageRatio: 0 },
-        },
-      },
+      vocalArrangementAnalysis: { arrangementAnalysis: twoIntervalArrangement },
     };
+    input.vocalAndSectionPageData = { arrangementAnalysis: twoIntervalArrangement };
+    input.evidence = { ...input.evidence, humanListeningReview: undefined };
     const line = reportV2Render.buildArrangementReferenceLine(input);
     expect(line).toMatch(/2 measured intervals are available/i);
     expect(line).toMatch(/transition cues are shown on page 3/i);
