@@ -2797,8 +2797,8 @@ describe("v2 report structure and release framing regressions", () => {
     };
     expect(reportV2Render.buildReleaseDateStatus(input).verdict).toBe("UNVERIFIED");
     input.evidence.metadataSources = [
-      { platform: "apple_music", catalogId: "apple-date-1", artist: "Fixture Artist", title: "Fixture Track", canonicalUrl: "https://music.apple.com/us/song/fixture-track/apple-date-1", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
-      { platform: "tidal", catalogId: "tidal-date-1", artist: "Fixture Artist", title: "Fixture Track", canonicalUrl: "https://listen.tidal.com/track/tidal-date-1", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+      { platform: "apple_music", catalogId: "1834560222", artist: "Stunixx", title: "Phillo", canonicalUrl: "https://music.apple.com/ng/album/phillo/1834560217?i=1834560222", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+      { platform: "tidal", catalogId: "tidal-date-1", artist: "Stunixx", title: "Phillo", canonicalUrl: "https://listen.tidal.com/track/tidal-date-1", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
     ];
     const determined = reportV2Render.buildReleaseDateStatus(input);
     expect(determined.verdict).toBe("DETERMINED");
