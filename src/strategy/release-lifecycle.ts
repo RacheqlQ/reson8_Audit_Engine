@@ -56,7 +56,11 @@ function hasTraceableCataloguePresence(sources: UnknownRecord[], identity: Unkno
     const providerHostMatches = (expectedHosts[provider] ?? []).some(host =>
       hostname === host || hostname.endsWith("." + host));
     const trackPath = /\/(?:track|song|recording)\/[^/?#]+/i.test(canonicalUrl);
-    return providerHostMatches && Boolean(catalogId || trackPath);
+    const trackQuery = /[?&](?:i|track_id|trackId|v)=[^&#]+/i.test(canonicalUrl);
+    // When the adapter omits artist/title, the URL itself must point to a
+    // recording, not merely an album/collection page with a catalogue ID.
+    const sourceReferenceIsTrackSpecific = sourceIdentityPresent || trackPath || trackQuery;
+    return providerHostMatches && sourceReferenceIsTrackSpecific && Boolean(catalogId || trackPath || trackQuery);
   });
 }
 
