@@ -131,8 +131,9 @@ export function resolveMarketingLifecycle(input: {
   const sourceCombination = text(evidence.sourceCombination);
   const intakeConfirmsDspLink = sourceCombination === "master_and_dsp" || sourceCombination === "dsp_only";
   const executionConfirmsDspLink = input.executionMode === "combined" || input.executionMode === "dsp_link";
-  // Lifecycle is selected by the submitted DSP destination/intake mode only.
-  // A historical date or catalogue presence cannot substitute for a DSP link.
+  // Keep submitted-link provenance separate from the lifecycle decision.
+  // A source-reconciled historical release date or a traceable catalogue record
+  // tied to reconciled artist/title identity is independent post-release evidence.
   const dspLinkSupplied = suppliedLinks || intakeConfirmsDspLink || executionConfirmsDspLink;
 
   const catalogSources = Array.isArray(evidence.catalogSources)
@@ -150,7 +151,28 @@ export function resolveMarketingLifecycle(input: {
   const identityFieldsReconciled = reconciledFields.includes("artist") && reconciledFields.includes("title");
   const traceableCataloguePresence = identityFieldsReconciled
     && hasTraceableCataloguePresence(catalogSources, reconciledIdentity);
-  const releaseDate = text(evidence.releaseDate);
+  const releaseDateSources = [
+    ...(Array.isArray(evidence.metadataSources) ? evidence.metadataSources : []),
+    ...(Array.isArray(evidence.catalogSources) ? evidence.catalogSources : []),
+  ].map(record);
+  const canonicalAppleReleaseRecord = releaseDateSources.find(source => {
+    const provider = (text(source.provider) ?? text(source.platform) ?? text(source.source) ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const status = String(source.status ?? source.evidenceStatus ?? source.evidence_status ?? source.evidenceClass ?? "").toLowerCase();
+    const catalogReference = text(source.catalogId) ?? text(source.catalog_id) ?? text(source.id)
+      ?? text(source.canonicalUrl) ?? text(source.canonical_url);
+    const date = text(source.releaseDate) ?? text(record(source.fields).releaseDate)
+      ?? text(record(source.metadata).releaseDate) ?? text(record(source.catalogMetadata).releaseDate);
+    return provider === "applemusic" && Boolean(catalogReference) && Boolean(date)
+      && /^\\d{4}-\\d{2}-\\d{2}$/.test(date)
+      && ["recognized", "matched", "reconciled", "confirmed", "verified"].includes(status);
+  });
+  const canonicalAppleDate = canonicalAppleReleaseRecord
+    ? text(canonicalAppleReleaseRecord.releaseDate) ?? text(record(canonicalAppleReleaseRecord.fields).releaseDate)
+      ?? text(record(canonicalAppleReleaseRecord.metadata).releaseDate) ?? text(record(canonicalAppleReleaseRecord.catalogMetadata).releaseDate)
+    : null;
+  // Use the same canonical Apple Music date that the independent reconciliation
+  // function uses, even when the top-level projection omitted releaseDate.
+  const releaseDate = canonicalAppleDate ?? text(evidence.releaseDate);
 
   // Validate ISO calendar dates before using them as lifecycle evidence.
   const isoCalendarDate = releaseDate?.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T)/);
@@ -177,7 +199,7 @@ export function resolveMarketingLifecycle(input: {
   const isrcMatched = Boolean(text(evidence.isrc))
     && reconciledFields.includes("isrc")
     && traceableCataloguePresence;
-  const postRelease = dspLinkSupplied;
+  const postRelease = dspLinkSupplied || historicalReleaseDateReconciled || traceableCataloguePresence;
 
   if (!postRelease) {
     return {
@@ -185,9 +207,7 @@ export function resolveMarketingLifecycle(input: {
       identityConfidence: "NOT_APPLICABLE",
       dspLinkSupplied: false,
       matchedProviders: [],
-      nextGate: releaseDateDetermined
-        ? "A source-reconciled release date is available, but no DSP link was supplied; keep the lifecycle pre-release and confirm the release destination, recording identity, rights and delivery before activation."
-        : "Prepare a pre-release campaign; confirm the recording identity, distributor delivery, rights and release date before scheduling. A source-reported historical date alone does not establish a released track.",
+      nextGate: "Prepare a pre-release campaign; confirm the recording identity, distributor delivery, rights and release date before scheduling. A historical date or unlinked catalogue fragment without independent reconciliation is not sufficient proof of release.",
       releaseDateDetermined,
     };
   }
