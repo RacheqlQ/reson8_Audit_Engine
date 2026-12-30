@@ -50,7 +50,9 @@ function catalogMetadataFromEvent(event: StoredEvent): JsonRecord {
     platform: string(payload.platform),
     catalogId: string(payload.catalogId),
     provider: string(payload.provider) || string(payload.platform),
-    evidenceStatus: string(event.status),
+    canonicalUrl: string(payload.resolvedCanonicalUrl) || string(payload.canonicalUrl) || string(payload.sourceUrl),
+    sourceUrl: string(payload.sourceUrl) || string(payload.canonicalUrl),
+    evidenceStatus: string(event.status) || string(payload.status),
     raw,
     fields,
   };
@@ -249,8 +251,8 @@ export function buildStoredAuditReportInput(input: {
     const payload = record(event.payload);
     return {
       ...payload,
-      provider: string(payload.provider) || string(payload.platform),
-      status: string(event.status) || "recorded",
+      ...catalogMetadataFromEvent(event),
+      status: string(event.status) || string(payload.status) || "recorded",
     };
   });
   const providers = unique(metadataSources.map((source) => string(source.provider)));
