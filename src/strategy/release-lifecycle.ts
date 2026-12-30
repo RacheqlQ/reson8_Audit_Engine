@@ -19,6 +19,23 @@ const hasHttpUrl = (value: unknown): boolean =>
     ? /^https?:\/\//i.test(value.trim())
     : Array.isArray(value) && value.some(item => typeof item === "string" && /^https?:\/\//i.test(item.trim()));
 
+export function isTrackSpecificCatalogueReference(value: unknown, providerValue: unknown): boolean {
+  if (typeof value !== "string") return false;
+  let url: URL;
+  try { url = new URL(value); } catch { return false; }
+  if (url.protocol !== "https:" || url.username || url.password) return false;
+  const provider = String(providerValue ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const hosts: Record<string, string[]> = {
+    spotify: ["open.spotify.com"], applemusic: ["music.apple.com"], tidal: ["tidal.com"],
+    deezer: ["deezer.com"], amazonmusic: ["music.amazon.com", "amazon.com"],
+    youtubemusic: ["music.youtube.com", "youtube.com"], musicbrainz: ["musicbrainz.org"],
+    discogs: ["discogs.com"],
+  };
+  if (!(hosts[provider] ?? []).some(host => url.hostname === host || url.hostname.endsWith("." + host))) return false;
+  return /\/(?:track|song|recording)\/[^/?#]+/i.test(url.pathname)
+    || ["i", "track_id", "trackId", "v"].some(key => Boolean(url.searchParams.get(key)));
+}
+
 function hasTraceableCataloguePresence(sources: UnknownRecord[], identity: UnknownRecord): boolean {
   const artist = text(identity.artist) ?? text(identity.canonicalArtist);
   const title = text(identity.title) ?? text(identity.canonicalTitle);
@@ -150,13 +167,16 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
   const expectedTitle = text(identity.title) ?? text(identity.canonicalTitle) ?? text(evidence.title);
   const normalizeIdentity = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
   const sourceIdentityMatches = (item: UnknownRecord) => {
-    if (!expectedArtist && !expectedTitle) return true;
     const artist = text(item.artist) ?? text(item.canonicalArtist);
     const title = text(item.title) ?? text(item.trackTitle) ?? text(item.canonicalTitle);
-    if (!artist && !title) return true;
-    return Boolean(expectedArtist && expectedTitle && artist && title
+    if (artist || title) return Boolean(expectedArtist && expectedTitle && artist && title
       && normalizeIdentity(expectedArtist) === normalizeIdentity(artist)
       && normalizeIdentity(expectedTitle) === normalizeIdentity(title));
+    if (!expectedArtist && !expectedTitle) return true;
+    const provider = item.provider ?? item.platform ?? item.source;
+    const url = item.canonicalUrl ?? item.canonical_url ?? item.sourceUrl ?? item.url;
+    const catalogId = text(item.catalogId) ?? text(item.catalog_id) ?? text(item.id);
+    return Boolean(catalogId && isTrackSpecificCatalogueReference(url, provider));
   };
   const sourceDate = (item: UnknownRecord) =>
     (text(item.releaseDate) ?? text(record(item.fields).releaseDate) ?? text(record(item.metadata).releaseDate)
