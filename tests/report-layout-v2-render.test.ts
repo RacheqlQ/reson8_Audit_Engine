@@ -4243,7 +4243,7 @@ describe("Page 10 arrangement reference consistency", () => {
     expect(line).toMatch(/2 measured intervals are available/i);
     expect(line).toMatch(/transition cues are shown on page 3/i);
     expect(line).toMatch(/limited segmentation coverage/i);
-    expect(line).not.toMatch(/complete arrangement map/i);
+    expect(line).toMatch(/does not establish a complete arrangement map/i);
     expect(line).toMatch(/2 measured intervals/i);
   });
 
