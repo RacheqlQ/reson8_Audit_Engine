@@ -58,6 +58,30 @@ describe("zero-cost reconciled A&R intelligence", () => {
     expect(result.marketingContext.lifecycle).toBe("PRE_RELEASE");
   });
 
+  it("rejects release-date claims from a non-Latin catalogue record with a different title", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.generatedAt = "2026-12-30T00:00:00.000Z";
+    input.evidence.artist = "東京アーティスト";
+    input.evidence.title = "夜の歌";
+    input.evidence.releaseDate = "2025-08-24";
+    input.evidence.reconciliation = {
+      identity: { artist: "東京アーティスト", title: "夜の歌" },
+      reconciledFields: ["artist", "title", "releaseDate"],
+    };
+    input.evidence.metadataSources = [{
+      platform: "apple_music",
+      catalogId: "non-latin-track",
+      artist: "東京アーティスト",
+      title: "朝の歌",
+      canonicalUrl: "https://music.apple.com/jp/song/non-latin-track/123456",
+      releaseDate: "2025-08-24",
+      evidenceStatus: "recognized",
+    }];
+    const result = buildReconciledArIntelligence(input);
+    expect(result.releaseDate.verdict).toBe("UNVERIFIED");
+    expect(result.marketingContext.lifecycle).toBe("PRE_RELEASE");
+  });
+
   it("returns all eight mandatory A&R answers with evidence boundaries", () => {
     const input = structuredClone(fullAudioFixture) as any;
     const result = buildReconciledArIntelligence(input);
