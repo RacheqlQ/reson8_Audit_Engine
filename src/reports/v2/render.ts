@@ -3773,6 +3773,7 @@ export function buildArrangementReferenceLine(input:AuditReportInput):string{
  const neutralOnly=sections.length>0&&sections.every(section=>/^Section(?:\s+\d+)?$/i.test(String(section.label??"").trim()));
  const sectionCopy=sections.length
   ?reviewedEnding?"Section labels and the user-reviewed Final Chorus → Outro ending are shown on page 3"
+   :sections.length===2?"Only 2 measured intervals are available; segmentation coverage is limited and does not establish a complete arrangement map on page 3"
    :neutralOnly&&sections.length===1?"Only the full-track interval is measured on page 3; no internal boundary cleared the evidence threshold, and musical roles remain unclassified"
    :neutralOnly?"Measured section intervals are shown on page 3; musical roles remain unclassified"
    :"Provisional section labels are shown on page 3"
