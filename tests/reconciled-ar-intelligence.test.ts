@@ -11,6 +11,8 @@ describe("zero-cost reconciled A&R intelligence", () => {
     input.evidence.catalogSources = [{
       platform: "apple_music",
       catalogId: "apple-track-1",
+      artist: "Example Artist",
+      title: "Released Track",
       canonicalUrl: "https://music.apple.com/us/song/released-track/123456",
       releaseDate: "2025-08-24",
       status: "recognized",
