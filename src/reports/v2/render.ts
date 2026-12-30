@@ -2308,7 +2308,9 @@ export function buildExecutiveCoverBrief(input:AuditReportInput,data:ReportV2Dat
   // The executive cover is a decision summary, not a place to truncate a
   // long narrative sentence. Use a complete concise fallback when no full
   // sentence fits the available copy budget.
-  return complete.length>0&&complete.length<=max?complete:fallback;
+  const lastWord=complete.replace(/[.!?]+$/,"").trim().split(/\s+/).at(-1)??"";
+  const incompleteEnding=/^(?:a|an|the|to|of|for|with|across|in|on|at|by|from|and|or|but|as|which|that|because|through|between|into|over|under|during|within|without|than|if|while|when|where|who|whose)$/i.test(lastWord);
+  return complete.length>0&&complete.length<=max&&!incompleteEnding?complete:fallback;
  };
  const evidenceBasis=hasSubmittedMasterAudio(evidence,rec(input.sonicDna))
   ?"master measurements and source records"
