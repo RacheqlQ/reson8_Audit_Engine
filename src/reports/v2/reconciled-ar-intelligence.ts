@@ -81,11 +81,21 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
     ...(Array.isArray(evidence.metadataSources) ? evidence.metadataSources : []),
     ...(Array.isArray(evidence.catalogSources) ? evidence.catalogSources : []),
   ].map(record);
+  const expectedArtist = text(reconciliationIdentity.artist) ?? text(reconciliationIdentity.canonicalArtist) ?? text(evidence.artist);
+  const expectedTitle = text(reconciliationIdentity.title) ?? text(reconciliationIdentity.canonicalTitle) ?? text(evidence.title);
+  const normalizeIdentity = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]/g, "");
   const dateClaims = sourceRecords.flatMap(item => {
     const provider = text(item.platform) ?? text(item.provider) ?? text(item.source);
     const date = (text(item.releaseDate) ?? text(record(item.fields).releaseDate) ?? text(record(item.metadata).releaseDate)
       ?? text(record(item.catalogMetadata).releaseDate) ?? "").slice(0, 10);
-    return provider && validCalendarDate(date)
+    const sourceArtist = text(item.artist) ?? text(item.canonicalArtist);
+    const sourceTitle = text(item.title) ?? text(item.trackTitle) ?? text(item.canonicalTitle);
+    const identityMatches = !expectedArtist && !expectedTitle
+      ? true
+      : Boolean(expectedArtist && expectedTitle && sourceArtist && sourceTitle
+        && normalizeIdentity(expectedArtist) === normalizeIdentity(sourceArtist)
+        && normalizeIdentity(expectedTitle) === normalizeIdentity(sourceTitle));
+    return provider && validCalendarDate(date) && identityMatches
       && !/^(?:reconciled_tracks|catalogue|catalog|source_returned|unknown|unavailable)$/i.test(provider)
       ? [{ provider, date }]
       : [];
@@ -135,9 +145,19 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
   }
   const auditDate = typeof generatedAt === "string" ? generatedAt.slice(0, 10) : "";
   const auditValid = validCalendarDate(auditDate);
+  const isHistorical = auditValid && date < auditDate;
+  const lifecycle = resolveMarketingLifecycle({ evidence, generatedAt });
+  if (isHistorical && lifecycle.lifecycle !== "POST_RELEASE") {
+    return {
+      verdict: "UNVERIFIED",
+      context: "SOURCE-REPORTED RELEASE DATE",
+      date,
+      source: source || "Catalogue identity not reconciled",
+    };
+  }
   return {
     verdict: "DETERMINED",
-    context: auditValid && date < auditDate ? "POST-RELEASE" : "UPCOMING",
+    context: isHistorical ? "POST-RELEASE" : "UPCOMING",
     date,
     source,
   };
