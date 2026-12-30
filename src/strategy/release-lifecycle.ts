@@ -76,7 +76,10 @@ export function getCatalogueEvidenceSources(evidenceValue: unknown): Record<stri
     ...(Array.isArray(evidence.catalogSources) ? evidence.catalogSources : []),
   ].map(record);
   const metadata = record(evidence.catalogMetadata);
+  const rawMetadata = record(metadata.raw);
   const metadataFields = {
+    ...record(record(rawMetadata.data).attributes),
+    ...rawMetadata,
     ...record(record(metadata.data).attributes),
     ...record(metadata.fields),
     ...metadata,
@@ -84,12 +87,16 @@ export function getCatalogueEvidenceSources(evidenceValue: unknown): Record<stri
   const normalizeProvider = (value: unknown) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
   const idText = (value: unknown): string | null =>
     typeof value === "number" && Number.isFinite(value) ? String(value) : text(value);
-  const provider = text(evidence.catalogPlatform) ?? text(metadata.platform) ?? text(metadata.provider);
+  const provider = text(evidence.catalogPlatform) ?? text(metadata.platform) ?? text(metadata.provider)
+    ?? text(rawMetadata.platform) ?? text(rawMetadata.provider);
   const providerKey = normalizeProvider(provider);
   const ids = [
     idText(metadataFields.catalogId),
     idText(metadataFields.trackId),
     idText(metadataFields.recordingId),
+    idText(rawMetadata.catalogId),
+    idText(rawMetadata.trackId),
+    idText(rawMetadata.recordingId),
     idText(evidence.catalogId),
   ].filter((value): value is string => Boolean(value));
   const acceptedStatuses = ["recognized", "matched", "cross_checked", "reconciled", "confirmed", "verified"];
