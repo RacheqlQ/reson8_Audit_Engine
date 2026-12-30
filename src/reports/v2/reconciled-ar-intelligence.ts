@@ -83,7 +83,7 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
   ].map(record);
   const expectedArtist = text(reconciliationIdentity.artist) ?? text(reconciliationIdentity.canonicalArtist) ?? text(evidence.artist);
   const expectedTitle = text(reconciliationIdentity.title) ?? text(reconciliationIdentity.canonicalTitle) ?? text(evidence.title);
-  const normalizeIdentity = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const normalizeIdentity = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
   const dateClaims = sourceRecords.flatMap(item => {
     const provider = text(item.platform) ?? text(item.provider) ?? text(item.source);
     const date = (text(item.releaseDate) ?? text(record(item.fields).releaseDate) ?? text(record(item.metadata).releaseDate)
