@@ -212,6 +212,12 @@ const philloText=readPdfPages(philloFullFile).text;
 if(!philloText.includes("Final Chorus")||!philloText.includes("Outro")||/Final Chorus\s*(?:→|->|to)\s*Verse 3/i.test(philloText)) {
  throw new Error("Phillo Full report lost its human-reviewed Final Chorus-to-Outro ending or introduced an unsupported transition.");
 }
+if (/upcoming\s+(?:August\s+24,?\s+2025|2025-08-24)\s+release/i.test(philloText) || /upcoming release.{0,80}2025-08-24/i.test(philloText)) {
+ throw new Error("Phillo Full report still describes its independently verified 2025 release as upcoming.");
+}
+if (/pre-release campaign.{0,120}August\s+24,?\s+2025/i.test(philloText)) {
+ throw new Error("Phillo Full report contains stale pre-release campaign instructions for an already released recording.");
+}
 const humanNatureText=readPdfPages(humanNatureFullFile).text;
 if(!/D major.{0,30}human-reviewed/i.test(humanNatureText)||/E minor.{0,30}CONFIRMED/i.test(humanNatureText)) {
  throw new Error("Human Nature Full report must preserve its reviewed D major result and must not promote the competing E minor estimate.");
