@@ -138,6 +138,7 @@ describe("stored audit report input recovery", () => {
       canonicalUrl: "https://music.apple.com/us/song/released-track/123456789",
       status: "recognized",
     });
+    expect(input?.evidence.releaseContext).toBe("POST_RELEASE");
     expect(resolveMarketingLifecycle({
       evidence: input!.evidence,
       generatedAt: input!.generatedAt,
