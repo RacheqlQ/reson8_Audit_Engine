@@ -64,6 +64,70 @@ function hasTraceableCataloguePresence(sources: UnknownRecord[], identity: Unkno
   });
 }
 
+/** Return provider records with the raw catalogue snapshot joined only to
+ * a recognized source row for the same provider + catalogue ID. This keeps
+ * raw metadata from becoming independent evidence unless its source link is
+ * also present in the audit evidence ledger.
+ */
+export function getCatalogueEvidenceSources(evidenceValue: unknown): Record<string, unknown>[] {
+  const evidence = record(evidenceValue);
+  const sources = [
+    ...(Array.isArray(evidence.metadataSources) ? evidence.metadataSources : []),
+    ...(Array.isArray(evidence.catalogSources) ? evidence.catalogSources : []),
+  ].map(record);
+  const metadata = record(evidence.catalogMetadata);
+  const metadataFields = {
+    ...record(record(metadata.data).attributes),
+    ...record(metadata.fields),
+    ...metadata,
+  };
+  const normalizeProvider = (value: unknown) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const idText = (value: unknown): string | null =>
+    typeof value === "number" && Number.isFinite(value) ? String(value) : text(value);
+  const provider = text(evidence.catalogPlatform) ?? text(metadata.platform) ?? text(metadata.provider);
+  const providerKey = normalizeProvider(provider);
+  const ids = [
+    idText(metadataFields.catalogId),
+    idText(metadataFields.trackId),
+    idText(metadataFields.recordingId),
+    idText(evidence.catalogId),
+  ].filter((value): value is string => Boolean(value));
+  const acceptedStatuses = ["recognized", "matched", "cross_checked", "reconciled", "confirmed", "verified"];
+  if (providerKey && ids.length && Object.keys(metadataFields).length) {
+    const matchingIndex = sources.findIndex(source => {
+      const sourceProvider = normalizeProvider(source.platform ?? source.provider ?? source.source);
+      const sourceId = idText(source.catalogId ?? source.catalog_id ?? source.id);
+      const status = String(source.status ?? source.evidenceStatus ?? source.evidence_status ?? source.evidenceClass ?? "").toLowerCase();
+      return sourceProvider === providerKey && Boolean(sourceId && ids.includes(sourceId))
+        && acceptedStatuses.includes(status);
+    });
+    if (matchingIndex >= 0) {
+      const matched = sources[matchingIndex];
+      sources[matchingIndex] = {
+        ...metadataFields,
+        ...matched,
+        platform: text(matched.platform) ?? provider,
+        provider: text(matched.provider) ?? provider,
+        catalogId: idText(matched.catalogId ?? matched.catalog_id ?? matched.id) ?? ids[0],
+        canonicalUrl: text(matched.canonicalUrl) ?? text(matched.sourceUrl) ?? text(matched.url)
+          ?? text(metadataFields.canonicalUrl) ?? text(metadataFields.sourceUrl),
+        sourceUrl: text(matched.sourceUrl) ?? text(matched.canonicalUrl) ?? text(metadataFields.sourceUrl),
+        artist: text(matched.artist) ?? text(metadataFields.artist) ?? text(metadataFields.artistName) ?? text(metadataFields.canonicalArtist),
+        title: text(matched.title) ?? text(metadataFields.title) ?? text(metadataFields.trackTitle)
+          ?? text(metadataFields.trackName) ?? text(metadataFields.canonicalTitle),
+        releaseDate: text(matched.releaseDate) ?? text(metadataFields.releaseDate) ?? text(metadataFields.release_date),
+        status: text(matched.status) ?? text(matched.evidenceStatus) ?? "recognized",
+        evidenceStatus: text(matched.evidenceStatus) ?? text(matched.status) ?? "recognized",
+      };
+    }
+  }
+  return sources.map(source => ({
+    ...source,
+    artist: text(source.artist) ?? text(source.artistName) ?? text(source.canonicalArtist),
+    title: text(source.title) ?? text(source.trackTitle) ?? text(source.trackName) ?? text(source.canonicalTitle),
+  }));
+}
+
 /** A recognized Apple Music catalogue record establishes the canonical
  * release date when its calendar date and catalogue reference are valid.
  * Other DSP date differences remain attributed platform context; explicit
@@ -71,10 +135,7 @@ function hasTraceableCataloguePresence(sources: UnknownRecord[], identity: Unkno
  */
 export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): boolean {
   const evidence = record(evidenceValue);
-  const sourceRecords = [
-    ...(Array.isArray(evidence.metadataSources) ? evidence.metadataSources : []),
-    ...(Array.isArray(evidence.catalogSources) ? evidence.catalogSources : []),
-  ].map(record);
+  const sourceRecords = getCatalogueEvidenceSources(evidence);
   const normalizeProvider = (value: unknown) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
   const identity = record(evidence.reconciliation).identity && typeof record(evidence.reconciliation).identity === "object"
     ? record(record(evidence.reconciliation).identity) : record(evidence.identity);
@@ -158,10 +219,7 @@ export function resolveMarketingLifecycle(input: {
   const executionConfirmsDspLink = input.executionMode === "combined" || input.executionMode === "dsp_link";
   const dspLinkSupplied = suppliedLinks || intakeConfirmsDspLink || executionConfirmsDspLink;
 
-  const catalogSources = [
-    ...(Array.isArray(evidence.catalogSources) ? evidence.catalogSources : []),
-    ...(Array.isArray(evidence.metadataSources) ? evidence.metadataSources : []),
-  ].map(record);
+  const catalogSources = getCatalogueEvidenceSources(evidence);
   const matchedProviders = catalogSources
     .filter(source => ["recognized", "matched", "cross_checked", "reconciled", "confirmed", "verified"]
       .includes(String(source.status ?? source.evidenceStatus ?? source.evidence_status ?? "").toLowerCase()))
@@ -173,8 +231,15 @@ export function resolveMarketingLifecycle(input: {
     ? reconciliation.reconciledFields
     : [];
   const identityFieldsReconciled = reconciledFields.includes("artist") && reconciledFields.includes("title");
-  const traceableCataloguePresence = identityFieldsReconciled
-    && hasTraceableCataloguePresence(catalogSources, reconciledIdentity);
+  const fieldProvenance = record(evidence.fieldProvenance ?? reconciliation.fieldProvenance);
+  const normalizeProvider = (value: unknown) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const artistProvider = normalizeProvider(fieldProvenance.artist);
+  const titleProvider = normalizeProvider(fieldProvenance.title);
+  const sameSourceIdentity = Boolean(artistProvider && artistProvider === titleProvider
+    && catalogSources.some(source => normalizeProvider(source.platform ?? source.provider) === artistProvider
+      && hasTraceableCataloguePresence([source], reconciledIdentity)));
+  const traceableCataloguePresence = (identityFieldsReconciled
+    || sameSourceIdentity) && hasTraceableCataloguePresence(catalogSources, reconciledIdentity);
   const releaseDate = text(evidence.releaseDate);
 
   const isoCalendarDate = releaseDate?.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T)/);
