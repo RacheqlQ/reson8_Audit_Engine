@@ -67,6 +67,19 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
     ...(Array.isArray(evidence.catalogSources) ? evidence.catalogSources : []),
   ].map(record);
   const normalizeProvider = (value: unknown) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const identity = record(evidence.reconciliation).identity && typeof record(evidence.reconciliation).identity === "object"
+    ? record(record(evidence.reconciliation).identity) : record(evidence.identity);
+  const expectedArtist = text(identity.artist) ?? text(identity.canonicalArtist) ?? text(evidence.artist);
+  const expectedTitle = text(identity.title) ?? text(identity.canonicalTitle) ?? text(evidence.title);
+  const normalizeIdentity = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const sourceIdentityMatches = (item: UnknownRecord) => {
+    if (!expectedArtist && !expectedTitle) return true;
+    const artist = text(item.artist) ?? text(item.canonicalArtist);
+    const title = text(item.title) ?? text(item.trackTitle) ?? text(item.canonicalTitle);
+    return Boolean(expectedArtist && expectedTitle && artist && title
+      && normalizeIdentity(expectedArtist) === normalizeIdentity(artist)
+      && normalizeIdentity(expectedTitle) === normalizeIdentity(title));
+  };
   const sourceDate = (item: UnknownRecord) =>
     (text(item.releaseDate) ?? text(record(item.fields).releaseDate) ?? text(record(item.metadata).releaseDate)
       ?? text(record(item.catalogMetadata).releaseDate) ?? "").slice(0, 10);
@@ -82,6 +95,7 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
     const status = String(item.status ?? item.evidenceStatus ?? item.evidence_status ?? item.evidenceClass ?? "").toLowerCase();
     const catalogReference = String(item.catalogId ?? item.catalog_id ?? item.id ?? item.canonicalUrl ?? item.canonical_url ?? "").trim();
     return provider === "applemusic" && validDate(sourceDate(item)) && Boolean(catalogReference)
+      && sourceIdentityMatches(item)
       && ["recognized", "matched", "reconciled", "confirmed", "verified"].includes(status);
   });
   const date = appleRecord ? sourceDate(appleRecord)
