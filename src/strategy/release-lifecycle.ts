@@ -238,7 +238,7 @@ export function resolveMarketingLifecycle(input: {
     ? reconciliation.reconciledFields
     : [];
   const identityFieldsReconciled = reconciledFields.includes("artist") && reconciledFields.includes("title");
-  const fieldProvenance = record(evidence.fieldProvenance ?? reconciliation.fieldProvenance);
+  const fieldProvenance = { ...record(reconciliation.fieldProvenance), ...record(evidence.fieldProvenance) };
   const normalizeProvider = (value: unknown) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
   const artistProvider = normalizeProvider(fieldProvenance.artist);
   const titleProvider = normalizeProvider(fieldProvenance.title);
