@@ -1206,7 +1206,12 @@ describe("evidence-led proposed arrangement contour", () => {
       ],
       vocalActivityIntervals: [],
     };
-    const proposal = reportV2Render.buildProposedArrangement(input, []);
+    const proposal = reportV2Render.buildProposedArrangement(input, [
+      { timeSeconds: 0, value: -30 },
+      { timeSeconds: 45, value: -12 },
+      { timeSeconds: 90, value: -24 },
+      { timeSeconds: 180, value: -28 },
+    ]);
     expect(proposal.segments.map(segment => segment.intensity)).toEqual([0.5,0.5,0.5,0.5,0.5,0.5]);
     expect(proposal.segments.every(segment => segment.emotion === "Dynamics not measured; emotional intent requires human listening")).toBe(true);
     expect(proposal.summary).toMatch(/not calculated because no timestamped measured master-energy series was supplied/i);
@@ -1572,6 +1577,20 @@ describe("cross-section tempo and key consistency", () => {
 });
 
 describe("candidate tempo and tonal copy alignment", () => {
+  it("reconciles undetermined tempo prose to the same provisional candidate shown on the cover", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    const data = adaptReportV2(input);
+    const normalized = reportV2Render.normalizeTempoKeyCopy(
+      "Tempo is undetermined. The tempo could not be determined definitively from the recording.",
+      input,
+      data,
+    );
+    expect(buildCoverTempoLabel(data, input)).toContain("100 BPM candidate tempo");
+    expect(normalized).toMatch(/100 BPM candidate tempo remains provisional/i);
+    expect(normalized).not.toMatch(/tempo is undetermined|tempo could not be determined/i);
+  });
+
+
   it("keeps 93 BPM and E minor explicitly provisional across cover and narrative labels", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.sonicDna = {
