@@ -842,6 +842,24 @@ describe("Circle of Fifths reportability contract", () => {
       tonalResolution: { ...confirmedResolution, status: "PROVISIONAL" },
     })).toBe(false);
   });
+
+  it("preserves legacy confirmed resolver records that predate diagnostic fields", () => {
+    expect(isReliableKey({
+      key: "E", mode: "minor", keyConfidence: 0.9, keySegmentAgreement: 0.9,
+      tonalResolution: { status: "CONFIRMED", tonic: "E", mode: "minor", candidates: [{ tonic: "E", mode: "minor", score: 0.9 }] },
+    })).toBe(true);
+  });
+
+  it("rejects weak recorded window agreement even when bootstrap share is high", () => {
+    expect(isReliableKey({
+      key: "A", mode: "major", keyConfidence: 0.99, keySegmentAgreement: 0.99,
+      tonalResolution: {
+        ...confirmedResolution, tonic: "A", candidates: [{ tonic: "A", mode: "major", score: 0.9 }],
+        bootstrapShare: 0.99, windowAgreement: 0.5, runnerUpMargin: 0.08, validWindowCount: 16,
+      },
+    })).toBe(false);
+  });
+
 });
 
 
