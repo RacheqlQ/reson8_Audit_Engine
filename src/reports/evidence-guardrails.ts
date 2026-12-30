@@ -112,10 +112,18 @@ export function isReliableKey(value: Record<string, unknown> | null | undefined)
     const minBootstrapShare = typeof thresholds.minBootstrapShare === "number" && Number.isFinite(thresholds.minBootstrapShare) ? thresholds.minBootstrapShare : 0.8;
     const minWindowAgreement = typeof thresholds.minWindowAgreement === "number" && Number.isFinite(thresholds.minWindowAgreement) ? thresholds.minWindowAgreement : 0.7;
     const minRunnerUpMargin = typeof thresholds.minRunnerUpMargin === "number" && Number.isFinite(thresholds.minRunnerUpMargin) ? thresholds.minRunnerUpMargin : 0.025;
-    const consensusConfirmed = typeof resolution.validWindowCount === "number" && resolution.validWindowCount >= minWindows
+    const diagnosticFields = ["validWindowCount", "bootstrapShare", "windowAgreement", "runnerUpMargin"];
+    const hasRecordedDiagnostics = diagnosticFields.some(field => Object.prototype.hasOwnProperty.call(resolution, field))
+      || Object.keys(thresholds).length > 0;
+    // Older persisted report inputs predate resolver diagnostics. Preserve their
+    // explicit CONFIRMED contract, but never use legacy compatibility fields to
+    // override a resolver record that contains (or declares) diagnostic fields.
+    const consensusConfirmed = !hasRecordedDiagnostics || (
+      typeof resolution.validWindowCount === "number" && resolution.validWindowCount >= minWindows
       && typeof resolution.bootstrapShare === "number" && Number.isFinite(resolution.bootstrapShare) && resolution.bootstrapShare >= minBootstrapShare
       && typeof resolution.windowAgreement === "number" && Number.isFinite(resolution.windowAgreement) && resolution.windowAgreement >= minWindowAgreement
-      && typeof resolution.runnerUpMargin === "number" && Number.isFinite(resolution.runnerUpMargin) && resolution.runnerUpMargin >= minRunnerUpMargin;
+      && typeof resolution.runnerUpMargin === "number" && Number.isFinite(resolution.runnerUpMargin) && resolution.runnerUpMargin >= minRunnerUpMargin
+    );
     return resolution.status === "CONFIRMED" && consensusConfirmed
       && typeof key === "string" && key.trim() === resolution.tonic
       && (mode === "major" || mode === "minor") && mode === resolution.mode;
