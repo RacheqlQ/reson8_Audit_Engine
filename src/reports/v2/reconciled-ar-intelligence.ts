@@ -146,15 +146,9 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
   const auditDate = typeof generatedAt === "string" ? generatedAt.slice(0, 10) : "";
   const auditValid = validCalendarDate(auditDate);
   const isHistorical = auditValid && date < auditDate;
-  const lifecycle = resolveMarketingLifecycle({ evidence, generatedAt: typeof generatedAt === "string" ? generatedAt : undefined });
-  if (isHistorical && lifecycle.lifecycle !== "POST_RELEASE") {
-    return {
-      verdict: "UNVERIFIED",
-      context: "SOURCE-REPORTED RELEASE DATE",
-      date,
-      source: source || "Catalogue identity not reconciled",
-    };
-  }
+  // Date reconciliation and campaign lifecycle are separate decisions: a
+  // source-backed date can be determined while release activation remains
+  // pre-release until the recording identity and catalogue destination align.
   return {
     verdict: "DETERMINED",
     context: isHistorical ? "POST-RELEASE" : "UPCOMING",
