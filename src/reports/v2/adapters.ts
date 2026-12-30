@@ -212,7 +212,25 @@ function comparablesFrom(source: UnknownRecord | null): Comparable[] | null {
     const similarity = item?.similarity;
     const basis = nonEmpty(item?.basis);
     const origin = nonEmpty(item?.source);
-    if (!item || !title || !(typeof year === "string" || finite(year)) || !lane || !finite(similarity) || similarity < 0 || similarity > 100 || !basis || !origin) return null;
+    const provider = nonEmpty(item?.provider)?.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const sourceUrl = nonEmpty(item?.sourceUrl) ?? nonEmpty(item?.canonicalUrl);
+    const catalogId = nonEmpty(item?.catalogId) ?? nonEmpty(item?.recordingId);
+    const sourceArtist = nonEmpty(item?.artist);
+    const sourceTitle = nonEmpty(item?.recordingTitle) ?? nonEmpty(item?.trackTitle);
+    const verification = String(item?.verificationStatus ?? item?.evidenceStatus ?? "").toLowerCase();
+    let parsedSource: URL | null = null;
+    try { if (sourceUrl) parsedSource = new URL(sourceUrl); } catch { parsedSource = null; }
+    const hosts: Record<string, string[]> = {
+      spotify: ["open.spotify.com"], applemusic: ["music.apple.com"], tidal: ["tidal.com"],
+      deezer: ["deezer.com"], amazonmusic: ["music.amazon.com", "amazon.com"],
+      youtubemusic: ["music.youtube.com", "youtube.com"], musicbrainz: ["musicbrainz.org"], discogs: ["discogs.com"],
+    };
+    const sourceHostValid = Boolean(parsedSource && parsedSource.protocol === "https:"
+      && !parsedSource.username && !parsedSource.password
+      && (hosts[provider ?? ""] ?? []).some(host => parsedSource!.hostname === host || parsedSource!.hostname.endsWith("." + host)));
+    if (!item || !title || !(typeof year === "string" || finite(year)) || !lane || !finite(similarity) || similarity < 0 || similarity > 100
+      || !basis || !origin || !sourceHostValid || !catalogId || !sourceArtist || !sourceTitle
+      || !["verified", "recognized", "cross_checked"].includes(verification)) return null;
     result.push({ title, year, lane, similarity, basis, source: origin });
   }
   return result;
