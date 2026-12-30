@@ -128,6 +128,38 @@ describe("shared marketing lifecycle resolver", () => {
     expect(result.nextGate).toMatch(/source-linked catalogue record/i);
   });
 
+  it("uses matching provider field provenance and a linked track record for master-only lifecycle", () => {
+    const result = resolveMarketingLifecycle({
+      evidence: {
+        artist: "Stunixx",
+        title: "Phillo",
+        catalogPlatform: "apple_music",
+        catalogId: "1834560222",
+        catalogMetadata: {
+          artistName: "Stunixx",
+          trackName: "Phillo",
+          releaseDate: "2025-08-24",
+          trackId: 1834560222,
+        },
+        fieldProvenance: { artist: "apple_music", title: "apple_music" },
+        catalogSources: [{
+          platform: "apple_music",
+          catalogId: "1834560222",
+          canonicalUrl: "https://music.apple.com/ng/album/phillo/1834560217?i=1834560222",
+          status: "recognized",
+        }],
+      },
+      executionMode: "master",
+      generatedAt: "2026-12-30T00:00:00.000Z",
+    });
+    expect(result).toMatchObject({
+      lifecycle: "POST_RELEASE",
+      dspLinkSupplied: false,
+      identityConfidence: "UNVERIFIED",
+      releaseDateDetermined: true,
+    });
+  });
+
   it("rejects an album-only catalogue page without a track identity", () => {
     const result = resolveMarketingLifecycle({
       evidence: {
