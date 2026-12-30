@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { AuditReportInput } from "./generate-audit-report.js";
 import { buildMarketPlacementPlan } from "../strategy/market-placement.js";
-import { isReleaseDateIndependentlyReconciled } from "../strategy/release-lifecycle.js";
+import { isReleaseDateIndependentlyReconciled, resolveMarketingLifecycle } from "../strategy/release-lifecycle.js";
 import { parseHumanKeyReview } from "../audio/tonal-resolution.js";
 
 type JsonRecord = Record<string, unknown>;
@@ -589,6 +589,10 @@ export function buildStoredAuditReportInput(input: {
     reportInputRecovery: "PERSISTED_AUDIT_REPLAY",
     ...(Object.keys(humanListeningReview).length ? { humanListeningReview: { ...humanListeningReview, revision: listeningReviewPayload.revision ?? null, submittedAt: listeningReviewPayload.submittedAt ?? null } } : {}),
   };
+  // Keep the stored projection's lifecycle aligned with the same identity +
+  // catalogue rules used by the V2 report. A source-reconciled date alone does
+  // not activate a campaign; a traceable matching catalogue record can.
+  evidence.releaseContext = resolveMarketingLifecycle({ evidence, executionMode, generatedAt }).lifecycle;
 
   const marketPlacement = buildMarketPlacementPlan({ executionMode, evidence, sonicDna, playlistDiscovery });
   const tonalResolution = record(harmonicFeatures.tonalResolution);
