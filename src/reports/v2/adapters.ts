@@ -228,8 +228,14 @@ function comparablesFrom(source: UnknownRecord | null): Comparable[] | null {
     const sourceHostValid = Boolean(parsedSource && parsedSource.protocol === "https:"
       && !parsedSource.username && !parsedSource.password
       && (hosts[provider ?? ""] ?? []).some(host => parsedSource!.hostname === host || parsedSource!.hostname.endsWith("." + host)));
+    const sourceIsTrackSpecific = Boolean(parsedSource && (
+      /\/(?:track|song|recording)\/[^/?#]+/i.test(parsedSource.pathname)
+      || ["i", "track_id", "trackId", "v"].some(key => Boolean(parsedSource.searchParams.get(key)))
+    ));
+    const normalizeIdentity = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+    const sourceTitleMatches = Boolean(title && sourceTitle && normalizeIdentity(title) === normalizeIdentity(sourceTitle));
     if (!item || !title || !(typeof year === "string" || finite(year)) || !lane || !finite(similarity) || similarity < 0 || similarity > 100
-      || !basis || !origin || !sourceHostValid || !catalogId || !sourceArtist || !sourceTitle
+      || !basis || !origin || !sourceHostValid || !sourceIsTrackSpecific || !catalogId || !sourceArtist || !sourceTitleMatches
       || !["verified", "recognized", "cross_checked"].includes(verification)) return null;
     result.push({ title, year, lane, similarity, basis, source: origin });
   }
