@@ -147,6 +147,27 @@ describe("shared marketing lifecycle resolver", () => {
     expect(result.lifecycle).toBe("PRE_RELEASE");
   });
 
+  it("does not collapse distinct non-Latin recording identities during catalogue matching", () => {
+    const result = resolveMarketingLifecycle({
+      evidence: {
+        reconciliation: {
+          identity: { artist: "東京アーティスト", title: "夜の歌" },
+          reconciledFields: ["artist", "title"],
+        },
+        catalogSources: [{
+          platform: "apple_music",
+          catalogId: "non-latin-track",
+          artist: "東京アーティスト",
+          title: "朝の歌",
+          canonicalUrl: "https://music.apple.com/jp/song/non-latin-track/123456",
+          status: "recognized",
+        }],
+      },
+      executionMode: "master",
+    });
+    expect(result.lifecycle).toBe("PRE_RELEASE");
+  });
+
   it("rejects a source-linked catalogue record whose artist or title differs from the reconciled identity", () => {
     const result = resolveMarketingLifecycle({
       evidence: {
