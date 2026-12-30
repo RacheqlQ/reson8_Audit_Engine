@@ -141,7 +141,10 @@ describe("shared marketing lifecycle resolver", () => {
           releaseDate: "2025-08-24",
           trackId: 1834560222,
         },
-        fieldProvenance: { artist: "apple_music", title: "apple_music" },
+        fieldProvenance: {},
+        reconciliation: {
+          fieldProvenance: { artist: "apple_music", title: "apple_music" },
+        },
         catalogSources: [{
           platform: "apple_music",
           catalogId: "1834560222",
