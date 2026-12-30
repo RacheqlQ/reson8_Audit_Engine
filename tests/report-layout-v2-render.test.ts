@@ -2836,6 +2836,22 @@ describe("v2 report structure and release framing regressions", () => {
 
 
 describe("v2 final-page and executive report contracts", () => {
+  it("discloses when no verified comparable recordings exist and renders source-attributed records when supplied", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    expect(reportV2Render.buildComparableRecordingLines(input)).toEqual([]);
+    input.evidence.verifiedComparables = [{
+      title: "Reference Recording",
+      year: 2024,
+      lane: "Afro Soul",
+      similarity: 78,
+      basis: "Source-linked recording identity and documented style comparison",
+      source: "Authorised market research record",
+    }];
+    expect(reportV2Render.buildComparableRecordingLines(input)).toEqual([
+      "Reference Recording (2024) — Afro Soul; source-supplied similarity 78/100. Basis: Source-linked recording identity and documented style comparison. Source: Authorised market research record.",
+    ]);
+  });
+
   it("keeps long creative findings complete on the executive cover instead of clipping mid-sentence", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.assessment.creativeIdentity = "The master yields 24 candidate sections across the.";
