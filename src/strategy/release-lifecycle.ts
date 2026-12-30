@@ -41,9 +41,12 @@ function hasTraceableCataloguePresence(sources: UnknownRecord[], identity: Unkno
     const sourceArtist = text(source.artist) ?? text(source.canonicalArtist);
     const sourceTitle = text(source.title) ?? text(source.trackTitle) ?? text(source.canonicalTitle);
     const normalizeIdentity = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]/g, "");
-    if (!canonicalUrl || !sourceArtist || !sourceTitle
-      || normalizeIdentity(sourceArtist) !== normalizeIdentity(artist)
-      || normalizeIdentity(sourceTitle) !== normalizeIdentity(title)
+    // If the provider adapter returned artist/title, require an exact normalized
+    // match. Some recognized catalogue adapters expose only a track ID + canonical
+    // URL; those remain usable only alongside reconciled artist/title identity here.
+    if (!canonicalUrl
+      || (sourceArtist && normalizeIdentity(sourceArtist) !== normalizeIdentity(artist))
+      || (sourceTitle && normalizeIdentity(sourceTitle) !== normalizeIdentity(title))
       || !["recognized", "matched", "cross_checked", "reconciled", "confirmed", "verified"].includes(status)) return false;
     const match = canonicalUrl.match(/^https:\/\/([^/?#]+)(?:[/?#]|$)/i);
     if (!match || match[1].includes("@")) return false;
@@ -76,6 +79,7 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
     if (!expectedArtist && !expectedTitle) return true;
     const artist = text(item.artist) ?? text(item.canonicalArtist);
     const title = text(item.title) ?? text(item.trackTitle) ?? text(item.canonicalTitle);
+    if (!artist && !title) return true;
     return Boolean(expectedArtist && expectedTitle && artist && title
       && normalizeIdentity(expectedArtist) === normalizeIdentity(artist)
       && normalizeIdentity(expectedTitle) === normalizeIdentity(title));
