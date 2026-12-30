@@ -226,8 +226,8 @@ describe("zero-cost reconciled A&R intelligence", () => {
     input.evidence.fieldProvenance.releaseDate = "apple_music";
     expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("UNVERIFIED");
     input.evidence.metadataSources = [
-      { platform: "apple_music", catalogId: "apple-release-1", artist: "Fixture Artist", title: "Fixture Track", releaseDate: "1982-11-30", evidenceStatus: "recognized" },
-      { platform: "tidal", catalogId: "tidal-release-1", artist: "Fixture Artist", title: "Fixture Track", releaseDate: "1982-11-30", evidenceStatus: "recognized" },
+      { platform: "apple_music", catalogId: "apple-release-1", artist: "Fixture Artist", title: "Fixture Track", canonicalUrl: "https://music.apple.com/us/song/fixture-track/apple-release-1", releaseDate: "1982-11-30", evidenceStatus: "recognized" },
+      { platform: "tidal", catalogId: "tidal-release-1", artist: "Fixture Artist", title: "Fixture Track", canonicalUrl: "https://listen.tidal.com/track/tidal-release-1", releaseDate: "1982-11-30", evidenceStatus: "recognized" },
     ];
     expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("DETERMINED");
   });
@@ -479,8 +479,8 @@ describe("release-date reconciliation versus platform availability context", () 
       releaseContextDifferences: [{ field: "releaseDate", values: ["2025-08-24", "2025-08-25"] }],
     };
     input.evidence.metadataSources = [
-      { platform: "apple_music", catalogId: "apple-availability", artist: "Fixture Artist", title: "Fixture Track", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
-      { platform: "tidal", catalogId: "tidal-availability", artist: "Fixture Artist", title: "Fixture Track", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+      { platform: "apple_music", catalogId: "apple-availability", artist: "Fixture Artist", title: "Fixture Track", canonicalUrl: "https://music.apple.com/us/song/fixture-track/apple-availability", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
+      { platform: "tidal", catalogId: "tidal-availability", artist: "Fixture Artist", title: "Fixture Track", canonicalUrl: "https://listen.tidal.com/track/tidal-availability", releaseDate: "2025-08-24", evidenceStatus: "recognized" },
     ];
     input.evidence.catalogSources = [];
     expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("DETERMINED");
