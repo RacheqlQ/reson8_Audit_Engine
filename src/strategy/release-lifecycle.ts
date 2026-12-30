@@ -131,8 +131,9 @@ export function resolveMarketingLifecycle(input: {
   const sourceCombination = text(evidence.sourceCombination);
   const intakeConfirmsDspLink = sourceCombination === "master_and_dsp" || sourceCombination === "dsp_only";
   const executionConfirmsDspLink = input.executionMode === "combined" || input.executionMode === "dsp_link";
-  // Lifecycle is selected by the submitted DSP destination/intake mode only.
-  // A historical date or catalogue presence cannot substitute for a DSP link.
+  // Keep submitted-link provenance separate from the lifecycle decision.
+  // A source-reconciled historical release date or a traceable catalogue record
+  // tied to reconciled artist/title identity is independent post-release evidence.
   const dspLinkSupplied = suppliedLinks || intakeConfirmsDspLink || executionConfirmsDspLink;
 
   const catalogSources = Array.isArray(evidence.catalogSources)
@@ -177,7 +178,7 @@ export function resolveMarketingLifecycle(input: {
   const isrcMatched = Boolean(text(evidence.isrc))
     && reconciledFields.includes("isrc")
     && traceableCataloguePresence;
-  const postRelease = dspLinkSupplied;
+  const postRelease = dspLinkSupplied || historicalReleaseDateReconciled || traceableCataloguePresence;
 
   if (!postRelease) {
     return {
@@ -185,9 +186,7 @@ export function resolveMarketingLifecycle(input: {
       identityConfidence: "NOT_APPLICABLE",
       dspLinkSupplied: false,
       matchedProviders: [],
-      nextGate: releaseDateDetermined
-        ? "A source-reconciled release date is available, but no DSP link was supplied; keep the lifecycle pre-release and confirm the release destination, recording identity, rights and delivery before activation."
-        : "Prepare a pre-release campaign; confirm the recording identity, distributor delivery, rights and release date before scheduling. A source-reported historical date alone does not establish a released track.",
+      nextGate: "Prepare a pre-release campaign; confirm the recording identity, distributor delivery, rights and release date before scheduling. A historical date or unlinked catalogue fragment without independent reconciliation is not sufficient proof of release.",
       releaseDateDetermined,
     };
   }
