@@ -146,7 +146,7 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
   const auditDate = typeof generatedAt === "string" ? generatedAt.slice(0, 10) : "";
   const auditValid = validCalendarDate(auditDate);
   const isHistorical = auditValid && date < auditDate;
-  const lifecycle = resolveMarketingLifecycle({ evidence, generatedAt });
+  const lifecycle = resolveMarketingLifecycle({ evidence, generatedAt: typeof generatedAt === "string" ? generatedAt : undefined });
   if (isHistorical && lifecycle.lifecycle !== "POST_RELEASE") {
     return {
       verdict: "UNVERIFIED",
