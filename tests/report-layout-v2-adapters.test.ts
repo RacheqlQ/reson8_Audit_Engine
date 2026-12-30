@@ -112,6 +112,20 @@ describe("v2 read-only evidence adapters", () => {
     expect(data.hasVerifiedCommercialEvidence).toBe(true);
   });
 
+  it("does not promote unverified comparable suggestions into source-backed references", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.comparables = [{
+      title: "Unverified Reference",
+      year: 2024,
+      lane: "Afro Soul",
+      similarity: 80,
+      basis: "Unverified narrative suggestion",
+      source: "model suggestion",
+    }];
+    input.evidence.marketComparables = input.evidence.comparables;
+    expect(adaptReportV2(input).comparables).toBeNull();
+  });
+
   it("rejects incomplete five-axis data, unsourced comparables and non-monotonic time series", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.sonicDna = {
