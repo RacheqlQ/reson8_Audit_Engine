@@ -798,7 +798,7 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
  if(/CANDIDATE/i.test(tempo)){
   const phrase=tempo.replace(/\s*·\s*CANDIDATE/i," candidate tempo");
   const escaped=escapeRegex(phrase);
-  const candidateSentence="The measured "+phrase+" remains provisional because transient prominence is below threshold and half-time/double-time interpretations remain supported.";
+  const candidateSentence="The measured "+phrase+" remains provisional; it is not a confirmed tempo.";
   result=result.replace(/(?:tempo(?: and (?:confidence|reliability))? metrics?|tempo)\s+(?:is\s+)?(?:not confirmed|unconfirmed|undetermined|not determined|not established|could not be fully determined|could not be determined(?: definitively)?|unavailable)[^.]*\.?/gi,candidateSentence);
   result=result.replace(new RegExp(escaped+"\s+remains possible","gi"),phrase+" remains provisional");
   result=result.replace(/without confirmed tempo markers/gi,"with the measured "+phrase);
