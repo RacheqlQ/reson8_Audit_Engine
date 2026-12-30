@@ -1588,6 +1588,7 @@ describe("candidate tempo and tonal copy alignment", () => {
     expect(buildCoverTempoLabel(data, input)).toContain("100 BPM candidate tempo");
     expect(normalized).toMatch(/100 BPM candidate tempo remains provisional/i);
     expect(normalized).not.toMatch(/tempo is undetermined|tempo could not be determined/i);
+    expect(normalized).not.toMatch(/transient prominence is below threshold|half-time\/double-time interpretations remain supported/i);
   });
 
 
