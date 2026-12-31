@@ -1242,7 +1242,7 @@ export function createSupabaseAuditStore(
         for (let offset = 0; ; offset += ACCOUNT_AUDIT_PAGE_SIZE) {
           const { data: page, error: eventsError } = await admin.from("audit_events")
             .select("audit_job_id,created_at").in("audit_job_id", idPage)
-            .in("event_type", ["audit_retry_requested", "processing_claimed", "processing_started", "audit_completed", "audit_failed", "report_generated", "catalog_links_submitted"])
+            .in("event_type", ["audit_retry_requested", "processing_claimed", "processing_started", "audit_completed", "audit_failed", "report_generated", "catalog_links_submitted", "human_listening_review", "human_listening_review_regenerated", "human_key_review"])
             .order("created_at", { ascending: false })
             .range(offset, offset + ACCOUNT_AUDIT_PAGE_SIZE - 1);
           if (eventsError) throw new Error("Unable to read account audit activity");
