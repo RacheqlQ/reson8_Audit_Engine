@@ -357,6 +357,9 @@ describe("account audit history activity ordering", () => {
         ]), { status: 200, headers: { "content-type": "application/json" } });
       }
       if (url.pathname.endsWith("/rest/v1/audit_events")) {
+        expect(url.searchParams.get("event_type")).toBe(
+          "in.(audit_retry_requested,processing_claimed,processing_started,audit_completed,audit_failed,report_generated,catalog_links_submitted,human_listening_review,human_listening_review_regenerated,human_key_review)",
+        );
         return new Response(JSON.stringify([
           { audit_job_id: "retried-old-job", created_at: "2026-12-22T12:52:27.000Z" },
           { audit_job_id: "newer-job", created_at: "2026-12-19T04:47:00.000Z" },
