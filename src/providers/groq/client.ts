@@ -155,19 +155,7 @@ const SYSTEM_PROMPT = [
  * source reconciliation; it never recalculates detector confidence or
  * upgrades provisional signal hypotheses into verified facts.
  */
-const REASONING_SEQUENCE_CONTRACT = [
-  "REASONING ORDER: DETECT, RECONCILE, INTERPRET, DECIDE, THEN REPORT.",
-  "DETECT: treat Sonic DNA and arrangement outputs as the only source of measured audio facts. Preserve detector method, units, time window, provenance, candidate values, confidence diagnostics, abstention reasons and limitations. Do not reconstruct measurements from prose or metadata.",
-  "RECONCILE: compare evidence field by field across uploaded-master measurements, named provider records, supplied information, dated research and human review. Keep recording identity separate from release identity. Preserve every material conflict and its source; do not silently choose a convenient value. Missing evidence is unknown, not a negative finding.",
-  "INTERPRET: make a creative or strategic inference only after identifying the supporting evidence and any counter-evidence. Label it INFERRED, distinguish it from OBSERVED/RECOGNIZED/RECONCILED facts, and explain the implication for this recording. General industry practice is context, never track-specific evidence.",
-  "DECIDE: recommendations must state the finding, evidence, reason, priority, expected benefit, dependency and decision gate wherever the existing schema allows. Separate analytical confidence from business priority. Do not infer commercial demand, audience or market fit from audio measurements.",
-  "THEN REPORT: every narrative field must agree with the same reconciled evidence. Use exact source-attributed dates and identity status consistently across lifecycle, executive summary, commercial strategy and action plan. Do not let one report section contradict another.",
-  "A detected boundary is not proof of a named musical role. A repeated motif is not automatically a chorus. Preserve measured boundaries while keeping unsupported roles neutral or provisional. Never import another recording's labels, boundaries or arrangement into this recording.",
-  "Mixed-master vocal-band, F0, formant, modulation or periodicity cues are signal proxies, not proof of human voice. Never claim confirmed vocals, singer identity, lyrics, language, singing/rap, lead/backing or delivery quality from those proxies. Keep instrumental lookalikes and ambiguous intervals uncertain.",
-  "Confidence scores are not calibrated probabilities unless explicitly validated against independent, rights-cleared human reference annotations for the relevant task and recording population. Do not describe detector confidence as accuracy or probability.",
-  "Human corrections apply only to the explicitly corrected finding and its dependent conclusions. Preserve the machine result, reviewer correction, timestamp, reason and report-version lineage; do not rewrite unrelated findings.",
-  "Do not add fixed thresholds, genre priors, Western song-form assumptions or artist-specific exceptions in narrative reasoning. Abstain when the evidence is insufficient and specify the exact evidence or listening/research action needed to resolve it."
-].join(" ");
+const REASONING_SEQUENCE_CONTRACT = "DETECT→RECONCILE→INTERPRET→DECIDE→REPORT. Use Sonic DNA/arrangement outputs for measured audio facts; retain methods, windows, provenance, confidence diagnostics and abstentions. Reconcile each field across the master, named providers, user data, research and human review; separate recording from release identity, show conflicts and keep missing evidence unknown. Label creative/commercial conclusions INFERRED with evidence, counter-evidence and implications; industry practice is context only. Recommendations state finding, rationale, priority, benefit, dependency and decision gate; confidence differs from priority. Keep all report sections consistent. Boundaries do not prove roles; repeated motifs do not prove choruses. Mixed-master vocal/F0/formant/modulation cues do not prove human vocals or singer/lyric/delivery attributes. Confidence is not probability without independent rights-cleared validation. Scope human corrections to the finding and dependent conclusions; preserve history. No artist/genre exceptions or unsupported thresholds; abstain and state what evidence would resolve uncertainty.";
 const MARKET_SYSTEM_PROMPT = [
   "Use supplied evidence only. Never invent streams, sales, revenue, playlist placements, curator relationships, audience metrics, demand, label interest or commercial outcomes. DSP/catalog links are not audio; metadata does not establish sound.",
   "Evidence labels: OBSERVED=uploaded-master measurement; RECOGNIZED=one named provider; RECONCILED=2+ independent agreeing sources; INFERRED=groq_assessment; INDUSTRY PRACTICE=general guidance, not a track fact. Name actual sources and preserve conflicts.",
@@ -1638,11 +1626,12 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       "Never fabricate a section, arrangement role, instrument, mix fault, key, date, anniversary, audience, campaign concept, partner, playlist, target, KPI or owner."
     ].join(" ");
     const messages = [
-      { role: "system", content: (groupName === "evidence-score" ? EVIDENCE_SCORE_SYSTEM_PROMPT : groupName === "production" ? PRODUCTION_SYSTEM_PROMPT : groupName === "narrative" ? NARRATIVE_SYSTEM_PROMPT : groupName === "promotion" ? PROMOTION_SYSTEM_PROMPT : groupName === "label-fit" ? LABEL_FIT_SYSTEM_PROMPT : MARKET_SYSTEM_PROMPT) + " " + REASONING_SEQUENCE_CONTRACT + " " + sharedEvidenceBoundedContract + " " + instructions + " " + wordContractGuidance + (fallbackMode ? "" : " " + schemaConstraintGuidance) + schemaGuidance },
+      { role: "system", content: (groupName === "evidence-score" ? EVIDENCE_SCORE_SYSTEM_PROMPT : groupName === "production" ? PRODUCTION_SYSTEM_PROMPT : groupName === "narrative" ? NARRATIVE_SYSTEM_PROMPT : groupName === "promotion" ? PROMOTION_SYSTEM_PROMPT : groupName === "label-fit" ? LABEL_FIT_SYSTEM_PROMPT : MARKET_SYSTEM_PROMPT) + " Apply the reasoningContract supplied in the assessment payload in its stated order. " + sharedEvidenceBoundedContract + " " + instructions + " " + wordContractGuidance + (fallbackMode ? "" : " " + schemaConstraintGuidance) + schemaGuidance },
       {
         role: "user",
         content: JSON.stringify({
           promptVersion: GROQ_PROMPT_VERSION,
+          reasoningContract: REASONING_SEQUENCE_CONTRACT,
           sectionGroup: groupName,
           evidence: compactPromptValue(compactEvidenceForGroq(input.evidence, groupName)),
           sonicDna: sonicDnaForGroup,
