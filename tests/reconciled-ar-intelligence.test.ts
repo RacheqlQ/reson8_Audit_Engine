@@ -77,6 +77,26 @@ describe("zero-cost reconciled A&R intelligence", () => {
     expect(result.marketingContext.lifecycle).toBe("PRE_RELEASE");
   });
 
+  it("does not accept a date-only provider record without a track-specific catalogue reference", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.generatedAt = "2026-12-30T00:00:00.000Z";
+    input.evidence.artist = "Example Artist";
+    input.evidence.title = "Released Track";
+    input.evidence.releaseDate = "2025-08-24";
+    input.evidence.catalogSources = [{
+      platform: "apple_music", catalogId: "apple-unlinked",
+      releaseDate: "2025-08-24", status: "recognized",
+    }];
+    input.evidence.reconciliation = {
+      identity: { artist: "Example Artist", title: "Released Track" },
+      reconciledFields: ["artist", "title", "releaseDate"],
+    };
+    const result = buildReconciledArIntelligence(input);
+    expect(result.releaseDate.verdict).toBe("UNVERIFIED");
+    expect(result.releaseDate.context).toBe("SOURCE-REPORTED RELEASE DATE");
+    expect(result.marketingContext.lifecycle).toBe("PRE_RELEASE");
+  });
+
   it("rejects release-date claims from a non-Latin catalogue record with a different title", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.generatedAt = "2026-12-30T00:00:00.000Z";
@@ -290,8 +310,8 @@ describe("zero-cost reconciled A&R intelligence", () => {
       reconciledFields: ["artist", "title", "releaseDate"],
     };
     input.evidence.metadataSources = [
-      { provider: "apple_music", artist: "Fixture Artist", title: "Fixture Track", releaseDate: "1982-11-29", catalogId: "apple-release-1", evidenceStatus: "recognized" },
-      { provider: "tidal", artist: "Fixture Artist", title: "Fixture Track", releaseDate: "1982-11-30", catalogId: "tidal-release-1", evidenceStatus: "recognized" },
+      { provider: "apple_music", artist: "Fixture Artist", title: "Fixture Track", releaseDate: "1982-11-29", catalogId: "apple-release-1", canonicalUrl: "https://music.apple.com/us/song/fixture-track/apple-release-1", evidenceStatus: "recognized" },
+      { provider: "tidal", artist: "Fixture Artist", title: "Fixture Track", releaseDate: "1982-11-30", catalogId: "tidal-release-1", canonicalUrl: "https://listen.tidal.com/track/tidal-release-1", evidenceStatus: "recognized" },
     ];
     const result = buildReconciledArIntelligence(input).releaseDate;
     expect(result.verdict).toBe("DETERMINED");

@@ -798,8 +798,8 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
  if(/CANDIDATE/i.test(tempo)){
   const phrase=tempo.replace(/\s*·\s*CANDIDATE/i," candidate tempo");
   const escaped=escapeRegex(phrase);
-  const candidateSentence="The measured "+phrase+" remains provisional because transient prominence is below threshold and half-time/double-time interpretations remain supported.";
-  result=result.replace(/(?:tempo(?: and (?:confidence|reliability))? metrics?|tempo)\s+(?:is\s+)?(?:not confirmed|unconfirmed|could not be fully determined|could not be determined(?: definitively)?|unavailable)[^.]*\.?/gi,candidateSentence);
+  const candidateSentence="The measured "+phrase+" remains provisional; it is not a confirmed tempo.";
+  result=result.replace(/(?:tempo(?: and (?:confidence|reliability))? metrics?|tempo)\s+(?:is\s+)?(?:not confirmed|unconfirmed|undetermined|not determined|not established|could not be fully determined|could not be determined(?: definitively)?|unavailable)[^.]*\.?/gi,candidateSentence);
   result=result.replace(new RegExp(escaped+"\s+remains possible","gi"),phrase+" remains provisional");
   result=result.replace(/without confirmed tempo markers/gi,"with the measured "+phrase);
   result=result.replace(/rhythm-based curation parameters temporarily unverified/gi,"rhythm-based curation should treat "+phrase+" as provisional");
@@ -881,7 +881,10 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  const vocalPageData=rec(input.vocalAndSectionPageData),persistedVocal=rec(audio.vocalArrangementAnalysis),legacyVocal=rec(audio.vocalFeatures);
  const measuredModel=buildPage8EnergyContourModel(input);
  const measuredSeries:TimedPoint[]=measuredModel.original.points.filter(point=>finite(point.timeSeconds)).map(point=>({timeSeconds:Number(point.timeSeconds),value:point.energy}));
- const energySeries:TimedPoint[]=!hasMasterAudio?[]:chartSeries!==undefined&&chartSeries!==null?chartSeries:measuredSeries;
+ // An optional caller-provided chart projection is usable only when the
+ // persisted uploaded-master evidence independently contains a valid measured
+ // timestamped series. A projection alone cannot establish measurement provenance.
+ const energySeries:TimedPoint[]=!hasMasterAudio||!measuredModel.original.available?[]:chartSeries!==undefined&&chartSeries!==null?chartSeries:measuredSeries;
  let energyMin=Infinity,energyMax=-Infinity;
  for(const point of energySeries){if(point.value<energyMin)energyMin=point.value;if(point.value>energyMax)energyMax=point.value;}
  if(!Number.isFinite(energyMin)||!Number.isFinite(energyMax)){energyMin=0;energyMax=0;}
@@ -3624,18 +3627,26 @@ export function buildProductionArrangementGuidance(input:AuditReportInput):strin
   /(?:integrated loudness|LUFS|loudness range|\bLRA\b|dynamic range)/i.test(sentence)&&
   /(?:compression|frequency spectrum|frequency balance|spectral balance)/i.test(sentence)
  );
+ // Channel count and zero-crossing rate do not establish stereo placement,
+ // width, phase coherence or mono compatibility. No validated stereo-specific
+ // measurement is currently part of this report input contract, so remove
+ // prescriptive claims in these areas rather than presenting them as findings.
+ const unsupportedStereoAdvice=rawSentences.some(sentence=>
+  /\b(?:pan|panning|stereo placement|stereo width|phase coherence|phase cancellation|mono compatibility)\b/i.test(sentence)
+ );
  const withoutUnsupportedMasterClaim=raw
   .replace(/The observed master exhibits[\s\S]*?frequency spectrum[^.]*\.?/i,"");
  const sentences=withoutUnsupportedMasterClaim.split(/(?<=[.!?])\s+(?=[A-Z])/).filter(Boolean);
  const isUnsupportedTruePeakLimiterSentence=(sentence:string)=>unsupportedTruePeakLimiterAdvice&&/true[- ]peak/i.test(sentence)&&/\blimit(?:er|ing)\b/i.test(sentence)&&
   /\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b/i.test(sentence);
  const sanitizedRaw=sentences.filter(sentence=>!isUnsupportedTruePeakLimiterSentence(sentence)).join(" ").trim();
- const unsupported=sanitizedRaw!==raw||unsupportedLoudnessInference||unsupportedTruePeakLimiterAdvice;
+ const unsupported=sanitizedRaw!==raw||unsupportedLoudnessInference||unsupportedTruePeakLimiterAdvice||unsupportedStereoAdvice;
  if(!unsupported)return raw?readerFacingCopy(raw):"No track-specific production guidance is supported. Review mix translation, vocal/instrument balance, dynamics, true peak, loudness and ending against the delivery specification, then obtain engineering sign-off; measurements alone do not certify quality.";
  const retained=sentences.filter(sentence=>
   !isUnsupportedTruePeakLimiterSentence(sentence)&&
   !(/(?:integrated loudness|LUFS|loudness range|\bLRA\b|dynamic range)/i.test(sentence)&&
-    /(?:compression|frequency spectrum|frequency balance|spectral balance)/i.test(sentence))
+    /(?:compression|frequency spectrum|frequency balance|spectral balance)/i.test(sentence))&&
+  !/\b(?:pan|panning|stereo placement|stereo width|phase coherence|phase cancellation|mono compatibility)\b/i.test(sentence)
  ).join(" ").trim();
  const loudness=finite(audio.loudnessLufs)?"Integrated loudness "+Number(audio.loudnessLufs).toFixed(2)+" LUFS":"Integrated loudness";
  const range=finite(audio.loudnessRangeLu)?"; loudness range "+Number(audio.loudnessRangeLu).toFixed(2)+" LU":"";
@@ -3646,7 +3657,10 @@ export function buildProductionArrangementGuidance(input:AuditReportInput):strin
     ?"The reported true-peak reading is "+signedReading(Number(audio.truePeakDbfs))+" dBTP; reduce output gain and remeasure against the delivery ceiling. Do not infer a limiter setting from this reading alone."
     :"Compare the true-peak reading with the delivery ceiling; adjust output gain and remeasure rather than reducing limiting by assumption.")
   :"";
- return readerFacingCopy([retained,unsupportedLoudnessInference?correction:"",truePeakCorrection].filter(Boolean).join(" "));
+ const stereoCorrection=unsupportedStereoAdvice
+  ?"Stereo placement, width, phase coherence and mono compatibility are not established by channel count or zero-crossing rate; assess these separately through stereo-specific measurement and critical listening."
+  :"";
+ return readerFacingCopy([retained,unsupportedLoudnessInference?correction:"",truePeakCorrection,stereoCorrection].filter(Boolean).join(" "));
 }
 export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  const parts:string[]=[];
@@ -3773,6 +3787,7 @@ export function buildArrangementReferenceLine(input:AuditReportInput):string{
  const neutralOnly=sections.length>0&&sections.every(section=>/^Section(?:\s+\d+)?$/i.test(String(section.label??"").trim()));
  const sectionCopy=sections.length
   ?reviewedEnding?"Section labels and the user-reviewed Final Chorus → Outro ending are shown on page 3"
+   :sections.length===2?"Only 2 measured intervals are available; segmentation coverage is limited and does not establish a complete arrangement map on page 3"
    :neutralOnly&&sections.length===1?"Only the full-track interval is measured on page 3; no internal boundary cleared the evidence threshold, and musical roles remain unclassified"
    :neutralOnly?"Measured section intervals are shown on page 3; musical roles remain unclassified"
    :"Provisional section labels are shown on page 3"

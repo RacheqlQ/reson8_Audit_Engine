@@ -1206,7 +1206,12 @@ describe("evidence-led proposed arrangement contour", () => {
       ],
       vocalActivityIntervals: [],
     };
-    const proposal = reportV2Render.buildProposedArrangement(input, []);
+    const proposal = reportV2Render.buildProposedArrangement(input, [
+      { timeSeconds: 0, value: -30 },
+      { timeSeconds: 45, value: -12 },
+      { timeSeconds: 90, value: -24 },
+      { timeSeconds: 180, value: -28 },
+    ]);
     expect(proposal.segments.map(segment => segment.intensity)).toEqual([0.5,0.5,0.5,0.5,0.5,0.5]);
     expect(proposal.segments.every(segment => segment.emotion === "Dynamics not measured; emotional intent requires human listening")).toBe(true);
     expect(proposal.summary).toMatch(/not calculated because no timestamped measured master-energy series was supplied/i);
@@ -1572,6 +1577,21 @@ describe("cross-section tempo and key consistency", () => {
 });
 
 describe("candidate tempo and tonal copy alignment", () => {
+  it("reconciles undetermined tempo prose to the same provisional candidate shown on the cover", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    const data = adaptReportV2(input);
+    const normalized = reportV2Render.normalizeTempoKeyCopy(
+      "Tempo is undetermined. The tempo could not be determined definitively from the recording.",
+      input,
+      data,
+    );
+    expect(buildCoverTempoLabel(data, input)).toContain("100 BPM candidate tempo");
+    expect(normalized).toMatch(/100 BPM candidate tempo remains provisional/i);
+    expect(normalized).not.toMatch(/tempo is undetermined|tempo could not be determined/i);
+    expect(normalized).not.toMatch(/transient prominence is below threshold|half-time\/double-time interpretations remain supported/i);
+  });
+
+
   it("keeps 93 BPM and E minor explicitly provisional across cover and narrative labels", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.sonicDna = {
@@ -2846,6 +2866,12 @@ describe("v2 final-page and executive report contracts", () => {
       similarity: 78,
       basis: "Source-linked recording identity and documented style comparison",
       source: "Authorised market research record",
+      provider: "apple_music",
+      sourceUrl: "https://music.apple.com/us/song/reference-recording/123456",
+      catalogId: "123456",
+      artist: "Reference Artist",
+      recordingTitle: "Reference Recording",
+      verificationStatus: "verified",
     }];
     expect(reportV2Render.buildComparableRecordingLines(input)).toEqual([
       "Reference Recording (2024) — Afro Soul; source-supplied similarity 78/100. Basis: Source-linked recording identity and documented style comparison. Source: Authorised market research record.",
@@ -4196,25 +4222,29 @@ describe("Page 10 arrangement reference consistency", () => {
 
   it("describes section labels and transition cues only when those records are present", () => {
     const input = structuredClone(fullAudioFixture) as any;
+    const twoIntervalArrangement = {
+      status: "INFERRED_PROVISIONAL",
+      sections: [
+        { id: "S1", displayLabel: "Section 1", startSeconds: 0, endSeconds: 20 },
+        { id: "S2", displayLabel: "Section 2", startSeconds: 20, endSeconds: 40 },
+      ],
+      transitions: [
+        { id: "T1", timestampSeconds: 20, fromLabel: "Section 1", toLabel: "Section 2" },
+      ],
+      vocalSummary: { intervals: [], coverageRatio: 0 },
+    };
     input.sonicDna = {
       ...input.sonicDna,
-      vocalArrangementAnalysis: {
-        arrangementAnalysis: {
-          status: "INFERRED_PROVISIONAL",
-          sections: [
-            { id: "S1", displayLabel: "Section 1", startSeconds: 0, endSeconds: 20 },
-            { id: "S2", displayLabel: "Section 2", startSeconds: 20, endSeconds: 40 },
-          ],
-          transitions: [
-            { id: "T1", timestampSeconds: 20, fromLabel: "Section 1", toLabel: "Section 2" },
-          ],
-          vocalSummary: { intervals: [], coverageRatio: 0 },
-        },
-      },
+      vocalArrangementAnalysis: { arrangementAnalysis: twoIntervalArrangement },
     };
+    input.vocalAndSectionPageData = { arrangementAnalysis: twoIntervalArrangement };
+    input.evidence = { ...input.evidence, humanListeningReview: undefined };
     const line = reportV2Render.buildArrangementReferenceLine(input);
-    expect(line).toMatch(/measured section intervals are shown on page 3/i);
+    expect(line).toMatch(/2 measured intervals are available/i);
     expect(line).toMatch(/transition cues are shown on page 3/i);
+    expect(line).toMatch(/segmentation coverage is limited/i);
+    expect(line).toMatch(/does not establish a complete arrangement map/i);
+    expect(line).toMatch(/2 measured intervals/i);
   });
 
   it("reports transition cues only when Page 3 can map them to a reportable sequence", () => {
@@ -4628,6 +4658,17 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     expect(guidance).not.toMatch(/balanced compression across the frequency spectrum/i);
     expect(guidance).toContain("-11.37 LUFS");
     expect(guidance).toContain("5.08 LU");
+  });
+
+  it("does not pass through panning or phase-coherence advice without stereo-specific measurements", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.assessment.productionArrangementGuidance = "Pan rhythmic elements opposite each other and check phase coherence before delivery. Refine the low-frequency instrumentation and transient response.";
+    input.sonicDna.channels = 2;
+    input.sonicDna.zeroCrossingRate = 0.116;
+    const guidance = (reportV2Render as any).buildProductionArrangementGuidance(input);
+    expect(guidance).not.toMatch(/pan rhythmic elements opposite each other and check phase coherence/i);
+    expect(guidance).toMatch(/Stereo placement, width, phase coherence and mono compatibility are not established/i);
+    expect(guidance).toMatch(/Refine the low-frequency instrumentation/i);
   });
 
   it("replaces advice to reduce limiting for a positive true-peak reading with output-gain correction", () => {

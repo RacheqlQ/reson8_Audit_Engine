@@ -100,7 +100,10 @@ describe("v2 read-only evidence adapters", () => {
     };
     input.evidence.verifiedComparables = [{
       title: "Fixture Comparable", year: 2024, lane: "Fixture lane", similarity: 75,
-      basis: "Fixture-only arrangement comparison", source: "fixture-only source",
+      basis: "Fixture-only arrangement comparison", source: "Fixture-only source",
+      provider: "apple_music", sourceUrl: "https://music.apple.com/us/song/fixture-comparable/123456",
+      catalogId: "123456", artist: "Fixture Artist", recordingTitle: "Fixture Comparable",
+      verificationStatus: "verified",
     }];
     input.evidence.commercialMetrics = { verified: true, source: "fixture-only source", reportingPeriod: "fixture-only period", streams: 100 };
     const data = adaptReportV2(input);
@@ -110,6 +113,28 @@ describe("v2 read-only evidence adapters", () => {
     expect(data.comparables).toHaveLength(1);
     expect(data.moments).toHaveLength(1);
     expect(data.hasVerifiedCommercialEvidence).toBe(true);
+  });
+
+  it("rejects a track URL whose catalogue title does not match the reported comparable", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.verifiedComparables = [{
+      title: "Claimed Recording", year: 2024, lane: "Lane", similarity: 80,
+      basis: "Narrative comparison", source: "Apple Music catalogue",
+      provider: "apple_music", sourceUrl: "https://music.apple.com/us/song/different-recording/123456",
+      catalogId: "123456", artist: "Fixture Artist", recordingTitle: "Different Recording",
+      verificationStatus: "verified",
+    }];
+    expect(adaptReportV2(input).comparables).toBeNull();
+  });
+
+  it("rejects a comparable that has descriptive source text but no independently checkable catalogue URL and identity", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.verifiedComparables = [{
+      title: "Untraceable Reference", year: 2024, lane: "Lane", similarity: 80,
+      basis: "Narrative comparison", source: "claimed verified source",
+      provider: "apple_music", catalogId: "123456", verificationStatus: "verified",
+    }];
+    expect(adaptReportV2(input).comparables).toBeNull();
   });
 
   it("does not promote unverified comparable suggestions into source-backed references", () => {

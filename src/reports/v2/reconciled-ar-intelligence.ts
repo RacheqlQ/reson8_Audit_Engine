@@ -1,5 +1,5 @@
 import { isReliableKey, isReliableTempo } from "../evidence-guardrails.js";
-import { getCatalogueEvidenceSources, isReleaseDateIndependentlyReconciled, resolveMarketingLifecycle } from "../../strategy/release-lifecycle.js";
+import { getCatalogueEvidenceSources, isReleaseDateIndependentlyReconciled, isTrackSpecificCatalogueReference, resolveMarketingLifecycle } from "../../strategy/release-lifecycle.js";
 export type ReleaseDateStatus = {
   verdict: "DETERMINED" | "UNVERIFIED";
   context: "POST-RELEASE" | "UPCOMING" | "SOURCE-REPORTED RELEASE DATE" | "RELEASE DATE NOT RECONCILED";
@@ -87,12 +87,17 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
       ?? text(record(item.catalogMetadata).releaseDate) ?? "").slice(0, 10);
     const sourceArtist = text(item.artist) ?? text(item.canonicalArtist);
     const sourceTitle = text(item.title) ?? text(item.trackTitle) ?? text(item.canonicalTitle);
-    const identityMatches = (!sourceArtist && !sourceTitle) || (!expectedArtist && !expectedTitle)
-      ? true
-      : Boolean(expectedArtist && expectedTitle && sourceArtist && sourceTitle
+    const status = String(item.status ?? item.evidenceStatus ?? item.evidence_status ?? item.evidenceClass ?? "").toLowerCase();
+    const catalogId = text(item.catalogId) ?? text(item.catalog_id) ?? text(item.id);
+    const sourceUrl = item.canonicalUrl ?? item.canonical_url ?? item.sourceUrl ?? item.url;
+    const identityMatches = sourceArtist || sourceTitle
+      ? Boolean(expectedArtist && expectedTitle && sourceArtist && sourceTitle
         && normalizeIdentity(expectedArtist) === normalizeIdentity(sourceArtist)
-        && normalizeIdentity(expectedTitle) === normalizeIdentity(sourceTitle));
-    return provider && validCalendarDate(date) && identityMatches
+        && normalizeIdentity(expectedTitle) === normalizeIdentity(sourceTitle))
+      : Boolean(catalogId && isTrackSpecificCatalogueReference(sourceUrl, provider));
+    const recognized = ["recognized", "matched", "cross_checked", "reconciled", "confirmed", "verified"].includes(status);
+    return provider && validCalendarDate(date) && identityMatches && catalogId
+      && isTrackSpecificCatalogueReference(sourceUrl, provider) && recognized
       && !/^(?:reconciled_tracks|catalogue|catalog|source_returned|unknown|unavailable)$/i.test(provider)
       ? [{ provider, date }]
       : [];

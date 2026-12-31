@@ -103,10 +103,28 @@ export function isReliableKey(value: Record<string, unknown> | null | undefined)
   const mode = value.mode;
   if (harmonic && typeof harmonic === "object" && (harmonic as Record<string, unknown>).status === "insufficient_evidence") return false;
   if (resolution) {
-    // The explicit resolver owns the tonal confidence gate. Do not re-apply
-    // legacy 0.80 confidence/agreement floors to a result already confirmed
-    // by its bootstrap, window-consensus and runner-up-margin thresholds.
-    return resolution.status === "CONFIRMED"
+    // Re-check the resolver's recorded diagnostics at the report boundary.
+    // Persisted records can carry a stale CONFIRMED label alongside weak
+    // consensus; a high bootstrap share must not conceal low window agreement.
+    const thresholds = resolution.thresholds && typeof resolution.thresholds === "object" && !Array.isArray(resolution.thresholds)
+      ? resolution.thresholds as Record<string, unknown> : {};
+    const minWindows = typeof thresholds.minWindows === "number" && Number.isFinite(thresholds.minWindows) ? thresholds.minWindows : 3;
+    const minBootstrapShare = typeof thresholds.minBootstrapShare === "number" && Number.isFinite(thresholds.minBootstrapShare) ? thresholds.minBootstrapShare : 0.8;
+    const minWindowAgreement = typeof thresholds.minWindowAgreement === "number" && Number.isFinite(thresholds.minWindowAgreement) ? thresholds.minWindowAgreement : 0.7;
+    const minRunnerUpMargin = typeof thresholds.minRunnerUpMargin === "number" && Number.isFinite(thresholds.minRunnerUpMargin) ? thresholds.minRunnerUpMargin : 0.025;
+    const diagnosticFields = ["validWindowCount", "bootstrapShare", "windowAgreement", "runnerUpMargin"];
+    const hasRecordedDiagnostics = diagnosticFields.some(field => Object.prototype.hasOwnProperty.call(resolution, field))
+      || Object.keys(thresholds).length > 0;
+    // Older persisted report inputs predate resolver diagnostics. Preserve their
+    // explicit CONFIRMED contract, but never use legacy compatibility fields to
+    // override a resolver record that contains (or declares) diagnostic fields.
+    const consensusConfirmed = !hasRecordedDiagnostics || (
+      typeof resolution.validWindowCount === "number" && resolution.validWindowCount >= minWindows
+      && typeof resolution.bootstrapShare === "number" && Number.isFinite(resolution.bootstrapShare) && resolution.bootstrapShare >= minBootstrapShare
+      && typeof resolution.windowAgreement === "number" && Number.isFinite(resolution.windowAgreement) && resolution.windowAgreement >= minWindowAgreement
+      && typeof resolution.runnerUpMargin === "number" && Number.isFinite(resolution.runnerUpMargin) && resolution.runnerUpMargin >= minRunnerUpMargin
+    );
+    return resolution.status === "CONFIRMED" && consensusConfirmed
       && typeof key === "string" && key.trim() === resolution.tonic
       && (mode === "major" || mode === "minor") && mode === resolution.mode;
   }
