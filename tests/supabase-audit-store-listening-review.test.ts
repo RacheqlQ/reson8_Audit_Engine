@@ -300,8 +300,12 @@ describe("persisted human listening review report regeneration", () => {
         payload: { tonic: "D", mode: "major", source: "operator_review", reviewedAt: "2026-12-16T23:00:00+01:00" },
       },
       {
+        event_type: "human_listening_review", status: "saved", created_at: "2026-12-16T10:00:00.000Z",
+        payload: { revision: 1, submittedAt: "2026-12-16T10:00:00.000Z", review: { overallNotes: "This earlier annotation was corrected later.", decisions: [{ timeSeconds: 12, category: "vocal", decision: "confirm" }] } },
+      },
+      {
         event_type: "human_listening_review", status: "saved", created_at: "2026-12-17T10:00:00.000Z",
-        payload: { revision: 2, submittedAt: "2026-12-17T10:00:00.000Z", review: { overallNotes: "Preserve the reviewed vocal entry.", decisions: [] } },
+        payload: { revision: 2, submittedAt: "2026-12-17T10:00:00.000Z", review: { overallNotes: "Preserve the reviewed vocal entry.", decisions: [{ timeSeconds: 12, category: "vocal", decision: "correct", correctedLabel: "lead vocal" }] } },
       },
     ];
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
@@ -322,7 +326,10 @@ describe("persisted human listening review report regeneration", () => {
     expect(payload.sonicDna.harmonicFeatures.tonalResolution).toMatchObject({ tonic: "D", mode: "major", status: "CONFIRMED" });
     expect(payload.evidence.humanListeningReview).toMatchObject({
       overallNotes: "Preserve the reviewed vocal entry.", revision: 2,
+      decisions: [{ timeSeconds: 12, category: "vocal", decision: "correct", correctedLabel: "lead vocal" }],
     });
+    expect(payload.evidence.humanListeningReview.overallNotes).not.toContain("earlier annotation");
+    expect(payload.sonicDna.durationSeconds).toBe(248);
   });
 
 });
