@@ -377,6 +377,12 @@ describe("account audit history activity ordering", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const audits = await createSupabaseAuditStore().listAccountAudits("owner-1");
+    const activityRequest = fetchMock.mock.calls
+      .map(([input]) => new URL(input instanceof Request ? input.url : String(input)))
+      .find(url => url.pathname.endsWith("/rest/v1/audit_events"));
+    expect(activityRequest?.searchParams.get("event_type")).toContain("human_listening_review");
+    expect(activityRequest?.searchParams.get("event_type")).toContain("human_listening_review_regenerated");
+    expect(activityRequest?.searchParams.get("event_type")).toContain("human_key_review");
 
     expect(audits[0]).toMatchObject({
       jobId: "retried-old-job",
