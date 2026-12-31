@@ -46,4 +46,42 @@ describe("intake result disclosures", () => {
     expect(html).toMatch(/<details[^>]*class="[^"]*diagnostics-disclosure[^"]*"[^>]*>[\s\S]*?<summary[^>]*>[\s\S]*?<\/summary>[\s\S]*?<div class="assessment-diagnostics hidden" id="assessmentDiagnostics"/);
     expect(html).not.toMatch(/<details[^>]*class="[^"]*diagnostics-disclosure[^"]*"[^>]*open/);
   });
+
+  it("replaces an edited annotation in place instead of adding a duplicate", () => {
+    const start = app.indexOf("function addListeningDecision()");
+    const end = app.indexOf("\nasync function saveListeningReview()", start);
+    const edit = app.slice(start, end);
+    expect(edit).toContain("const index=Number(addReviewDecision.dataset.editIndex)");
+    expect(edit).toContain("listeningDecisions[index]=item");
+    expect(edit).toContain("else listeningDecisions.push(item)");
+    expect(edit).toContain('delete addReviewDecision.dataset.editIndex');
+    expect(edit).toContain("renderListeningDecisions()");
+  });
+
+  it("posts the complete corrected draft and verifies both regenerated report versions before marking it saved", () => {
+    const start = app.indexOf("async function saveListeningReview()");
+    const end = app.indexOf("\nasync function sha256", start);
+    const save = app.slice(start, end);
+    expect(save).toContain('"/listening-review"');
+    expect(save).toContain("decisions:listeningDecisions");
+    expect(save).toContain("overallNotes:reviewOverallNotes.value");
+    expect(save).toContain('cache:"no-store"');
+    expect(save).toContain("statusPayload.sample?.version!==payload.sampleVersion");
+    expect(save).toContain("statusPayload.full?.version!==payload.fullVersion");
+    expect(save.indexOf("applyAuditPayload(statusPayload)")).toBeLessThan(save.indexOf("lastSavedReviewSignature=listeningReviewSignature()"));
+    expect(save).toContain("New Sample v");
+    expect(save).toContain("and Full v");
+  });
+
+  it("keeps a failed or mismatched save eligible for correction and retry", () => {
+    const start = app.indexOf("async function saveListeningReview()");
+    const end = app.indexOf("\nasync function sha256", start);
+    const save = app.slice(start, end);
+    const catchStart = save.indexOf("}catch(error){");
+    expect(catchStart).toBeGreaterThan(-1);
+    const failurePath = save.slice(catchStart);
+    expect(failurePath).toContain("updateListeningReviewControls()");
+    expect(failurePath).not.toContain("lastSavedReviewSignature=listeningReviewSignature()");
+  });
+
 });
