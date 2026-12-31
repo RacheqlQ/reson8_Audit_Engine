@@ -4,7 +4,7 @@ import { GROQ_TPM_EFFECTIVE_BUDGET, GEMINI_TPM_EFFECTIVE_BUDGET, ProviderTokenUs
 import { markAssessmentProviderUnavailable } from "../provider-policy.js";
 import { buildMarketPracticeContext } from "../../strategy/market-practice-context.js";
 
-export const GROQ_PROMPT_VERSION = "audit-ar-v25-actionable-timeline-contract-2026-12-20";
+export const GROQ_PROMPT_VERSION = "audit-ar-v26-evidence-first-reconciliation-contract-2026-12-31";
 export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 
 const EvidenceLabelSchema = z.object({
@@ -149,6 +149,13 @@ const SYSTEM_PROMPT = [
   "Null score=insufficient evidence. RMS/dBFS alone do not prove mastering readiness; require a measured fault and destination target. Centroid <=2,000 Hz is not bright; mono is a risk, not proof of incompatibility.",
   "Do not score taste/hook/originality/production/replay/lane clarity; keep in the unscored human-listening checklist. Do not create a generic campaign template to fill report fields. Never fabricate a section, arrangement role, instrument, mix fault, key, date, anniversary, audience, campaign concept, partner, playlist, target, KPI or owner to fill a required field. Do not infer instrument needs from stereo-master spectral descriptors. Do not call a one-provider genre result confirmed or claim full reconciliation when any source field conflicts or is unavailable. Do not leave required narrative, positioning, release, production, comparable-positioning, promotion, label-fit or execution-plan fields empty. When evidence cannot support a field, provide a concise explicit limitation, the missing evidence and a practical verification action; do not invent the conclusion. Empty arrays remain appropriate for unsupported optional finding lists and comparables. Do not generate lyric analysis, lyric-based content or lyric-video recommendations. For released tracks, mark pre-release work not applicable and focus on post-release actions; do not propose obsolete release-year campaigns. Return JSON only as one complete object; obey local validation."
 ].join(" ");
+/**
+ * Shared control contract applied to every model-generated assessment group.
+ * The model interprets evidence only after deterministic detection and
+ * source reconciliation; it never recalculates detector confidence or
+ * upgrades provisional signal hypotheses into verified facts.
+ */
+const REASONING_SEQUENCE_CONTRACT = "DETECT→RECONCILE→INTERPRET→DECIDE→REPORT. Use Sonic DNA/arrangement outputs for measured audio facts; retain methods, windows, provenance, confidence diagnostics and abstentions. Reconcile each field across the master, named providers, user data, research and human review; separate recording from release identity, show conflicts and keep missing evidence unknown. Label creative/commercial conclusions INFERRED with evidence, counter-evidence and implications; industry practice is context only. Recommendations state finding, rationale, priority, benefit, dependency and decision gate; confidence differs from priority. Keep all report sections consistent. Boundaries do not prove roles; repeated motifs do not prove choruses. Mixed-master vocal/F0/formant/modulation cues do not prove human vocals or singer/lyric/delivery attributes. Confidence is not probability without independent rights-cleared validation. Scope human corrections to the finding and dependent conclusions; preserve history. No artist/genre exceptions or unsupported thresholds; abstain and state what evidence would resolve uncertainty.";
 const MARKET_SYSTEM_PROMPT = [
   "Use supplied evidence only. Never invent streams, sales, revenue, playlist placements, curator relationships, audience metrics, demand, label interest or commercial outcomes. DSP/catalog links are not audio; metadata does not establish sound.",
   "Evidence labels: OBSERVED=uploaded-master measurement; RECOGNIZED=one named provider; RECONCILED=2+ independent agreeing sources; INFERRED=groq_assessment; INDUSTRY PRACTICE=general guidance, not a track fact. Name actual sources and preserve conflicts.",
@@ -1619,11 +1626,12 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       "Never fabricate a section, arrangement role, instrument, mix fault, key, date, anniversary, audience, campaign concept, partner, playlist, target, KPI or owner."
     ].join(" ");
     const messages = [
-      { role: "system", content: (groupName === "evidence-score" ? EVIDENCE_SCORE_SYSTEM_PROMPT : groupName === "production" ? PRODUCTION_SYSTEM_PROMPT : groupName === "narrative" ? NARRATIVE_SYSTEM_PROMPT : groupName === "promotion" ? PROMOTION_SYSTEM_PROMPT : groupName === "label-fit" ? LABEL_FIT_SYSTEM_PROMPT : MARKET_SYSTEM_PROMPT) + " " + sharedEvidenceBoundedContract + " " + instructions + " " + wordContractGuidance + (fallbackMode ? "" : " " + schemaConstraintGuidance) + schemaGuidance },
+      { role: "system", content: (groupName === "evidence-score" ? EVIDENCE_SCORE_SYSTEM_PROMPT : groupName === "production" ? PRODUCTION_SYSTEM_PROMPT : groupName === "narrative" ? NARRATIVE_SYSTEM_PROMPT : groupName === "promotion" ? PROMOTION_SYSTEM_PROMPT : groupName === "label-fit" ? LABEL_FIT_SYSTEM_PROMPT : MARKET_SYSTEM_PROMPT) + " Apply the reasoningContract supplied in the assessment payload in its stated order. " + sharedEvidenceBoundedContract + " " + instructions + " " + wordContractGuidance + (fallbackMode ? "" : " " + schemaConstraintGuidance) + schemaGuidance },
       {
         role: "user",
         content: JSON.stringify({
           promptVersion: GROQ_PROMPT_VERSION,
+          reasoningContract: REASONING_SEQUENCE_CONTRACT,
           sectionGroup: groupName,
           evidence: compactPromptValue(compactEvidenceForGroq(input.evidence, groupName)),
           sonicDna: sonicDnaForGroup,
