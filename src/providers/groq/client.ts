@@ -4,7 +4,7 @@ import { GROQ_TPM_EFFECTIVE_BUDGET, GEMINI_TPM_EFFECTIVE_BUDGET, ProviderTokenUs
 import { markAssessmentProviderUnavailable } from "../provider-policy.js";
 import { buildMarketPracticeContext } from "../../strategy/market-practice-context.js";
 
-export const GROQ_PROMPT_VERSION = "audit-ar-v25-actionable-timeline-contract-2026-12-20";
+export const GROQ_PROMPT_VERSION = "audit-ar-v26-evidence-first-reconciliation-contract-2026-12-31";
 export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 
 const EvidenceLabelSchema = z.object({
@@ -148,6 +148,25 @@ const SYSTEM_PROMPT = [
   "Without verified commercial telemetry, marketability=undetermined. Release date DETERMINED only when two independent, source-identified provider records agree on a valid date and no unresolved date conflict remains. POST_RELEASE only when a DSP link was supplied at intake; otherwise PRE_RELEASE. Market verdict PROPOSED absent deterministic evidence.",
   "Null score=insufficient evidence. RMS/dBFS alone do not prove mastering readiness; require a measured fault and destination target. Centroid <=2,000 Hz is not bright; mono is a risk, not proof of incompatibility.",
   "Do not score taste/hook/originality/production/replay/lane clarity; keep in the unscored human-listening checklist. Do not create a generic campaign template to fill report fields. Never fabricate a section, arrangement role, instrument, mix fault, key, date, anniversary, audience, campaign concept, partner, playlist, target, KPI or owner to fill a required field. Do not infer instrument needs from stereo-master spectral descriptors. Do not call a one-provider genre result confirmed or claim full reconciliation when any source field conflicts or is unavailable. Do not leave required narrative, positioning, release, production, comparable-positioning, promotion, label-fit or execution-plan fields empty. When evidence cannot support a field, provide a concise explicit limitation, the missing evidence and a practical verification action; do not invent the conclusion. Empty arrays remain appropriate for unsupported optional finding lists and comparables. Do not generate lyric analysis, lyric-based content or lyric-video recommendations. For released tracks, mark pre-release work not applicable and focus on post-release actions; do not propose obsolete release-year campaigns. Return JSON only as one complete object; obey local validation."
+].join(" ");
+/**
+ * Shared control contract applied to every model-generated assessment group.
+ * The model interprets evidence only after deterministic detection and
+ * source reconciliation; it never recalculates detector confidence or
+ * upgrades provisional signal hypotheses into verified facts.
+ */
+const REASONING_SEQUENCE_CONTRACT = [
+  "REASONING ORDER: DETECT, RECONCILE, INTERPRET, DECIDE, THEN REPORT.",
+  "DETECT: treat Sonic DNA and arrangement outputs as the only source of measured audio facts. Preserve detector method, units, time window, provenance, candidate values, confidence diagnostics, abstention reasons and limitations. Do not reconstruct measurements from prose or metadata.",
+  "RECONCILE: compare evidence field by field across uploaded-master measurements, named provider records, supplied information, dated research and human review. Keep recording identity separate from release identity. Preserve every material conflict and its source; do not silently choose a convenient value. Missing evidence is unknown, not a negative finding.",
+  "INTERPRET: make a creative or strategic inference only after identifying the supporting evidence and any counter-evidence. Label it INFERRED, distinguish it from OBSERVED/RECOGNIZED/RECONCILED facts, and explain the implication for this recording. General industry practice is context, never track-specific evidence.",
+  "DECIDE: recommendations must state the finding, evidence, reason, priority, expected benefit, dependency and decision gate wherever the existing schema allows. Separate analytical confidence from business priority. Do not infer commercial demand, audience or market fit from audio measurements.",
+  "THEN REPORT: every narrative field must agree with the same reconciled evidence. Use exact source-attributed dates and identity status consistently across lifecycle, executive summary, commercial strategy and action plan. Do not let one report section contradict another.",
+  "A detected boundary is not proof of a named musical role. A repeated motif is not automatically a chorus. Preserve measured boundaries while keeping unsupported roles neutral or provisional. Never import another recording's labels, boundaries or arrangement into this recording.",
+  "Mixed-master vocal-band, F0, formant, modulation or periodicity cues are signal proxies, not proof of human voice. Never claim confirmed vocals, singer identity, lyrics, language, singing/rap, lead/backing or delivery quality from those proxies. Keep instrumental lookalikes and ambiguous intervals uncertain.",
+  "Confidence scores are not calibrated probabilities unless explicitly validated against independent, rights-cleared human reference annotations for the relevant task and recording population. Do not describe detector confidence as accuracy or probability.",
+  "Human corrections apply only to the explicitly corrected finding and its dependent conclusions. Preserve the machine result, reviewer correction, timestamp, reason and report-version lineage; do not rewrite unrelated findings.",
+  "Do not add fixed thresholds, genre priors, Western song-form assumptions or artist-specific exceptions in narrative reasoning. Abstain when the evidence is insufficient and specify the exact evidence or listening/research action needed to resolve it."
 ].join(" ");
 const MARKET_SYSTEM_PROMPT = [
   "Use supplied evidence only. Never invent streams, sales, revenue, playlist placements, curator relationships, audience metrics, demand, label interest or commercial outcomes. DSP/catalog links are not audio; metadata does not establish sound.",
@@ -1619,7 +1638,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       "Never fabricate a section, arrangement role, instrument, mix fault, key, date, anniversary, audience, campaign concept, partner, playlist, target, KPI or owner."
     ].join(" ");
     const messages = [
-      { role: "system", content: (groupName === "evidence-score" ? EVIDENCE_SCORE_SYSTEM_PROMPT : groupName === "production" ? PRODUCTION_SYSTEM_PROMPT : groupName === "narrative" ? NARRATIVE_SYSTEM_PROMPT : groupName === "promotion" ? PROMOTION_SYSTEM_PROMPT : groupName === "label-fit" ? LABEL_FIT_SYSTEM_PROMPT : MARKET_SYSTEM_PROMPT) + " " + sharedEvidenceBoundedContract + " " + instructions + " " + wordContractGuidance + (fallbackMode ? "" : " " + schemaConstraintGuidance) + schemaGuidance },
+      { role: "system", content: (groupName === "evidence-score" ? EVIDENCE_SCORE_SYSTEM_PROMPT : groupName === "production" ? PRODUCTION_SYSTEM_PROMPT : groupName === "narrative" ? NARRATIVE_SYSTEM_PROMPT : groupName === "promotion" ? PROMOTION_SYSTEM_PROMPT : groupName === "label-fit" ? LABEL_FIT_SYSTEM_PROMPT : MARKET_SYSTEM_PROMPT) + " " + REASONING_SEQUENCE_CONTRACT + " " + sharedEvidenceBoundedContract + " " + instructions + " " + wordContractGuidance + (fallbackMode ? "" : " " + schemaConstraintGuidance) + schemaGuidance },
       {
         role: "user",
         content: JSON.stringify({
