@@ -144,7 +144,8 @@ function assertNoDeadEnds(text, label) {
 }
 function assertCoverBrief(page,label) {
  const normalizedPage=page.replace(/\s+/g," ");
- if(!normalizedPage.toLowerCase().includes("executive a&r assessment"))throw new Error(label+" cover title is not the executive A&R assessment.");
+ const expectedTitle=label.toLowerCase().includes("full")?"full a&r report":"executive a&r assessment";
+ if(!normalizedPage.toLowerCase().includes(expectedTitle))throw new Error(label+" cover title does not match the expected "+expectedTitle+".");
  const required=["Executive verdict: PROPOSED","Primary creative opportunity:","Strongest evidence-backed strength:","Priority creative or delivery risk:","Release readiness:","Assessment status:","Evidence:","Executive summary and recommended next step"];
  for(const phrase of required){
   if(!normalizedPage.toLowerCase().includes(phrase.toLowerCase()))throw new Error(label+" cover is missing executive decision content: "+phrase);
